@@ -6,8 +6,8 @@ Severity: Blocker (do not deploy), High, Medium, Low, Info. Owner in brackets.
 
 | ID | Sev | Owner | Summary | Status |
 |---|---|---|---|---|
-| PX-1 | Blocker | Rohan | Mouse drag, wheel zoom and click-to-pick never reach the 3D view in either demo | OPEN |
-| PX-2 | Medium | Rohan | Outside view settles too close: the whole model is not in frame after the fly-in | OPEN (re-check after PX-1) |
+| PX-1 | Blocker | Rohan | Mouse drag, wheel zoom and click-to-pick never reach the 3D view in either demo | FIXED, verified on 39e2786 |
+| PX-2 | Low | Rohan | Outside view (globe) settles at distance 2.77: the globe is 106% of the viewport height at 1440×900, so it is clipped about 30 px top and bottom. The pin and most of the model are visible. Flat is fine (whole disc in frame) | PARTLY FIXED on 39e2786, downgraded to Low |
 | PX-3 | Low | Rohan / Aditya | Altitude ruler labels are faint over the bright daytime sky (sunrise demo) | OPEN |
 | PX-4 | Low | Rohan / Aditya | Title screen: the subtitle's last word and the "A Serious Goose Media app" footer sit over the globe's edge at 1440×900 | OPEN |
 | PX-5 | Low | Rohan | Flat model, Outside view, zoomed in: the coastline is visibly pixelated | OPEN |
@@ -34,3 +34,18 @@ See the table. Screenshots are in my scratch directory and I can resend them.
 - Six star-trail photos (all six loaded and checked) and the first of the three sunset photos load, each with author, licence, source link, alt text and the resize note. The other two sunset photos were not opened, and no file page was checked against the manifest (NOT TESTED).
 - 375px: no horizontal overflow on the title, menu or demo, and the panel becomes a bottom sheet.
 - Privacy, terms, 404, soundtrack.json and mp3 Range (206) respond locally.
+
+| PX-6 | Info | Rohan | Flat model parameters: the Light radius field shows "14,200 km" while the state and the sunrise readout say 14,153 km (the logged default). Looks like a display rounding in the field. Check that the stated parameters match everywhere | OPEN |
+| PX-7 | Info | Aditya / Rohan | Flat model, Outside view: the dense star trails cover the map and the observer pin is hard to find. A design call | OPEN |
+
+## Re-test of 39e2786 (2026-12-18, port 5190, `?perf=off`, real trusted mouse and touch events)
+
+Result: **PASS, no blockers.**
+- Typecheck, 163 tests and the build pass. Changes since 15866e5 are four files: camera.ts, starfield.ts, app.css and DECISIONS.md.
+- PX-1 fixed. At (500,400) the top element is CANVAS and the panel and Menu still take clicks. Observer drag moved the look az 180 to 163 and alt 28 to 31. The wheel moved fov 75 to 20 (in) and 100 (out). Outside drag moved the camera and the wheel moved the distance from 2.77 to 1.39 (in) and 3.38 (out). Touch drag at 375px moved az 180 to 173. Sunrise demo: drag az 128 to 111 and wheel fov 85 to 26.
+- Click-to-pick works: a click on the globe set the place to 7.83°S, 150.68°E (the Solomon Sea, where the pin shows). A click in empty space does nothing. Not measured: pick accuracy to the 0.5° target.
+- Globe/Flat: 10 rapid flips ended on the correct final state (globe, morph 0) with no errors.
+- Sunrise demo, London on 16 Dec: Globe sunrise 08:00, sunset 15:51, sun bearing 128° and 232°, time zone "Europe/London". Plausible, but not yet checked against my independent calculator (NOT TESTED).
+- 375px: no horizontal overflow, bottom-sheet panel.
+- No console errors, warnings or unhandled rejections in the whole run. The CSP is NOT exercised by `vite preview` (no `_headers`), so it must be checked on the deployed site.
+- Not tested: GPU frame rate at full quality (this browser ran at about 23 fps with `?perf=off`), cross-fade and shuffle at track ends, reduced motion, photo file pages against the manifest, the astronomy oracle, Safari/iOS and the Range Worker on the real deploy.
