@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { clamp01, damp, easeInOutCubic, flightDistance, greatCirclePoint, lerp, normaliseLon, arcRadians, planFlight, routeProgress, shortestDelta, smoothstep, type LatLon } from "./flight";
+import { clamp01, damp, discLinePoint, easeInOutCubic, flightDistance, greatCirclePoint, lerp, normaliseLon, arcRadians, planFlight, routeProgress, shortestDelta, smoothstep, type LatLon } from "./flight";
 import { morphFrame, morphRadius, type MorphFrame } from "./morph";
 
 // The camera (ARCHITECTURE 5.2 to 5.5). Outside: a place-centred orbit that works for every morph value. Observer: handled by the stage's
@@ -59,6 +59,8 @@ export class CameraController {
   /** Title mode: yaw rate in degrees per second and the hero shape. */
   titleHero: "globe" | "disc" = "globe";
   titleRate = 2.2;
+  /** Multiplies the camera distance while the model morphs (the shape change stays in frame). Set by the stage. */
+  pullback = 1;
 
   private yawT = 180;
   private pitchT = ARRIVAL_PITCH;
@@ -139,7 +141,7 @@ export class CameraController {
       }
       this.flight = null;
       this.mode = "transition";
-      this.dive = { into: true, from: this.pose, to, t: 0, dur: 1.1, done: resolve };
+      this.dive = { into: true, from: this.pose, to, t: 0, dur: 0.9, done: resolve };
     });
   }
 
@@ -158,7 +160,7 @@ export class CameraController {
       }
       this.applyPose(from);
       this.mode = "transition";
-      this.dive = { into: false, from, to, t: 0, dur: 1.1, done: resolve };
+      this.dive = { into: false, from, to, t: 0, dur: 0.9, done: resolve };
     });
   }
 
@@ -221,10 +223,10 @@ export class CameraController {
 
     if (this.mode === "title") {
       const hero = this.titleHero === "disc";
-      const rate = this.titleRate * (reduced ? 0.1 : 1);
+      const rate = reduced ? 0 : this.titleRate;
       this.yaw += rate * dt;
       const breathe = 0.5 + 0.5 * Math.sin(this.clock * 0.18);
-      const elev = hero ? (24 + 8 * breathe) * DEG : (12 + 6 * breathe) * DEG;
+      const elev = reduced ? (hero ? 28 : 15) * DEG : hero ? (24 + 8 * breathe) * DEG : (12 + 6 * breathe) * DEG;
       this.pitch = Math.PI / 2 - elev;
       this.fov = 35;
       this.D = this.farDistance(morph, 35) * (1.0 + 0.2 * morph);
@@ -257,7 +259,7 @@ export class CameraController {
     const f = this.flight!;
     f.t = clamp01(f.t + dt / f.plan.duration);
     const u = f.t;
-    const route = greatCirclePoint(f.from, f.to, routeProgress(u));
+    const route = morph >= 0.5 ? discLinePoint(f.from, f.to, routeProgress(u)) : greatCirclePoint(f.from, f.to, routeProgress(u));
     this.focus = route;
     const e = easeInOutCubic(clamp01((u - 0.2) / 0.8));
     this.D = flightDistance(f.plan, u);
@@ -265,7 +267,6 @@ export class CameraController {
     this.yaw = this.yawT = f.fromPose.yaw + shortestDelta(f.fromPose.yaw, f.toYaw) * e;
     this.pitch = this.pitchT = lerp(f.fromPose.pitch, f.toPitch, e);
     this.fov = lerp(f.fromPose.fov, OUTSIDE_FOV, e);
-    void morph;
     if (u >= 1) {
       this.focus = { ...f.to };
       this.flight = null;
@@ -311,11 +312,11 @@ export class CameraController {
     const lift = (1 - smoothstep(0.04, 0.35, this.D)) * Math.tan(Math.max(0, Math.min(80, this.look.alt)) * DEG) * this.D;
     if (lift > 0) target.addScaledVector(up, lift);
     const cam = this.camera;
-    cam.position.copy(target).addScaledVector(dir, this.D);
+    cam.position.copy(target).addScaledVector(dir, this.D * this.pullback);
     cam.up.copy(sUp);
     cam.lookAt(target);
     cam.near = Math.max(0.001, Math.min(0.1, 0.05 * this.D));
-    cam.far = this.D + 12;
+    cam.far = this.D * this.pullback + 12;
     if (Math.abs(cam.fov - this.fov) > 0.005) cam.fov = this.fov;
     cam.updateProjectionMatrix();
   }

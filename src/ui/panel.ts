@@ -29,6 +29,7 @@ export class Panel implements PanelHandle {
   private bodyEl: HTMLElement;
   private titleEl: HTMLElement;
   private toggleBtn: HTMLButtonElement;
+  private backBtn: HTMLButtonElement;
   private sections = new Map<string, SectionView>();
   private order: string[] = [];
   private bound = new Map<string, Bound>();
@@ -41,6 +42,8 @@ export class Panel implements PanelHandle {
 
   constructor(title = "Controls") {
     this.titleEl = el("h2", { class: "panel-title", text: title });
+    this.backBtn = el("button", { class: "bead bead-small panel-back", type: "button", "aria-label": "Back to the menu" }, icon("back", 18));
+    this.backBtn.hidden = true;
     this.toggleBtn = el("button", { class: "bead bead-small", type: "button", "aria-label": "Collapse controls", "aria-expanded": "true", "aria-controls": "panel-body" });
     this.toggleBtn.append(icon("chevronRight", 18));
     this.toggleBtn.addEventListener("click", () => this.setCollapsed(!this.collapsed));
@@ -50,7 +53,7 @@ export class Panel implements PanelHandle {
       "aside",
       { class: "panel glass", "aria-label": "Controls" },
       el("div", { class: "panel-sheen", "aria-hidden": "true" }),
-      el("header", { class: "panel-head" }, this.titleEl, this.toggleBtn),
+      el("header", { class: "panel-head" }, this.backBtn, this.titleEl, this.toggleBtn),
       this.rail,
       this.bodyEl,
       el("footer", { class: "panel-foot", text: "A Serious Goose Media app" }),
@@ -59,6 +62,12 @@ export class Panel implements PanelHandle {
 
   setTitle(t: string): void {
     this.titleEl.textContent = t;
+  }
+
+  /** Puts a back arrow at the left of the header. */
+  setBack(onBack: () => void): void {
+    this.backBtn.hidden = false;
+    this.backBtn.addEventListener("click", onBack);
   }
 
   get isCollapsed(): boolean {

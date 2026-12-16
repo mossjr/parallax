@@ -15,7 +15,7 @@ const DEG = Math.PI / 180;
 /** Radius of the camera-centred star sphere, outside (inside the camera far plane) and in observer space. */
 const SKY_OUT = 9;
 const SKY_OBS = 50;
-const MORPH_SECONDS = 2.6;
+const MORPH_SECONDS = 1.4;
 const MORPH_SECONDS_OBSERVER = 0.5;
 
 export const PIXEL_RATIO_CAP: Record<QualityTier, number> = { high: 2, balanced: 1.5, low: 1 };
@@ -424,6 +424,7 @@ export class Stage implements StageApi {
     this.lookT.az = s.look.azDeg;
     this.lookT.alt = s.look.altDeg;
     this.lookT.fov = s.look.fovDeg;
+    this.cam.pullback = this.cam.mode === "observer" || reduced ? 1 : 1 + 0.15 * Math.sin(Math.PI * this.morphRaw);
     this.cam.update(dt, m, this.lookT);
     const mode = this.cam.mode;
     const observer = mode === "observer";

@@ -66,23 +66,46 @@ export interface FlightPlan {
   arc: number;
 }
 
-/** 1.1 s for a hop, up to 2.6 s across the world. The camera pulls back further for long trips and not at all under about a degree. */
+/** Mean Earth radius in km, to turn an arc into the surface distance the motion spec is written in. */
+const EARTH_KM = 6371.0088;
+
+/**
+ * Aditya's motion spec: 1.6 s plus 0.5 s per 1,000 km of surface distance, capped at 3.4 s. Three phases: pull out (first 30%),
+ * glide (middle 40%), settle in (last 30%). The camera pulls back further for long trips and not at all under about a degree.
+ */
 export function planFlight(arcRad: number, d0: number, d1: number): FlightPlan {
   return {
     arc: arcRad,
-    duration: 1.1 + 1.5 * smoothstep(0, Math.PI, arcRad),
+    duration: Math.min(3.4, 1.6 + 0.5 * ((arcRad * EARTH_KM) / 1000)),
     d0,
     d1,
     peak: Math.max(d0, d1) + 2.4 * smoothstep(0.02, 1.2, arcRad),
   };
 }
 
-/** Progress along the route at flight progress u: hold, travel, settle. */
-export const routeProgress = (u: number): number => easeInOutCubic(clamp01((u - 0.12) / 0.76));
+/** Progress along the route at flight progress u: wait during the pull-out, glide through the middle 40%, wait during the settle. One ease-in-out. */
+export const routeProgress = (u: number): number => easeInOutCubic(clamp01((u - 0.3) / 0.4));
 
-/** Camera distance: ease out to the peak over the first 45% of the flight, then ease in. Continuous at 0 and 1. */
+/** Camera distance: out to the peak in the first 30%, hold through the glide, in over the last 30%. Each leg is one ease-in-out; continuous at 0 and 1. */
 export function flightDistance(plan: FlightPlan, u: number): number {
   const x = clamp01(u);
-  if (x < 0.45) return lerp(plan.d0, plan.peak, easeOutCubic(x / 0.45));
-  return lerp(plan.peak, plan.d1, easeInOutCubic((x - 0.45) / 0.55));
+  if (x < 0.3) return lerp(plan.d0, plan.peak, easeInOutCubic(x / 0.3));
+  if (x < 0.7) return plan.peak;
+  return lerp(plan.peak, plan.d1, easeInOutCubic((x - 0.7) / 0.3));
+}
+
+/**
+ * The same journey on the flat disc: a straight line between the two places on the map (azimuthal equidistant from the north pole,
+ * radius = 90 - latitude, angle = longitude). On the globe the shortest path is the great circle, on the disc it is this line.
+ */
+export function discLinePoint(a: LatLon, b: LatLon, u: number): LatLon {
+  const pos = (p: LatLon): [number, number] => {
+    const rho = 90 - p.lat;
+    return [rho * Math.sin(p.lon * DEG), rho * Math.cos(p.lon * DEG)];
+  };
+  const [ax, az] = pos(a);
+  const [bx, bz] = pos(b);
+  const x = lerp(ax, bx, u);
+  const z = lerp(az, bz, u);
+  return { lat: 90 - Math.hypot(x, z), lon: normaliseLon(Math.atan2(x, z) / DEG) };
 }
