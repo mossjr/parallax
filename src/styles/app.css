@@ -14,8 +14,12 @@ h1, h2, h3, p { margin: 0; }
 #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 #ui > * { pointer-events: auto; }
+#ui > .screen, #ui > .labels { pointer-events: none; }
 .screen { position: fixed; inset: 0; pointer-events: none; }
 .screen > * { pointer-events: auto; }
+/* the observer HUD covers the screen so it can place things, but only its own pieces take the mouse: drag, wheel and click reach the canvas */
+.screen > .hud-observer { pointer-events: none; }
+.hud-observer > * { pointer-events: auto; }
 
 /* soft vignette so type over the 3D scene always has a calm backdrop */
 .vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 50% 45%, transparent 40%, rgba(7, 9, 13, 0.72) 100%); }

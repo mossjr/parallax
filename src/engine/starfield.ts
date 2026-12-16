@@ -180,7 +180,7 @@ export class StarSky {
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
-        depthTest: flat,
+        depthTest: true, // the globe sky sits far out around the camera: the earth, drawn first, hides the stars behind it
         side: THREE.DoubleSide, // the strip's winding depends on which way the trail runs on screen
       });
       this.mats.push(m);
