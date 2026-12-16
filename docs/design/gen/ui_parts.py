@@ -48,7 +48,8 @@ def photo_card(src, kind, title, credit_html, n='1 of 6', alt=''):
 def sound_card():
     def row(icon, v, val):
         return f'<div class="slider-row"><button aria-label="Mute" style="color:var(--ivory-300)">{ico(icon)}</button>{slider(v)}<span class="num">{val}</span></div>'
-    return f'<div class="card pad" style="display:flex;flex-direction:column;gap:2px;padding:10px 12px">{row("music", 40, "40")}{row("volume-2", 65, "65")}</div>'
+    return (f'<div class="card pad" style="display:flex;flex-direction:column;gap:2px;padding:10px 12px">{row("music", 40, "40")}{row("volume-2", 65, "65")}</div>'
+            f'<div class="panel-credit"><p class="studio-credit"><i>A</i><b>Serious Goose Media</b><i>app</i></p></div>')
 
 def accordion(title, body, open_=True, right=''):
     return (f'<details class="accordion"{" open" if open_ else ""}><summary>{title}<span style="display:flex;align-items:center;gap:8px;color:var(--ivory-300)">{right}<span class="chev">{ico("chevron-down")}</span></span></summary>'

@@ -231,7 +231,8 @@ def title_frame(which='globe', settings=False):
     snd = f'<button class="bead" style="position:absolute;z-index:4;right:40px;top:40px" aria-label="Music on">{ico("volume-2")}</button>'
     cap_ = f'<div class="alt-dots"><span class="key" style="width:10px;height:10px;border-radius:50%;background:var(--model-{nm[1]})"></span>Showing the {nm[0].lower()}. The view alternates.</div>'
     dlg = settings_dialog() if settings else ''
-    return stage(sv, title_block(which) + snd + cap_ + dlg, label=f'Title screen, {nm[0]}')
+    credit = '<p class="studio-credit title fade-in" style="animation-delay:1800ms"><i>A</i><b>Serious Goose Media</b><i>app</i></p>'
+    return stage(sv, title_block(which) + snd + cap_ + credit + dlg, label=f'Title screen, {nm[0]}')
 
 def settings_dialog():
     def row(icon, label, v, val):
@@ -415,16 +416,32 @@ def build_responsive():
 def build_pages():
     gv = art.title_globe(1440, 900, 420, 1100, 760, 'p4')
     nf = (f'<div class="title-block" style="width:520px"><span class="eyebrow">Error 404</span><h1 style="font:400 88px/0.95 var(--font-display);letter-spacing:-0.03em;margin:0 0 24px">We can\'t find that page</h1><p style="margin:0 0 32px;max-width:40ch;font-size:18px;color:var(--ivory-300)">The link may be old, or the page may have moved.</p><button class="btn primary">Back to the title screen</button></div>')
-    b = cap('404', 'Same cinematic ground as the title, one primary action.') + '<div class="row-of">' + stage(gv, nf, label='404 page') + '</div>'
+    foot = ('<footer class="page-foot"><p class="studio-credit"><i>A</i><b>Serious Goose Media</b><i>app</i></p><nav><a href="#">Privacy</a><a href="#">Terms</a><a href="#">Sources and credits</a></nav></footer>')
+    foot_fx = foot.replace('class="page-foot"', 'class="page-foot fixed"')
+    b = cap('404', 'Same cinematic ground as the title, one primary action, the studio credit in the footer.') + '<div class="row-of">' + stage(gv, nf + foot_fx, label='404 page') + '</div>'
     legal = (f'<div class="stage" style="background:#0C0F16;display:flex;justify-content:center;padding:64px 0"><article style="width:680px"><button class="btn quiet" style="margin-left:-12px">{ico("arrow-left")}Back</button>'
-             f'<h1 style="font:var(--t-h1);margin:24px 0 8px">Privacy</h1><p class="caption" style="margin:0 0 32px">Last updated: [date to confirm]</p>'
+             f'<h1 style="font:var(--t-h1);margin:24px 0 8px">Privacy</h1><p class="caption" style="margin:0 0 32px">Operator: Serious Goose Media. Last updated: [date to confirm]</p>'
              f'<h2 style="font:var(--t-h2);margin:0 0 8px">What this site collects</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Nothing about you. Parallax sets no cookies and loads no analytics. When you search for a place, the words you type are sent to Open-Meteo (open-meteo.com) so it can return matching places. Your settings (volume, motion, quality) are stored only in your browser.</p>'
-             f'<h2 style="font:var(--t-h2);margin:32px 0 8px">Contact</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300)">[name and email to be supplied by Kyle]</p></article></div>')
-    b += cap('Privacy and Terms template', 'Placeholder wording drawn from what v1 really does (no cookies, no analytics, Open-Meteo for place search). The legal name and contact need Kyle; nothing here is invented.') + '<div class="row-of">' + legal + '</div>'
+             f'<h2 style="font:var(--t-h2);margin:32px 0 8px">Contact</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300)">[contact address to be supplied by Kyle]</p>{foot}</article></div>')
+    credits = (f'<div class="stage" style="background:#0C0F16;display:flex;justify-content:center;padding:64px 0"><article style="width:680px"><button class="btn quiet" style="margin-left:-12px">{ico("arrow-left")}Back</button>'
+               f'<h1 style="font:var(--t-h1);margin:24px 0 16px">Sources and credits</h1><p class="studio-credit" style="margin:0 0 32px"><i>A</i><b>Serious Goose Media</b><i>app</i></p>'
+               f'<h2 style="font:var(--t-h2);margin:0 0 8px">Photographs</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Each photo is shown with its photographer, licence and a link to the original file page. Full list: one line per photo, same wording as the photo card.</p>'
+               f'<h2 style="font:var(--t-h2);margin:32px 0 8px">Data and tools</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Place search: Open-Meteo. Star positions: Yale Bright Star Catalogue. Land outlines: Natural Earth. Type: Instrument Serif and Geist (SIL OFL). Icons: Lucide (ISC). Music: [to come].</p>{foot}</article></div>')
+    b += cap('Privacy (Terms is the same layout)', 'Operator named Serious Goose Media. The contact address stays a placeholder until Kyle supplies one; nothing is invented.') + '<div class="row-of">' + legal + '</div>'
+    b += cap('Sources and credits', 'The studio line sits directly under the page title, then the photo, data and type credits.') + '<div class="row-of">' + credits + '</div>'
+    b += spec('Studio credit: "A Serious Goose Media app"', [
+        ('Reads as', 'The studio card at the start of a game, not a brand block. Three parts on one baseline: "A" and "app" in Instrument Serif italic 17 px (ivory-300), "SERIOUS GOOSE MEDIA" in Geist 500, 13 px, uppercase, tracking 0.16em (ivory-100). 8 px between parts. Source text is mixed case ("Serious Goose Media"); the caps are CSS only, so screen readers and copy/paste get normal words.'),
+        ('Title screen', 'Bottom-left, left edge on the same 96 px line as the wordmark, 40 px from the bottom (the same 40 px as the speaker bead and hero caption). It fades in last, at 1,800 ms, after the menu. It sits on the dark wash, 10:1 or better. No link, no hover, no logo, no goose.'),
+        ('Panel footer', 'Centred under the Music/Effects card, one line, scaled down: serif 15 px, caps 12 px, tracking 0.14em. It adds about 30 px, so the panel body scrolls slightly sooner; nothing else moves. Purely a label, not a link.'),
+        ('Page footers (Privacy, Terms, Credits, 404)', 'On the text pages: a hairline rule, then the credit on the left and "Privacy · Terms · Sources and credits" on the right, 14 px ivory-300. On the 404 and the demo menu the same row sits 32 px from the bottom edge, 96 px in from the sides, with no rule.'),
+        ('Credits page', 'Directly under the page title, before the photo credits.'),
+        ('Do not', 'Do not put it inside a button or give it a filled background; do not make it bigger than the wordmark\'s eyebrow line; do not repeat it in the demo HUD.'),
+        ('Reduced motion', 'The 1,800 ms delay is dropped and it fades with everything else over 120 ms.'),
+        ('Meta', '<code>&lt;meta name="author" content="Serious Goose Media"&gt;</code>.')])
     b += spec('Footer and checklist', [
         ('Footer', 'A quiet single line at the bottom of the title screen and the menu: Privacy · Terms · Sources and credits. Not shown in demos (the panel has no room, and "Sources and credits" is reachable from the menu).'),
         ('Cookie banner', 'Not needed in v1: no cookies, no analytics. If analytics is added later, the banner is designed then.'),
-        ('Open Graph image', 'A 1200×630 still of the title hero (Globe) with the wordmark. I will export it once the hero is final.')])
+        ('Open Graph image', 'A 1200×630 still of the title hero (Globe) with the wordmark and the studio line. I will export it once the hero is final.')])
     return b
 
 def build_index():
