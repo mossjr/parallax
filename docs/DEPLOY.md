@@ -32,6 +32,7 @@ either ship real `privacy.html` and `terms.html` files, or tell Rahul to switch 
 ## Deploy (manual; needs the owner's OK for anything public)
     scripts/deploy.sh              # guards, install, typecheck, test, build, deploy, then proves anonymous requests are redirected
     scripts/deploy.sh --skip-build # deploy the existing dist/
+    scripts/check-live.sh          # read-only: anonymous, forged-JWT, forged-cookie and preview-host checks, plus the Worker's subdomain settings
 The script stops if the repo is not private, gitleaks is not clean, the tree is dirty, or any anonymous request is not a 302.
 Rollback: `npx wrangler rollback` (previous version), or check out the earlier commit and run the script again.
 
@@ -45,7 +46,7 @@ Static asset requests are free and unlimited on Workers. The things that could b
 3. Check the launch checklist in `docs/design-inputs/frontend_design_agent_standards.md` section 4.
 
 ## Teardown
-1. Delete the Access app "Parallax (private preview)" (Zero Trust > Access > Applications).
+1. Delete the Access app "Parallax (private preview)" (id 5e3c41f7-beea-42fa-acd8-72ac90177f6f; Zero Trust > Access > Applications).
 2. `npx wrangler delete --name parallax`.
 3. Archive or delete the GitHub repo `mossjr/parallax`.
 There is no data to purge: the site stores nothing and sets no cookies.
