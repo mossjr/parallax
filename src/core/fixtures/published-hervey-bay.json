@@ -1,0 +1,25 @@
+{
+  "source": "timeanddate.com sunrise/sunset tables for Hervey Bay, Queensland (Australia/Brisbane, UTC+10, no daylight saving)",
+  "urls": [
+    "https://www.timeanddate.com/sun/australia/hervey-bay?month=12&year=2026",
+    "https://www.timeanddate.com/sun/australia/hervey-bay?month=6&year=2026"
+  ],
+  "retrieved": "2026-12-17",
+  "note": "Published to the minute (rounded by the site). Local clock time, UTC+10. Used as a second, human-published check next to the PyEphem reference. The brief's criterion is a match within 2 minutes.",
+  "place": { "name": "Hervey Bay", "lat": -25.2882, "lon": 152.8531, "utcOffsetHours": 10 },
+  "days": [
+    { "date": "2026-12-01", "sunrise": "04:49", "sunset": "18:25" },
+    { "date": "2026-12-05", "sunrise": "04:50", "sunset": "18:27" },
+    { "date": "2026-12-10", "sunrise": "04:50", "sunset": "18:31" },
+    { "date": "2026-12-14", "sunrise": "04:52", "sunset": "18:33", "sunriseAzimuth": 116, "sunsetAzimuth": 244 },
+    { "date": "2026-12-17", "sunrise": "04:53", "sunset": "18:35" },
+    { "date": "2026-12-21", "sunrise": "04:54", "sunset": "18:37" },
+    { "date": "2026-12-25", "sunrise": "04:56", "sunset": "18:39" },
+    { "date": "2026-12-31", "sunrise": "05:00", "sunset": "18:41" },
+    { "date": "2026-06-01", "sunrise": "06:26", "sunset": "17:06" },
+    { "date": "2026-06-06", "sunrise": "06:28", "sunset": "17:05" },
+    { "date": "2026-06-15", "sunrise": "06:31", "sunset": "17:06" },
+    { "date": "2026-06-21", "sunrise": "06:33", "sunset": "17:07", "sunriseAzimuth": 64, "sunsetAzimuth": 296 },
+    { "date": "2026-06-30", "sunrise": "06:34", "sunset": "17:09" }
+  ]
+}
