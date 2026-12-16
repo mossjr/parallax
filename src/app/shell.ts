@@ -104,6 +104,7 @@ export class Shell {
   }
 
   start(): void {
+    void this.loadPhotos(); // so the credits list is complete even if the sheet is opened before any demo
     void this.route();
   }
 

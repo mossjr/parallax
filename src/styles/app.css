@@ -229,6 +229,7 @@ html.reduced-motion .title-block { transform: none; }
 .compass-l.is-n { color: var(--ivory-100); font-weight: 700; }
 .compass-tick { position: absolute; left: 50%; top: -6px; width: 2px; height: 12px; margin-left: -1px; background: var(--ivory-100); border-radius: 2px; }
 .seg-sheet { max-width: 420px; }
+.seg-sheet .seg-opt[aria-checked="true"] { background: var(--pill-active-fill); border-radius: var(--r-full); }
 .demo-row { opacity: 0; transform: translateY(8px); transition: opacity var(--d-menu-in) var(--ease-out), transform var(--d-menu-in) var(--ease-out), background var(--d-fast); transition-delay: calc(var(--i, 0) * var(--d-stagger) + 200ms); }
 .menu-screen.is-in .demo-row { opacity: 1; transform: none; }
 .menu-screen .menu-head, .menu-screen .menu-top, .menu-screen .menu-foot { opacity: 0; transition: opacity var(--d-menu-in) var(--ease-out); }

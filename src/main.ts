@@ -47,6 +47,7 @@ function boot(): void {
   const audio = new AudioManager();
   audio.setVolume("music", settings.music);
   audio.setVolume("sfx", settings.sfx);
+  void audio.preload();
 
   let stage: Stage;
   try {

@@ -63,6 +63,7 @@ export class AudioManager implements AudioApi {
   }
 
   async unlock(): Promise<void> {
+    this.manifestLoaded ??= this.loadManifest();
     if (!this.ctx) {
       const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
@@ -83,6 +84,12 @@ export class AudioManager implements AudioApi {
       this.scene = null;
       this.playScene(s);
     }
+  }
+
+  /** Reads the soundtrack list without playing anything, so the credits are complete before the first click. */
+  preload(): Promise<void> {
+    this.manifestLoaded ??= this.loadManifest();
+    return this.manifestLoaded;
   }
 
   private async loadManifest(): Promise<void> {
