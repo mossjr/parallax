@@ -46,7 +46,7 @@ export interface FlatParams {
   sunHeightKm: number;
   /** Physical diameter of the sun. Default 52 km. */
   sunDiameterKm: number;
-  /** Radius, on the disc, of the lit circle around the point under the sun. Default 10008 km (a quarter of Earth's circumference). */
+  /** Radius, on the disc, of the lit circle around the point under the sun. Default 14153 km = sqrt(2) * (PI/2) * R, the radius that gives the equator a 12-hour day at the equinox. A stated assumption, adjustable. */
   lightRadiusKm: number;
   /** Height of the star dome above the north-pole centre. Default 5000 km. */
   starApexHeightKm: number;
@@ -171,6 +171,8 @@ export interface SkyCoreApi {
   gmstDeg(epochMs: number): number;
   /** Precess a J2000 position to the date. Needed so Polaris sits where it really is. */
   precessFromJ2000(raDeg: number, decDeg: number, epochMs: number): { raDeg: number; decDeg: number };
+  /** 3x3 row-major rotation, J2000 equatorial vector -> mean equator of date. The star shaders take this as a uniform so precession costs nothing per star. */
+  precessionMatrix(epochMs: number): readonly number[];
   /** Globe-model horizon coordinates of a fixed star (J2000 input, precession applied inside). */
   starAltAz(raDeg: number, decDeg: number, obs: LatLon, epochMs: number): AltAz;
   sunEquatorial(epochMs: number): { raDeg: number; decDeg: number; distanceAu: number };
