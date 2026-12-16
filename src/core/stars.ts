@@ -58,11 +58,36 @@ export function buildCatalogue(f: StarFile): FullCatalogue {
 
 let cached: Promise<FullCatalogue> | undefined;
 
-/** Loads the catalogue once and shares it. Rejects with an AbortError if the signal fires first. */
-export function loadStars(signal?: AbortSignal): Promise<FullCatalogue> {
+/** Where the app serves the catalogue from (public/data/stars.json, copied into dist/ by Vite). */
+export const STARS_URL = "/data/stars.json";
+
+export interface LoadStarsOptions {
+  /** Override for tests or a different base path. Defaults to STARS_URL. */
+  url?: string;
+  /** Injected fetch (tests). Defaults to the global one. */
+  fetch?: typeof fetch;
+}
+
+/**
+ * Fetches the catalogue once and shares it. Rejects with an AbortError if the signal fires first. A failed load is not cached, so a
+ * retry can succeed. Errors carry a short message only. The file is same-origin (CSP connect-src 'self').
+ */
+export function loadStars(signal?: AbortSignal, opts: LoadStarsOptions = {}): Promise<FullCatalogue> {
   const abort = (): Error => Object.assign(new Error("aborted"), { name: "AbortError" });
   if (signal?.aborted) return Promise.reject(abort());
-  cached ??= import("./data/stars.json").then((m) => buildCatalogue(m.default as StarFile));
+  if (!cached) {
+    const doFetch = opts.fetch ?? fetch;
+    const p = doFetch(opts.url ?? STARS_URL, { credentials: "same-origin" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`Star catalogue failed to load (HTTP ${res.status})`);
+        return buildCatalogue((await res.json()) as StarFile);
+      })
+      .catch((e: unknown) => {
+        cached = undefined; // do not remember a failure
+        throw e instanceof Error && e.message.startsWith("Star catalogue") ? e : new Error("Star catalogue failed to load");
+      });
+    cached = p;
+  }
   return cached.then((cat) => {
     if (signal?.aborted) throw abort();
     return cat;

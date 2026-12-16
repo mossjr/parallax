@@ -1,0 +1,96 @@
+[
+  {
+    "id": "trails-paranal-both-poles",
+    "title": "File:Trailing stars above Paranal.jpg",
+    "demo": "star-trails",
+    "kind": "trails-equator",
+    "caption": "A long exposure at Paranal Observatory, Chile, among the Very Large Telescope enclosures. The file page describes trails around both celestial poles and a straight path along the celestial equator; in this crop the arcs sweep across the frame.",
+    "place": "Paranal Observatory, Chile (coordinates approximate)",
+    "lat": -24.63,
+    "lon": -70.4
+  },
+  {
+    "id": "trails-paranal-equator",
+    "title": "File:Celestial equator above Paranal (img 2189-cc).jpg",
+    "demo": "star-trails",
+    "kind": "trails-equator",
+    "caption": "Paranal Observatory, Chile. The file page says stars on the celestial equator form a straight line in the centre, with the trails starting to curve into circles on either side, one set for each hemisphere.",
+    "place": "Paranal Observatory, Chile (coordinates approximate)",
+    "lat": -24.63,
+    "lon": -70.4
+  },
+  {
+    "id": "trails-polaris-45n",
+    "title": "File:Star trails Polaris.JPG",
+    "demo": "star-trails",
+    "kind": "trails-north",
+    "caption": "A composite of two 20 minute exposures showing star trails about the north celestial pole, photographed at about 45 degrees north.",
+    "place": "About 45 degrees north (approximate position from the file page)",
+    "lat": 45,
+    "lon": -79,
+    "facingAzDeg": 0
+  },
+  {
+    "id": "trails-maunakea-polaris",
+    "title": "File:Star Trails Above Gemini North (iotw2506a).jpg",
+    "demo": "star-trails",
+    "kind": "trails-north",
+    "caption": "Circular star trails above Gemini North on Maunakea, Hawai'i. The file page says Polaris sits at the centre of the arcs.",
+    "place": "Maunakea, Hawai'i (coordinates approximate)",
+    "lat": 19.82,
+    "lon": -155.47,
+    "facingAzDeg": 0
+  },
+  {
+    "id": "trails-atacama-south-pole",
+    "title": "File:All In A Spin Star trail.jpg",
+    "demo": "star-trails",
+    "kind": "trails-south",
+    "caption": "The camera was pointed at the south celestial pole, the centre of the arcs, in Chile's Atacama Desert. Every star traces a circle about that point over several hours.",
+    "place": "Atacama Desert, Chile (latitude approximate)",
+    "lat": -23.5,
+    "lon": -68.5,
+    "facingAzDeg": 180
+  },
+  {
+    "id": "trails-crux-taranaki",
+    "title": "File:Star trails of the crux and pointer stars (12019407863).jpg",
+    "demo": "star-trails",
+    "kind": "trails-south",
+    "caption": "A 43 minute exposure of the Southern Cross and the Pointer stars (Alpha and Beta Centauri) above Mount Taranaki, New Zealand.",
+    "place": "Near Mount Taranaki, New Zealand",
+    "lat": -39.19,
+    "lon": 173.88,
+    "facingAzDeg": 180
+  },
+  {
+    "id": "sunset-hervey-bay",
+    "title": "File:Hervey Bay Sunset - Flickr - GregTheBusker.jpg",
+    "demo": "sunrise-sunset",
+    "kind": "sunset",
+    "caption": "A sunset over the water at Hervey Bay, Queensland, in a wide panorama.",
+    "place": "Hervey Bay, Queensland, Australia",
+    "lat": -25.283,
+    "lon": 152.874
+  },
+  {
+    "id": "sunset-urangan-pier",
+    "title": "File:UranganPierSunset.JPG",
+    "demo": "sunrise-sunset",
+    "kind": "sunset",
+    "caption": "Sunset at the Urangan Pier, Hervey Bay, Queensland.",
+    "place": "Urangan Pier, Hervey Bay, Queensland, Australia (approximate)",
+    "lat": -25.288,
+    "lon": 152.9
+  },
+  {
+    "id": "sunset-la-silla-pacific",
+    "title": "File:Curious distortion of the Sun light over the Pacific Ocean (sunset 3-cc).jpg",
+    "demo": "sunrise-sunset",
+    "kind": "sunset",
+    "caption": "A sunset seen from La Silla, Chile, towards the Pacific. The sun's disc appears as a bright slice with duplicated red slices through the hazy horizon. The photographer attributes this to atmospheric conditions.",
+    "place": "La Silla Observatory, Chile (coordinates approximate)",
+    "lat": -29.26,
+    "lon": -70.73
+  }
+]

@@ -1,11 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { gzipSync } from "node:zlib";
 import { readFileSync } from "node:fs";
-import { buildCatalogue, CATALOGUE_CREDIT, COMPLEXITY_TIERS, countBrighterThan, loadStars, magnitudeLimitFor, NAMED_STARS, separationDeg, starColorFromBV } from "./stars";
+import { buildCatalogue, CATALOGUE_CREDIT, STARS_URL, COMPLEXITY_TIERS, countBrighterThan, loadStars, magnitudeLimitFor, NAMED_STARS, separationDeg, starColorFromBV } from "./stars";
 import { starAltAz } from "./astro";
 
-const file = JSON.parse(readFileSync(new URL("./data/stars.json", import.meta.url), "utf8"));
-const cat = await loadStars();
+const STARS_FILE = new URL("../../public/data/stars.json", import.meta.url);
+const file = JSON.parse(readFileSync(STARS_FILE, "utf8"));
+// The app fetches /data/stars.json; here the same file is served from disk.
+const diskFetch = (async (url: string) => (url === STARS_URL ? new Response(readFileSync(STARS_FILE), { status: 200 }) : new Response("no", { status: 404 }))) as unknown as typeof fetch;
+const cat = await loadStars(undefined, { fetch: diskFetch });
 const named = (key: string) => {
   const n = cat.named.find((s) => s.key === key)!;
   return { ...n, ra: cat.ra[n.index]!, dec: cat.dec[n.index]!, mag: cat.mag[n.index]!, bv: cat.bv[n.index]! };
@@ -33,7 +36,7 @@ describe("catalogue", () => {
   });
 
   it("the data file is within the 120 KB gzip budget", () => {
-    expect(gzipSync(readFileSync(new URL("./data/stars.json", import.meta.url))).length).toBeLessThan(120 * 1024);
+    expect(gzipSync(readFileSync(STARS_FILE)).length).toBeLessThan(120 * 1024);
   });
 
   it("known stars have the published positions and magnitudes (J2000)", () => {
@@ -86,6 +89,21 @@ describe("catalogue", () => {
   it("buildCatalogue refuses a file that lacks a named star", () => {
     const broken = { ...file, hr: file.hr.map((h: number) => (h === 424 ? 999999 : h)) };
     expect(() => buildCatalogue(broken)).toThrow(/HR 424/);
+  });
+
+  it("loads from /data/stars.json; a failed load is reported briefly and not remembered (fresh module, so the shared cache is empty)", async () => {
+    expect(STARS_URL).toBe("/data/stars.json");
+    vi.resetModules();
+    const fresh = await import("./stars");
+    const calls: string[] = [];
+    const failing = (async (u: string) => (calls.push(u), new Response("boom https://secret.example", { status: 503 }))) as unknown as typeof fetch;
+    await expect(fresh.loadStars(undefined, { fetch: failing })).rejects.toThrow("Star catalogue failed to load (HTTP 503)");
+    const throwing = (async () => { throw new TypeError("Failed to fetch https://secret.example/x"); }) as unknown as typeof fetch;
+    await expect(fresh.loadStars(undefined, { fetch: throwing })).rejects.toThrow(/^Star catalogue failed to load$/);
+    const ok = await fresh.loadStars(undefined, { fetch: diskFetch });
+    expect(ok.count).toBe(5080);
+    expect(calls).toEqual(["/data/stars.json"]);
+    expect(await fresh.loadStars()).toBe(ok); // cached: no fetch needed any more
   });
 
   it("loadStars shares one catalogue and honours an abort signal", async () => {
