@@ -15,7 +15,7 @@
     "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Trailing_stars_above_Paranal.jpg",
     "verifiedOn": "2026-12-17",
-    "modifications": "Resized from 3522x2348 to 1090x726 and recompressed as JPEG (168 KB). No other changes."
+    "modifications": "Resized from 3522x2348 to 1090x726 and recompressed as JPEG (168 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
   },
   {
     "id": "trails-paranal-equator",
@@ -33,7 +33,7 @@
     "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Celestial_equator_above_Paranal_(img_2189-cc).jpg",
     "verifiedOn": "2026-12-17",
-    "modifications": "Resized from 5472x3648 to 1600x1066 and recompressed as JPEG (178 KB). No other changes."
+    "modifications": "Resized from 5472x3648 to 1600x1066 and recompressed as JPEG (178 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
   },
   {
     "id": "trails-polaris-45n",
@@ -52,7 +52,7 @@
     "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Star_trails_Polaris.JPG",
     "verifiedOn": "2026-12-17",
-    "modifications": "Resized from 3456x5184 to 1600x2400 and recompressed as JPEG (173 KB). No other changes."
+    "modifications": "Resized from 3456x5184 to 1600x2400 and recompressed as JPEG (173 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
   },
   {
     "id": "trails-maunakea-polaris",
@@ -71,7 +71,7 @@
     "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Star_Trails_Above_Gemini_North_(iotw2506a).jpg",
     "verifiedOn": "2026-12-17",
-    "modifications": "Resized from 4643x3033 to 1090x712 and recompressed as JPEG (184 KB). No other changes."
+    "modifications": "Resized from 4643x3033 to 1090x712 and recompressed as JPEG (184 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
   },
   {
     "id": "trails-atacama-south-pole",
@@ -90,7 +90,7 @@
     "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:All_In_A_Spin_Star_trail.jpg",
     "verifiedOn": "2026-12-17",
-    "modifications": "Resized from 5616x3744 to 1090x726 and recompressed as JPEG (168 KB). No other changes."
+    "modifications": "Resized from 5616x3744 to 1090x726 and recompressed as JPEG (168 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
   },
   {
     "id": "trails-crux-taranaki",
@@ -109,7 +109,7 @@
     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Star_trails_of_the_crux_and_pointer_stars_(12019407863).jpg",
     "verifiedOn": "2026-12-17",
-    "modifications": "Resized from 3648x4660 to 1408x1799 and recompressed as JPEG (190 KB). No other changes."
+    "modifications": "Resized from 3648x4660 to 1408x1799 and recompressed as JPEG (190 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
   },
   {
     "id": "sunset-hervey-bay",
@@ -127,7 +127,7 @@
     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hervey_Bay_Sunset_-_Flickr_-_GregTheBusker.jpg",
     "verifiedOn": "2026-12-17",
-    "modifications": "Resized from 10355x2110 to 1600x326 and recompressed as JPEG (118 KB). No other changes."
+    "modifications": "Resized from 10355x2110 to 1600x326 and recompressed as JPEG (118 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
   },
   {
     "id": "sunset-urangan-pier",
@@ -145,7 +145,7 @@
     "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:UranganPierSunset.JPG",
     "verifiedOn": "2026-12-17",
-    "modifications": "Resized from 3296x2472 to 1600x1200 and recompressed as JPEG (171 KB). No other changes."
+    "modifications": "Resized from 3296x2472 to 1600x1200 and recompressed as JPEG (171 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
   },
   {
     "id": "sunset-la-silla-pacific",
@@ -163,6 +163,6 @@
     "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Curious_distortion_of_the_Sun_light_over_the_Pacific_Ocean_(sunset_3-cc).jpg",
     "verifiedOn": "2026-12-17",
-    "modifications": "Resized from 5472x3000 to 1600x877 and recompressed as JPEG (90 KB). No other changes."
+    "modifications": "Resized from 5472x3000 to 1600x877 and recompressed as JPEG (90 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
   }
 ]

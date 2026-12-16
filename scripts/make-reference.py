@@ -17,7 +17,7 @@ PLACES = {
 }
 STARS = {  # name: (HR, ra J2000 deg, dec J2000 deg) from the catalogue file, so the TS and Python read the same numbers
 }
-catalogue = json.load(open("src/core/data/stars.json"))
+catalogue = json.load(open("public/data/stars.json"))
 for hr in (424, 7228, 2491, 4730, 5340, 7001, 2061, 5459, 1713, 7557):
     i = catalogue["hr"].index(hr)
     STARS[catalogue["names"].get(str(hr), str(hr))] = (hr, catalogue["ra"][i], catalogue["dec"][i])

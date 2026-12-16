@@ -8,6 +8,7 @@
 // Slow on purpose: Commons rate-limits anonymous API use, so one request per 8 seconds.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { stripJpegMetadata } from "./strip-jpeg-metadata.ts";
 
 const UA = "ParallaxPhotoBuild/0.1 (personal project; contact via github.com/mossjr/parallax)";
 const OUT = new URL("../public/photos/", import.meta.url).pathname;
@@ -91,6 +92,8 @@ for (const e of entries) {
     }
   }
   rmSync(raw);
+  writeFileSync(target, stripJpegMetadata(readFileSync(target))); // EXIF, XMP and IPTC out (Arjun, DECISIONS); ICC colour profile stays
+  size = statSync(target).size;
   if (size > MAX_BYTES) throw new Error(`${e.id}: could not get under 200 KB`);
   const dims = execFileSync("sips", ["-g", "pixelWidth", "-g", "pixelHeight", target]).toString();
   const w = Number(/pixelWidth: (\d+)/.exec(dims)![1]);
@@ -112,7 +115,7 @@ for (const e of entries) {
     licenceUrl,
     sourceUrl: `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, "_")).replace(/%3A/g, ":").replace(/%2C/g, ",")}`,
     verifiedOn: today,
-    modifications: `Resized from ${ii.width}x${ii.height} to ${w}x${h} and recompressed as JPEG (${Math.round(size / 1024)} KB).${e.extraModifications ? " " + e.extraModifications : ""} No other changes.`,
+    modifications: `Resized from ${ii.width}x${ii.height} to ${w}x${h} and recompressed as JPEG (${Math.round(size / 1024)} KB). Camera metadata (EXIF, XMP, IPTC) removed.${e.extraModifications ? " " + e.extraModifications : ""} No other changes.`,
   });
   console.log(`${e.id}: ${licence}, ${w}x${h}, ${Math.round(size / 1024)} KB, by ${author.slice(0, 50)}`);
 }

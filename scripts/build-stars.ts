@@ -1,4 +1,4 @@
-// Builds src/core/data/stars.json from the Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren, 1991), CDS catalogue V/50.
+// Builds public/data/stars.json from the Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren, 1991), CDS catalogue V/50.
 //   curl -L -o bsc5.dat.gz http://tdc-www.harvard.edu/catalogs/bsc5.dat.gz && gunzip bsc5.dat.gz
 //   node scripts/build-stars.ts /path/to/bsc5.dat
 // SOURCE: the Harvard-Smithsonian TDC copy of the ADC/CDS distribution (same 9,110-record file and byte layout as V/50). CDS itself
@@ -77,5 +77,5 @@ const out = {
   names: Object.fromEntries(Object.entries(NAMES).map(([hr, [name]]) => [hr, name])),
 };
 mkdirSync(new URL("../src/core/data/", import.meta.url), { recursive: true });
-writeFileSync(new URL("../src/core/data/stars.json", import.meta.url), JSON.stringify(out) + "\n");
+writeFileSync(new URL("../public/data/stars.json", import.meta.url), JSON.stringify(out) + "\n");
 console.log(`stars.json: ${rows.length} stars to V=${MAX_MAG}, ${Object.keys(NAMES).length} named, ${rows.filter((r) => r.bv === null).length} without B-V`);

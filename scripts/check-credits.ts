@@ -2,6 +2,7 @@
 // licences are on the allowed list, URLs point at Commons / NASA / ESO file pages, and dimensions match the real file.
 //   node scripts/check-credits.ts
 import { readdirSync, readFileSync, statSync } from "node:fs";
+import { metadataSegments } from "./strip-jpeg-metadata.ts";
 
 const dir = new URL("../public/photos/", import.meta.url).pathname;
 const manifest = JSON.parse(readFileSync(`${dir}photos.json`, "utf8")) as Record<string, unknown>[];
@@ -65,6 +66,8 @@ for (const r of manifest) {
       const dims = jpegSize(readFileSync(`${dir}${file}`));
       if (!dims) bad(id, `${file} is not a readable JPEG`);
       else if (dims.w !== r.width || dims.h !== r.height) bad(id, `manifest says ${String(r.width)}x${String(r.height)}, file is ${dims.w}x${dims.h}`);
+      const meta = metadataSegments(readFileSync(`${dir}${file}`));
+      if (meta.length) bad(id, `${file} still carries metadata segments ${meta.join(",")} (run scripts/strip-jpeg-metadata.ts)`);
     }
   } catch {
     bad(id, `file ${file} is missing`);
