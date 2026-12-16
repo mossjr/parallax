@@ -71,13 +71,14 @@ export function searchControl(core: SkyCoreApi, state: Store<SharedState>, audio
       const list = el("ul", { class: "results", id: listId, role: "listbox", "aria-label": "Matching places" });
       list.hidden = true;
       const wrap = el("div", { class: "search" }, icon("search", 18), input);
-      const presets = el("div", { class: "chips", role: "group", "aria-label": "Example places" });
-      for (const p of PRESETS) {
-        const b = el("button", { class: "chip-btn", type: "button", text: p.name });
-        b.addEventListener("click", () => choose(p));
-        presets.append(b);
-      }
-      host.append(wrap, status, list, presets);
+      host.append(wrap, status, list);
+      const showPlace = (): void => {
+        input.placeholder = state.get().place.name;
+      };
+      showPlace();
+      const unsubPlace = state.subscribe((n, p) => {
+        if (n.place !== p.place) showPlace();
+      });
 
       let results: Place[] = [];
       let active = -1;
@@ -163,10 +164,32 @@ export function searchControl(core: SkyCoreApi, state: Store<SharedState>, audio
       input.addEventListener("blur", () => setTimeout(close, 120));
       return {
         dispose() {
+          unsubPlace();
           search.cancel();
           seq++;
         },
       };
+    },
+  };
+}
+
+export function presetsControl(state: Store<SharedState>, audio: AudioApi): Control {
+  return {
+    type: "custom",
+    id: "place-presets",
+    label: "Example places",
+    mount(host) {
+      const presets = el("div", { class: "chips", role: "group", "aria-label": "Example places" });
+      for (const p of PRESETS) {
+        const b = el("button", { class: "chip-btn", type: "button", text: p.name });
+        b.addEventListener("click", () => {
+          audio.sfx("select");
+          state.set({ place: p });
+        });
+        presets.append(b);
+      }
+      host.append(presets);
+      return { dispose() {} };
     },
   };
 }
@@ -253,14 +276,25 @@ export interface SharedDeps {
 }
 
 export function placeSection(d: SharedDeps): PanelSection {
-  const s = d.state.get();
   return {
     id: "place",
     title: "Place",
     icon: "pin",
     defaultOpen: true,
+    controls: [searchControl(d.core, d.state, d.audio)],
+  };
+}
+
+export function morePlacesSection(d: SharedDeps): PanelSection {
+  const s = d.state.get();
+  return {
+    id: "more-places",
+    title: "Example places",
+    icon: "compass",
+    collapsible: true,
+    defaultOpen: false,
     controls: [
-      searchControl(d.core, d.state, d.audio),
+      presetsControl(d.state, d.audio),
       { type: "readout", id: "place-readout", label: "Observer", value: s.place.name, tone: "observed" },
       { type: "readout", id: "place-coords", label: "Position", value: fmtPlaceLine(s.place) },
       { type: "toggle", id: "pick-mode", label: "Click the model to choose a place", hint: "Works in the outside view when the model is fully globe or fully flat.", value: s.pickMode, onChange: (v) => d.state.set({ pickMode: v }) },
@@ -408,5 +442,5 @@ export function buildSections(d: SharedDeps, entry: DemoEntry, demoSections: Pan
     defaultOpen: true,
     controls: [photoControl(photos, d.core, d.state, entry.meta.photoDemo, facing)],
   };
-  return [placeSection(d), modelSection(d), ...demoSections, photoSection, parametersSection(d), soundSection(d)];
+  return [placeSection(d), modelSection(d), ...demoSections, photoSection, morePlacesSection(d), parametersSection(d), soundSection(d)];
 }

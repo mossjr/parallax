@@ -52,7 +52,7 @@ const FRAG = /* glsl */ `
     vec3 col = texture2D(uMap, vUv).rgb;
     vec3 N = normalize(vN);
     vec3 V = normalize(vView);
-    col *= 0.8 + 0.2 * dot(N, normalize(vec3(0.3, 0.8, 0.5)));
+    col *= 0.42 + 0.78 * max(dot(N, normalize(vec3(-0.45, 0.65, 0.62))), 0.0) + 0.1 * (1.0 - uMorph);
 
     // Day and night. Globe: the sign of dot(normal, sun direction) with a soft twilight band.
     // Flat: inside the lit circle of radius uFlat.y around the point under the sun, with a soft 2% edge.

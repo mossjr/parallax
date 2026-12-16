@@ -227,7 +227,7 @@ export class CameraController {
       const elev = hero ? (24 + 8 * breathe) * DEG : (12 + 6 * breathe) * DEG;
       this.pitch = Math.PI / 2 - elev;
       this.fov = 35;
-      this.D = this.farDistance(morph, 35) * 1.55;
+      this.D = this.farDistance(morph, 35) * (1.0 + 0.2 * morph);
       this.logDT = Math.log(this.D);
       this.yawT = this.yaw;
     } else if (this.flight) {

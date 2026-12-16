@@ -238,3 +238,38 @@ html.reduced-motion .title-block { transform: none; }
 .screen { transition: opacity 300ms var(--ease-out); opacity: 0; }
 .screen.is-in { opacity: 1; }
 .title-menu { transition: opacity 1200ms var(--ease-out) 700ms; }
+
+/* ---------------------------------------------------------------- observer HUD (Aditya's frames) */
+.hud-observer { position: fixed; inset: 0; pointer-events: none; z-index: 4; --free: calc(100vw - var(--panel-w-expanded) - 3 * var(--panel-margin)); }
+.hud-observer > * { pointer-events: auto; }
+.hud-top { z-index: 5; }
+.tape { position: fixed; top: var(--panel-margin); height: 52px; width: min(560px, calc(var(--free) - 300px)); left: calc(300px + (var(--free) - 300px - min(560px, calc(var(--free) - 300px))) / 2); border-radius: var(--r-full); overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.tape-track { position: absolute; left: 50%; top: 0; height: 100%; width: 0; will-change: transform; }
+.tape-tick { position: absolute; left: var(--x); bottom: 0; width: 1px; height: 8px; margin-left: -0.5px; background: var(--line-2); }
+.tape-tick.is-major { height: 14px; background: var(--line-3); }
+.tape-tick.is-card { height: 18px; background: var(--ivory-100); }
+.tape-label { position: absolute; left: var(--x); top: 6px; transform: translateX(-50%); font: var(--t-caption); font-family: var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ivory-300); }
+.tape-label.is-card { color: var(--ivory-100); font-weight: 700; }
+.tape-needle { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ivory-100); border-radius: 2px; }
+.ruler { position: fixed; left: 22px; top: 0; bottom: 0; width: 220px; pointer-events: none; }
+.ruler-line { position: absolute; left: 22px; top: 84px; bottom: 190px; width: 1px; background: var(--line-2); }
+.ruler-mark { position: absolute; left: 22px; top: 0; width: 10px; height: 1px; background: var(--line-3); }
+.ruler-num { position: absolute; left: 18px; top: -9px; font: var(--t-caption); font-family: var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ivory-300); text-shadow: 0 0 6px var(--ink-950); }
+.ruler-pole { position: absolute; left: 0; top: 0; width: 220px; height: 1px; }
+.ruler-pole-line { position: absolute; left: 0; top: 0; width: 44px; height: 2px; margin-top: -1px; background: var(--ivory-100); }
+.ruler-pole.tone-model-globe .ruler-pole-line { background: var(--model-globe); }
+.ruler-pole.tone-model-flat .ruler-pole-line { background: var(--model-flat); }
+.ruler-pole-text { position: absolute; left: 50px; top: -15px; padding: 4px 10px; border-radius: var(--r-control); background: var(--glass-fill-solid); border: var(--card-rim); font: var(--t-label); font-family: var(--font-ui); font-size: 13px; white-space: nowrap; }
+.lookcard { position: fixed; left: var(--panel-margin); bottom: calc(var(--panel-margin) + 40px); width: 300px; padding: var(--s-3) var(--s-4); border-radius: var(--r-card); pointer-events: none; }
+.lookcard-title { font: var(--t-eyebrow); font-family: var(--font-ui); text-transform: uppercase; letter-spacing: 0.12em; color: var(--ivory-300); margin-bottom: var(--s-2); }
+.lookcard-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); padding: 3px 0; }
+.lookcard-key { font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
+.lookcard-val { font: 500 17px/1.2 var(--font-ui); font-variant-numeric: tabular-nums; text-align: right; }
+.lookbar { position: fixed; bottom: var(--panel-margin); display: flex; gap: 2px; padding: 4px; border-radius: var(--r-full); width: auto; left: calc(340px + (var(--free) - 340px - 330px) / 2); }
+.lookbar-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--s-3); border-radius: var(--r-full); background: transparent; border: 0; font: var(--t-label); font-family: var(--font-ui); color: var(--ivory-300); transition: background var(--d-fast) var(--ease-out), color var(--d-fast); }
+.lookbar-btn:hover { color: var(--ivory-100); background: rgba(243, 238, 226, 0.08); }
+.lookbar-btn.is-on { background: var(--pill-active-fill); color: var(--pill-active-ink); font-weight: 600; }
+.lookbar-arrow { font-size: 14px; line-height: 1; }
+.hud-hint { position: fixed; left: var(--panel-margin); bottom: var(--panel-margin); font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); pointer-events: none; }
+@media (max-width: 900px) { .tape, .ruler, .lookcard, .hud-hint { display: none; } .lookbar { left: 50%; transform: translateX(-50%); bottom: calc(64px + var(--s-4)); } }
+@media (max-width: 640px) { .lookbar { display: none; } }

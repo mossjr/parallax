@@ -15,12 +15,12 @@ export interface EarthPalette {
 }
 
 export const DEFAULT_PALETTE: EarthPalette = {
-  ocean: "#17283f",
-  oceanDeep: "#0d1828",
-  land: "#c9bfa6",
-  landEdge: "#e8e0cc",
-  graticule: "rgba(255,255,255,0.10)",
-  graticuleStrong: "rgba(255,255,255,0.22)",
+  ocean: "#13264a",
+  oceanDeep: "#0b1930",
+  land: "#47576f",
+  landEdge: "#7d8ea8",
+  graticule: "rgba(190,210,240,0.07)",
+  graticuleStrong: "rgba(190,210,240,0.16)",
 };
 
 type Ring = number[][];

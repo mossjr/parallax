@@ -6,7 +6,8 @@ import { Panel } from "../ui/panel";
 import { el, safeLink } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { demoById, demos } from "../demos/registry";
-import { buildSections, fmtDeg, fmtLocal, pickedPlace, type SharedDeps } from "./shared";
+import { buildSections, fmtDeg, pickedPlace, type SharedDeps } from "./shared";
+import { buildHud } from "./hud";
 import type { Settings } from "./settings";
 import * as THREE from "three";
 
@@ -316,8 +317,8 @@ export class Shell {
     panel.setTitle(entry.meta.title);
 
     // HUD
-    const hud = this.buildHud(entry.meta.title);
-    const screen = el("section", { class: "screen demo-screen", "aria-label": entry.meta.title }, hud.top, hud.bottom, panel.root);
+    const hud = buildHud({ title: entry.meta.title, stage, state, core, onBack: () => this.go("menu") });
+    const screen = el("section", { class: "screen demo-screen", "aria-label": entry.meta.title }, hud.top, hud.observer, panel.root);
     loading.remove();
     this.swap(screen, "demo");
     this.d.audio.playScene("demo");
@@ -358,60 +359,6 @@ export class Shell {
       this.d.audio.sfx("select");
       this.d.state.set({ place: pickedPlace(p.lat, p.lon) });
     }
-  }
-
-  private buildHud(title: string): { top: HTMLElement; bottom: HTMLElement; update(f: FrameInfo): void } {
-    const back = el("button", { class: "btn btn-secondary", type: "button" }, icon("back", 18), "Menu");
-    back.addEventListener("click", () => this.go("menu"));
-    const place = el("span", { class: "chip" }, el("span", { class: "tone-dot", "aria-hidden": "true" }), el("span", { class: "chip-text" }));
-    const clock = el("span", { class: "chip", title: "Local time at the observer" }, icon("clock", 16), el("span", { class: "chip-text" }));
-    const top = el("div", { class: "hud-top" }, back, place, clock);
-    top.setAttribute("aria-label", `${title} status`);
-    const rotor = el("div", { class: "compass-rotor", "aria-hidden": "true" });
-    for (const [t, deg] of [["N", 0], ["E", 90], ["S", 180], ["W", 270]] as const) {
-      const l = el("span", { class: `compass-l${t === "N" ? " is-n" : ""}`, text: t });
-      l.style.setProperty("--a", `${deg}deg`);
-      rotor.append(l);
-    }
-    const needle = el("span", { class: "compass-tick", "aria-hidden": "true" });
-    const compass = el("div", { class: "compass" }, el("span", { class: "compass-ring", "aria-hidden": "true" }), rotor, needle);
-    const look = el("span", { class: "chip" }, icon("compass", 16), el("span", { class: "chip-text" }));
-    const bottom = el("div", { class: "hud" }, compass, look);
-    bottom.hidden = true;
-    const dotEl = place.querySelector(".tone-dot") as HTMLElement;
-    const placeText = place.querySelector(".chip-text") as HTMLElement;
-    const clockText = clock.querySelector(".chip-text") as HTMLElement;
-    const lookText = look.querySelector(".chip-text") as HTMLElement;
-    let last = 0;
-    let lastKey = "";
-    const compassWord = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
-    return {
-      top,
-      bottom,
-      update: (f) => {
-        const now = performance.now();
-        if (now - last < 100) return;
-        last = now;
-        const s = f.state;
-        const isFlat = f.morph >= 0.5;
-        const key = `${s.place.name}|${isFlat}`;
-        if (key !== lastKey) {
-          lastKey = key;
-          placeText.textContent = `${s.place.name} · ${isFlat ? "Flat model" : "Globe model"}`;
-          dotEl.className = `tone-dot ${isFlat ? "tone-model-flat" : "tone-model-globe"}`;
-        }
-        const label = fmtLocal(f.epochMs, s.place.timezone, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
-        if (clockText.textContent !== label) clockText.textContent = label;
-        const obs = f.mode === "observer";
-        bottom.hidden = !obs;
-        if (obs) {
-          const az = ((s.look.azDeg % 360) + 360) % 360;
-          rotor.style.transform = `rotate(${(-az).toFixed(1)}deg)`;
-          const w = compassWord[Math.round(az / 45) % 8]!;
-          lookText.textContent = `Facing ${w} ${Math.round(az)}° · up ${Math.round(s.look.altDeg)}°`;
-        }
-      },
-    };
   }
 
   // ---------------------------------------------------------------- settings and credits sheet

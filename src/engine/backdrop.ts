@@ -13,9 +13,9 @@ const VERT = /* glsl */ `
   varying vec3 vC;
   void main() {
     float b = clamp(pow(10.0, -0.4 * (aMag - 1.0)), 0.04, 1.0);
-    vA = 0.25 + 0.75 * b;
+    vA = 0.45 + 0.55 * sqrt(b);
     vC = aCol;
-    gl_PointSize = (1.2 + 2.6 * sqrt(b)) * uPx;
+    gl_PointSize = (1.5 + 2.4 * sqrt(b)) * uPx;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
@@ -47,7 +47,7 @@ export class Backdrop {
     try {
       const cat = await loadStars();
       if (this.disposed) return;
-      const n = Math.min(cat.count, 2600);
+      const n = Math.min(cat.count, 5200);
       const pos = new Float32Array(n * 3);
       const mag = new Float32Array(n);
       const col = new Float32Array(n * 3);
