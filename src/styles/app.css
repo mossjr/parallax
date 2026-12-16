@@ -273,3 +273,5 @@ html.reduced-motion .title-block { transform: none; }
 .hud-hint { position: fixed; left: var(--panel-margin); bottom: var(--panel-margin); font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); pointer-events: none; }
 @media (max-width: 900px) { .tape, .ruler, .lookcard, .hud-hint { display: none; } .lookbar { left: 50%; transform: translateX(-50%); bottom: calc(64px + var(--s-4)); } }
 @media (max-width: 640px) { .lookbar { display: none; } }
+
+.now-playing { font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); padding: 0 var(--s-1); overflow-wrap: anywhere; }

@@ -47,6 +47,10 @@ export class AudioManager implements AudioApi {
   private scene: "title" | "demo" | null = null;
   private current: { stop(fadeMs: number): void } | null = null;
   private lastHover = 0;
+  private playing: SoundtrackTrack | null = null;
+  private listeners = new Set<(t: SoundtrackTrack | null) => void>();
+  private queue: string[] = [];
+  private lastDemoId = "";
   onVolume: ((bus: AudioBus, v: number) => void) | null = null;
 
   get state(): "locked" | "running" | "suspended" {
@@ -109,53 +113,120 @@ export class AudioManager implements AudioApi {
 
   // ---- music
 
+  /** The track that is playing now, or null (silence, or the generated ambience). */
+  get nowPlaying(): SoundtrackTrack | null {
+    return this.playing;
+  }
+
+  /** Called with the track whenever it changes. Returns an unsubscribe function. */
+  onNowPlaying(cb: (t: SoundtrackTrack | null) => void): () => void {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
+  }
+
+  private setPlaying(t: SoundtrackTrack | null): void {
+    this.playing = t;
+    for (const cb of this.listeners) cb(t);
+  }
+
   playScene(scene: "title" | "demo"): void {
     if (this.scene === scene && this.current) return;
     this.scene = scene;
     if (!this.ctx || this.ctx.state !== "running" || !this.musicBus) return; // played once unlock() has run
-    const prev = this.current;
-    prev?.stop(1600);
-    const track = this.manifest.tracks.find((t) => t.scene === scene) ?? this.manifest.tracks.find((t) => t.scene === "any");
-    this.current = track ? this.fileTrack(track) : this.ambience(scene);
+    this.current?.stop(1600);
+    this.current = this.startScene(scene);
   }
 
-  private fileTrack(track: SoundtrackTrack): { stop(fadeMs: number): void } {
+  private startScene(scene: "title" | "demo"): { stop(fadeMs: number): void } {
+    const tracks = this.manifest.tracks;
+    let track: SoundtrackTrack | undefined;
+    if (scene === "title") track = tracks.find((t) => t.scene === "title") ?? tracks.find((t) => t.scene === "any");
+    else track = this.nextDemoTrack();
+    if (!track) {
+      this.setPlaying(null);
+      return this.ambience(scene);
+    }
+    return this.fileTrack(track, scene);
+  }
+
+  /** Demo music is shuffled and never repeats a track until every other one has played. */
+  private nextDemoTrack(): SoundtrackTrack | undefined {
+    let pool = this.manifest.tracks.filter((t) => t.scene === "demo");
+    if (pool.length === 0) pool = this.manifest.tracks.filter((t) => t.scene === "any");
+    if (pool.length === 0) return undefined;
+    this.queue = this.queue.filter((id) => pool.some((t) => t.id === id));
+    if (this.queue.length === 0) {
+      const ids = pool.map((t) => t.id);
+      for (let i = ids.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+      }
+      if (ids.length > 1 && ids[0] === this.lastDemoId) ids.push(ids.shift()!); // not the same track twice in a row
+      this.queue = ids;
+    }
+    const id = this.queue.shift()!;
+    this.lastDemoId = id;
+    return pool.find((t) => t.id === id);
+  }
+
+  /**
+   * One track, streamed through an <audio> element into the music bus (so a 4-minute file is not decoded into memory).
+   * A demo track hands over to the next one as it nears its end, overlapping by its fade time.
+   */
+  private fileTrack(track: SoundtrackTrack, scene: "title" | "demo"): { stop(fadeMs: number): void } {
     const ctx = this.ctx!;
+    const fadeMs = track.fadeMs ?? 1500;
     const gain = ctx.createGain();
     gain.gain.value = 0;
     gain.connect(this.musicBus!);
-    let src: AudioBufferSourceNode | null = null;
+    const a = new Audio();
+    a.preload = "auto";
+    a.loop = track.loop;
+    a.src = `audio/${track.file}`;
+    const node = ctx.createMediaElementSource(a);
+    node.connect(gain);
     let dead = false;
-    void (async () => {
-      try {
-        const res = await fetch(`audio/${track.file}`);
-        if (!res.ok) throw new Error("missing");
-        const buf = await ctx.decodeAudioData(await res.arrayBuffer());
-        if (dead) return;
-        src = ctx.createBufferSource();
-        src.buffer = buf;
-        src.loop = track.loop;
-        src.connect(gain);
-        src.start();
-        gain.gain.setTargetAtTime(10 ** (track.gainDb / 20), ctx.currentTime, (track.fadeMs ?? 1500) / 3000);
-      } catch {
-        if (!dead) this.current = this.ambience(this.scene ?? "demo"); // a missing file falls back to the generated ambience
-      }
-    })();
-    return {
-      stop: (fadeMs) => {
+    let fired = false;
+    let timer = 0;
+    const handle = {
+      stop: (ms: number): void => {
         dead = true;
-        gain.gain.setTargetAtTime(0, ctx.currentTime, fadeMs / 3000);
-        setTimeout(() => {
-          try {
-            src?.stop();
-          } catch {
-            /* already stopped */
-          }
+        window.clearInterval(timer);
+        gain.gain.setTargetAtTime(0, ctx.currentTime, Math.max(ms, 50) / 3000);
+        window.setTimeout(() => {
+          a.pause();
+          a.removeAttribute("src");
+          a.load();
+          node.disconnect();
           gain.disconnect();
-        }, fadeMs + 200);
+        }, ms + 250);
       },
     };
+    const next = (): void => {
+      if (fired || dead || track.loop || scene !== "demo" || this.current !== handle) return;
+      fired = true;
+      handle.stop(fadeMs);
+      this.current = this.startScene("demo");
+    };
+    a.addEventListener("ended", next);
+    timer = window.setInterval(() => {
+      if (Number.isFinite(a.duration) && a.duration > 0 && a.duration - a.currentTime <= fadeMs / 1000 + 0.1) next();
+    }, 250);
+    a.play().then(
+      () => {
+        if (dead) return;
+        gain.gain.setTargetAtTime(10 ** (track.gainDb / 20), ctx.currentTime, fadeMs / 3000);
+        if (this.current === handle || this.current === null) this.setPlaying(track);
+      },
+      () => {
+        // blocked or missing: fall back to the generated ambience rather than silence
+        if (dead || this.current !== handle) return;
+        handle.stop(0);
+        this.setPlaying(null);
+        this.current = this.ambience(scene);
+      },
+    );
+    return handle;
   }
 
   /** Quiet generated bed: two slow detuned voices and a breath of filtered noise. Different register for the title and the demos. */

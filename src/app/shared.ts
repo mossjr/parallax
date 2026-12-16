@@ -391,6 +391,31 @@ export function parametersSection(d: SharedDeps): PanelSection {
   };
 }
 
+/** The audio manager also reports the playing track; the shared contract does not, so it is read defensively. */
+interface WithNowPlaying {
+  nowPlaying?: { title: string; artist: string } | null;
+  onNowPlaying?(cb: (t: { title: string; artist: string } | null) => void): () => void;
+}
+
+export function nowPlayingControl(audio: AudioApi): Control {
+  return {
+    type: "custom",
+    id: "now-playing",
+    label: "Now playing",
+    mount(host) {
+      const a = audio as AudioApi & WithNowPlaying;
+      const line = el("p", { class: "now-playing", role: "status", "aria-live": "polite" });
+      const paint = (t: { title: string; artist: string } | null | undefined): void => {
+        line.textContent = t ? `Now playing: ${t.title}, ${t.artist}` : audio.state === "running" ? "Now playing: ambient bed" : "Music starts after you press Begin.";
+      };
+      paint(a.nowPlaying);
+      const off = a.onNowPlaying?.(paint);
+      host.append(line);
+      return { dispose: () => off?.() };
+    },
+  };
+}
+
 export function soundSection(d: SharedDeps): PanelSection {
   return {
     id: "sound",
@@ -399,6 +424,7 @@ export function soundSection(d: SharedDeps): PanelSection {
     collapsible: true,
     defaultOpen: false,
     controls: [
+      nowPlayingControl(d.audio),
       {
         type: "slider",
         id: "vol-music",

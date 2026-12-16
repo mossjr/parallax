@@ -73,7 +73,7 @@ function boot(): void {
   });
   shell.start();
   // a handle for the console and the test harness
-  (window as unknown as { __parallax?: unknown }).__parallax = { state, stage };
+  (window as unknown as { __parallax?: unknown }).__parallax = { state, stage, audio };
 }
 
 boot();
