@@ -82,7 +82,6 @@ function create(ctx: DemoContext): DemoInstance {
             id: "play",
             label: s.time.playing ? "Pause" : "Play the day",
             variant: "primary",
-            icon: s.time.playing ? "pause" : "play",
             onClick: () => {
               ctx.audio.sfx("toggle");
               const t = state.get().time;
@@ -254,7 +253,7 @@ function create(ctx: DemoContext): DemoInstance {
       const P = U.uSunPos.value;
       sunFlat.object.position.set(c * P.x + sn * P.z, P.y, -sn * P.x + c * P.z);
       sunFlat.setPhysicalDiameter(s.flat.sunDiameterKm / R_KM);
-      const minPx = f.mode === "observer" ? 1 : 11;
+      const minPx = f.mode === "observer" ? 9 : 11;
       sunFlat.setMinPx(minPx);
       sunGlobe.setMinPx(minPx);
 

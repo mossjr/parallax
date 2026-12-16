@@ -134,8 +134,8 @@ h1, h2, h3, p { margin: 0; }
 
 .readout { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: var(--s-2); padding: var(--s-2) var(--s-3); border-radius: var(--r-control); background: var(--card-fill); border: var(--card-rim); }
 .readout-label { font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
-.readout-right { display: inline-flex; gap: var(--s-1); align-items: baseline; }
-.readout-val { font: var(--t-readout); font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
+.readout-right { display: inline-flex; gap: var(--s-1); align-items: baseline; min-width: 0; max-width: 190px; justify-content: flex-end; }
+.readout-val { text-align: right; overflow-wrap: anywhere; font: var(--t-readout); font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
 .readout-unit { font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
 .tone-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ivory-500); align-self: center; }
 .tone-model-globe .tone-dot { background: var(--model-globe); }

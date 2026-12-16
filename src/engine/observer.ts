@@ -62,8 +62,8 @@ const GROUND_FRAG = /* glsl */ `
     float near = smoothstep(0.4, 3.0, r);
     float grid = (lineA * 0.05 + lineC * 0.12 + ring * 0.07) * near * (1.0 - smoothstep(30.0, 58.0, r));
     vec3 base = mix(vec3(0.075, 0.09, 0.12), vec3(0.04, 0.05, 0.07), smoothstep(0.0, 40.0, r));
-    base = mix(base, base * 1.5 + vec3(0.035, 0.037, 0.035), uLight);
-    vec3 col = base + vec3(0.953, 0.933, 0.886) * grid;
+    base = mix(base, base * 1.15 + vec3(0.012, 0.013, 0.012), uLight);
+    vec3 col = base + vec3(0.953, 0.933, 0.886) * grid * (1.0 - 0.75 * uLight);
     gl_FragColor = vec4(col, uFade);
     #include <colorspace_fragment>
   }
@@ -121,7 +121,7 @@ export class ObserverGround {
     g.rotateX(-Math.PI / 2);
     this.geos.push(g);
     const ground = new THREE.Mesh(g, this.groundMat);
-    ground.position.y = -0.00002; // the eye is at the origin; the ground is just under it
+    ground.position.y = -0.04; // a little below the eye: the camera's near plane is 0.02, so a ground any closer than that would be clipped away
     ground.renderOrder = 100;
     ground.frustumCulled = false;
 

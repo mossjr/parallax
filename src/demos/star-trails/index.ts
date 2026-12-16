@@ -69,7 +69,6 @@ function create(ctx: DemoContext): DemoInstance {
             id: "run",
             label: runLabel(s.time.playing),
             variant: "primary",
-            icon: s.time.playing ? "pause" : "play",
             onClick: () => {
               const t = state.get().time;
               ctx.audio.sfx("toggle");
@@ -135,8 +134,8 @@ function create(ctx: DemoContext): DemoInstance {
         controls: [
           { type: "readout", id: "pred-globe", label: "Globe model predicts", value: "…", tone: "model-globe", hint: "The sky turns about the celestial pole, which stands as high above the horizon as your latitude." },
           { type: "readout", id: "pred-flat", label: "Flat model predicts", value: "…", tone: "model-flat", hint: "Every star circles one point above the centre of the disc." },
-          { type: "readout", id: "polaris", label: "Polaris from here", value: "…" },
-          { type: "readout", id: "sigma", label: "Sigma Octantis from here", value: "…" },
+          { type: "readout", id: "polaris", label: "Polaris altitude", value: "…", hint: "Degrees above the horizon. Negative means below it." },
+          { type: "readout", id: "sigma", label: "Sigma Octantis altitude", value: "…" },
         ],
       },
     ];
@@ -181,7 +180,6 @@ function create(ctx: DemoContext): DemoInstance {
     }
   }
 
-  const aboveHorizon = (alt: number): string => (alt >= 0 ? `altitude ${alt.toFixed(1)}°` : `below the horizon (${alt.toFixed(1)}°)`);
   const azName = (az: number): string => ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round((((az % 360) + 360) % 360) / 45) % 8]!;
 
   return {
@@ -235,7 +233,8 @@ function create(ctx: DemoContext): DemoInstance {
         if (!n) return "not in catalogue";
         const g = core.starAltAz(cat!.ra[n.index]!, cat!.dec[n.index]!, p, f.epochMs);
         const fl = core.flatStarView(cat!.ra[n.index]!, cat!.dec[n.index]!, p, f.epochMs, f.state.flat);
-        return `globe: ${aboveHorizon(g.altDeg)} · flat: ${aboveHorizon(fl.altDeg)}`;
+        const sg = (v: number): string => `${v < 0 ? "−" : ""}${Math.abs(v).toFixed(0)}°`;
+        return `globe ${sg(g.altDeg)} · flat ${sg(fl.altDeg)}`;
       };
       ctx.panel.update("polaris", { value: line(pol) });
       ctx.panel.update("sigma", { value: line(sig) });
