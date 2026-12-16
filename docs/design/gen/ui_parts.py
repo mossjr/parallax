@@ -1,0 +1,98 @@
+"""HTML parts for the Parallax mock-ups: icons, segmented control, sliders, the glass panel."""
+import re, os, math
+ICON_DIR = './icons/'
+_cache = {}
+
+def ico(name, cls=''):
+    if name not in _cache:
+        t = open(ICON_DIR + name + '.svg').read()
+        _cache[name] = re.search(r'<svg[^>]*>(.*)</svg>', t, re.S).group(1).strip()
+    return f'<svg class="ico {cls}" viewBox="0 0 24 24" aria-hidden="true">{_cache[name]}</svg>'
+
+def seg(items, sel, label=''):
+    n = len(items); idx = [i for i, it in enumerate(items) if it[0] == sel][0]
+    b = ''
+    for i, it in enumerate(items):
+        key = f'<span class="key {it[3]}"></span>' if len(it) > 3 and it[3] else ''
+        ic = ico(it[2]) if it[2] else ''
+        b += f'<button aria-pressed="{"true" if i == idx else "false"}">{key}{ic}{it[1]}</button>'
+    return f'<div class="seg" role="group" aria-label="{label}" style="--n:{n};--i:{idx}"><span class="pill"></span>{b}</div>'
+
+def slider(pct, ticks=(), cls='', style=''):
+    t = ''.join(f'<i class="tick" style="left:{x}%"></i>' for x in ticks)
+    return f'<div class="slider {cls}" role="slider" aria-valuenow="{pct}" style="--v:{pct}%;{style}"><span class="track"></span><span class="fill"></span>{t}<span class="knob"></span></div>'
+
+def field_label(text, value=''):
+    v = f'<span class="num">{value}</span>' if value else ''
+    return f'<div class="field-label"><span class="eyebrow">{text}</span>{v}</div>'
+
+def chips(items):
+    return '<div class="chips">' + ''.join(f'<button class="chip" aria-pressed="{"true" if on else "false"}">{ico("check") if on else ""}{t}</button>' for t, on in items) + '</div>'
+
+def search(value='', placeholder='Search for a place', focus=False):
+    st = ' style="border-color:var(--line-3);outline:2px solid var(--focus);outline-offset:2px"' if focus else ''
+    cur = '<span style="display:inline-block;width:1.5px;height:18px;background:var(--ivory-100);vertical-align:-3px;margin-left:1px"></span>' if focus else ''
+    val = f'<span style="flex:1;font-size:15px;color:var(--ivory-100);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{value}{cur}</span>' if value else f'<input aria-label="Search for a place" placeholder="{placeholder}">'
+    clear = f'<button aria-label="Clear" style="color:var(--ivory-300);display:flex">{ico("x","sm")}</button>' if value else ''
+    return f'<div class="search"{st}>{ico("search")}{val}{clear}</div>'
+
+def results(items, hl=0):
+    li = ''.join(f'<li class="{"hl" if i == hl else ""}">{ico("map-pin")}<span class="t">{a}<small>{b}</small></span><span class="c">{c}</span></li>' for i, (a, b, c) in enumerate(items))
+    return f'<ul class="results" role="listbox">{li}<li class="src" style="display:block;padding:6px 10px 4px;font-size:12px;color:var(--ivory-300)">Place names from Open-Meteo</li></ul>'
+
+def photo_card(src, kind, title, credit_html, n='1 of 6', alt=''):
+    return f'''<div class="card photo"><div class="img"><img src="{src}" alt="{alt}"><span class="kind">{kind}</span><button class="enlarge" aria-label="Enlarge photo">{ico("maximize-2","sm")}</button>
+<div class="step"><button aria-label="Previous photo">{ico("chevron-left","sm")}</button><span class="n">{n}</span><button aria-label="Next photo">{ico("chevron-right","sm")}</button></div></div>
+<div class="meta"><b>{title}</b><span class="cr">{credit_html}</span></div></div>'''
+
+def sound_card():
+    def row(icon, v, val):
+        return f'<div class="slider-row"><button aria-label="Mute" style="color:var(--ivory-300)">{ico(icon)}</button>{slider(v)}<span class="num">{val}</span></div>'
+    return f'<div class="card pad" style="display:flex;flex-direction:column;gap:2px;padding:10px 12px">{row("music", 40, "40")}{row("volume-2", 65, "65")}</div>'
+
+def accordion(title, body, open_=True, right=''):
+    return (f'<details class="accordion"{" open" if open_ else ""}><summary>{title}<span style="display:flex;align-items:center;gap:8px;color:var(--ivory-300)">{right}<span class="chev">{ico("chevron-down")}</span></span></summary>'
+            f'<div style="padding:4px 0 4px;display:flex;flex-direction:column;gap:12px">{body}</div></details>')
+
+def head(title, back=True):
+    return (f'<div class="panel-head"><button class="bead" aria-label="Back to demos">{ico("arrow-left")}</button><h1>{title}</h1>'
+            f'<button class="bead" aria-label="Collapse panel" aria-expanded="true">{ico("panel-right-close")}</button></div>')
+
+def model_view(model, view, three=False):
+    items = [('globe', 'Globe', None, 'globe'), ('flat', 'Flat', None, 'flat')]
+    if three: items.append(('both', 'Both', 'columns-2', ''))
+    m = seg(items, model, 'Model')
+    v = seg([('outside', 'Outside', 'orbit', ''), ('observer', 'Observer', 'eye', '')], view, 'View')
+    return f'<div style="display:flex;flex-direction:column;gap:8px">{m}{v}</div>'
+
+def rail(active='search'):
+    def b(name, icon, dot=None, on=False):
+        d = f'<i class="dot" style="background:{dot}"></i>' if dot else ''
+        return f'<button class="bead{" on" if on else ""}" aria-label="{name}">{ico(icon)}{d}</button>'
+    inner = (b('Expand panel', 'panel-right-open') + '<hr class="hairline" style="width:28px">' + b('Search', 'search', on=active == 'search') + b('Model: Globe', 'globe', 'var(--model-globe)') + b('View: Observer', 'eye') +
+             b('Star trails settings', 'sliders-horizontal') + b('What cameras record', 'image') + b('Sound', 'volume-2') + '<span class="gap"></span>' + b('Back to demos', 'arrow-left'))
+    return f'<aside class="panel collapsed" aria-label="Controls (collapsed)"><div class="rail" style="height:100%">{inner}</div></aside>'
+
+def hud_compass(az, heading_label):
+    ppd = 560 / 90.0
+    ticks = ''; labs = ''
+    names = {0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW'}
+    start = int(az - 46); 
+    for a in range(start - start % 5, int(az + 47), 5):
+        x = 280 + (a - az) * ppd
+        if x < 4 or x > 556: continue
+        aa = a % 360
+        h = 26 if aa % 45 == 0 else (16 if aa % 15 == 0 else 8)
+        ticks += f'<span class="tick" style="left:{x:.1f}px;height:{h}px"></span>'
+        if aa % 45 == 0: labs += f'<span class="lab cardinal" style="left:{x:.1f}px">{names[aa]}</span>'
+        elif aa % 15 == 0 and abs(a - az) > 6: labs += f'<span class="lab" style="left:{x:.1f}px;font-size:12px;font-weight:500">{aa}</span>'
+    return f'<div class="compass" role="img" aria-label="Facing {heading_label}">{ticks}{labs}<span class="centre"></span></div>'
+
+def readout(rows, title='Where you are looking'):
+    r = ''.join(f'<span class="k">{k}</span><span class="v">{v}</span>' for k, v in rows)
+    return f'<h3>{title}</h3><div class="readout">{r}</div>'
+
+
+def look_bar(sel='S'):
+    def b(k, ic): return f'<button aria-pressed="{"true" if k == sel else "false"}" aria-label="Look {k}">{ico(ic)}{k}</button>'
+    return f'<div class="lookbar" role="group" aria-label="Look direction">{b("N","arrow-up")}{b("E","arrow-right")}{b("S","arrow-down")}{b("W","arrow-left")}{b("Up","chevron-up")}</div>'
