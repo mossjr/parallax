@@ -276,3 +276,9 @@ html.reduced-motion .title-block { transform: none; }
 @media (max-width: 640px) { .lookbar { display: none; } }
 
 .now-playing { font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); padding: 0 var(--s-1); overflow-wrap: anywhere; }
+
+/* studio credit: quiet, small caps feel, like the line before a game's title card */
+.studio-credit { flex: 1; text-align: center; font: 500 12px/1.2 var(--font-ui); letter-spacing: 0.18em; text-transform: uppercase; color: var(--ivory-300); }
+.panel-foot { flex: none; padding: var(--s-2) var(--s-4) var(--s-3); text-align: center; font: 500 11px/1.2 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ivory-300); border-top: 1px solid var(--line-1, rgba(243, 238, 226, 0.08)); }
+.panel.is-collapsed .panel-foot { display: none; }
+@media (max-width: 760px) { .studio-credit { order: 3; flex-basis: 100%; text-align: left; } .title-foot { flex-wrap: wrap; } }

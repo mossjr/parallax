@@ -13,3 +13,4 @@ a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 4
 .lede { font-size: 20px; color: var(--ivory); }
 .back { display: inline-block; margin-top: 40px; }
 .note { margin-top: 40px; padding: 16px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+.studio { max-width: 680px; margin: 0 auto; padding: 0 24px 48px; font: 500 13px / 1.2 inherit; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ivory-2); }

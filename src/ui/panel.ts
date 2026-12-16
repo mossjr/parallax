@@ -53,6 +53,7 @@ export class Panel implements PanelHandle {
       el("header", { class: "panel-head" }, this.titleEl, this.toggleBtn),
       this.rail,
       this.bodyEl,
+      el("footer", { class: "panel-foot", text: "A Serious Goose Media app" }),
     );
   }
 
