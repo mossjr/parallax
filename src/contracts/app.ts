@@ -1,0 +1,266 @@
+/**
+ * CONTRACT: the demo-module boundary (shell, stage, panel, audio). Written by Vikram, implemented by Rohan.
+ * Pure sky maths lives behind SkyCoreApi in ./core and is imported by demos through ctx.core.
+ * Only type imports from three here, so this file costs nothing at runtime.
+ */
+import type { Group, IUniform, PerspectiveCamera, Vector3, Vector4 } from 'three';
+import type { FlatParams, LatLon, ModelKind, PhotoRecord, Place, SkyCoreApi, Vec3 } from './core';
+
+/* ------------------------------------------------------------------ shared state */
+
+export type ViewMode = 'outside' | 'observer';
+export type QualityTier = 'high' | 'balanced' | 'low';
+
+/** The one source of truth for everything the shared controls own. Demos read it and may patch their own slices. */
+export interface SharedState {
+  /** The observation point. Changing it triggers the eased fly-to in both models. */
+  place: Place;
+  /** Requested model. The stage animates the morph towards it. */
+  model: ModelKind;
+  view: ViewMode;
+  /** Observer view look direction (target; the camera eases towards it). */
+  look: { azDeg: number; altDeg: number; fovDeg: number };
+  /** Simulated clock. Star trails drives rate; sunrise/sunset drives epochMs. */
+  time: { epochMs: number; rateSecPerSec: number; playing: boolean };
+  flat: FlatParams;
+  quality: QualityTier;
+  /** From prefers-reduced-motion, user-overridable in settings. */
+  reducedMotion: boolean;
+  /** When true a click on the model picks a new place (disabled while morphing). */
+  pickMode: boolean;
+}
+
+export interface Store<T> {
+  get(): Readonly<T>;
+  /** Shallow-merge. Nested objects are replaced, not merged, so pass the whole slice. */
+  set(patch: Partial<T>): void;
+  /** Called after every change, once per microtask, with the previous value. Returns an unsubscribe function. */
+  subscribe(listener: (next: Readonly<T>, prev: Readonly<T>) => void): () => void;
+}
+
+/* ------------------------------------------------------------------ lifecycle helpers */
+
+export interface Disposable {
+  dispose(): void;
+}
+
+/** Everything a demo creates goes through its scope, so exit() cannot leak. */
+export interface DisposableScope {
+  /** Adds the object to a stage layer and, on dispose, removes it and frees geometry, materials and textures. */
+  add<T extends import('three').Object3D>(layer: Group, object: T): T;
+  /** Registers any other cleanup: listeners, timers, DOM nodes. Runs in reverse order. */
+  onDispose(fn: () => void): void;
+}
+
+export interface FrameInfo {
+  /** Real seconds since the last frame, clamped to 0.1. */
+  dt: number;
+  /** Simulated seconds advanced this frame (dt * rate when playing, else 0). */
+  simDt: number;
+  /** Simulated UTC epoch ms at the end of this frame. */
+  epochMs: number;
+  /** Current morph, 0 = globe, 1 = disc. Animated; not the same as state.model. */
+  morph: number;
+  mode: 'title' | 'outside' | 'observer' | 'transition';
+  state: Readonly<SharedState>;
+}
+
+/* ------------------------------------------------------------------ panel (declarative, rendered by ui/panel) */
+
+export type IconName = string; // keys into src/ui/icons.ts; Aditya's set
+
+export interface ControlBase {
+  id: string;
+  label: string;
+  /** One line of help, shown on focus/hover. Neutral wording. */
+  hint?: string;
+  disabled?: boolean;
+}
+
+export type Control =
+  | (ControlBase & { type: 'segmented'; options: { value: string; label: string; icon?: IconName }[]; value: string; onChange(v: string): void })
+  | (ControlBase & { type: 'slider'; min: number; max: number; step: number; value: number; format?: (v: number) => string; onChange(v: number): void })
+  | (ControlBase & { type: 'toggle'; value: boolean; onChange(v: boolean): void })
+  /** Exactly one 'primary' per panel is allowed (the renderer asserts this in dev). */
+  | (ControlBase & { type: 'button'; variant: 'primary' | 'secondary' | 'ghost'; icon?: IconName; onClick(): void })
+  | (ControlBase & { type: 'datetime'; value: number; timeZone?: string; onChange(epochMs: number): void })
+  | (ControlBase & { type: 'readout'; value: string; unit?: string; tone?: 'default' | 'model-globe' | 'model-flat' | 'observed' })
+  | (ControlBase & { type: 'note'; text: string })
+  /** Escape hatch for things like the photo card. Must build DOM with textContent, never innerHTML. */
+  | (ControlBase & { type: 'custom'; mount(el: HTMLElement): Disposable });
+
+export interface PanelSection {
+  id: string;
+  title: string;
+  /** Shown on the collapsed rail as a bead. */
+  icon: IconName;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  controls: Control[];
+}
+
+/** Handle returned to the demo so it can push changes without re-rendering the whole panel. */
+export interface PanelHandle {
+  /** Update a readout, slider value, segmented value, toggle, or button label. Cheap; the renderer batches to one rAF. */
+  update(controlId: string, patch: { value?: string | number | boolean; label?: string; disabled?: boolean }): void;
+  /** Replace a whole section (e.g. when the observer moves from north to south and the hint text changes). */
+  replaceSection(section: PanelSection): void;
+}
+
+/* ------------------------------------------------------------------ stage (three.js side, owned by Rohan) */
+
+/** Uniform objects shared by reference by every sky material. The stage updates .value once per frame. */
+export interface SkyUniforms {
+  /** Greenwich sidereal angle, radians. Sky rotation about +Y is -uGmst. */
+  uGmst: IUniform<number>;
+  /** 0 = globe, 1 = disc. */
+  uMorph: IUniform<number>;
+  /** Unit vector from Earth centre towards the sun, in the Earth-fixed scene frame. */
+  uSunDir: IUniform<Vector3>;
+  /** Flat-model sun position in scene units. */
+  uSunPos: IUniform<Vector3>;
+  /** x sunHeight, y lightRadius, z starApexHeight, w dome (1) or plane (0), all in scene units. */
+  uFlat: IUniform<Vector4>;
+  /** Opacity of the globe star sphere and the flat dome; cross-faded during a model change. */
+  uAlphaGlobe: IUniform<number>;
+  uAlphaFlat: IUniform<number>;
+  /** Seconds, for shader noise only. Never drives the astronomy. */
+  uTime: IUniform<number>;
+}
+
+export interface LabelSpec {
+  id: string;
+  text: string;
+  /** Second line, smaller, e.g. "South Star (faint)". */
+  detail?: string;
+  kind: 'star' | 'pole' | 'compass' | 'sun' | 'place';
+  /**
+   * Write the label's anchor in the SAME space the camera renders in (observer space when in observer view,
+   * world space when outside). Return false to hide this frame. Called once per frame per visible label.
+   */
+  anchor(out: Vector3, f: FrameInfo): boolean;
+}
+export interface LabelApi {
+  set(spec: LabelSpec): void;
+  remove(id: string): void;
+}
+
+export interface StageApi {
+  /**
+   * Layers. 'earth' holds the morphing surface (owned by the stage). Demos add to:
+   *  - skyGlobe: directions on a unit sphere, drawn camera-centred, rotated by -uGmst. Infinite distance.
+   *  - skyFlat:  real positions in world space (scene units), drawn with parallax.
+   *  - overlay:  markers, rings, cones in world space (outside view only).
+   */
+  layers: { earth: Group; skyGlobe: Group; skyFlat: Group; overlay: Group };
+  uniforms: SkyUniforms;
+  readonly camera: PerspectiveCamera;
+  /** Current morph, 0..1. */
+  readonly morph: number;
+  /** Cast a ray from normalised device coordinates onto the current surface. null while morphing or off the model. */
+  pick(ndcX: number, ndcY: number): LatLon | null;
+  requestRender(): void;
+}
+
+/* ------------------------------------------------------------------ audio (owned by Rohan) */
+
+export type SfxName = 'hover' | 'tick' | 'select' | 'toggle' | 'back' | 'flyStart' | 'flyEnd' | 'morph';
+export type AudioBus = 'music' | 'sfx';
+
+export interface SoundtrackTrack {
+  id: string;
+  title: string;
+  artist: string;
+  /** Shown in Credits. Required for every track. */
+  licence: string;
+  /** Path under /audio/. */
+  file: string;
+  scene: 'title' | 'demo' | 'any';
+  loop: boolean;
+  /** Per-track trim so Kyle's tracks sit at equal loudness. */
+  gainDb: number;
+  fadeMs?: number;
+}
+/** /audio/soundtrack.json. An empty tracks array is valid: the procedural ambience plays instead. */
+export interface SoundtrackManifest {
+  version: 1;
+  tracks: SoundtrackTrack[];
+}
+
+export interface AudioApi {
+  readonly state: 'locked' | 'running' | 'suspended';
+  /** Call from a user gesture (the title screen's first click). Idempotent. */
+  unlock(): Promise<void>;
+  sfx(name: SfxName, opts?: { gain?: number; pan?: number }): void;
+  setVolume(bus: AudioBus, value01: number): void;
+  getVolume(bus: AudioBus): number;
+  /** Cross-fades to the scene's track (or the generated ambience when the manifest has none). */
+  playScene(scene: 'title' | 'demo'): void;
+}
+
+/* ------------------------------------------------------------------ demo module */
+
+export interface DemoMeta {
+  /** URL-safe, permanent. */
+  id: string;
+  title: string;
+  /** One line on the menu card. Neutral wording. */
+  blurb: string;
+  order: number;
+  icon: IconName;
+  /** Which photo set the shared "What cameras record" card draws from. */
+  photoDemo: PhotoRecord['demo'];
+  status: 'ready' | 'soon';
+}
+
+export interface DemoContext {
+  state: Store<SharedState>;
+  core: SkyCoreApi;
+  stage: StageApi;
+  panel: PanelHandle;
+  labels: LabelApi;
+  audio: AudioApi;
+  scope: DisposableScope;
+  photos: readonly PhotoRecord[];
+  /** Aborted when the user leaves the demo. Pass it to fetch and long awaits. */
+  signal: AbortSignal;
+}
+
+export interface DemoInstance {
+  /** Demo-specific panel sections. The shell wraps them: Place, Model, View above; Photos, Parameters, Sound below. */
+  sections(): PanelSection[];
+  /** Load data, build GPU objects (through ctx.scope), set demo defaults on the shared state. */
+  enter(): Promise<void>;
+  /** Every frame while this demo is active, after the stage has updated uniforms. No allocation here. */
+  update(f: FrameInfo): void;
+  /** Optional: react to shared changes (place, model, view, flat params). */
+  onShared?(next: Readonly<SharedState>, prev: Readonly<SharedState>): void;
+  /** For the photo card: what the camera is facing, if the demo knows. */
+  photoQuery?(): { facingAzDeg?: number };
+  /** Hide and pause. The shell calls dispose() right after; the split exists so a future "keep warm" is possible. */
+  exit(): void;
+  dispose(): void;
+}
+
+export interface DemoModule {
+  meta: DemoMeta;
+  create(ctx: DemoContext): DemoInstance;
+}
+
+/** src/demos/registry.ts: the ONLY place demos are listed. */
+export interface DemoEntry {
+  meta: DemoMeta;
+  /** Dynamic import so each demo is its own chunk: () => import('./star-trails'). Default export is the DemoModule. */
+  load(): Promise<{ default: DemoModule }>;
+}
+
+/* ------------------------------------------------------------------ routing */
+
+export type Screen = 'title' | 'menu' | 'demo';
+export interface Route {
+  screen: Screen;
+  demoId?: string;
+}
+
+/** Helper type so tests and the dev harness can build a state without three. */
+export type { Vec3 };

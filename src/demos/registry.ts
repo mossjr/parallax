@@ -1,0 +1,13 @@
+/**
+ * The ONLY place demos are listed. Adding a demo = one entry here.
+ * `meta` is imported eagerly (the menu needs it); the demo code itself is a lazy chunk.
+ * The template is deliberately not registered.
+ */
+import type { DemoEntry } from '../contracts/app';
+
+export const demos: DemoEntry[] = [
+  // { meta: starTrailsMeta, load: () => import('./star-trails') },
+  // { meta: sunriseSunsetMeta, load: () => import('./sunrise-sunset') },
+];
+
+export const demoById = (id: string): DemoEntry | undefined => demos.find((d) => d.meta.id === id);
