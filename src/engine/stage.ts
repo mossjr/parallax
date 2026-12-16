@@ -291,6 +291,7 @@ export class Stage implements StageApi {
   private onState(next: Readonly<SharedState>, prev: Readonly<SharedState>): void {
     if (next.quality !== prev.quality) this.setQuality(next.quality);
     if (next.reducedMotion !== prev.reducedMotion) this.cam.motion = next.reducedMotion ? "reduced" : "full";
+    if (next.model !== prev.model && this.cam.mode === "outside") this.cam.reframe(next.model === "flat" ? 1 : 0);
     const placeChanged = !this.lastPlace || next.place.lat !== this.lastPlace.lat || next.place.lon !== this.lastPlace.lon;
     if (placeChanged) {
       this.lastPlace = { lat: next.place.lat, lon: next.place.lon };

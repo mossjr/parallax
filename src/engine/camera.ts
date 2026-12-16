@@ -65,10 +65,11 @@ export class CameraController {
   private yawT = 180;
   private pitchT = ARRIVAL_PITCH;
   private lastMorph = 0;
+  /** While the model changes shape from outside, the distance follows the shape's size so the whole of it stays in frame. */
+  private reframeTo: number | null = null;
   private logDT = Math.log(3);
   private flight: Flight | null = null;
   private dive: Dive | null = null;
-  private saved: Pose | null = null;
   private frame: MorphFrame = { position: { x: 0, y: 0, z: 0 }, east: { x: 0, y: 0, z: 0 }, north: { x: 0, y: 0, z: 0 }, up: { x: 0, y: 0, z: 0 } };
   private up = new THREE.Vector3();
   private north = new THREE.Vector3();
@@ -89,6 +90,12 @@ export class CameraController {
   /** Largest sensible distance for a morph value: the whole model fits the 40 degree lens. */
   farDistance(morph: number, fov = OUTSIDE_FOV): number {
     return (morphRadius(morph) / Math.tan((fov * DEG) / 2)) * 1.12;
+  }
+
+  /** The model is switching while the viewer looks at it from outside: ease to the framing that shows the whole of the new shape. */
+  reframe(targetMorph: number): void {
+    this.reframeTo = targetMorph;
+    this.pitchT = this.overviewPitch(targetMorph);
   }
 
   /** Where an outside fly-to settles: nearly the whole model in frame with the pin on it, so the viewer sees where they are before they zoom in. */
@@ -138,7 +145,6 @@ export class CameraController {
   /** Drop to the pin (outside to observer). */
   diveIn(lookAz: number, lookFov: number): Promise<void> {
     return new Promise((resolve) => {
-      this.saved = this.pose;
       const to: Pose = { D: OBSERVER_DISTANCE, yaw: lookAz + 180, pitch: Math.PI / 2 - 0.02, fov: lookFov };
       if (this.motion === "reduced") {
         this.enterObserver();
@@ -154,7 +160,8 @@ export class CameraController {
   /** Back up from the pin (observer to outside). */
   diveOut(): Promise<void> {
     return new Promise((resolve) => {
-      const to = this.saved ?? { D: ARRIVAL_DISTANCE, yaw: 180, pitch: ARRIVAL_PITCH, fov: OUTSIDE_FOV };
+      // back to the whole-model view (the same framing a fly-to settles in), not to wherever the camera happened to be before the dive in
+      const to: Pose = { D: this.outsideArrival(), yaw: 180, pitch: this.overviewPitch(this.lastMorph), fov: OUTSIDE_FOV };
       this.groundFade = 0;
       this.look.fov = this.look.fov;
       const from: Pose = { D: OBSERVER_DISTANCE, yaw: this.look.az + 180, pitch: Math.PI / 2 - 0.02, fov: this.look.fov };
@@ -245,6 +252,10 @@ export class CameraController {
       this.stepDive(dt);
     } else if (this.mode === "outside") {
       const maxD = far * 1.1;
+      if (this.reframeTo !== null) {
+        this.logDT = Math.log(Math.max(D_MIN, this.farDistance(morph) * 0.9));
+        if (Math.abs(morph - this.reframeTo) < 1e-3) this.reframeTo = null;
+      }
       this.logDT = Math.max(Math.log(D_MIN), Math.min(Math.log(maxD), this.logDT));
       this.D = reduced ? Math.exp(this.logDT) : Math.exp(damp(Math.log(this.D), this.logDT, 10, dt));
       this.yaw = reduced ? this.yawT : damp(this.yaw, this.yawT, 11, dt);
