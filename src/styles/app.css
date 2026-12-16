@@ -212,3 +212,29 @@ h1, h2, h3, p { margin: 0; }
 html.reduced-motion *, html.reduced-motion *::before, html.reduced-motion *::after { transition-duration: var(--d-reduced) !important; animation-duration: var(--d-reduced) !important; transition-delay: 0ms !important; }
 html.reduced-motion .title-block { transform: none; }
 @media (forced-colors: active) { .panel, .chip, .label { border: 1px solid CanvasText; } }
+
+/* ---------------------------------------------------------------- additions: example places, compass, canvas cursor */
+#stage { cursor: grab; }
+#stage.is-dragging { cursor: grabbing; }
+#stage:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; }
+.custom { display: grid; gap: var(--s-2); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
+.chip-btn { min-height: 36px; padding: 0 var(--s-3); border-radius: var(--r-full); background: var(--bead-fill); border: var(--bead-rim); font: var(--t-label); font-family: var(--font-ui); font-size: 13px; color: var(--ivory-100); transition: background var(--d-fast) var(--ease-out); }
+.chip-btn:hover { background: rgba(243, 238, 226, 0.2); }
+.hero-wrap { pointer-events: none; }
+.foot-links { display: inline-flex; gap: var(--s-4); }
+.chip-text { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.compass-rotor { position: absolute; inset: 0; transition: none; }
+.compass-l { position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; display: grid; place-items: center; font: var(--t-eyebrow); font-family: var(--font-ui); font-size: 12px; letter-spacing: 0; color: var(--ivory-300); transform: rotate(var(--a)) translateY(-34px) rotate(calc(-1 * var(--a))); }
+.compass-l.is-n { color: var(--ivory-100); font-weight: 700; }
+.compass-tick { position: absolute; left: 50%; top: -6px; width: 2px; height: 12px; margin-left: -1px; background: var(--ivory-100); border-radius: 2px; }
+.seg-sheet { max-width: 420px; }
+.demo-row { opacity: 0; transform: translateY(8px); transition: opacity var(--d-menu-in) var(--ease-out), transform var(--d-menu-in) var(--ease-out), background var(--d-fast); transition-delay: calc(var(--i, 0) * var(--d-stagger) + 200ms); }
+.menu-screen.is-in .demo-row { opacity: 1; transform: none; }
+.menu-screen .menu-head, .menu-screen .menu-top, .menu-screen .menu-foot { opacity: 0; transition: opacity var(--d-menu-in) var(--ease-out); }
+.menu-screen.is-in .menu-head, .menu-screen.is-in .menu-top, .menu-screen.is-in .menu-foot { opacity: 1; }
+.demo-screen .panel { opacity: 0; transform: translateX(16px); transition: opacity var(--d-panel) var(--ease-out), transform var(--d-panel) var(--ease-out), width var(--d-panel) var(--ease-out); }
+.demo-screen.is-in .panel { opacity: 1; transform: none; }
+.screen { transition: opacity 300ms var(--ease-out); opacity: 0; }
+.screen.is-in { opacity: 1; }
+.title-menu { transition: opacity 1200ms var(--ease-out) 700ms; }

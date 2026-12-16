@@ -227,7 +227,7 @@ export class CameraController {
       const elev = hero ? (24 + 8 * breathe) * DEG : (12 + 6 * breathe) * DEG;
       this.pitch = Math.PI / 2 - elev;
       this.fov = 35;
-      this.D = this.farDistance(morph, 35) * (hero ? 0.86 : 0.9);
+      this.D = this.farDistance(morph, 35) * 1.55;
       this.logDT = Math.log(this.D);
       this.yawT = this.yaw;
     } else if (this.flight) {
@@ -307,6 +307,9 @@ export class CameraController {
     // close: look at the pin. far: look at the middle of the model (ARCHITECTURE 5.2)
     const w = 1 - smoothstep(0.8, 2.5, this.D);
     const target = this.target.set(f.position.x * w, f.position.y * w, f.position.z * w);
+    // arriving at the pin: tilt the aim up to the observer's look altitude, so the dive ends exactly where observer view begins
+    const lift = (1 - smoothstep(0.04, 0.35, this.D)) * Math.tan(Math.max(0, Math.min(80, this.look.alt)) * DEG) * this.D;
+    if (lift > 0) target.addScaledVector(up, lift);
     const cam = this.camera;
     cam.position.copy(target).addScaledVector(dir, this.D);
     cam.up.copy(sUp);

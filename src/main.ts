@@ -1,37 +1,79 @@
-import * as THREE from "three";
-import { Earth } from "./scene/Earth";
+import { createStore } from "./app/store";
+import { AudioManager } from "./app/audio";
+import { applyMotion, Shell } from "./app/shell";
+import { HERVEY_BAY } from "./app/shared";
+import { loadSettings, saveSettings as persist, type Settings } from "./app/settings";
+import type { SharedState } from "./contracts/app";
+import * as core from "./core";
+import { Stage } from "./engine/stage";
+import { el } from "./ui/dom";
+import "./styles/app.css";
 
-// Scratch preview of the earth morph while the architecture is being settled. Replaced by the real shell.
-const canvas = document.getElementById("stage") as HTMLCanvasElement;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setClearColor(0x05070c);
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 100);
-const earth = new Earth();
-scene.add(earth.group);
-
-const q = new URLSearchParams(location.search);
-const morph = Number(q.get("morph") ?? 0);
-earth.setMorph(morph);
-if (q.get("sun")) earth.setSun(true, new THREE.Vector3(1, 0.3, 0.6), new THREE.Vector2(1.2, 0.8), 1.6);
-
-function resize() {
-  renderer.setSize(innerWidth, innerHeight, false);
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
+function fatal(root: HTMLElement, text: string): void {
+  root.append(el("div", { class: "fatal", role: "alert" }, el("div", {}, el("h1", { text: "Parallax can't start" }), el("p", { text }))));
 }
-addEventListener("resize", resize);
-resize();
 
-let t = 0;
-renderer.setAnimationLoop((now) => {
-  t = now / 1000;
-  const m = q.get("anim") ? 0.5 - 0.5 * Math.cos(t * 0.6) : morph;
-  earth.setMorph(m);
-  const dist = 3.4 + m * 4.6;
-  const a = q.get("still") ? 0.6 : t * 0.15;
-  camera.position.set(Math.sin(a) * dist, dist * (0.35 + 0.55 * m), Math.cos(a) * dist);
-  camera.lookAt(0, 0, 0);
-  renderer.render(scene, camera);
-});
+function webglOk(): boolean {
+  try {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") ?? c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+function boot(): void {
+  const ui = document.getElementById("ui") as HTMLElement;
+  const canvas = document.getElementById("stage") as HTMLCanvasElement;
+  if (!webglOk()) {
+    fatal(ui, "This page draws with WebGL, and your browser or device has it turned off or doesn't support it. Try a current version of Chrome, Edge, Firefox or Safari.");
+    return;
+  }
+  let settings: Settings = loadSettings();
+  const state = createStore<SharedState>({
+    place: HERVEY_BAY,
+    model: "globe",
+    view: "outside",
+    look: { azDeg: 180, altDeg: 25, fovDeg: 70 },
+    time: { epochMs: Date.now(), rateSecPerSec: 1800, playing: false },
+    flat: { ...core.DEFAULT_FLAT_PARAMS },
+    quality: settings.quality,
+    reducedMotion: false,
+    pickMode: false,
+  });
+  applyMotion(state, settings.motion);
+  matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => applyMotion(state, settings.motion));
+
+  const audio = new AudioManager();
+  audio.setVolume("music", settings.music);
+  audio.setVolume("sfx", settings.sfx);
+
+  let stage: Stage;
+  try {
+    stage = new Stage(canvas, state, core, settings.quality !== "low");
+  } catch {
+    fatal(ui, "The 3D view could not be created. Your graphics driver may have refused WebGL.");
+    return;
+  }
+  stage.bindInput();
+  stage.autoPerfOn = new URLSearchParams(location.search).get("perf") !== "off";
+  stage.start();
+
+  const shell = new Shell({
+    root: ui,
+    stage,
+    state,
+    core,
+    audio,
+    settings: () => settings,
+    saveSettings: (patch) => {
+      settings = { ...settings, ...patch };
+      persist(settings);
+    },
+  });
+  shell.start();
+  // a handle for the console and the test harness
+  (window as unknown as { __parallax?: unknown }).__parallax = { state, stage };
+}
+
+boot();

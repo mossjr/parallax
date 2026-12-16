@@ -4,9 +4,10 @@
  * The template is deliberately not registered.
  */
 import type { DemoEntry } from '../contracts/app';
+import { meta as starTrailsMeta } from './star-trails/meta';
 
 export const demos: DemoEntry[] = [
-  // { meta: starTrailsMeta, load: () => import('./star-trails') },
+  { meta: starTrailsMeta, load: () => import('./star-trails') },
   // { meta: sunriseSunsetMeta, load: () => import('./sunrise-sunset') },
 ];
 
