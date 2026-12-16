@@ -8,6 +8,7 @@ echo "GET /robots.txt ....... $(code $H/robots.txt)"
 echo "GET /privacy.html ..... $(code $H/privacy.html)"
 echo "GET /terms.html ....... $(code $H/terms.html)"
 echo "GET /audio/soundtrack.json $(code $H/audio/soundtrack.json)"
+echo "mp3 Range 0-99 ........ $(curl -s -r 0-99 -o /dev/null -w '%{http_code} %{size_download}B' $H/audio/main-title.mp3)   (want 206 100B)"
 echo "POST / ................ $(code -X POST -d x=1 $H/)   (static site: not 2xx)"
 hdrs=$(curl -sI $H/ | tr -d '\r' | tr 'A-Z' 'a-z')
 for h in content-security-policy x-content-type-options referrer-policy permissions-policy cross-origin-opener-policy; do
