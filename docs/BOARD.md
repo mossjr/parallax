@@ -1,0 +1,19 @@
+# Board
+
+## Now
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| V1 | ARCHITECTURE.md: app shell, demo-module contract, scene/camera system, model morph, coordinate maths for both models, fly-to, audio manager, perf budget | Vikram | Doc on main; team can build from it |
+| R1 | Repo mossjr/parallax (private), CI (typecheck, test, build, gitleaks), Cloudflare Worker static assets on mossjr, Access with Kyle's two emails, deploy script | Rahul | Preview URL redirects anonymous users to the Access login |
+| A1 | Visual direction: title screen, demo menu, right-hand liquid-glass panel (mirrored from the design doc), type, palette, icons, observer HUD | Aditya | `docs/design/` HTML mock-ups + tokens on the `design` branch |
+| K1 | Sky core (pure TS, tested): star catalogue subset, sidereal time, RA/Dec → horizon, sun position, sunrise/sunset, flat-model sun path and angles, geocoding wrapper, photo credits manifest | Karan | Unit tests pass against known values (e.g. sunrise in Hervey Bay matches a published table ±2 min) |
+| U1 | three.js app: title screen, menu, globe + flat disc, morph, fly-to, outside/observer views, star trails demo, sunrise/sunset demo, glass panel | Rohan | Both demos usable with a mouse locally |
+
+## Next
+| ID | Task | Owner |
+|---|---|---|
+| Q1 | Test plan + acceptance (both models, both demos, 375/768/1440, reduced motion, GPU perf) | Siddharth |
+| S1 | Review: CSP, third-party requests (geocoding, photos), dependencies, no secrets | Kabir |
+| L1 | Launch checklist (meta/OG, 404, favicon, privacy/terms drafts) | Rohan + Arjun |
+
+## Done
