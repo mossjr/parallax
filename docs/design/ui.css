@@ -169,13 +169,25 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* ---------- title / menu ---------- */
 .fade-in { animation: fadeUp var(--d-menu-in) var(--ease-out) both; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .fade-in { animation: fadeOnly var(--d-reduced) linear both; } @keyframes fadeOnly { from { opacity: 0; } to { opacity: 1; } } .seg .pill, .panel, .accordion .chev { transition-duration: var(--d-reduced); } }
+@media (prefers-reduced-motion: reduce) { .fade-in { animation: fadeOnly var(--d-reduced) linear both; animation-delay: 0s !important; } @keyframes fadeOnly { from { opacity: 0; } to { opacity: 1; } } .seg .pill, .panel, .accordion .chev { transition-duration: var(--d-reduced); } }
 .title-block { position: absolute; z-index: 3; left: 96px; bottom: 96px; width: 560px; }
 .title-block .eyebrow { margin-bottom: 24px; display: block; }
 .title-block h1 { margin: 0 0 24px; font: var(--t-display); letter-spacing: -0.03em; }
 .title-block p { margin: 0 0 32px; max-width: 46ch; font-size: 18px; line-height: 1.55; color: var(--ivory-300); }
 .menu-list { display: flex; align-items: center; gap: 8px; }
 .corner { position: absolute; z-index: 3; font-size: 13px; color: var(--ivory-300); }
+/* studio credit: "A Serious Goose Media app". Italic serif connectives, tracked Geist caps for the name. Never a logo, never a button. */
+.studio-credit { margin: 0; display: inline-flex; align-items: baseline; gap: 8px; color: var(--ivory-300); white-space: nowrap; }
+.studio-credit i { font: italic 400 17px/1 var(--font-display); letter-spacing: 0; text-transform: none; }
+.studio-credit b { font: 500 13px/1 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ivory-100); }
+.studio-credit.title { position: absolute; z-index: 3; left: 96px; bottom: 40px; }
+.panel-credit { display: flex; justify-content: center; padding: 10px 0 0; }
+.panel-credit .studio-credit { gap: 6px; }
+.panel-credit .studio-credit i { font-size: 15px; } .panel-credit .studio-credit b { font-size: 12px; letter-spacing: 0.14em; }
+.page-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding-top: 24px; margin-top: 48px; border-top: 1px solid var(--line-1); font-size: 14px; color: var(--ivory-300); }
+.page-foot nav { display: flex; gap: 24px; } .page-foot a { color: var(--ivory-300); text-decoration: none; } .page-foot a:hover { color: var(--ivory-100); text-decoration: underline; text-underline-offset: 3px; }
+.page-foot.fixed { position: absolute; z-index: 3; left: 96px; right: 96px; bottom: 32px; margin: 0; padding: 0; border: 0; }
+.studio-credit.fade-late { animation-delay: 1800ms; }
 .alt-dots { position: absolute; z-index: 3; right: 40px; bottom: 40px; display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--ivory-300); }
 
 /* demo menu: two tall halves, not cards */
