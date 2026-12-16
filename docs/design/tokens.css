@@ -1,0 +1,89 @@
+/* Parallax design tokens, v0.1 (Aditya, board A1).
+   Direction: restrained, cinematic, matte. The interface is monochrome ivory on ink.
+   Colour is reserved for meaning: steel = Globe model, clay = Flat model, amber = the sun. Nothing else is coloured.
+   All text pairs measured, see docs/design/README.md. Fonts: Instrument Serif (display) + Geist (everything else), both SIL OFL, self-hosted. */
+
+@font-face { font-family: "Instrument Serif"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/instrument-serif-400.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Serif"; font-style: italic; font-weight: 400; font-display: swap; src: url("fonts/instrument-serif-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("fonts/geist-var.woff2") format("woff2"); }
+
+:root {
+  /* ---- Surfaces (60% canvas) ---- */
+  --ink-950: #07090D;          /* space, title screen */
+  --ink-900: #0C0F16;          /* panel base, cards on space */
+  --ink-800: #131824;          /* raised areas inside the panel */
+  --ink-700: #1C2231;          /* hover on dark, tracks */
+
+  /* ---- Text (ivory, never pure white) ---- */
+  --ivory-100: #F3EEE2;        /* primary text, primary button fill */
+  --ivory-300: #C4BFB2;        /* secondary text (min 5.4:1 on the glass panel in the worst case) */
+  --ivory-500: #9A9689;        /* tertiary: disabled, decorative only, NEVER body text over the scene */
+
+  /* ---- Meaning colours (the 10%) ---- */
+  --model-globe: #8DB6DD;      /* steel blue */
+  --model-flat:  #E39A68;      /* clay */
+  --sun:         #F2C56E;      /* the sun, nothing else */
+  --star:        #F6F1E6;
+  --focus:       #FFFFFF;      /* solid 2px ring + 2px offset, never translucent */
+
+  /* ---- Lines (30% structure) ---- */
+  --line-1: rgba(243, 238, 226, 0.14);   /* hairlines on dark */
+  --line-2: rgba(243, 238, 226, 0.28);
+  --line-3: rgba(243, 238, 226, 0.55);   /* 3:1+ control borders (inputs, sliders) */
+
+  /* ---- Liquid glass (design doc, adapted: see README "What changed from the spec") ---- */
+  --glass-fill: rgba(12, 15, 22, 0.78);
+  --glass-fill-solid: rgba(12, 15, 22, 0.94);      /* reduced-transparency / no backdrop-filter fallback */
+  --glass-blur: blur(28px) saturate(150%);
+  --glass-rim: 1px solid rgba(243, 238, 226, 0.20);
+  --glass-shadow: 0 24px 48px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.30);
+  --glass-sheen: linear-gradient(135deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.01) 42%, rgba(255,255,255,0.05) 100%);
+  --bead-fill: rgba(243, 238, 226, 0.10);
+  --bead-rim: 1px solid rgba(243, 238, 226, 0.22);
+  --inset-fill: rgba(0, 0, 0, 0.28);                /* search field, slider tracks */
+  --card-fill: rgba(243, 238, 226, 0.05);
+  --card-rim: 1px solid rgba(243, 238, 226, 0.12);
+  --pill-active-fill: #F3EEE2;                      /* the sliding "active pill" */
+  --pill-active-ink: #0C0F16;
+  --pill-active-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+
+  /* ---- Type ---- */
+  --font-display: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-ui: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* scale: size / line-height / tracking */
+  --t-display: 400 clamp(72px, 9vw, 144px) / 0.92 var(--font-display);   /* title only, tracking -0.03em */
+  --t-h1: 400 56px / 1.05 var(--font-display);                           /* -0.02em */
+  --t-h2: 400 32px / 1.15 var(--font-display);                           /* -0.015em */
+  --t-h3: 600 18px / 1.3 var(--font-ui);                                 /* -0.005em */
+  --t-body: 400 16px / 1.55 var(--font-ui);
+  --t-label: 500 14px / 1.3 var(--font-ui);                              /* controls */
+  --t-eyebrow: 500 13px / 1.2 var(--font-ui);                            /* uppercase, +0.12em */
+  --t-caption: 400 13px / 1.45 var(--font-ui);                           /* credits, units */
+  --t-readout: 500 15px / 1.2 var(--font-ui);                            /* numbers: font-variant-numeric: tabular-nums */
+
+  /* ---- Space (8pt) ---- */
+  --s-1: 4px; --s-2: 8px; --s-3: 16px; --s-4: 24px; --s-5: 32px; --s-6: 48px; --s-7: 64px; --s-8: 96px; --s-9: 128px;
+
+  /* ---- Radii ---- */
+  --r-panel: 24px; --r-card: 16px; --r-control: 12px; --r-full: 9999px;
+
+  /* ---- Layout ---- */
+  --panel-margin: 16px;
+  --panel-w-expanded: 340px;      /* design doc says 260-280; this panel carries more controls, see README */
+  --panel-w-collapsed: 72px;
+  --bead: 44px;                   /* 44px touch target, circular */
+  --control-h: 44px;
+
+  /* ---- Motion ---- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);        /* panel morph, pill slide */
+  --ease-inout: cubic-bezier(0.65, 0, 0.35, 1);      /* camera fly-to, model morph */
+  --d-fast: 150ms; --d-base: 220ms; --d-panel: 320ms; --d-menu-in: 900ms; --d-stagger: 90ms;
+  --d-reduced: 120ms;                                 /* reduced motion: opacity fades only */
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass-fill: var(--glass-fill-solid); --glass-blur: none; }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  :root { --glass-fill: var(--glass-fill-solid); }
+}
