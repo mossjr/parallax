@@ -64,6 +64,7 @@ export class CameraController {
 
   private yawT = 180;
   private pitchT = ARRIVAL_PITCH;
+  private lastMorph = 0;
   private logDT = Math.log(3);
   private flight: Flight | null = null;
   private dive: Dive | null = null;
@@ -90,6 +91,11 @@ export class CameraController {
     return (morphRadius(morph) / Math.tan((fov * DEG) / 2)) * 1.12;
   }
 
+  /** Where an outside fly-to settles: nearly the whole model in frame with the pin on it, so the viewer sees where they are before they zoom in. */
+  private outsideArrival(): number {
+    return Math.max(ARRIVAL_DISTANCE, this.farDistance(this.lastMorph) * 0.9);
+  }
+
   /** Default tilt for a zoom level and morph: head-on when close, an overview angle when far. */
   overviewPitch(morph: number): number {
     return lerp(0.3, 1.0, morph);
@@ -97,13 +103,13 @@ export class CameraController {
 
   // ---- commands
 
-  jumpTo(place: LatLon, D = ARRIVAL_DISTANCE): void {
+  jumpTo(place: LatLon, D = ARRIVAL_DISTANCE, pitch = ARRIVAL_PITCH): void {
     this.flight = null;
     this.focus = { lat: place.lat, lon: normaliseLon(place.lon) };
     this.D = D;
     this.logDT = Math.log(D);
     this.yaw = this.yawT = 180;
-    this.pitch = this.pitchT = ARRIVAL_PITCH;
+    this.pitch = this.pitchT = pitch;
   }
 
   /** Ease out, travel the great circle, ease in. Starts from wherever the camera is now, even mid-flight. */
@@ -118,13 +124,13 @@ export class CameraController {
       const wasFlying = this.flight;
       wasFlying?.done?.();
       if (this.motion === "reduced") {
-        this.jumpTo(to);
+        this.jumpTo(to, this.outsideArrival(), this.overviewPitch(this.lastMorph));
         resolve();
         return;
       }
       const arc = arcRadians(this.focus, to);
-      const plan = planFlight(arc, this.D, ARRIVAL_DISTANCE);
-      this.flight = { from: { ...this.focus }, to, fromPose: this.pose, toYaw: 180, toPitch: ARRIVAL_PITCH, plan, t: 0, done: resolve };
+      const plan = planFlight(arc, this.D, this.outsideArrival());
+      this.flight = { from: { ...this.focus }, to, fromPose: this.pose, toYaw: 180, toPitch: this.overviewPitch(this.lastMorph), plan, t: 0, done: resolve };
       this.mode = this.mode === "title" ? "title" : "transition";
     });
   }
@@ -220,6 +226,7 @@ export class CameraController {
     this.clock += dt;
     const reduced = this.motion === "reduced";
     const far = this.farDistance(morph);
+    this.lastMorph = morph;
 
     if (this.mode === "title") {
       const hero = this.titleHero === "disc";

@@ -11,7 +11,11 @@ Only deploy finished work: anyone can see it. Bar per deploy: no console errors,
 - Access: NONE now. The Access app "Parallax (private preview)" (id 5e3c41f7-beea-42fa-acd8-72ac90177f6f) was deleted when Kyle approved going public.
   Before that it allowed [approved reviewer] and [approved reviewer]. To make the site private again: set `workers_dev: false` and
   redeploy (instant, no login needed), or recreate an Access app on the hostname. Preview URLs stay off (`preview_urls: false`).
-- The Worker has no secrets, no D1, no R2, no KV. It is only static files, so there is nothing to leak from the server.
+- The Worker has no secrets, no D1, no R2, no KV. It serves the static files, plus one small job: `worker/index.ts` handles `/audio/*` only (`run_worker_first`) and answers byte
+  Range requests (206/416). Workers static assets ignore Range and send the whole file, and the soundtrack streams through an `<audio>` element, which Safari/iOS will not play
+  without 206. Tests: `tests/audio-range.test.ts`. Everything else is served by the assets binding directly, with `public/_headers`. Free plan: Worker invocations are capped at
+  100,000 a day, and only audio requests count (static asset requests are free and unlimited). A few Range requests per track per listener, so that is thousands of listeners a day.
+  If it is ever hit, only music stops (the app keeps working); a Paid plan (US$5/mo) would need Kyle's OK.
 
 ## What CI checks (`.github/workflows/ci.yml`, every push and PR)
 1. gitleaks on the full history.

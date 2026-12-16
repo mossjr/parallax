@@ -44,5 +44,9 @@ for h in content-security-policy x-content-type-options referrer-policy permissi
   if echo "$hdrs" | grep -q "^$h:"; then echo "  header $h: present"; else echo "  header $h: MISSING"; fail=1; fi
 done
 echo "$hdrs" | grep "^x-robots-tag:" || echo "  x-robots-tag: absent (indexing allowed)"
+for p in /privacy /terms /audio/soundtrack.json; do
+  c=$(curl -s -o /dev/null -w '%{http_code}' "$HOST$p"); echo "  $p -> $c"; [[ "$c" == "200" ]] || fail=1
+done
+c=$(curl -s -r 0-99 -o /dev/null -w '%{http_code} %{size_download}' "$HOST/audio/main-title.mp3"); echo "  mp3 Range 0-99 -> $c (want 206 100)"; [[ "$c" == "206 100" ]] || fail=1
 [[ $fail == 0 ]] || { echo "STOP: live check failed. Roll back: npx wrangler rollback"; exit 1; }
 echo "Deployed and verified. The site is public."
