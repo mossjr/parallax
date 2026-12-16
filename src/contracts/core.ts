@@ -1,0 +1,209 @@
+/**
+ * CONTRACT: what the pure sky core (src/core, Karan) exposes to the rest of the app.
+ *
+ * Rules for src/core (enforced by ESLint no-restricted-imports/no-restricted-globals on src/core/**):
+ *  - pure TypeScript, no DOM, no three.js, no fetch except inside createPlaceSearch (injected)
+ *  - angles in DEGREES at every public boundary, lengths in km unless a name says "Units"
+ *  - "scene units": 1 unit = one Earth radius (6371.0088 km). The globe has radius 1, the flat disc has radius PI.
+ *  - longitude is east-positive, -180..180. Azimuth is measured from north through east, 0..360.
+ *  - time is epoch milliseconds (UTC), never Date objects, so values are plain numbers.
+ *
+ * src/core/index.ts must re-export every name below, and src/core/api.check.ts proves it
+ * compiles against SkyCoreApi (see ARCHITECTURE.md, section 3).
+ */
+
+export type Vec3 = readonly [x: number, y: number, z: number];
+export type ModelKind = 'globe' | 'flat';
+
+export interface LatLon {
+  lat: number;
+  lon: number;
+}
+
+/** A named observation point. Comes from geocoding, a click on the model, or a preset. */
+export interface Place extends LatLon {
+  name: string;
+  region?: string;
+  country?: string;
+  elevationM?: number;
+  /** IANA time zone, e.g. "Australia/Brisbane". Used only for display of local times. */
+  timezone?: string;
+  /** Open-Meteo id, if it came from search. */
+  id?: number;
+}
+
+/** Local frame at a point on the surface of either model, in scene units. Right-handed: east x north = up. */
+export interface SurfaceFrame {
+  origin: Vec3;
+  east: Vec3;
+  north: Vec3;
+  up: Vec3;
+}
+
+/** All of these are shown in the UI as "Model parameters". None is a hidden constant. */
+export interface FlatParams {
+  /** Height of the sun above the disc. Default 5000 km. */
+  sunHeightKm: number;
+  /** Physical diameter of the sun. Default 52 km. */
+  sunDiameterKm: number;
+  /** Radius, on the disc, of the lit circle around the point under the sun. Default 10008 km (a quarter of Earth's circumference). */
+  lightRadiusKm: number;
+  /** Height of the star dome above the north-pole centre. Default 5000 km. */
+  starApexHeightKm: number;
+  /** 'dome': height falls to 0 at the rim. 'plane': every star at the apex height. Default 'dome'. */
+  starSurface: 'dome' | 'plane';
+}
+
+export interface AltAz {
+  /** Degrees above the horizon (negative = below). */
+  altDeg: number;
+  /** Degrees from north through east, 0..360. */
+  azDeg: number;
+}
+
+export interface FlatView extends AltAz {
+  /** Straight-line distance from the observer, km. */
+  distanceKm: number;
+}
+
+export interface FlatSunView extends FlatView {
+  /** 2 * atan(radius / distance). Shrinks with distance in this model. */
+  angularDiameterDeg: number;
+  /** Distance along the disc from the observer to the point under the sun, km. */
+  groundDistanceKm: number;
+  /** Observer is inside the lit circle (lightRadiusKm). */
+  inLight: boolean;
+}
+
+export interface SunEvents {
+  /** Epoch ms, or null when the sun does not cross the horizon that day. */
+  sunrise: number | null;
+  sunset: number | null;
+  solarNoon: number;
+  state: 'normal' | 'midnight-sun' | 'polar-night';
+}
+
+/** Stars, sorted brightest first so that "the first N" is always "everything brighter than m". */
+export interface StarCatalogue {
+  count: number;
+  /** J2000 right ascension and declination, degrees. */
+  ra: Float32Array;
+  dec: Float32Array;
+  /** Apparent visual magnitude. Ascending. */
+  mag: Float32Array;
+  /** B-V colour index (NaN when unknown). */
+  bv: Float32Array;
+  /** Labelled stars. `index` points into the arrays above. */
+  named: NamedStar[];
+}
+
+export interface NamedStar {
+  index: number;
+  /** Stable key: 'polaris', 'sigma-octantis', 'acrux', 'mimosa', 'gacrux', 'imai', 'alpha-centauri', 'beta-centauri', ... */
+  key: string;
+  name: string;
+  /** Short role shown in the UI, e.g. "North Star", "South Star (faint)", "Southern Cross", "Pointer". */
+  role: string;
+}
+
+export interface PhotoRecord {
+  id: string;
+  /** Which demo shows it. */
+  demo: 'star-trails' | 'sunrise-sunset';
+  kind: 'trails-north' | 'trails-south' | 'trails-equator' | 'sunset' | 'sunrise';
+  /** Path under /photos/, JPEG or WebP, 200 KB or less. */
+  file: string;
+  width: number;
+  height: number;
+  /** Plain description, neutral wording. */
+  caption: string;
+  /** Where it was taken. lat is what selects the photo. */
+  place?: string;
+  lat?: number;
+  lon?: number;
+  /** Direction the camera faced, degrees from north, if known. */
+  facingAzDeg?: number;
+  author: string;
+  /** e.g. "CC BY-SA 4.0", "CC0", "Public domain (NASA)". Copied from the file page, not from memory. */
+  licence: string;
+  licenceUrl: string;
+  /** The Commons / NASA / ESO file page. */
+  sourceUrl: string;
+  /** ISO date the file page was checked. */
+  verifiedOn: string;
+  /** Changes made by us (resized, cropped). Required by some licences. */
+  modifications?: string;
+}
+
+export interface PlaceSearch {
+  /**
+   * Debounced (250 ms) and cached (LRU, 50 queries). A newer call supersedes an older one:
+   * the older promise rejects with an AbortError. Queries under 2 characters resolve to [].
+   */
+  search(query: string): Promise<Place[]>;
+  cancel(): void;
+}
+
+export interface SkyCoreApi {
+  // ---- geometry shared by both models (geo.ts) ----
+  /** Globe: unit sphere. y is north. lon 0 faces +z, lon 90E faces +x. */
+  globePoint(latDeg: number, lonDeg: number): Vec3;
+  /** Flat: azimuthal equidistant from the north pole, radius = PI at the south pole ring. y = 0. */
+  discPoint(latDeg: number, lonDeg: number): Vec3;
+  /** The morph: t = 0 globe, t = 1 disc. Meridian arc length is preserved for every t. */
+  surfacePoint(latDeg: number, lonDeg: number, t: number): Vec3;
+  /** Outward normal of the morphed surface. */
+  surfaceNormal(latDeg: number, lonDeg: number, t: number): Vec3;
+  /** Local east/north/up at that point for the morphed surface. */
+  surfaceFrame(latDeg: number, lonDeg: number, t: number): SurfaceFrame;
+  /** Bounding sphere of the whole morphed surface, for camera framing. */
+  morphBounds(t: number): { center: Vec3; radius: number };
+  /** Inverse of globePoint. Accepts any non-zero vector. */
+  fromGlobePoint(p: Vec3): LatLon;
+  /** Inverse of discPoint. null outside the disc (radius > PI). */
+  fromDiscPoint(p: Vec3): LatLon | null;
+  /** Point at fraction u along the great circle from a to b (used for the same fly-to route in both models). */
+  greatCircle(a: LatLon, b: LatLon, u: number): LatLon;
+  greatCircleKm(a: LatLon, b: LatLon): number;
+
+  // ---- time and sky, globe model (astro.ts) ----
+  /** Greenwich mean sidereal time, degrees 0..360. */
+  gmstDeg(epochMs: number): number;
+  /** Precess a J2000 position to the date. Needed so Polaris sits where it really is. */
+  precessFromJ2000(raDeg: number, decDeg: number, epochMs: number): { raDeg: number; decDeg: number };
+  /** Globe-model horizon coordinates of a fixed star (J2000 input, precession applied inside). */
+  starAltAz(raDeg: number, decDeg: number, obs: LatLon, epochMs: number): AltAz;
+  sunEquatorial(epochMs: number): { raDeg: number; decDeg: number; distanceAu: number };
+  /** The point on Earth where the sun is overhead. Same point is used under the sun in the flat model. */
+  subsolarPoint(epochMs: number): LatLon;
+  sunAltAz(obs: LatLon, epochMs: number): AltAz;
+  /** Sunrise/sunset for the local solar day containing epochMs (standard altitude -0.833 degrees). */
+  sunEvents(obs: LatLon, epochMs: number): SunEvents;
+
+  // ---- flat model (flat.ts) ----
+  readonly DEFAULT_FLAT_PARAMS: Readonly<FlatParams>;
+  /** 3D position of the sun in scene units: point under it is discPoint(subsolarPoint), height sunHeightKm. */
+  flatSunPosition(epochMs: number, params: FlatParams): Vec3;
+  flatSunView(obs: LatLon, epochMs: number, params: FlatParams): FlatSunView;
+  /** Star position: above the disc point where the star is overhead (discPoint(dec, ra - GMST)), at the dome height there. */
+  flatStarPosition(raDeg: number, decDeg: number, epochMs: number, params: FlatParams): Vec3;
+  flatStarView(raDeg: number, decDeg: number, obs: LatLon, epochMs: number, params: FlatParams): FlatView;
+  /** Where the vertical rotation axis (the point above the north-pole centre, at apex height) appears from here. */
+  flatAxisView(obs: LatLon, params: FlatParams): FlatView;
+  /** Dome height in scene units at disc radius rho (scene units). */
+  flatDomeHeight(rho: number, params: FlatParams): number;
+
+  // ---- stars (stars.ts) ----
+  loadStars(signal?: AbortSignal): Promise<StarCatalogue>;
+  /** Slider 0..1 -> magnitude limit (0 = about 2.0, 1 = 6.0). Monotonic. */
+  magnitudeLimitFor(complexity: number): number;
+  /** How many leading stars are at or brighter than magLimit. */
+  countBrighterThan(cat: StarCatalogue, magLimit: number): number;
+
+  // ---- places (geocode.ts) ----
+  createPlaceSearch(opts?: { fetch?: typeof fetch; debounceMs?: number; cacheSize?: number }): PlaceSearch;
+
+  // ---- photos (photos.ts) ----
+  /** Manifest entries for a demo, best match first (closest latitude, same hemisphere, facing). */
+  selectPhotos(photos: readonly PhotoRecord[], demo: PhotoRecord['demo'], obs: LatLon, facingAzDeg?: number): PhotoRecord[];
+}
