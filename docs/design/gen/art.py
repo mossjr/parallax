@@ -68,10 +68,10 @@ def disc_group(D, uid, rim=CLAY, lit=(-0.5, -0.7), land_fill=('#5E7694', '#1C273
     spot_svg = ''
     if spot:
         sx, sy, sr = spot
-        defs += f'<radialGradient id="ds{uid}" cx="{sx}" cy="{sy}" r="{sr}" gradientUnits="userSpaceOnUse" gradientTransform="translate(0 {sy*(1-sq):.1f}) scale(1 {sq})"><stop offset="0" stop-color="#FFE9B0" stop-opacity=".30"/><stop offset=".85" stop-color="#FFE9B0" stop-opacity=".16"/><stop offset="1" stop-color="#FFE9B0" stop-opacity="0"/></radialGradient>'
+        defs += f'<radialGradient id="ds{uid}" cx="{sx}" cy="{sy}" r="{sr}" gradientUnits="userSpaceOnUse" gradientTransform="translate(0 {sy*(1-sq):.1f}) scale(1 {sq})"><stop offset="0" stop-color="#FFE9B0" stop-opacity=".42"/><stop offset=".85" stop-color="#FFE9B0" stop-opacity=".26"/><stop offset="1" stop-color="#FFE9B0" stop-opacity=".06"/></radialGradient>'
         spot_svg = (f'<g clip-path="url(#dc{uid})"><ellipse cx="{cx}" cy="{cy}" rx="{R}" ry="{R*sq}" fill="#02040A" opacity=".55"/>'
                     f'<ellipse cx="{sx}" cy="{sy}" rx="{sr}" ry="{sr*sq}" fill="url(#ds{uid})"/>'
-                    f'<ellipse cx="{sx}" cy="{sy}" rx="{sr}" ry="{sr*sq}" fill="none" stroke="{SUN}" stroke-opacity=".7" stroke-width="1.2" stroke-dasharray="2 5"/></g>')
+                    f'<ellipse cx="{sx}" cy="{sy}" rx="{sr}" ry="{sr*sq}" fill="none" stroke="{SUN}" stroke-opacity=".95" stroke-width="1.6" stroke-dasharray="6 5"/></g>')
     body = (f'<g><path d="{wall_path}" fill="url(#dw{uid})"/><ellipse cx="{cx}" cy="{cy}" rx="{R}" ry="{R*sq}" fill="url(#do{uid})"/>'
             f'<g clip-path="url(#dc{uid})"><path d="{grat}" fill="none" stroke="{IVORY}" stroke-opacity=".07" stroke-width="1"/>'
             f'<path d="{land}" fill="url(#dl{uid})" fill-rule="evenodd" stroke="{IVORY}" stroke-opacity=".22" stroke-width=".8"/></g>'

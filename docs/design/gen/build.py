@@ -157,23 +157,31 @@ def photo_lightbox():
     return stage(sv, box, label='Enlarged photo')
 
 # ---------------------------------------------------------------- sun panel
+def sun_times_card():
+    rows = [('Sunrise', '4:52 am', '7:12 am'), ('Sunset', '6:34 pm', '4:14 pm')]
+    tr = ''.join(f'<div class="row" style="min-height:36px"><span class="k">{a}</span><span class="v" style="display:grid;grid-template-columns:84px 84px;gap:8px;text-align:right"><span>{b}</span><span>{c}</span></span></div>' for a, b, c in rows)
+    head_ = ('<div class="row" style="min-height:28px;border-bottom:0"><span class="k"></span><span style="display:grid;grid-template-columns:84px 84px;gap:8px;text-align:right;font-size:13px;font-weight:600">'
+             '<span style="display:inline-flex;gap:6px;align-items:center;justify-content:flex-end"><i class="key globe" style="width:8px;height:8px;border-radius:50%;background:var(--model-globe);display:inline-block"></i>Globe</span>'
+             '<span style="display:inline-flex;gap:6px;align-items:center;justify-content:flex-end"><i style="width:8px;height:8px;border-radius:50%;background:var(--model-flat);display:inline-block"></i>Flat</span></span></div>')
+    return f'<div class="hud-card" style="left:24px;top:80px;width:320px"><h3>What each model predicts, Hervey Bay, 14 Dec</h3><div class="rows">{head_}{tr}</div><div class="caption" style="margin-top:6px">Flat uses the assumed parameters in the panel.</div></div>'
+
 def sun_facts(model):
     if model == 'globe':
-        rows = [('Sun elevation', '3.2°'), ('Sun direction', '246° <small>WSW</small>'), ('Sun looks', '0.53° <small>wide</small>'), ('Sunrise · sunset', '5:01 am · 6:36 pm')]
-        title = 'The sun, globe model'
+        rows = [('Sun elevation', '3.2°'), ('Sun direction', '246° <small>WSW</small>'), ('Sun looks', '0.53° <small>wide</small>')]
+        title = 'The sun now, globe model'
     else:
         f = sunmath.flat_sun(LAT, LON, -23.2, 55.05)
-        rows = [('Sun elevation', f'{f["alt"]:.1f}°'), ('Sun direction', f'{f["az"]:.0f}° <small>NW</small>'), ('Sun looks', f'{f["size_deg"]:.2f}° <small>wide</small>'), ('Distance to the sun', f'{f["slant"]:,.0f} <small>km</small>'), ('Inside the lit circle', 'No')]
-        title = 'The sun, flat model'
-    return f'<div class="hud-card" style="left:24px;bottom:56px;width:320px">{readout(rows, title)}</div>'
+        rows = [('Sun elevation', f'{f["alt"]:.1f}°'), ('Sun direction', f'{f["az"]:.0f}° <small>NW</small>'), ('Sun looks', f'{f["size_deg"]:.2f}° <small>wide</small>'), ('Distance to the sun', f'{f["slant"]:,.0f} <small>km</small>'), ('Inside the lit circle', 'Yes' if f['lit'] else 'No <small>· night here</small>')]
+        title = 'The sun now, flat model'
+    return sun_times_card() + f'<div class="hud-card" style="left:24px;bottom:56px;width:320px">{readout(rows, title)}</div>'
 
 def sun_panel(model='globe', view='outside', open_params=False, photo_open=True, hl_time='6:21 pm', playing=False, scrolled=False):
     s = search('Hervey Bay, Australia')
     date = (f'<div>{field_label("Date")}<div style="display:flex;gap:8px;align-items:center"><button class="bead" style="width:40px;height:40px" aria-label="Previous day">{ico("chevron-left")}</button>'
             f'<div class="field" style="flex:1;height:44px;font-size:15px"><span style="display:flex;gap:8px;align-items:center">{ico("calendar","sm")}Mon 14 Dec 2026</span></div><button class="bead" style="width:40px;height:40px" aria-label="Next day">{ico("chevron-right")}</button></div></div>')
-    sr, ss = 25, 76.5
+    sr, ss = (20.3, 77.4) if model == 'globe' else (30.0, 67.6)
     time_ = (f'<div>{field_label("Time of day", hl_time)}<div style="position:relative;padding-top:16px">'
-             f'<div class="slider day" style="--v:77.6%;--sr:{sr}%;--ss:{ss}%"><span class="track"></span><span class="knob"></span></div>'
+             f'<div class="slider day" style="--v:76.5%;--sr:{sr}%;--ss:{ss}%"><span class="track"></span><span class="knob"></span></div>'
              f'<span class="mark" style="left:{sr}%;top:-2px">{ico("sunrise","sm")}</span><span class="mark" style="left:{ss}%;top:-2px">{ico("sunset","sm")}</span></div>'
              f'<div style="display:flex;justify-content:space-between;margin-top:2px" class="caption"><span>12 am</span><span>6 am</span><span>12 pm</span><span>6 pm</span><span>12 am</span></div></div>')
     play = (f'<div style="display:flex;gap:8px"><button class="btn ghost" style="flex:1;height:48px">{ico("pause" if playing else "play")}{"Pause" if playing else "Play the day"}</button><button class="btn quiet" style="height:48px">Now</button></div>')
@@ -181,12 +189,12 @@ def sun_panel(model='globe', view='outside', open_params=False, photo_open=True,
         params = [('Earth radius', '6,371', 'km'), ('Axial tilt', '23.44', '°'), ('Sun distance', '149.6 M', 'km')]
         pnote = 'Fixed in this model. Shown so you can see what it assumes.'
     else:
-        params = [('Sun height', '5,000', 'km'), ('Sun path', 'Tropics', ''), ('Lit circle radius', '9,000', 'km'), ('Sun diameter', '51', 'km')]
-        pnote = 'The model is flexible here, so these are yours to change.'
+        params = [('Sun height', '5,000', 'km'), ('Sun diameter', '52', 'km'), ('Lit circle radius', '14,153', 'km'), ('Star dome apex', '5,000', 'km')]
+        pnote = 'Assumed values, not a published standard. The lit radius is our calibration: it gives the equator a 12-hour day at the equinox. Change any of them and the scene updates.'
     prow = ''.join(f'<div class="row" style="min-height:40px"><span class="k">{k}</span><span class="field">{v}<small>{u}</small></span></div>' for k, v, u in params)
-    pbody = f'<div class="rows">{prow}</div><div class="note">{pnote}</div>' + (f'<button class="btn quiet sm" style="align-self:flex-start">{ico("rotate-ccw","sm")}Reset to commonly cited values</button>' if model == 'flat' else '')
-    par = accordion('Model parameters', pbody, open_=open_params, right='<span class="caption">Stated assumptions</span>')
-    ph = accordion('What cameras record', photo(ESO), open_=photo_open, right='<span class="caption">1 of 4</span>')
+    pbody = f'<div class="rows">{prow}</div><div class="note">{pnote}</div>' + (f'<button class="btn quiet sm" style="align-self:flex-start">{ico("rotate-ccw","sm")}Reset to defaults</button>' if model == 'flat' else '')
+    par = accordion('Model parameters', pbody, open_=open_params, right='<span class="caption">Assumed</span>')
+    ph = accordion('What cameras record', photo(ESO, '1 of 4'), open_=photo_open, right='<span class="caption">1 of 4</span>')
     body = f'<div>{s}</div>{model_view(model, view)}{date}{time_}{play}{par}{ph}'
     return f'<aside class="panel" aria-label="Controls">{head("Sunrise and sunset")}<div class="panel-body"{" data-scroll" if scrolled else ""}>{body}</div><div class="panel-foot">{sound_card()}</div></aside>'
 
@@ -432,7 +440,7 @@ def build_index():
     b = f'<section class="spec"><h3>What is here</h3><table><tr><th>Page</th><th>Covers</th></tr>{rows}</table></section>'
     b += spec('How to read these', [
         ('Mock-ups, not screenshots', 'The 3D views are drawn as SVG from real map data (Natural Earth, public domain) and a short list of real bright stars. Layout, colour, type, copy and the panel are the real design; the scenes show what the three.js scenes should look like.'),
-        ('Numbers', 'Star and sun positions in the mock-ups come from simple geometry with the parameters in the panel (flat sun and star height 5,000 km, lit circle 9,000 km). Karan\'s core replaces them. They are not predictions to quote.'),
+        ('Numbers', 'Star and sun positions in the mock-ups come from simple geometry with the team\'s default flat-model parameters (sun height 5,000 km, sun diameter 52 km, lit circle 14,153 km, star dome a half-ellipsoid with a 5,000 km apex). All are labelled "assumed" because no source gives a complete set. Karan\'s core replaces my numbers; do not quote them.'),
         ('Photos', 'Two real photos with verified credit: Gemini North star trails (NOIRLab, CC BY 4.0) and an ESO sunset (CC BY 4.0). They illustrate the card; Karan\'s manifest decides the final set.'),
         ('Tokens', '<code>tokens.css</code> then <code>ui.css</code>. Both are plain CSS and can be lifted as they are.')])
     return b

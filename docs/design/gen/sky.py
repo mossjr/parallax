@@ -47,6 +47,7 @@ def altaz_flat(ra_h, dec, lat, lon, lst_h, h=H_DOME, R=R_KM):
     # star's sub-point longitude: east-positive, = (RA - LST)*15 + observer longitude
     s_lon = (ra_h - lst_h) * 15 + lon
     rho = R * (90 - dec) / 180
+    h = h * math.sqrt(max(0.0, 1 - (rho / R) ** 2))   # half-ellipsoid dome: apex over the pole, 0 at the rim
     r_o = R * (90 - lat) / 180
     ts, to = s_lon * D2R, lon * D2R
     sx, sy = rho * math.sin(ts), rho * math.cos(ts)

@@ -3,8 +3,8 @@ import math
 D2R = math.pi / 180
 R_KM = 20015.0
 H_SUN = 5000.0
-SUN_DIAM_KM_FLAT = 51.0        # ~32 miles, the commonly cited flat-model sun diameter (a parameter)
-LIT_RADIUS_KM = 9000.0         # assumption for the mock: adjustable in the app
+SUN_DIAM_KM_FLAT = 52.0        # assumed (about 32 miles), adjustable
+LIT_RADIUS_KM = 14153.0        # the team's calibration (ARCHITECTURE D3): 12 h equinox day at the equator
 
 def globe_sun(lat, lon, sub_lat, sub_lon):
     ph, d = lat * D2R, sub_lat * D2R

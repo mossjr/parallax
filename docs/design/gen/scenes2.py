@@ -68,26 +68,30 @@ def outside_flat_stars():
     lift = sky.H_DOME / sky.R_KM * R * math.sqrt(1 - sq * sq)
     out = [space_bg(22), b]
     rings = []
+    def hpx(rho): return lift * math.sqrt(max(0.0, 1 - (rho / R) ** 2))
     for dec in (60, 30, 0, -30, -60):
-        rho = R * (90 - dec) / 180
-        rings.append(f'<ellipse cx="{cx}" cy="{cy-lift:.1f}" rx="{rho:.1f}" ry="{rho*sq:.1f}" fill="none" stroke="{IVORY}" stroke-opacity=".28" stroke-width="1" stroke-dasharray="2 5"/>')
-    rings.append(f'<ellipse cx="{cx}" cy="{cy-lift:.1f}" rx="{R}" ry="{R*sq:.1f}" fill="{IVORY}" fill-opacity=".03" stroke="{IVORY}" stroke-opacity=".5" stroke-width="1.2"/>')
-    posts = ''.join(f'<path d="M{cx+R*math.sin(a):.1f},{cy+R*sq*math.cos(a):.1f}L{cx+R*math.sin(a):.1f},{cy-lift+R*sq*math.cos(a):.1f}" stroke="{IVORY}" stroke-opacity=".16" stroke-width="1"/>' for a in [i * math.pi / 4 for i in range(8)])
-    out.append(posts + ''.join(rings))
+        rho = R * (90 - dec) / 180; hh = hpx(rho)
+        rings.append(f'<ellipse cx="{cx}" cy="{cy-hh:.1f}" rx="{rho:.1f}" ry="{rho*sq:.1f}" fill="none" stroke="{IVORY}" stroke-opacity=".28" stroke-width="1" stroke-dasharray="2 5"/>')
+    limb = []
+    for sgn in (-1, 1):
+        pts = [(cx + sgn * R * math.cos(t), cy - lift * math.sin(t)) for t in [i * math.pi / 2 / 40 for i in range(41)]]
+        limb.append('M' + 'L'.join(f'{x:.1f},{y:.1f}' for x, y in pts))
+    rings.append(f'<path d="{" ".join(limb)}" fill="none" stroke="{IVORY}" stroke-opacity=".5" stroke-width="1.2"/>')
+    out.append(''.join(rings))
     out.append(f'<path d="M{cx},{cy}L{cx},{cy-lift:.1f}" stroke="{IVORY}" stroke-opacity=".6" stroke-width="1.4"/>')
     out.append(f'<circle cx="{cx}" cy="{cy}" r="4" fill="{IVORY}"/><circle cx="{cx}" cy="{cy-lift:.1f}" r="4" fill="none" stroke="{IVORY}" stroke-width="1.5"/>')
     rnd = random.Random(4)
     for _ in range(55):
         dec = math.degrees(math.asin(rnd.uniform(-1, 1))); ra = rnd.uniform(0, 360)
         rho = R * (90 - dec) / 180; th = ra * D2R
-        out.append(f'<circle cx="{cx+rho*math.sin(th):.1f}" cy="{cy-lift+rho*math.cos(th)*sq:.1f}" r="{rnd.choice([1,1,1.3,1.6])}" fill="#F6F1E6" opacity=".7"/>')
+        out.append(f'<circle cx="{cx+rho*math.sin(th):.1f}" cy="{cy-hpx(rho)+rho*math.cos(th)*sq:.1f}" r="{rnd.choice([1,1,1.3,1.6])}" fill="#F6F1E6" opacity=".7"/>')
     px, py = D.proj(*HB)
     out.append(f'<path d="M{px:.1f},{py:.1f}L{cx},{cy-lift:.1f}" stroke="{CLAY}" stroke-width="1.8" stroke-opacity=".95"/>' + arrow(px + (cx - px) * .86, py + (cy - lift - py) * .86, cx, cy - lift, CLAY, 1.8))
     out.append(pin(px, py))
     out.append(tag(px + 22, py + 28, 'Hervey Bay · 25.3° S', IVORY))
     out.append(tag(cx + 22, cy + 6, 'North pole (centre)', IVORY))
     out.append(tag(cx - R * 0.98, cy + R * sq * 0.35 + 84, 'Antarctica (the rim)', CLAY, dot=True))
-    out.append(tag(cx + 22, cy - lift - 44, 'Star dome, 5,000 km up', IVORY))
+    out.append(tag(cx + 22, cy - lift - 44, 'Star dome, apex 5,000 km (assumed)', IVORY))
     out.append(tag(px - 36, py - 12, 'Looking north: Polaris', CLAY, 'end', dot=True))
     return svg(W, H, ''.join(out), d, 'scene', 'Flat disc seen from outside with the observer at Hervey Bay and the star dome above'), (px, py)
 
@@ -119,7 +123,7 @@ def outside_globe_sun(sub=(55.05, -23.2)):
     out.append(tag(px + 22, py + 30, 'Hervey Bay', IVORY))
     return svg(W, H, ''.join(out), d, 'scene', 'Globe with day and night sides, the terminator and the observer at Hervey Bay'), (px, py)
 
-def outside_flat_sun(sub=(55.05, -23.2), L_KM=9000.0, rot=-120):
+def outside_flat_sun(sub=(55.05, -23.2), L_KM=14153.0, rot=-120):
     R, cx, cy, sq = 440, 540, 610, 0.46
     D = geo.Disc(R, cx, cy, rot=rot, squash=sq)
     lift = sunmath.H_SUN / sky.R_KM * R * math.sqrt(1 - sq * sq)
@@ -131,8 +135,8 @@ def outside_flat_sun(sub=(55.05, -23.2), L_KM=9000.0, rot=-120):
         out.append(f'<ellipse cx="{cx}" cy="{cy-lift:.1f}" rx="{rho:.1f}" ry="{rho*sq:.1f}" fill="none" stroke="{SUN}" stroke-opacity="{op}" stroke-width="1.1" stroke-dasharray="2 5"/>')
     out.append(f'<path d="M{sx:.1f},{sy:.1f}L{sx:.1f},{sy-lift:.1f}" stroke="{SUN}" stroke-opacity=".6" stroke-width="1" stroke-dasharray="2 4"/>')
     out.append(f'<circle cx="{sx:.1f}" cy="{sy-lift:.1f}" r="15" fill="none" stroke="{SUN}" stroke-opacity=".5"/><circle cx="{sx:.1f}" cy="{sy-lift:.1f}" r="7.5" fill="{SUN}"/>')
-    out.append(tag(sx + 24, sy - lift - 26, 'Sun, 5,000 km up', SUN, dot=True))
-    out.append(tag(sx + Lpx * 0.62, sy + Lpx * sq * 0.9 + 10, 'Lit circle, 9,000 km radius', SUN))
+    out.append(tag(sx + 24, sy - lift - 26, 'Sun, 5,000 km up (assumed)', SUN, dot=True))
+    out.append(tag(sx + Lpx + 10, sy - 8, 'Lit circle, 14,153 km radius (assumed)', SUN))
     px, py = D.proj(*HB)
     out.append(f'<path d="M{px:.1f},{py:.1f}L{sx:.1f},{sy-lift:.1f}" stroke="{CLAY}" stroke-width="1.6" stroke-opacity=".9"/>')
     out.append(pin(px, py))
