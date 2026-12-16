@@ -1,0 +1,69 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  guards:
+    name: Secret scan and repo guards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks (full history)
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks git --redact --no-banner -v .
+      - name: No env or secret files tracked
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)(\.env($|\.)|\.dev\.vars)' | grep -vE '\.example$' || true)
+          if [ -n "$bad" ]; then echo "Tracked secret-style files:"; echo "$bad"; exit 1; fi
+      - name: Images stay small (200 KB each, outside docs/)
+        run: |
+          big=$(git ls-files -z | xargs -0 -I{} sh -c 'f="{}"; case "$f" in docs/*) ;; *.jpg|*.jpeg|*.png|*.webp|*.avif|*.gif) [ "$(wc -c < "$f")" -gt 204800 ] && echo "$f";; esac' || true)
+          if [ -n "$big" ]; then echo "Images over 200 KB:"; echo "$big"; exit 1; fi
+      - name: No source-file junk (node_modules, dist, wrangler state)
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)(node_modules|dist|\.wrangler)/' || true)
+          if [ -n "$bad" ]; then echo "Build output tracked:"; echo "$bad" | head; exit 1; fi
+
+  build:
+    name: Typecheck, test, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip until the app exists
+        id: has
+        run: |
+          if [ -f package.json ]; then echo "app=yes" >> "$GITHUB_OUTPUT"; else echo "app=no" >> "$GITHUB_OUTPUT"; echo "No package.json yet: nothing to build."; fi
+      - uses: actions/setup-node@v4
+        if: steps.has.outputs.app == 'yes'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        if: steps.has.outputs.app == 'yes'
+        run: npm ci
+      - name: Typecheck
+        if: steps.has.outputs.app == 'yes'
+        run: npm run typecheck
+      - name: Lint (if the project has it)
+        if: steps.has.outputs.app == 'yes'
+        run: npm run --if-present lint
+      - name: Test
+        if: steps.has.outputs.app == 'yes'
+        run: npm test
+      - name: Build (if the project has it)
+        if: steps.has.outputs.app == 'yes'
+        run: npm run --if-present build
+      - name: Built site has no private files
+        if: steps.has.outputs.app == 'yes'
+        run: |
+          if [ -d dist ]; then
+            bad=$(find dist -type f \( -name '.env*' -o -name '*.map' -o -name '.dev.vars*' \) || true)
+            if [ -n "$bad" ]; then echo "Unexpected files in dist:"; echo "$bad"; exit 1; fi
+          fi
