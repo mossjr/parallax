@@ -68,9 +68,29 @@ The brief's done-when for K1 is "sunrise in Hervey Bay matches a published table
 
 ### 3.5 Audio
 - A1: Music and SFX sliders are independent, persist across reloads (localStorage is acceptable only if the privacy copy says so; see 6), and 0 means silent. No sound before a click.
-- A2: The soundtrack manifest loads with zero tracks without error (Kyle has not supplied music). It then picks up a test track added to the manifest (I add a CC0 tone locally, not committed) and plays, loops and crossfades per the architecture.
+- A2: Soundtrack data (static, no UI needed; run 2026-12-14 on daf4f03, see section 3.5a).
 - A3: UI sounds are quiet, tasteful and short, and do not stack into noise on rapid clicking (50 clicks in 5 s).
 - A4: Tab hidden: the audio ducks or pauses per the architecture. Resume is clean.
+
+#### 3.5a Music (Kyle's 12 tracks, `public/audio/soundtrack.json`)
+
+Static checks (DONE on daf4f03, scripted, no UI):
+- M-S1: manifest has 12 tracks: 1 `title` (Main Title, loop) and 11 `demo`. Ids unique, every file present, no stray mp3, all required keys, one licence line. PASS.
+- M-S2: files are 128 kbps, 2.1 to 4.2 MB each, 38.8 MB in total. Their tags hold only the encoder string, with no title, artist, art or comments. PASS.
+- M-S3: loudness. Measured with ffmpeg ebur128, each track plus its `gainDb` lands at -16.4 to -16.5 LUFS. The spread is 0.1 LU. It is about 0.4 LU below the stated -16 target. True peaks are -3.3 to -5.5 dBFS (no clipping). PASS (information: the offset is uniform).
+
+Runtime checks (when Rohan's wiring is on a hash):
+- M-R1: Nothing plays and no console error appears before the first click. The title screen shows the begin prompt ("Press to begin" or similar). After the click, Main Title plays and loops. No "NotAllowedError" or unhandled promise rejection at any point, including a reload, a back/forward navigation and a click that comes before the audio has loaded.
+- M-R2: Entering a demo fades the title track out and starts a demo track with the 1.5 s cross-fade (measure the overlap in the Web Audio graph or by recording the gain nodes; no silent gap, no jump). Returning to the title brings Main Title back.
+- M-R3: Demo tracks play back to back in a shuffled order, with the 1.5 s cross-fade at each end. All 11 play before any repeats, and the same track is never played twice in a row, including across the shuffle boundary. Test by shortening playback (seek near the end) so 11 tracks do not need 40 minutes. Main Title never appears in the demo rotation.
+- M-R4: Music slider: 0 is silent, 100% matches the manifest gain, and a change applies in under 200 ms with no zipper noise. SFX slider is independent: moving one never moves the other. Values persist across reload. Muting music leaves SFX audible, and the other way round.
+- M-R5: "Now playing" line in the Sound section shows the current track title and artist, updates on each cross-fade, and says something sensible when music is 0 or nothing is playing. Text only, no emoji icons.
+- M-R6: Load behaviour: tracks stream and do not preload all 38.8 MB (check the Network panel: only the current and the next track). Under 3 MB of audio is fetched before the title screen is interactive. A slow network (throttled to Fast 3G) never freezes the UI, and a failed track fetch (offline, 404) skips to the next track and does not stop the music or throw.
+- M-R7: The tab hidden or the screen locked: behaviour matches ARCHITECTURE (duck or pause) and resumes cleanly. Opening two tabs does not double the music in one tab.
+- M-R8: Demo-to-demo switch and menu round trips do not restart the track mid-song, and 20 round trips leave no growing count of audio elements or AudioContexts (the leak check, with the memory test in section 5).
+- M-R9: Reduced motion does not affect audio. Settings "quality" does not disable music silently.
+- M-R10: Credits: the licence line "Supplied by Kyle Davis for use in Parallax" is shown or linked from the app (the privacy/credits screen), and the in-app Open-Meteo credit is also present.
+- M-R11: Deployed (after Rahul): `audio/*.mp3` return 200 or 206 with a correct Content-Type and Range support (Safari needs 206), served only after the Access login. CI's 200 KB image guard must not fail on mp3s (Rahul checks the next run).
 
 ### 3.6 Settings and quality
 - Q1: Motion/quality setting changes the render load (measure it). `prefers-reduced-motion: reduce` turns off the title orbit, the morph and the fly-to as long animations (instant or short fades), with the app still fully usable and the demos' own animation (trails, day play) started only on the user's action.
