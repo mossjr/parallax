@@ -1,0 +1,319 @@
+import * as THREE from "three";
+import type { DemoContext, DemoInstance, DemoModule, FrameInfo, PanelSection } from "../../contracts/app";
+import type { FlatParams, LatLon, StarCatalogue } from "../../contracts/core";
+import { formatClock, startOfLocalDay, sunDay, flatLightDay, dayLengthHours, subsolarPoint, type SunDay, type FlatLightDay } from "../../core";
+import { smoothstep } from "../../engine/flight";
+import { morphFrame } from "../../engine/morph";
+import { StarSky } from "../../engine/starfield";
+import { SunSprite } from "../../engine/sun";
+import { meta } from "./meta";
+
+const R_KM = 6371.0088;
+const DEG = Math.PI / 180;
+const OBS_R = 50;
+const RATE_MIN = 60;
+const RATE_MAX = 14400;
+const rateFor = (v: number): number => Math.round(RATE_MIN * Math.pow(RATE_MAX / RATE_MIN, v));
+const valueForRate = (r: number): number => Math.log(r / RATE_MIN) / Math.log(RATE_MAX / RATE_MIN);
+const fmtRate = (r: number): string => (r < 3600 ? `${Math.round(r / 60)} min per second` : `${(r / 3600).toFixed(r % 3600 === 0 ? 0 : 1)} h per second`);
+
+const hm = (h: number): string => {
+  const m = Math.round(h * 60);
+  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`;
+};
+
+const dirFromAltAz = (out: THREE.Vector3 | number[], altDeg: number, azDeg: number): void => {
+  const a = altDeg * DEG;
+  const z = azDeg * DEG;
+  const x = Math.sin(z) * Math.cos(a);
+  const y = Math.sin(a);
+  const zz = -Math.cos(z) * Math.cos(a);
+  if (Array.isArray(out)) {
+    out[0] = x;
+    out[1] = y;
+    out[2] = zz;
+  } else out.set(x, y, zz);
+};
+
+function create(ctx: DemoContext): DemoInstance {
+  const { core, state, stage, scope } = ctx;
+  let cat: StarCatalogue | null = null;
+  let stars: StarSky | null = null;
+  let sunGlobe: SunSprite | null = null;
+  let sunFlat: SunSprite | null = null;
+  let groundRing: THREE.Mesh | null = null;
+  let stem: THREE.Line | null = null;
+  let stemPos: Float32Array | null = null;
+  let precessAt = NaN;
+  let lastText = 0;
+  let evKey = "";
+  let gEv: SunDay | null = null;
+  let fEv: FlatLightDay | null = null;
+  const sky = { sun: [0, 1, 0], day: 0, glow: 0 };
+  const mBasis = new THREE.Matrix4();
+  const mRot = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
+  const vE = new THREE.Vector3();
+  const vU = new THREE.Vector3();
+  const vN = new THREE.Vector3();
+  const vS = new THREE.Vector3();
+
+  const tz = (): string => state.get().place.timezone ?? "UTC";
+
+  const sections = (): PanelSection[] => {
+    const s = state.get();
+    return [
+      {
+        id: "when",
+        title: "Date and time",
+        icon: "clock",
+        defaultOpen: true,
+        controls: [
+          {
+            type: "datetime",
+            id: "when",
+            label: "Local date and time",
+            hint: `In ${tz().replace(/_/g, " ")}. Drag the slider to move through the day.`,
+            value: s.time.epochMs,
+            timeZone: tz(),
+            onChange: (ms) => state.set({ time: { ...state.get().time, epochMs: ms, playing: false } }),
+          },
+          {
+            type: "button",
+            id: "play",
+            label: s.time.playing ? "Pause" : "Play the day",
+            variant: "primary",
+            icon: s.time.playing ? "pause" : "play",
+            onClick: () => {
+              ctx.audio.sfx("toggle");
+              const t = state.get().time;
+              state.set({ time: { ...t, playing: !t.playing } });
+            },
+          },
+          {
+            type: "slider",
+            id: "speed",
+            label: "Speed",
+            min: 0,
+            max: 1,
+            step: 0.01,
+            value: valueForRate(s.time.rateSecPerSec),
+            format: (v) => fmtRate(rateFor(v)),
+            onChange: (v) => state.set({ time: { ...state.get().time, rateSecPerSec: rateFor(v) } }),
+          },
+          { type: "button", id: "to-rise", label: "Go to sunrise", variant: "secondary", icon: "sun", onClick: () => jump("sunrise") },
+          { type: "button", id: "to-set", label: "Go to sunset", variant: "secondary", icon: "sun", onClick: () => jump("sunset") },
+        ],
+      },
+      {
+        id: "predict",
+        title: "What each model predicts",
+        icon: "compass",
+        defaultOpen: true,
+        controls: [
+          { type: "readout", id: "g-rise", label: "Globe: sunrise", value: "…", tone: "model-globe" },
+          { type: "readout", id: "g-set", label: "Globe: sunset", value: "…", tone: "model-globe" },
+          { type: "readout", id: "g-len", label: "Globe: daylight", value: "…", tone: "model-globe" },
+          { type: "readout", id: "g-now", label: "Globe: sun now", value: "…", tone: "model-globe" },
+          { type: "readout", id: "f-rise", label: "Flat: light arrives", value: "…", tone: "model-flat" },
+          { type: "readout", id: "f-set", label: "Flat: light leaves", value: "…", tone: "model-flat" },
+          { type: "readout", id: "f-len", label: "Flat: daylight", value: "…", tone: "model-flat" },
+          { type: "readout", id: "f-now", label: "Flat: sun now", value: "…", tone: "model-flat" },
+          { type: "readout", id: "f-lit", label: "Flat: place is", value: "…", tone: "model-flat", hint: "Inside or outside the circle of light around the point under the sun." },
+          { type: "readout", id: "f-par", label: "Flat sun, as stated", value: "…", tone: "model-flat", hint: "Change these under Flat model parameters." },
+        ],
+      },
+    ];
+  };
+
+  function jump(kind: "sunrise" | "sunset"): void {
+    ctx.audio.sfx("select");
+    const flat = stage.morph >= 0.5;
+    const t = flat ? (kind === "sunrise" ? fEv?.sunrise : fEv?.sunset) : kind === "sunrise" ? gEv?.sunrise : gEv?.sunset;
+    if (t == null) return;
+    state.set({ time: { ...state.get().time, epochMs: t, playing: false } });
+  }
+
+  function events(p: LatLon & { timezone?: string }, epoch: number, flat: FlatParams): void {
+    const day0 = startOfLocalDay(epoch, p.timezone ?? "UTC");
+    const key = `${p.lat.toFixed(3)},${p.lon.toFixed(3)},${day0},${flat.sunHeightKm},${flat.lightRadiusKm},${flat.sunDiameterKm}`;
+    if (key === evKey) return;
+    evKey = key;
+    gEv = sunDay(p, day0);
+    fEv = flatLightDay(p, day0, flat);
+  }
+
+  const clock = (t: number | null): string => (t == null ? "none today" : formatClock(t, tz()));
+
+  function addObjects(): void {
+    sunGlobe = new SunSprite("far", stage.uniforms.uAlphaGlobe, true);
+    sunFlat = new SunSprite("near", stage.uniforms.uAlphaFlat, true);
+    scope.add(stage.layers.skyGlobe, sunGlobe.object);
+    scope.add(stage.layers.skyFlat, sunFlat.object);
+    scope.onDispose(() => {
+      sunGlobe?.dispose();
+      sunFlat?.dispose();
+    });
+
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xf2c56e, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false });
+    groundRing = new THREE.Mesh(new THREE.RingGeometry(0.02, 0.026, 48), ringMat);
+    groundRing.rotation.order = "XYZ";
+    groundRing.matrixAutoUpdate = false;
+    groundRing.renderOrder = 40;
+    groundRing.frustumCulled = false;
+    scope.add(stage.layers.overlay, groundRing);
+
+    stemPos = new Float32Array(6);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(stemPos, 3));
+    stem = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xf2c56e, transparent: true, opacity: 0, depthTest: false }));
+    stem.frustumCulled = false;
+    stem.renderOrder = 40;
+    scope.add(stage.layers.overlay, stem);
+  }
+
+  const updateMarkers = (f: FrameInfo): void => {
+    if (!groundRing || !stem || !stemPos) return;
+    const sub = subsolarPoint(f.epochMs);
+    const fr = morphFrame(sub.lat, sub.lon, f.morph);
+    const k = 1 + Math.max(0, Math.min(2.5, 0.8 * (1 + f.morph)));
+    // a ring lying on the surface at the point under the sun, oriented by the local frame
+    const m = mBasis.makeBasis(vE.set(fr.east.x, fr.east.y, fr.east.z), vU.set(fr.up.x, fr.up.y, fr.up.z), vN.set(-fr.north.x, -fr.north.y, -fr.north.z));
+    m.multiply(mRot);
+    m.scale(vS.set(k, k, k));
+    m.setPosition(fr.position.x + fr.up.x * 0.004, fr.position.y + fr.up.y * 0.004, fr.position.z + fr.up.z * 0.004);
+    groundRing.matrix.copy(m);
+    groundRing.matrixWorldNeedsUpdate = true;
+    // a line from that point up to the flat sun, shown once the disc is mostly flat
+    const P = stage.uniforms.uSunPos.value;
+    stemPos[0] = P.x;
+    stemPos[1] = 0;
+    stemPos[2] = P.z;
+    stemPos[3] = P.x;
+    stemPos[4] = P.y;
+    stemPos[5] = P.z;
+    (stem.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+    (stem.material as THREE.LineBasicMaterial).opacity = smoothstep(0.55, 0.9, f.morph) * 0.55;
+  };
+
+  return {
+    sections,
+    async enter() {
+      cat = await core.loadStars(ctx.signal);
+      stars = new StarSky(cat, stage.uniforms);
+      scope.onDispose(() => stars?.dispose());
+      stars.setCount(core.countBrighterThan(cat, 4.6));
+      stars.setTrailAngle(0);
+      stars.setBoost(0.9);
+      for (const o of [stars.globeHeads]) scope.add(stage.layers.skyGlobe, o);
+      for (const o of [stars.flatHeads]) scope.add(stage.layers.skyFlat, o);
+      addObjects();
+      stage.layers.earth.userData["dayNight"] = true;
+      stage.layers.earth.userData["observerSky"] = sky;
+
+      ctx.labels.set({
+        id: "sun",
+        text: "Sun",
+        kind: "sun",
+        detail: undefined,
+        anchor(out, f) {
+          if (f.mode !== "observer") return false;
+          const flat = f.morph >= 0.5;
+          const p = f.state.place;
+          const a = flat ? core.flatSunView(p, f.epochMs, f.state.flat) : core.sunAltAz(p, f.epochMs);
+          if (a.altDeg < 1) return false;
+          dirFromAltAz(out, a.altDeg, a.azDeg);
+          out.multiplyScalar(OBS_R * 0.98);
+          return true;
+        },
+      });
+      scope.onDispose(() => ctx.labels.remove("sun"));
+
+      // Start just before today's sunrise at the observer's place, looking toward it.
+      const s = state.get();
+      const day0 = startOfLocalDay(Date.now(), s.place.timezone ?? "UTC");
+      const g = sunDay(s.place, day0);
+      const rise = g.sunrise ?? day0 + 6 * 3_600_000;
+      const a = core.sunAltAz(s.place, rise);
+      state.set({
+        view: "observer",
+        look: { azDeg: g.sunrise ? a.azDeg : 90, altDeg: 14, fovDeg: 85 },
+        time: { epochMs: rise - 20 * 60_000, rateSecPerSec: 600, playing: true },
+      });
+    },
+    update(f: FrameInfo) {
+      if (!stars || !sunGlobe || !sunFlat) return;
+      const s = f.state;
+      const p = s.place;
+      const U = stage.uniforms;
+      const g = U.uGmst.value;
+      const c = Math.cos(g);
+      const sn = Math.sin(g);
+      // The sky layers carry a rotation by -GMST, so the sun (which is fixed to the Earth's frame) is put in with the opposite turn.
+      const S = U.uSunDir.value;
+      sunGlobe.object.position.set(c * S.x + sn * S.z, S.y, -sn * S.x + c * S.z);
+      const P = U.uSunPos.value;
+      sunFlat.object.position.set(c * P.x + sn * P.z, P.y, -sn * P.x + c * P.z);
+      sunFlat.setPhysicalDiameter(s.flat.sunDiameterKm / R_KM);
+      const minPx = f.mode === "observer" ? 1 : 11;
+      sunFlat.setMinPx(minPx);
+      sunGlobe.setMinPx(minPx);
+
+      if (Number.isNaN(precessAt) || Math.abs(f.epochMs - precessAt) > 20 * 86_400_000) {
+        precessAt = f.epochMs;
+        stars.setPrecession(core.precessionMatrix(f.epochMs));
+      }
+
+      const globeSun = core.sunAltAz(p, f.epochMs);
+      const flatSun = core.flatSunView(p, f.epochMs, s.flat);
+      const flatModel = f.morph >= 0.5;
+      const alt = flatModel ? flatSun.altDeg : globeSun.altDeg;
+      const az = flatModel ? flatSun.azDeg : globeSun.azDeg;
+      // how bright the sky is: by the sun's height (globe), or by the place's distance inside the lit circle (flat)
+      const margin = (s.flat.lightRadiusKm - flatSun.groundDistanceKm) / s.flat.lightRadiusKm;
+      const day = flatModel ? smoothstep(-0.02, 0.1, margin) : smoothstep(-9, 6, globeSun.altDeg);
+      dirFromAltAz(sky.sun, alt, az);
+      sky.day = day;
+      sky.glow = flatModel ? Math.max(0, 1 - Math.abs(margin - 0.03) / 0.08) * 0.9 : Math.exp(-(((globeSun.altDeg - 1) / 7) ** 2)) * 0.95;
+      stars.setDim(Math.pow(day, 0.6));
+      updateMarkers(f);
+
+      const now = performance.now();
+      if (now - lastText < 250) return;
+      lastText = now;
+      events(p, f.epochMs, s.flat);
+      ctx.panel.update("play", { label: s.time.playing ? "Pause" : "Play the day" });
+      ctx.panel.update("when", { value: f.epochMs });
+      const gl = gEv!;
+      const fl = fEv!;
+      ctx.panel.update("g-rise", { value: gl.state === "normal" || gl.sunrise ? clock(gl.sunrise) : gl.state === "midnight-sun" ? "sun stays up" : "sun stays down" });
+      ctx.panel.update("g-set", { value: gl.state === "normal" || gl.sunset ? clock(gl.sunset) : gl.state === "midnight-sun" ? "sun stays up" : "sun stays down" });
+      ctx.panel.update("g-len", { value: hm(dayLengthHours(gl)) });
+      ctx.panel.update("g-now", { value: `${globeSun.altDeg.toFixed(1)}° up, bearing ${Math.round(globeSun.azDeg)}°` });
+      const lit = fl.state === "lit-all-window" ? "lit all day" : fl.state === "dark-all-window" ? "dark all day" : null;
+      ctx.panel.update("f-rise", { value: lit ?? clock(fl.sunrise) });
+      ctx.panel.update("f-set", { value: lit ?? clock(fl.sunset) });
+      const flen = fl.sunrise != null && fl.sunset != null ? ((fl.sunset - fl.sunrise) / 3_600_000 + 24) % 24 : fl.state === "lit-all-window" ? 24 : 0;
+      ctx.panel.update("f-len", { value: hm(flen) });
+      ctx.panel.update("f-now", { value: `${flatSun.altDeg.toFixed(1)}° up, bearing ${Math.round(flatSun.azDeg)}°, ${flatSun.angularDiameterDeg.toFixed(2)}° wide, ${Math.round(flatSun.distanceKm).toLocaleString("en-AU")} km away` });
+      ctx.panel.update("f-lit", { value: flatSun.inLight ? "inside the light" : "outside the light" });
+      ctx.panel.update("f-par", { value: `${Math.round(s.flat.sunHeightKm).toLocaleString("en-AU")} km up, ${Math.round(s.flat.sunDiameterKm)} km wide, lights ${Math.round(s.flat.lightRadiusKm).toLocaleString("en-AU")} km` });
+    },
+    onShared(next, prev) {
+      if (next.place !== prev.place) {
+        evKey = "";
+        ctx.panel.replaceSection(sections()[0]!);
+      }
+    },
+    photoQuery() {
+      return { facingAzDeg: state.get().look.azDeg };
+    },
+    exit() {},
+    dispose() {
+      stage.layers.earth.userData["dayNight"] = false;
+      stage.layers.earth.userData["observerSky"] = null;
+    },
+  };
+}
+
+const demo: DemoModule = { meta, create };
+export default demo;

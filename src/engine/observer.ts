@@ -45,6 +45,7 @@ const GROUND_VERT = /* glsl */ `
 const GROUND_FRAG = /* glsl */ `
   precision highp float;
   uniform float uFade;
+  uniform float uLight;
   varying vec3 vP;
   void main() {
     float r = length(vP.xz);
@@ -61,6 +62,7 @@ const GROUND_FRAG = /* glsl */ `
     float near = smoothstep(0.4, 3.0, r);
     float grid = (lineA * 0.05 + lineC * 0.12 + ring * 0.07) * near * (1.0 - smoothstep(30.0, 58.0, r));
     vec3 base = mix(vec3(0.075, 0.09, 0.12), vec3(0.04, 0.05, 0.07), smoothstep(0.0, 40.0, r));
+    base = mix(base, base * 1.5 + vec3(0.035, 0.037, 0.035), uLight);
     vec3 col = base + vec3(0.953, 0.933, 0.886) * grid;
     gl_FragColor = vec4(col, uFade);
     #include <colorspace_fragment>
@@ -79,16 +81,42 @@ const HAZE_FRAG = /* glsl */ `
   }
 `;
 
+const SKY_FRAG = /* glsl */ `
+  precision highp float;
+  uniform vec3 uSun;       // unit vector toward the sun, observer space
+  uniform float uDay;      // 0 night, 1 full day
+  uniform float uGlow;     // twilight strength
+  uniform float uOpacity;
+  varying vec3 vP;
+  void main() {
+    vec3 d = normalize(vP);
+    float h = clamp(d.y, 0.0, 1.0);
+    vec3 zen = mix(vec3(0.020, 0.026, 0.040), vec3(0.13, 0.29, 0.52), uDay);
+    vec3 hor = mix(vec3(0.045, 0.055, 0.075), vec3(0.60, 0.72, 0.84), uDay);
+    vec3 col = mix(hor, zen, pow(h, 0.55));
+    float s = max(dot(d, normalize(uSun)), 0.0);
+    col += vec3(0.80, 0.42, 0.20) * pow(s, 5.0) * uGlow * (1.0 - 0.55 * h);
+    col += vec3(0.95, 0.78, 0.50) * pow(s, 70.0) * uGlow * 0.5;
+    col += vec3(0.95, 0.85, 0.65) * pow(s, 160.0) * uDay * 0.35;
+    gl_FragColor = vec4(col, uOpacity);
+    #include <colorspace_fragment>
+  }
+`;
+
 /** Local ground and horizon haze, drawn after the sky layers in observer view. */
 export class ObserverGround {
   readonly group = new THREE.Group();
   private groundMat: THREE.ShaderMaterial;
   private hazeMat: THREE.ShaderMaterial;
+  private skyMat: THREE.ShaderMaterial;
+  private sky: THREE.Mesh;
+  private fade = { value: 0 };
   private geos: THREE.BufferGeometry[] = [];
 
   constructor() {
-    const fade = { value: 0 };
-    this.groundMat = new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: { uFade: fade }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+    const fade = this.fade;
+    const light = { value: 0 };
+    this.groundMat = new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: { uFade: fade, uLight: light }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
     const g = new THREE.CircleGeometry(60, 128);
     g.rotateX(-Math.PI / 2);
     this.geos.push(g);
@@ -106,6 +134,38 @@ export class ObserverGround {
     haze.frustumCulled = false;
     this.group.add(ground, haze);
     this.group.visible = false;
+    const sg = new THREE.SphereGeometry(90, 48, 24);
+    this.geos.push(sg);
+    this.skyMat = new THREE.ShaderMaterial({
+      vertexShader: GROUND_VERT,
+      fragmentShader: SKY_FRAG,
+      uniforms: { uSun: { value: new THREE.Vector3(0, 1, 0) }, uDay: { value: 0 }, uGlow: { value: 0 }, uOpacity: { value: 0 } },
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      side: THREE.BackSide,
+    });
+    this.sky = new THREE.Mesh(sg, this.skyMat);
+    this.sky.renderOrder = -20;
+    this.sky.frustumCulled = false;
+    this.sky.visible = false;
+    this.group.add(this.sky);
+  }
+
+  /** The sky colour for the time of day. Null: plain dark sky. `sun` is a unit vector in observer space. */
+  setSky(s: { sun: readonly number[]; day: number; glow: number } | null): void {
+    if (!s) {
+      this.sky.visible = false;
+      (this.groundMat.uniforms.uLight as { value: number }).value = 0;
+      return;
+    }
+    this.sky.visible = true;
+    const u = this.skyMat.uniforms;
+    (u.uSun!.value as THREE.Vector3).set(s.sun[0]!, s.sun[1]!, s.sun[2]!);
+    u.uDay!.value = s.day;
+    u.uGlow!.value = s.glow;
+    u.uOpacity!.value = this.fade.value;
+    (this.groundMat.uniforms.uLight as { value: number }).value = s.day;
   }
 
   setFade(f: number): void {
@@ -117,5 +177,6 @@ export class ObserverGround {
     this.geos.forEach((g) => g.dispose());
     this.groundMat.dispose();
     this.hazeMat.dispose();
+    this.skyMat.dispose();
   }
 }

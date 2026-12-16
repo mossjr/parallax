@@ -294,8 +294,18 @@ export class Stage implements StageApi {
     const placeChanged = !this.lastPlace || next.place.lat !== this.lastPlace.lat || next.place.lon !== this.lastPlace.lon;
     if (placeChanged) {
       this.lastPlace = { lat: next.place.lat, lon: next.place.lon };
-      if (this.active && this.cam.mode !== "title") this.enqueue(() => this.cam.flyTo(next.place));
-      else this.cam.focus = { lat: next.place.lat, lon: next.place.lon };
+      if (this.active && this.cam.mode !== "title") {
+        if (this.cam.mode === "observer") {
+          // Standing on the ground there is nowhere to fly over, so lift off, fly, and land at the new place.
+          const look = next.look;
+          this.enqueue(async () => {
+            await this.cam.diveOut();
+            await this.cam.flyTo(next.place);
+            const s = this.state.get();
+            if (s.view === "observer") await this.cam.diveIn(s.look.azDeg || look.azDeg, s.look.fovDeg);
+          });
+        } else this.enqueue(() => this.cam.flyTo(next.place));
+      } else this.cam.focus = { lat: next.place.lat, lon: next.place.lon };
     }
     if (next.view !== this.lastView) {
       const v = next.view;
@@ -355,7 +365,7 @@ export class Stage implements StageApi {
     this.pin.visible = mode !== "observer" && mode !== "title";
     if (!this.pin.visible) return;
     const f = morphFrame(s.place.lat, s.place.lon, this._morph);
-    const k = Math.max(0.25, Math.min(3.2, this.cam.D * 0.7)); // keeps the pin readable from far and not huge up close
+    const k = Math.max(0.2, Math.min(2.4, this.cam.D * 0.4)); // keeps the pin readable from far and not huge up close
     const e = this.tmpV.set(f.east.x, f.east.y, f.east.z);
     const m = this.tmpM.makeBasis(e, this.tmpDir.set(f.up.x, f.up.y, f.up.z), new THREE.Vector3(-f.north.x, -f.north.y, -f.north.z));
     m.scale(this.tmpDir.set(k, k, k));
@@ -477,6 +487,8 @@ export class Stage implements StageApi {
     L.skyFlat.matrixWorldNeedsUpdate = true;
     void flat;
     this.ground.setFade(this.cam.groundFade);
+    const os = this.layers.earth.userData["observerSky"] as { sun: number[]; day: number; glow: number } | null | undefined;
+    this.ground.setSky(os ?? null);
     const cam = this.obsCamera;
     const alt = Math.max(-5, Math.min(89, this.cam.look.alt)) * DEG;
     const az = this.cam.look.az * DEG;

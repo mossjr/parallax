@@ -3,7 +3,7 @@ import type { PhotoRecord, SkyCoreApi } from "../contracts/core";
 import { CATALOGUE_CREDIT, OPEN_METEO_CREDIT } from "../core";
 import type { Stage } from "../engine/stage";
 import { Panel } from "../ui/panel";
-import { clear, el, safeLink } from "../ui/dom";
+import { el, safeLink } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { demoById, demos } from "../demos/registry";
 import { buildSections, fmtDeg, fmtLocal, pickedPlace, type SharedDeps } from "./shared";
@@ -529,4 +529,3 @@ export function applyMotion(state: Store<SharedState>, motion: Settings["motion"
   state.set({ reducedMotion: reduced });
 }
 
-void clear;
