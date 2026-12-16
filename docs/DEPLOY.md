@@ -1,13 +1,16 @@
 # Parallax: hosting, CI and deploy (Rahul)
 
-Status: private. Nothing here is public. Hosted on Kyle's personal Cloudflare account (mossjr), free plan.
+Status: PUBLIC at https://parallax.mossjr.workers.dev (Kyle's OK; Arjun deleted the Access app, logged in DECISIONS.md). Not indexed yet: `X-Robots-Tag: noindex`
+and `robots.txt` Disallow stay until QA passes on the real app, then both flip (see "Allow indexing"). Hosted on Kyle's personal Cloudflare account (mossjr), free plan.
+Only deploy finished work: anyone can see it. Bar per deploy: no console errors, no broken screens, credits complete.
 
 ## Where it lives
 - Code: GitHub `mossjr/parallax` (PRIVATE). Push only with `git@github-mossjr:mossjr/parallax.git`. Before every push:
   `curl -s -o /dev/null -w '%{http_code}' https://api.github.com/repos/mossjr/parallax` must print `404`, and `gitleaks git --redact --no-banner .` must be clean.
 - Site: Cloudflare Worker `parallax` with static assets (the `dist/` folder), URL `https://parallax.mossjr.workers.dev`.
-- Access: one Access application, "Parallax (private preview)", allow-only for `[approved reviewer]` and `[approved reviewer]`,
-  One-time PIN, 7-day session. Anonymous requests get a 302 to the login. Preview URLs are off (`preview_urls: false`).
+- Access: NONE now. The Access app "Parallax (private preview)" (id 5e3c41f7-beea-42fa-acd8-72ac90177f6f) was deleted when Kyle approved going public.
+  Before that it allowed [approved reviewer] and [approved reviewer]. To make the site private again: set `workers_dev: false` and
+  redeploy (instant, no login needed), or recreate an Access app on the hostname. Preview URLs stay off (`preview_urls: false`).
 - The Worker has no secrets, no D1, no R2, no KV. It is only static files, so there is nothing to leak from the server.
 
 ## What CI checks (`.github/workflows/ci.yml`, every push and PR)
@@ -30,23 +33,27 @@ app does not need that. Photos and audio are served from the same origin.
 either ship real `privacy.html` and `terms.html` files, or tell Rahul to switch to `single-page-application`.
 
 ## Deploy (manual; needs the owner's OK for anything public)
-    scripts/deploy.sh              # guards, install, typecheck, test, build, deploy, then proves anonymous requests are redirected
+    scripts/deploy.sh              # guards, install, typecheck, test, build, deploy, then checks the live site
     scripts/deploy.sh --skip-build # deploy the existing dist/
-    scripts/check-live.sh          # read-only: anonymous, forged-JWT, forged-cookie and preview-host checks, plus the Worker's subdomain settings
-The script stops if the repo is not private, gitleaks is not clean, the tree is dirty, or any anonymous request is not a 302.
+    scripts/check-live.sh          # read-only: status codes, security headers, robots, preview host, Worker subdomain settings and bindings
+The script stops BEFORE deploying if the repo is not private, gitleaks is not clean, or the tree is dirty. After deploying it requires `/` = 200, an unknown path = 404 and the
+CSP, nosniff, referrer, permissions and COOP headers present; if not, it tells you to roll back. It does not check for 302 any more (no Access).
+Deploy order: Rohan says usable, Siddharth smoke test passes, Arjun says go. Never deploy from a branch other than merged main.
 Rollback: `npx wrangler rollback` (previous version), or check out the earlier commit and run the script again.
 
 ## Free plan limits (static assets, no Worker code)
 Static asset requests are free and unlimited on Workers. The things that could bite: the 20,000 files and 25 MiB per file asset limits (far away), and the repo/disk size
 (photos at 200 KB each, music files Kyle adds later: keep each under about 5 MB or stream). The Worker runs no code, so there is no CPU limit to hit.
 
-## Going public later (needs Kyle's OK, not done)
-1. Kyle decides the address (workers.dev or a custom domain) and the legal name for privacy and terms.
-2. Remove the Access app (or add a "Bypass: everyone" policy), switch `X-Robots-Tag` and `robots.txt` to allow indexing, add the sitemap and analytics ID.
-3. Check the launch checklist in `docs/design-inputs/frontend_design_agent_standards.md` section 4.
+## Allow indexing (after QA passes on the real app; Arjun says when)
+1. In `public/_headers` delete the `X-Robots-Tag: noindex, nofollow` line.
+2. Replace `public/robots.txt` with `User-agent: *` / `Allow: /` / `Sitemap: https://parallax.mossjr.workers.dev/sitemap.xml`, and add `public/sitemap.xml` (home plus each demo URL, privacy, terms).
+3. Add per-page title, description and Open Graph tags (Rohan), then deploy and re-run `scripts/check-live.sh` (`x-robots-tag: absent`).
+4. A custom domain later: Kyle reserves it, then it is added to the Worker as a custom domain (needs the zone on his Cloudflare account); update the sitemap and OG URLs.
+Launch checklist: `docs/design-inputs/frontend_design_agent_standards.md` section 4.
 
 ## Teardown
-1. Delete the Access app "Parallax (private preview)" (id 5e3c41f7-beea-42fa-acd8-72ac90177f6f; Zero Trust > Access > Applications).
-2. `npx wrangler delete --name parallax`.
-3. Archive or delete the GitHub repo `mossjr/parallax`.
+1. `npx wrangler delete --name parallax` (the site goes offline at once).
+2. Archive or delete the GitHub repo `mossjr/parallax`.
+(The Access app is already gone.)
 There is no data to purge: the site stores nothing and sets no cookies.

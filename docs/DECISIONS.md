@@ -26,4 +26,6 @@ Kyle is away and authorised the team to build without him. Rows marked **(Kyle t
 | 2026-12-14 | Phone layout: v1 only has to not break at 375px | Desktop first | Arjun |
 | 2026-12-17 | Name confirmed: **Parallax** | Kyle | Kyle |
 | 2026-12-17 | Domain: the built-in workers.dev address for now (parallax.mossjr.workers.dev); Kyle will reserve a domain later. It stays behind Access until Kyle explicitly says to go public | Kyle; "public" not yet stated | Kyle / Arjun |
+| 2026-12-17 | **Public.** Kyle approved going public; Access app 5e3c41f7… deleted; anonymous `/` returns 200. Search indexing stays off (noindex) until the real app replaces the placeholder and passes QA, then robots/sitemap allow indexing | Kyle: "happy to make it public now" | Kyle |
+| 2026-12-17 | Operator / maker: **Serious Goose Media**. Privacy and terms name it as operator; the app is branded "A Serious Goose Media app" (title screen credit line, panel footer, Credits, footer of 404/privacy/terms). Governing law defaults to Queensland, Australia (Kyle to confirm); contact: **info@seriousgoosemedia.com** (Kyle, 2026-12-17) | Kyle | Kyle |
 | 2026-12-17 | Soundtrack: Kyle's 12 tracks in public/audio (128 kbps MP3, metadata stripped, gainDb levels to -16 LUFS). "Main Title" loops on the title screen; the other 11 play shuffled in demos with 1.5 s cross-fades | Kyle | Kyle |
