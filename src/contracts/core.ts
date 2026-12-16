@@ -171,7 +171,7 @@ export interface SkyCoreApi {
   gmstDeg(epochMs: number): number;
   /** Precess a J2000 position to the date. Needed so Polaris sits where it really is. */
   precessFromJ2000(raDeg: number, decDeg: number, epochMs: number): { raDeg: number; decDeg: number };
-  /** 3x3 row-major rotation, J2000 equatorial vector -> mean equator of date. The star shaders take this as a uniform so precession costs nothing per star. */
+  /** 3x3 row-major rotation in SCENE axes: apply to d(ra, dec) = (cos dec sin ra, sin dec, cos dec cos ra) to get the direction of date. The star shaders take this as a uniform so precession costs nothing per star. (core also exports precessionMatrixEquatorial.) */
   precessionMatrix(epochMs: number): readonly number[];
   /** Globe-model horizon coordinates of a fixed star (J2000 input, precession applied inside). */
   starAltAz(raDeg: number, decDeg: number, obs: LatLon, epochMs: number): AltAz;
