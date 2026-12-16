@@ -39,7 +39,7 @@ Planning only. Nothing is built or deployed. Where I ran something, the result i
    behind Access (2 emails). No backend, no cookies, no analytics.
 ```
 
-Dependency rules (ESLint `no-restricted-imports`, CI-enforced): `core` imports nothing but `contracts`. `engine` may import `core` and `contracts`. `ui` may import `core`, `contracts`, `app` types. `demos` import only `contracts`, `three`, and the barrel `engine/public.ts` (shader chunks and helpers), never engine internals. `app` wires everything. `core` additionally cannot use `window`, `document`, `navigator`, `localStorage` (`no-restricted-globals`).
+Dependency rules (ESLint `no-restricted-imports`, CI-enforced): the folder names below are guidance (Rohan's branch uses `src/scene` and `src/geo`; that is fine), but the rules apply to whatever the folders are called. `core` imports nothing but `contracts`. `engine` may import `core` and `contracts`. `ui` may import `core`, `contracts`, `app` types. `demos` import only `contracts`, `three`, and the barrel `engine/public.ts` (shader chunks and helpers), never engine internals. `app` wires everything. `core` additionally cannot use `window`, `document`, `navigator`, `localStorage` (`no-restricted-globals`).
 
 ### 1.1 Stack
 
