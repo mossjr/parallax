@@ -24,3 +24,6 @@ Kyle is away and authorised the team to build without him. Rows marked **(Kyle t
 | 2026-12-14 | Worker `parallax` on workers.dev behind Access (302 verified), 404-page handling; Rohan ships 404, privacy and terms pages; inline styles allowed in the CSP for now | Rahul R1 | Arjun |
 | 2026-12-14 | Keep the existing mossjr Access token for now; a narrower expiring Parallax token is LATER (Kyle has to create it) | Kabir's advice; Kyle away | Arjun (Kyle to review) |
 | 2026-12-14 | Phone layout: v1 only has to not break at 375px | Desktop first | Arjun |
+| 2026-12-17 | Name confirmed: **Parallax** | Kyle | Kyle |
+| 2026-12-17 | Domain: the built-in workers.dev address for now (parallax.mossjr.workers.dev); Kyle will reserve a domain later. It stays behind Access until Kyle explicitly says to go public | Kyle; "public" not yet stated | Kyle / Arjun |
+| 2026-12-17 | Soundtrack: Kyle's 12 tracks in public/audio (128 kbps MP3, metadata stripped, gainDb levels to -16 LUFS). "Main Title" loops on the title screen; the other 11 play shuffled in demos with 1.5 s cross-fades | Kyle | Kyle |
