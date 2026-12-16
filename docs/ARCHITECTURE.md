@@ -13,7 +13,7 @@ Planning only. Nothing is built or deployed. Where I ran something, the result i
 | **Maths script** (`verify_maths.py`, stdlib Python, kept in my scratch folder, not in the repo) | The globe⇄disc morph hits the sphere at t=0 and the disc at t=1 to 1e-12. The pole-to-rim arc length is exactly PI at every t. The analytic normal and north tangent match numerical derivatives to 1e-8. The east/north/up frames are right-handed on both models. **A star at (RA, Dec) placed at longitude = RA − GMST gives altitude and azimuth that agree with the textbook formulas to 1e-9 degrees** (500 random cases). | The conventions in section 4 are safe to implement as written, and the golden values in 4.6 are real outputs. |
 | **Contracts type-check** | `tsc` (strict) passes on `src/contracts/**` and `src/demos/**` against three 0.187.0 types, in a scratch project. The demo template compiles against the contract. | Karan and Rohan can build to these files today. |
 | **Open-Meteo geocoding** | `GET geocoding-api.open-meteo.com/v1/search?name=Hervey Bay` returns latitude, longitude, elevation, timezone, country, admin1 (id 6354957, -25.28762, 152.76936, Australia/Brisbane). **Terms: the free API is non-commercial only (no ads, no subscriptions), under 10,000 calls a day, and the data (GeoNames) is CC BY 4.0, so in-app credit is required.** | Credits entry is mandatory (task R-credits). A personal, ad-free site qualifies. Going commercial later needs their paid plan. |
-| **Star catalogue licence** | The Yale Bright Star Catalogue 5th edition (Hoffleit & Warren 1991) is distributed through CDS/VizieR (V/50) and NASA. **I could not find an explicit "public domain" statement for it.** Third-party repos claim public domain; VizieR labels it "scientific use". | Karan builds from the primary source (CDS VizieR V/50), and we **credit** it in-app regardless. Not a blocker; flagged for Kabir (decision D5). |
+| **Star catalogue licence** | The Yale Bright Star Catalogue 5th edition (Hoffleit & Warren 1991) is distributed through CDS/VizieR (V/50) and NASA. **I could not find an explicit "public domain" statement for it.** Third-party repos claim public domain; VizieR labels it "scientific use". | Karan builds from the primary source where reachable and credits it in-app regardless. **Update:** CDS V/50 was unreachable from the build machine, so Karan built from the Harvard TDC copy of the same 9,110-record BSC5 file (the build script says so). Credit line: "freely distributed". Flagged for Kabir (decision D5). |
 | **Cloudflare Workers static assets** | `_headers` and `_redirects` are supported for static responses; `not_found_handling: "404-page"` serves `404.html`; with no Worker script, assets are served directly. Header rules apply only to static responses. | CSP and security headers go in `public/_headers`. The Access redirect is Rahul's (it happens before assets). |
 | **Disk** | 9.8 GB free. A scratch install of three + TypeScript is 66 MB and lives outside the repo. | No large downloads. All assets in section 8 are small by design. |
 
@@ -186,7 +186,7 @@ At the pole itself both formulas stay defined through λ (the observer's meridia
 
 **Principle (neutral and checkable):** a star with right ascension α and declination δ is directly overhead at one point on Earth: latitude δ, longitude `α − GMST`. Both models agree on that. They differ only on what the star *is*: the globe puts it at infinite distance in that direction; the flat model puts it at a finite height above that ground point. This is the mapping, with no further assumptions.
 
-Precession is applied (J2000 catalogue positions to the date, a 3×3 matrix uniform) so Polaris sits where it really is (about 0.66° from the pole in 2026).
+Precession is applied (J2000 catalogue positions to the date, a 3×3 matrix uniform in **scene axes**, applied to `d(α, δ) = (cos δ sin α, sin δ, cos δ cos α)`) so Polaris sits where it really is (0.62° from the pole in 2026, declination +89.377°; Air Almanac 2026).
 
 | | Globe sky | Flat sky |
 |---|---|---|
@@ -320,7 +320,7 @@ Same stage, `title` camera mode, hero model chosen at random (alternating on eac
 - One instanced ribbon per star (screen-space width about 1.5 CSS px), `N` segments per trail (64 high, 32 balanced, 16 low). Vertex `k` of star `i` sits at the star's base position (4.5) rotated about +Y by `−(GMST0 + (k/(N−1)) · ΔG)`, with `ΔG = min(GMST(now) − GMST0, 2π)`. Past a full turn the window slides (the trail never exceeds 24 sidereal hours).
 - **Both models use the same trail shader**; only the base position differs (unit direction for the globe, `(ρ r̂, h(ρ))` for the flat dome). The same instance attributes `(ra, dec, mag, bv)` feed both, and `uAlphaGlobe / uAlphaFlat` choose which is visible, so there is one buffer and no rebuild when the model switches.
 - **Brightness** from magnitude (`10^(−0.4 (m − 1))`, clamped, with an exposure gain), additive blending, no depth write, colour from B−V (desaturated). Stars themselves are `gl_POINTS` with a soft round falloff, sized by magnitude, with a cap.
-- **Complexity slider 0..1**: `magLimit = core.magnitudeLimitFor(c)` (about 2.0 at 0, 6.0 at 1). Because the catalogue is sorted brightest first, `n = core.countBrighterThan(cat, magLimit)` and the slider only sets `geometry.instanceCount = n`. No rebuilds. Tier names for the label: Few (about 150), Some (about 600), Many (about 2000), All (about 4800).
+- **Complexity slider 0..1**: `magLimit = core.magnitudeLimitFor(c)` (about 2.0 at 0, 6.0 at 1). Because the catalogue is sorted brightest first, `n = core.countBrighterThan(cat, magLimit)` and the slider only sets `geometry.instanceCount = n`. No rebuilds. Tier names for the label (measured by Karan from the catalogue): Few (mag 2.9, 214 stars), Some (4.15, 620), Many (5.15, about 2,000), All (5,080); `core.COMPLEXITY_TIERS`.
 - **Polaris and Sigma Octantis** are `named` stars from the catalogue, always drawn and labelled ("Polaris · North Star", "Sigma Octantis · South Star (faint)"), as are Acrux, Mimosa, Gacrux, Imai and the pointers Alpha and Beta Centauri (the Southern Cross and its pointer stars). The two celestial poles get `pole` labels. In the flat model the south pole label reads "δ = −90° (rim)" and sits on the rim ring.
 - **Controls** (all in a `PanelSection`): Start / Stop exposure (the single primary button), Speed (sim minutes per second, 1 to 240, default 30, stored as `time.rateSecPerSec`), Complexity, Trail length readout ("exposure 3 h 12 min"), Reset. Look presets (North, East, South, West, Up) are shell-owned (View section).
 - **Side-by-side prediction readouts** (the "clever" moment): for the current observer and exposure, a small table computed by `core` for both models at once: pole altitude (globe) vs axis pivot altitude and azimuth (flat), and which direction the trails turn when looking south. Always both columns, whichever model is on screen. The photo card shows "What cameras record" for this latitude and facing.
@@ -354,7 +354,7 @@ Web Audio API graph (`src/audio/manager.ts`):
 
 | Asset | Source | Budget | Owner |
 |---|---|---|---|
-| Star catalogue | YBSC5 from CDS VizieR V/50, magnitude ≤ 6.0 (about 4,800 stars) plus the named stars (even if fainter). Packed as a binary `Float32Array` set, or compact JSON, sorted brightest first. | ≤ 120 KB gzip, loaded when a demo that needs it is entered | Karan (`scripts/build-stars.ts`) |
+| Star catalogue | YBSC5 (Harvard TDC copy of the same BSC5 file; CDS V/50 was unreachable), magnitude ≤ 6.0 (5,080 stars) plus the named stars (even if fainter). Sorted brightest first. Built: 55 KB gzip. | ≤ 120 KB gzip, loaded when a demo that needs it is entered | Karan (`scripts/build-stars.ts`) |
 | Earth surface | A stylised raster from **Natural Earth** (public domain) land polygons (1:50m or 1:110m), rendered at build time to an equirectangular 4096×2048 land/sea mask (R8 PNG) with a graticule; **or** NASA Blue Marble (public domain) at 2048×1024. Rohan picks whichever looks better on the disc, both credited. | ≤ 600 KB total, mipmapped on the GPU | Rohan (`scripts/build-earth.ts`) |
 | Photos | Wikimedia Commons, NASA, ESO only. 4 to 8 star-trail photos (north-facing, south-facing, at least one equatorial if one exists) and sunset photos, plus sunrise if available. | ≤ 200 KB each, JPEG or WebP, lazy-loaded when the card shows them | Karan |
 | Fonts | Aditya's choice, self-hosted WOFF2, subset | ≤ 80 KB total | Aditya / Rohan |
@@ -371,7 +371,7 @@ Target: 60 fps on a 2020 integrated-GPU laptop (Apple M1 or Intel Iris Xe) at 14
 |---|---|
 | Frame | 16.6 ms; JS per frame ≤ 3 ms; **no allocations in `update`/render loops** (reuse vectors); panel readouts ≤ 10 Hz |
 | Draw calls | ≤ 40 per frame |
-| Triangles | ≤ 700k (star trails at 4,800 stars × 63 segments × 2 triangles is 605k on `high`) |
+| Triangles | ≤ 700k (star trails at 5,080 stars × 63 segments × 2 triangles is 640k on `high`) |
 | Textures | ≤ 32 MB of GPU memory |
 | Download | initial JS ≤ 300 KB gzip (shell, three tree-shaken); each demo chunk ≤ 60 KB gzip; first interactive title ≤ 1.2 MB transferred |
 | Renderer | `powerPreference: 'high-performance'`, no post-processing pass, no bloom (glow is in shaders and sprites), no shadow maps |
@@ -384,7 +384,7 @@ Target: 60 fps on a 2020 integrated-GPU laptop (Apple M1 or Intel Iris Xe) at 14
 | MSAA | on | off | off |
 | Earth mesh | 256×128 | 192×96 | 128×64 |
 | Trail segments per star | 64 | 32 | 16 |
-| Star cap | 4,800 | 3,000 | 1,500 |
+| Star cap | 5,080 (all) | 3,000 | 1,500 |
 
 **Adaptive quality**: the p95 frame time over a rolling 3 s window above 20 ms drops one tier (never auto-raises, and never during a flight). **Render on demand**: when the camera, time and uniforms are unchanged (time paused, no input) the stage skips frames (`requestRender()` wakes it); the title screen always animates. The tab pausing (`document.hidden`) stops the loop.
 
@@ -414,7 +414,7 @@ Target: 60 fps on a 2020 integrated-GPU laptop (Apple M1 or Intel Iris Xe) at 14
 
 ## 11. Testing hooks
 
-- `src/core`: Vitest, golden vectors from 4.6, the textbook alt/az comparison (the verification script's logic ported), sunrise tables, precession (Polaris declination about +89.34° in 2026, 0.66° from the pole), geocode debounce/cache/supersede with an injected `fetch`.
+- `src/core`: Vitest, golden vectors from 4.6, the textbook alt/az comparison (the verification script's logic ported), sunrise tables, precession (Polaris declination +89.377° in 2026, 0.62° from the pole, per the Air Almanac 2026 table), geocode debounce/cache/supersede with an injected `fetch`.
 - Dev and test builds (not production) expose `window.__parallax = { getState, setState, advance(ms), freezeClock, renderOnce, pick(x, y), info }`, and honour the URL state in 2.2 plus `?hero=`, `?seed=`, `?perf=1`. Production builds do not include it (checked by `check-bundle.ts`).
 - Deterministic screenshots: fixed `t`, fixed `hero`, frozen clock, reduced motion on. Siddharth's visual baselines at 375, 768 and 1440 widths use these.
 - Memory check: enter and exit each demo ten times; `renderer.info.memory` geometries and textures return to the baseline.
@@ -468,7 +468,7 @@ Q1 covers: both models, both demos, deep links, golden values against the UI rea
 - **D2. Neutral copy is yours.** The numbers in 4.6 and the comparison tables show the straight-line geometry of each model next to the globe values and the photos. They are factual outputs, but the wording ("Globe model predicts", "Flat model predicts", "What cameras record", the note about effects not modelled) needs your review, and any "observed" number needs a cited source.
 - **D3. Flat light radius default 14,153 km** (my calibration so the model gives a 12-hour equatorial day at the equinox). The alternatives are less defensible; it is adjustable and shown. Star apex height 5,000 km (same as the sun) is likewise an assumption that is shown, not hidden.
 - **D4. Open-Meteo free API is non-commercial** and needs CC BY credit. Fine for a private or personal ad-free site. If Kyle ever adds ads or subscriptions, the geocoder needs a paid plan or a swap (Nominatim and GeoNames are alternatives with their own terms).
-- **D5. Star catalogue wording.** "Public domain" is not a verified statement for the Yale Bright Star Catalogue. We build from CDS VizieR and credit Hoffleit & Warren (1991). Please log it as "freely distributed, credited" instead.
+- **D5. Star catalogue wording.** "Public domain" is not a verified statement for the Yale Bright Star Catalogue. We built from the Harvard TDC copy of the BSC5 file (CDS was unreachable) and credit Hoffleit & Warren (1991). Please log it as "freely distributed, credited" instead. Kabir's checklist (S1) still says "public domain" and should be reworded.
 - **D6. `localStorage`** for volume, quality and motion only (no cookies). Kabir to confirm it needs no consent notice in this form.
 - **D7. Title hero**: random, alternating on each return to the title (my default), fixed by `?hero=`.
 - **D8. `?name=` in deep links** is untrusted text and is only ever displayed through `textContent`.
@@ -481,7 +481,7 @@ Q1 covers: both models, both demos, deep links, golden values against the UI rea
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Shader and CPU morph formulas drift | The pin floats off the surface | One formula set, golden vectors, a dev read-back check |
-| 60 fps on integrated GPUs with 4,800 trailed stars | Janky star-trails demo | Instancing with `instanceCount`, quality tiers, adaptive drop, render on demand; the budget is measured, not assumed |
+| 60 fps on integrated GPUs with 5,080 trailed stars | Janky star-trails demo | Instancing with `instanceCount`, quality tiers, adaptive drop, render on demand; the budget is measured, not assumed |
 | Observer-view precision | Jitter or depth glitches | Separate observer path with doubles on the CPU (5.6) |
 | iOS Safari audio unlock and backgrounding | No sound on first tap | Context created inside the first gesture; calls before it are queued or dropped, never throw |
 | Photo licence mistakes | Takedown or legal exposure | Verify on the file page, store the date, CI check, Kabir review, drop anything unclear |
