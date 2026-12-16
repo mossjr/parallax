@@ -1,0 +1,80 @@
+// CI check (ARCHITECTURE 8): every file in public/photos/ has a manifest entry with every field, every entry has a file, no file is over 200 KB,
+// licences are on the allowed list, URLs point at Commons / NASA / ESO file pages, and dimensions match the real file.
+//   node scripts/check-credits.ts
+import { readdirSync, readFileSync, statSync } from "node:fs";
+
+const dir = new URL("../public/photos/", import.meta.url).pathname;
+const manifest = JSON.parse(readFileSync(`${dir}photos.json`, "utf8")) as Record<string, unknown>[];
+/** Width and height from the JPEG's start-of-frame marker (no image library, so this runs in CI on any OS). */
+function jpegSize(b: Uint8Array): { w: number; h: number } | null {
+  if (b[0] !== 0xff || b[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xff) return null;
+    const marker = b[i + 1]!;
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { h: (b[i + 5]! << 8) | b[i + 6]!, w: (b[i + 7]! << 8) | b[i + 8]! };
+    i += 2 + ((b[i + 2]! << 8) | b[i + 3]!);
+  }
+  return null;
+}
+
+const problems: string[] = [];
+const bad = (id: string, msg: string) => problems.push(`${id}: ${msg}`);
+
+const REQUIRED = ["id", "demo", "kind", "file", "width", "height", "caption", "author", "licence", "licenceUrl", "sourceUrl", "verifiedOn", "modifications"];
+const DEMOS = new Set(["star-trails", "sunrise-sunset"]);
+const KINDS = new Set(["trails-north", "trails-south", "trails-equator", "sunset", "sunrise"]);
+const ALLOWED_LICENCE = /^(CC BY(-SA)? [0-9.]+|CC0( 1\.0)?|Public domain( \(NASA\))?)$/;
+const SOURCE_HOSTS = ["commons.wikimedia.org", "www.nasa.gov", "images.nasa.gov", "www.eso.org"];
+
+const seen = new Set<string>();
+for (const r of manifest) {
+  const id = String(r.id ?? "(no id)");
+  for (const k of REQUIRED) if (typeof r[k] !== (k === "width" || k === "height" ? "number" : "string") || r[k] === "") bad(id, `missing or wrong type: ${k}`);
+  if (seen.has(id)) bad(id, "duplicate id");
+  seen.add(id);
+  if (!DEMOS.has(String(r.demo))) bad(id, `unknown demo ${String(r.demo)}`);
+  if (!KINDS.has(String(r.kind))) bad(id, `unknown kind ${String(r.kind)}`);
+  if (!ALLOWED_LICENCE.test(String(r.licence))) bad(id, `licence not on the allowed list: ${String(r.licence)}`);
+  for (const k of ["licenceUrl", "sourceUrl"] as const) {
+    try {
+      const u = new URL(String(r[k]));
+      if (u.protocol !== "https:") bad(id, `${k} must be https`);
+      if (k === "sourceUrl" && !SOURCE_HOSTS.includes(u.hostname)) bad(id, `sourceUrl host not allowed: ${u.hostname}`);
+      if (k === "sourceUrl" && u.hostname === "commons.wikimedia.org" && !u.pathname.startsWith("/wiki/File:")) bad(id, "sourceUrl is not a file page");
+      if (k === "licenceUrl" && !["creativecommons.org", "commons.wikimedia.org", "www.nasa.gov"].includes(u.hostname)) bad(id, `licenceUrl host unexpected: ${u.hostname}`);
+    } catch {
+      bad(id, `${k} is not a URL`);
+    }
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.verifiedOn))) bad(id, "verifiedOn must be YYYY-MM-DD");
+  if (/^CC BY/.test(String(r.licence)) && !/Resized|Cropped/.test(String(r.modifications))) bad(id, "CC BY needs a note of changes");
+  if (r.lat !== undefined && (typeof r.lat !== "number" || Math.abs(r.lat) > 90)) bad(id, "lat out of range");
+  if (r.lon !== undefined && (typeof r.lon !== "number" || Math.abs(r.lon) > 180)) bad(id, "lon out of range");
+  if (r.facingAzDeg !== undefined && (typeof r.facingAzDeg !== "number" || r.facingAzDeg < 0 || r.facingAzDeg >= 360)) bad(id, "facingAzDeg out of range");
+  if (/\b(flat earth|globe earth|hoax|proves?|debunk|fake)\b/i.test(String(r.caption))) bad(id, "caption is not neutral");
+  const file = String(r.file);
+  if (!/^[a-z0-9-]+\.(jpg|webp)$/.test(file)) {
+    bad(id, `odd file name ${file}`);
+    continue;
+  }
+  try {
+    const size = statSync(`${dir}${file}`).size;
+    if (size > 200 * 1024) bad(id, `${file} is ${Math.round(size / 1024)} KB, over 200 KB`);
+    if (file.endsWith(".jpg")) {
+      const dims = jpegSize(readFileSync(`${dir}${file}`));
+      if (!dims) bad(id, `${file} is not a readable JPEG`);
+      else if (dims.w !== r.width || dims.h !== r.height) bad(id, `manifest says ${String(r.width)}x${String(r.height)}, file is ${dims.w}x${dims.h}`);
+    }
+  } catch {
+    bad(id, `file ${file} is missing`);
+  }
+}
+const files = readdirSync(dir).filter((f) => f !== "photos.json");
+for (const f of files) if (!manifest.some((r) => r.file === f)) bad(f, "file has no manifest entry (credit missing)");
+
+if (problems.length) {
+  console.error(problems.join("\n"));
+  process.exit(1);
+}
+console.log(`credits ok: ${manifest.length} photos, ${files.length} files`);

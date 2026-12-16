@@ -25,7 +25,8 @@ export function selectPhotos(photos: readonly PhotoRecord[], demo: PhotoRecord["
       let tier = 3;
       let dLat = 999;
       if (lat !== undefined) {
-        const theirs = hemisphere(lat);
+        // a photo filed as equatorial belongs to the equatorial group whatever its exact latitude (the Paranal ones are at 24.6 S)
+        const theirs = p.kind === "trails-equator" ? "E" : hemisphere(lat);
         tier = theirs === mine ? 0 : theirs === "E" || mine === "E" ? 1 : 2;
         dLat = Math.abs(lat - obs.lat);
       }
