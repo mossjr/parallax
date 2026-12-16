@@ -1,0 +1,212 @@
+import * as THREE from "three";
+import type { QualityTier, SkyUniforms } from "../contracts/app";
+import { DEFAULT_PALETTE, drawEarth, loadLand, type EarthPalette } from "./earthTexture";
+
+const VERT = /* glsl */ `
+  attribute vec2 aCL;            // x: colatitude c (radians, 0 at the north pole), y: longitude (radians)
+  uniform float uMorph;
+  varying vec2 vUv;
+  varying vec3 vN;               // outward normal of the morphed surface
+  varying vec3 vNGlobe;          // sphere normal of this lat/lon (for the terminator)
+  varying vec2 vDiscXZ;          // where this lat/lon sits on the flat disc (for the sunlit circle)
+  varying vec3 vWorld;
+  varying vec3 vView;
+  const float PI = 3.141592653589793;
+  void main() {
+    float c = aCL.x;
+    float lon = aCL.y;
+    float a = (1.0 - uMorph) * c;
+    float sa = sin(a), ca = cos(a);
+    float sinc = abs(a) < 1e-4 ? 1.0 - a * a / 6.0 : sa / a;
+    float omc = abs(a) < 1e-4 ? a * 0.5 : (1.0 - ca) / a;
+    float rho = c * sinc;
+    vec3 rh = vec3(sin(lon), 0.0, cos(lon));
+    vec3 pos = vec3(rho * rh.x, (1.0 - uMorph) - c * omc, rho * rh.z);
+    vN = vec3(sa * rh.x, ca, sa * rh.z);
+    vNGlobe = vec3(sin(c) * rh.x, cos(c), sin(c) * rh.z);
+    vDiscXZ = c * rh.xz;
+    vUv = vec2(lon / (2.0 * PI) + 0.5, 1.0 - c / PI);
+    vWorld = (modelMatrix * vec4(pos, 1.0)).xyz;
+    vec4 mv = viewMatrix * vec4(vWorld, 1.0);
+    vView = -mv.xyz;
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+
+const FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D uMap;
+  uniform float uMorph;
+  uniform float uDayNight;     // 0 off, 1 on (the sunrise demo turns it on)
+  uniform float uNight;        // how dark the unlit side gets
+  uniform vec3 uSunDir;        // globe: unit vector from the centre toward the sun
+  uniform vec3 uSunPos;        // flat: sun position in scene units (its ground point is xz)
+  uniform vec4 uFlat;          // x sun height, y lit-circle radius, z star apex, w dome
+  uniform float uLimb;         // 1 = soft atmospheric limb on the globe (title and outside views)
+  varying vec2 vUv;
+  varying vec3 vN;
+  varying vec3 vNGlobe;
+  varying vec2 vDiscXZ;
+  varying vec3 vView;
+  void main() {
+    vec3 col = texture2D(uMap, vUv).rgb;
+    vec3 N = normalize(vN);
+    vec3 V = normalize(vView);
+    col *= 0.8 + 0.2 * dot(N, normalize(vec3(0.3, 0.8, 0.5)));
+
+    // Day and night. Globe: the sign of dot(normal, sun direction) with a soft twilight band.
+    // Flat: inside the lit circle of radius uFlat.y around the point under the sun, with a soft 2% edge.
+    float dayGlobe = smoothstep(-0.07, 0.09, dot(normalize(vNGlobe), uSunDir));
+    float d = distance(vDiscXZ, uSunPos.xz);
+    float dayFlat = 1.0 - smoothstep(uFlat.y * 0.98, uFlat.y * 1.02, d);
+    float day = mix(dayGlobe, dayFlat, uMorph);
+    col *= mix(1.0, mix(1.0 - uNight, 1.0, day), uDayNight);
+    col += uDayNight * (1.0 - day) * vec3(0.010, 0.016, 0.034);
+
+    float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * (1.0 - uMorph) * uLimb;
+    col += rim * vec3(0.10, 0.14, 0.2) * mix(0.55, 1.0, mix(dayGlobe, 1.0, 1.0 - uDayNight));
+    gl_FragColor = vec4(col, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+export const EARTH_MESH: Record<QualityTier, { lon: number; lat: number; tex: number }> = {
+  high: { lon: 256, lat: 128, tex: 4096 },
+  balanced: { lon: 192, lat: 96, tex: 4096 },
+  low: { lon: 128, lat: 64, tex: 2048 },
+};
+
+function buildGeometry(sx: number, sy: number): THREE.BufferGeometry {
+  const n = (sx + 1) * (sy + 1);
+  const aCL = new Float32Array(n * 2);
+  const pos = new Float32Array(n * 3); // unused by the shader; three needs a position attribute to draw
+  let k = 0;
+  for (let j = 0; j <= sy; j++) {
+    for (let i = 0; i <= sx; i++) {
+      aCL[k * 2] = (j / sy) * Math.PI;
+      aCL[k * 2 + 1] = -Math.PI + (i / sx) * 2 * Math.PI;
+      k++;
+    }
+  }
+  const idx = new Uint32Array(sx * sy * 6);
+  let q = 0;
+  for (let j = 0; j < sy; j++) {
+    for (let i = 0; i < sx; i++) {
+      const a = j * (sx + 1) + i;
+      const b = a + 1;
+      const c = a + (sx + 1);
+      const d = c + 1;
+      idx[q++] = a;
+      idx[q++] = c;
+      idx[q++] = b;
+      idx[q++] = b;
+      idx[q++] = c;
+      idx[q++] = d;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("aCL", new THREE.BufferAttribute(aCL, 2));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), Math.PI * 1.05); // vertices move in the shader, so default bounds would be wrong
+  return g;
+}
+
+/** The earth: one mesh whose vertices unroll from sphere to disc in the vertex shader. Shares the stage's SkyUniforms by reference. */
+export class EarthMesh {
+  readonly group = new THREE.Group();
+  readonly material: THREE.ShaderMaterial;
+  private mesh: THREE.Mesh;
+  private texture: THREE.CanvasTexture;
+  private canvas: HTMLCanvasElement;
+  private rim: THREE.LineLoop;
+  private palette: EarthPalette;
+  private tier: QualityTier;
+  private disposed = false;
+
+  constructor(uniforms: SkyUniforms, tier: QualityTier = "balanced", palette: EarthPalette = DEFAULT_PALETTE) {
+    this.tier = tier;
+    this.palette = palette;
+    const q = EARTH_MESH[tier];
+    this.canvas = document.createElement("canvas");
+    this.canvas.width = q.tex;
+    this.canvas.height = q.tex / 2;
+    drawEarth(this.canvas, [], palette); // ocean and graticule at once; land follows
+    this.texture = new THREE.CanvasTexture(this.canvas);
+    this.texture.colorSpace = THREE.SRGBColorSpace;
+    this.texture.anisotropy = 8;
+    this.texture.wrapS = THREE.RepeatWrapping;
+
+    this.material = new THREE.ShaderMaterial({
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uMap: { value: this.texture },
+        uMorph: uniforms.uMorph,
+        uSunDir: uniforms.uSunDir,
+        uSunPos: uniforms.uSunPos,
+        uFlat: uniforms.uFlat,
+        uDayNight: { value: 0 },
+        uNight: { value: 0.82 },
+        uLimb: { value: 1 },
+      },
+    });
+    this.mesh = new THREE.Mesh(buildGeometry(q.lon, q.lat), this.material);
+    this.mesh.frustumCulled = false;
+    this.group.add(this.mesh);
+
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i < 256; i++) {
+      const a = (i / 256) * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.sin(a) * Math.PI, 0, Math.cos(a) * Math.PI));
+    }
+    this.rim = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xe8e0cc, transparent: true, opacity: 0 }));
+    this.rim.frustumCulled = false;
+    this.group.add(this.rim);
+    void this.paintLand();
+  }
+
+  /** Coarse land first (small chunk), then the fine land. */
+  private async paintLand(): Promise<void> {
+    try {
+      drawEarth(this.canvas, await loadLand(false), this.palette);
+      this.texture.needsUpdate = true;
+      const fine = await loadLand(true);
+      if (this.disposed) return;
+      drawEarth(this.canvas, fine, this.palette);
+      this.texture.needsUpdate = true;
+    } catch {
+      /* the surface stays ocean and graticule; the app still works */
+    }
+  }
+
+  setDayNight(on: boolean): void {
+    this.material.uniforms.uDayNight!.value = on ? 1 : 0;
+  }
+
+  /** The rim ring fades in as the disc flattens, so the edge reads as an edge. */
+  setMorph(t: number): void {
+    const m = this.rim.material as THREE.LineBasicMaterial;
+    m.opacity = Math.max(0, (t - 0.6) / 0.4) * 0.5;
+    this.rim.visible = t > 0.6;
+  }
+
+  /** Rebuild the mesh at another quality tier. The texture is kept unless its size changes. */
+  setQuality(tier: QualityTier): void {
+    if (tier === this.tier) return;
+    this.tier = tier;
+    const q = EARTH_MESH[tier];
+    this.mesh.geometry.dispose();
+    this.mesh.geometry = buildGeometry(q.lon, q.lat);
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.mesh.geometry.dispose();
+    this.material.dispose();
+    this.texture.dispose();
+    this.rim.geometry.dispose();
+    (this.rim.material as THREE.Material).dispose();
+  }
+}
