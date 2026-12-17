@@ -327,9 +327,22 @@ html.reduced-motion .title-block { transform: none; }
 
 /* studio credit: quiet, small caps feel, like the line before a game's title card */
 .studio-credit { flex: 1; text-align: center; font: 500 12px/1.2 var(--font-ui); letter-spacing: 0.18em; text-transform: uppercase; color: var(--ivory-300); }
+/* two credit lines, the project first (Kyle's name), then the studio; and the hidden slot for a future "Support the project" link */
+.credit-stack { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.credit-stack .studio-credit { flex: none; margin: 0; }
+.support-link { display: inline-flex; align-items: center; min-height: 44px; font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); text-decoration: none; white-space: nowrap; }
+.support-link:hover, .support-link:focus-visible { color: var(--ivory-100); text-decoration: underline; text-underline-offset: 3px; }
+.support-link[hidden] { display: none; }
+.support-row { margin: 0; }
+.support-row:has(> [hidden]) { display: none; }
+.foot-links { align-items: center; }
+/* the credits stay centred whatever is at either side (the support link will appear on the right one day) */
+.title-foot { display: grid; grid-template-columns: 1fr auto 1fr; }
+.title-foot .hero-wrap { justify-self: start; }
+.title-foot .foot-links { justify-self: end; }
 .panel-foot { flex: none; padding: var(--s-2) var(--s-4) var(--s-3); text-align: center; font: 500 11px/1.2 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ivory-300); border-top: 1px solid var(--line-1, rgba(243, 238, 226, 0.08)); }
 .panel.is-collapsed .panel-foot { display: none; }
-@media (max-width: 760px) { .studio-credit { order: 3; flex-basis: 100%; text-align: left; } .title-foot { flex-wrap: wrap; } }
+@media (max-width: 760px) { .studio-credit { order: 3; flex-basis: 100%; text-align: left; } .credit-stack { order: 3; flex-basis: 100%; align-items: flex-start; } .credit-stack .studio-credit { order: 0; flex-basis: auto; } .title-foot { display: flex; flex-wrap: wrap; } .title-foot .foot-links, .title-foot .hero-wrap { justify-self: auto; } }
 /* The mute bead sits bottom left on these screens, so their last line rides above it. */
 .title-screen, .menu-screen { padding-bottom: calc(var(--panel-margin) + var(--bead) + var(--s-3)); }
 

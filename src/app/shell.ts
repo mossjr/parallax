@@ -8,6 +8,7 @@ import { icon } from "../ui/icons";
 import { demoById, demos } from "../demos/registry";
 import { buildSections, fmtDeg, lensStateText, mountPlaceSearch, pickedPlace, type SharedDeps } from "./shared";
 import { buildHud } from "./hud";
+import { PROJECT_CREDIT, STUDIO_CREDIT, creditStack, supportSlot } from "./credits";
 import type { Settings } from "./settings";
 import * as THREE from "three";
 
@@ -219,8 +220,8 @@ export class Shell {
         "footer",
         { class: "title-foot" },
         el("span", { class: "hero-wrap chip" }, dot, caption),
-        el("span", { class: "studio-credit", text: "A Serious Goose Media app" }),
-        el("span", { class: "foot-links" }, safeLocal("privacy.html", "Privacy"), safeLocal("terms.html", "Terms")),
+        creditStack(),
+        el("span", { class: "foot-links" }, supportSlot(), safeLocal("privacy.html", "Privacy"), safeLocal("terms.html", "Terms")),
       ),
     );
     paint();
@@ -500,8 +501,10 @@ export class Shell {
       }),
       el("h3", { text: "About this site" }),
       el("p", { text: "Parallax sets what cameras record beside what each model of the Earth predicts. It shows the geometry of each model and the photographs, and leaves the conclusion to you." }),
-      el("p", { class: "studio-line", text: "A Serious Goose Media app." }),
+      el("p", { class: "studio-line" }, `${PROJECT_CREDIT}.`),
+      el("p", { class: "studio-line", text: `${STUDIO_CREDIT}.` }),
       el("p", {}, "Contact: ", el("a", { class: "link-quiet", href: "mailto:info@seriousgoosemedia.com", text: "info@seriousgoosemedia.com" })),
+      el("p", { class: "support-row" }, supportSlot()), // hidden until Kyle confirms where it should point
       el("h3", { text: "Sources" }),
       list([CATALOGUE_CREDIT, OPEN_METEO_CREDIT, "Coastlines: Natural Earth (public domain), via the world-atlas package.", "Sky positions are computed in the page from standard formulas (sidereal time, precession, solar position)."]),
       (() => {
