@@ -42,6 +42,24 @@ export function rayHitsEarth(o: { x: number; y: number; z: number }, d: { x: num
   return false;
 }
 
+/** Does the sphere of radius r at the origin sit in front of point `p` as seen from `c`? Points on the near side of the surface are not hidden. */
+export function segmentHidesBehindSphere(cx: number, cy: number, cz: number, px: number, py: number, pz: number, r: number): boolean {
+  const dx = px - cx;
+  const dy = py - cy;
+  const dz = pz - cz;
+  const len = Math.hypot(dx, dy, dz);
+  if (len < 1e-9) return false;
+  const ux = dx / len;
+  const uy = dy / len;
+  const uz = dz / len;
+  const b = cx * ux + cy * uy + cz * uz;
+  const c = cx * cx + cy * cy + cz * cz - r * r;
+  const disc = b * b - c;
+  if (disc < 0) return false;
+  const tNear = -b - Math.sqrt(disc);
+  return tNear > 0 && tNear < len - 0.03;
+}
+
 export class Stage implements StageApi {
   readonly layers = { earth: new THREE.Group(), skyGlobe: new THREE.Group(), skyFlat: new THREE.Group(), overlay: new THREE.Group() };
   readonly uniforms: SkyUniforms = {
@@ -245,6 +263,17 @@ export class Stage implements StageApi {
     this.tmpV.set(ndcX, ndcY, 0.5).unproject(cam).sub(cam.position).normalize();
     return pickSurface({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph);
   }
+  /**
+   * Is this scene point hidden behind the globe, seen from the outside camera? The segment from the camera to the point meets the sphere
+   * well before the point (points on the near surface meet it at the point itself, so a small margin keeps them visible). Only while the
+   * model is a globe, only from outside, and not while the Earth is faded out (the Moon demo ghosts it so the Moon shows through).
+   */
+  behindEarth(p: THREE.Vector3): boolean {
+    if (this.cam.mode !== "outside" || this._morph > 0.35 || this.earthOpacityNow < 0.5) return false;
+    const c = this.cam.camera.position;
+    return segmentHidesBehindSphere(c.x, c.y, c.z, p.x, p.y, p.z, GLOBE_R);
+  }
+
   /**
    * Is this screen point on the Earth (the sphere while it is a globe, the disc while it is flat, either while it morphs)? A plain ray test
    * against the two shapes, not a surface pick, so it works in every camera mode, including the slow orbit on the title screen.
@@ -565,7 +594,7 @@ export class Stage implements StageApi {
         this.renderer.render(this.scene, cam);
       }
       this.renderInsets();
-      this.labels.update((p, out) => this.projectToNdc(p, out), info, this.width, this.height);
+      this.labels.update((p, out) => this.projectToNdc(p, out), info, this.width, this.height, (p) => this.behindEarth(p));
     } else if (this.fish || this.fisheyeDpr) this.releaseFisheye(); // left the scene: give the cube faces back
   }
 
