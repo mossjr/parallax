@@ -182,3 +182,15 @@ Confirmed with numbers and by eye (screenshots `earth-shots-before/`, Satellite 
 Reading: the disc is constant (gain 0.93 and 0.97, as Arjun's read of the shader says). The globe varies 1.9x to 4x with direction: against the disc's satRatio, 0 of 8 camera directions are within 10% (deviation 18 to 57% line art, 27 to 63% satellite). Gains well above 1 are the additive limb term: it adds about 0.1 to 0.2 of linear light over a dark sea of about 0.01, which turns sea and land toward one blue-grey (Arjun's point 3). Clipping appears only on the globe (up to 2.2% of pixels in Satellite, from the fixed-light bright side). Raw luma is NOT a fair target: the disc's absolute luma (0.16 to 0.20) is lower than most globe faces (0.23 to 0.45), so matching "mean luma within 10%" would darken the globe; matching lighting (gain and satRatio) is the correct target, with a floor so the facing hemisphere is not dim. Raw numbers are in the report to Arjun.
 Colour management checked: the maps are `SRGBColorSpace` and the shader includes `colorspace_fragment`, so the tone is not a colour-space error; it is the lighting and the additive limb.
 After-fix acceptance (to run on the fix hash with the same script, `scripts/earth-color-measure.js` and `scripts/earth-color-run.py`): at each of 8 poses, in Line art and Satellite, globe `satRatio` and gain within 10% of the disc's, 0 clipped pixels, no pixel brighter than the unlit texture beyond the stated lighting, plus the title hero, the Moon and sunrise demos (day side as saturated as the disc, night side unchanged), and the limb still reads as an edge.
+
+### Hash map after the public-repo history rewrite (2026-12-17)
+Every commit hash changed when the repo went public. My older entries and plan sections quote the old hashes; use these (matched by commit subject on origin):
+- 39e2786 (v1 live build, PX-1 fix) is now 06712cc
+- 2767030 is now a4e81dc; 15866e5 is now c869c86; daf4f03 is now 790b7b1 (soundtrack); e1d7e87 is now a7e79fa (quick places)
+- 2ca6a2f is now a25ce30 (decisions: open source plan)
+- 479aeea is now 93acf71 (lens: star trails 14 segments)
+- 4cb9692 is now df61a25 (sound: the mute bead is the only on/off control)
+- 89d00b9 is now 37701a5 (PX-13 CSS guard test; the round 2 PASS build)
+- b54a0bb is now 2acc698 (oss-prep merge)
+- 476607f, a4bce94 and f159740 were merge commits with the same subject as others and have no unique successor; their content is in the history before the commits above.
+- 9434e08 (PX-14 baseline) is unchanged: it was created after the rewrite point.
