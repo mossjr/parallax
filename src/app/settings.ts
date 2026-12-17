@@ -26,6 +26,8 @@ export interface Settings {
   sfx: number;
   /** Master mute, remembered. Silences everything without moving the sliders. A first visit is muted: the bead is how sound is turned on. */
   muted: boolean;
+  /** Shuffle in the music player. On (the default): the title loops Main Title and the demos shuffle the other tracks. Off: the track the listener chose plays on, in list order, whatever the screen. Remembered. */
+  shuffle: boolean;
   /** The lens: horizontal field of view in degrees (10 to 180), shared by every demo. Default is the 50 mm "natural view". */
   lensFovDeg: number;
   /** "auto" follows the operating system; "reduced" forces calm motion; "full" forces full motion. */
@@ -39,7 +41,7 @@ export interface Settings {
 }
 
 export const DEFAULT_LABELS: Readonly<LabelPrefs> = { moon: true, cities: true, place: true, terminator: true, sun: true, polaris: true, sigma: true, cross: true };
-export const DEFAULT_SETTINGS: Readonly<Settings> = { music: 0.5, sfx: 0.6, muted: true, lensFovDeg: LENS_DEFAULT_DEG, motion: "auto", quality: "balanced", mapStyle: "lines", labels: { ...DEFAULT_LABELS }, units: "km" };
+export const DEFAULT_SETTINGS: Readonly<Settings> = { music: 0.5, sfx: 0.6, muted: true, shuffle: true, lensFovDeg: LENS_DEFAULT_DEG, motion: "auto", quality: "balanced", mapStyle: "lines", labels: { ...DEFAULT_LABELS }, units: "km" };
 const KEY = "parallax:settings:v1";
 
 const num01 = (v: unknown, d: number): number => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
@@ -61,6 +63,7 @@ export function parseSettings(raw: string | null): Settings {
     music: num01(r["music"], DEFAULT_SETTINGS.music),
     sfx: num01(r["sfx"], DEFAULT_SETTINGS.sfx),
     muted: bool(r["muted"], DEFAULT_SETTINGS.muted),
+    shuffle: bool(r["shuffle"], DEFAULT_SETTINGS.shuffle),
     lensFovDeg: typeof r["lensFovDeg"] === "number" && Number.isFinite(r["lensFovDeg"]) && r["lensFovDeg"] >= LENS_MIN_DEG && r["lensFovDeg"] <= LENS_MAX_DEG ? r["lensFovDeg"] : LENS_DEFAULT_DEG,
     motion: r["motion"] === "reduced" || r["motion"] === "full" || r["motion"] === "auto" ? r["motion"] : "auto",
     quality: r["quality"] === "low" || r["quality"] === "high" || r["quality"] === "balanced" ? r["quality"] : "balanced",

@@ -536,6 +536,10 @@ export class Shell {
   }
 
   /** Credits: what the site is, its sources, photographs, music and software. (Motion and quality moved to Settings.) */
+  showCredits(): void {
+    this.openSheet();
+  }
+
   private openSheet(): void {
     if (this.sheet || this.settingsSheet) return;
     const opener = document.activeElement as HTMLElement | null;
