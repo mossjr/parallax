@@ -194,3 +194,18 @@ Every commit hash changed when the repo went public. My older entries and plan s
 - b54a0bb is now 2acc698 (oss-prep merge)
 - 476607f, a4bce94 and f159740 were merge commits with the same subject as others and have no unique successor; their content is in the history before the commits above.
 - 9434e08 (PX-14 baseline) is unchanged: it was created after the rewrite point.
+
+#### PX-14 after the fix: fba85cc (Globe lighting), tested on origin/main 2a817ad, 2026-12-17. Verdict: LIGHTING FIXED; saturation target NOT fully met (residual from the limb tint)
+Same method, same 8 camera directions (real mouse drags), typecheck clean, 421 of 421 tests. `satRatio` = drawn saturation / the map's own; `gain (limb off)` = pure lighting (a third render with uLimb = 0).
+| | before | after | disc |
+| Line art globe, satRatio | 0.44 to 0.83 (0 of 8 within 10% of disc) | 0.897 to 0.935 (dev 7.5 to 11.2%; 5 of 8 within 10%; poses 2, 6, 7 at 11.2, 10.5, 10.7%) | 1.011 |
+| Line art globe, lighting gain (limb off) | 1.5 to 6.0 (with limb) | 0.949 to 0.983 (dev 2.3 to 6.1%; 8 of 8 within 10%) | 0.927 |
+| Satellite globe, satRatio | 0.37 to 0.73 (0 of 8) | 0.851 to 0.885 (dev 11.6 to 15.0%; 0 of 8 within 10%) | 1.001 |
+| Satellite globe, lighting gain (limb off) | 1.3 to 6.9 (with limb) | 0.971 to 0.996 (dev 0.0 to 2.5%; 8 of 8) | 0.972 |
+| Clipped pixels (any channel >= 253), max over 8 poses | 2.2% | 1.5% in Satellite, equal to the unlit texture's own 1.5% (white cloud and ice in the map): the lighting adds none | 0.0% |
+| Raw luma spread max/min across the 8 views | 1.84 line, 1.90 satellite | 1.60, 2.07 (content: which part of the map is in view) | 0.155 to 0.204 |
+- The disc is unchanged (gain 0.927 and 0.972, satRatio 1.01 and 1.00).
+- **All of the remaining saturation shortfall is the limb tint.** Switching the limb off gives satRatio 1.00 at every pose I tried (Line art 1.003, 1.003, 1.002; Satellite 1.000, 1.000, 1.000), the same as the disc. The limb now changes more than 8/255 (summed RGB) on 29 to 35% of the Earth pixels in Line art and 31 to 38% in Satellite (mostly dark sea), so it is broader than a "thin edge glow" in dark areas: 0.45 x pow(1 - N.V, 5.5) mixed toward (0.42, 0.62, 0.95) lifts dark sea noticeably even at 1% mix. Suggested single change for Rohan: lower the 0.45 factor (try 0.25) and/or raise the 5.5 power (try 8), then re-measure; the target is satRatio within 10% at all 8 poses in both styles.
+- Dim and clipped sides: gone. The facing hemisphere is lit like the disc at every pose (limb-off gain 0.95 to 1.0), and no pose has a dim side.
+- Other screens: title hero satRatio 0.940, limb-off gain 0.975, 0.0% clipped; sunrise demo, Outside, sun overhead (Hervey Bay, 02:50 UT): day side satRatio 0.894 (Line art) and 0.855 (Satellite), limb-off gain 0.973 and 0.979, 0.0% clipped; night side not changed by this fix (not re-measured). Not tested: the Moon demo's Earth ghosting, Observer view ground, 375 px.
+- Screenshots: `earth-shots-before/` and `earth-shots-after/` in my scratch dir (8 same-pose pairs, plus title hero and sunrise noon after). By eye: before, a grey-blue haze over the whole globe; after, deep blue oceans, orange Australia, white Antarctica, soft blue limb.
