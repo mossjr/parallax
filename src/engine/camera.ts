@@ -137,6 +137,9 @@ export class CameraController {
     return Math.min(this.outsideVFov(), Math.min(clampHFov(this.look.fov), RECTILINEAR_MAX_DEG));
   }
 
+  /** Demo 3, "Show true scale": while set, the outside camera looks at this target from this distance (the viewer's own distance state is left alone, so clearing it restores the view exactly). */
+  override: { target: THREE.Vector3; distance: number; blend: number } | null = null;
+
   /** Demo 4: the disc's scale, set by the stage every frame. A smaller disc lets the camera come in so the picture stays the size it was. */
   discScale = 1;
   private lastDiscScale = 1;
@@ -438,11 +441,16 @@ export class CameraController {
     const lift = (1 - smoothstep(0.04, 0.35, this.D)) * Math.tan(Math.max(0, Math.min(80, this.look.alt)) * DEG) * this.D;
     if (lift > 0) target.addScaledVector(up, lift);
     const cam = this.camera;
-    cam.position.copy(target).addScaledVector(dir, this.D * this.pullback);
+    const ov = this.override;
+    const b = ov ? Math.max(0, Math.min(1, ov.blend)) : 0;
+    if (ov && b > 0) target.lerp(ov.target, b);
+    const natural = this.D * this.pullback;
+    const dist = ov && b > 0 ? Math.exp((1 - b) * Math.log(natural) + b * Math.log(ov.distance)) : natural;
+    cam.position.copy(target).addScaledVector(dir, dist);
     cam.up.copy(sUp);
     cam.lookAt(target);
-    cam.near = Math.max(0.001, Math.min(0.1, 0.05 * this.D));
-    cam.far = this.D * this.pullback + 12;
+    cam.near = Math.max(0.001, Math.min(0.1, 0.05 * (ov && b > 0 ? dist / this.pullback : this.D)));
+    cam.far = dist + 12 + 80 * b;
     if (Math.abs(cam.fov - this.fov) > 0.005) cam.fov = this.fov;
     cam.updateProjectionMatrix();
   }

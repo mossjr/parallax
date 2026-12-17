@@ -5,6 +5,8 @@ import { el } from "./dom";
 
 export const TIP_KEY = "parallax:sound-tip:v1";
 export const TIP_TEXT = "Want to listen to the music?";
+/** The second line: how to reach the player. */
+export const TIP_HINT = "Hold for more controls";
 
 type KV = Pick<Storage, "getItem" | "setItem">;
 
@@ -75,7 +77,7 @@ export function mountSoundTip(host: HTMLElement, isMuted: () => boolean): () => 
   const cancel = startSoundTip({
     isMuted,
     storage,
-    show: (t) => bubble.replaceChildren(el("span", { text: t })),
+    show: (t) => bubble.replaceChildren(el("span", { class: "mute-bubble-line", text: t }), el("span", { class: "mute-bubble-hint", text: TIP_HINT })),
     hide: () => bubble.replaceChildren(),
     onInput: (cb) => {
       for (const e of events) addEventListener(e, cb, true);

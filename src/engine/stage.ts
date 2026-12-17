@@ -344,6 +344,18 @@ export class Stage implements StageApi {
   /** The demo is leaving: the camera's range and default framing go back to the model's own. */
   releaseFraming(): void {
     this.cam.frameDistance(0);
+    this.cam.override = null;
+  }
+
+  /** Demo 3, "Show true scale": see StageApi. */
+  setOutsideOverride(o: { target: Vec3; distance: number; blend: number } | null): void {
+    if (o === null) this.cam.override = null;
+    else if (this.cam.override) {
+      this.cam.override.target.set(o.target[0], o.target[1], o.target[2]);
+      this.cam.override.distance = o.distance;
+      this.cam.override.blend = o.blend;
+    } else this.cam.override = { target: new THREE.Vector3(o.target[0], o.target[1], o.target[2]), distance: o.distance, blend: o.blend };
+    this.requestRender();
   }
 
   private renderInsets(): void {

@@ -282,9 +282,10 @@ export interface MoonCoreApi {
   moonView(obs: LatLon, epochMs: number): MoonView;
   /** Flat model: ground point = (dec, ra - GMST) through discPoint, plus moonHeightKm up. */
   flatMoonPosition(epochMs: number, params: FlatParams): Vec3;
-  flatMoonView(obs: LatLon, epochMs: number, params: FlatParams): MoonView;
+  /** `lock`: the what-if "face locked to a place" (see core/moon.ts lockedBodyAxes). Omitted or null: the flat model's own face rule. */
+  flatMoonView(obs: LatLon, epochMs: number, params: FlatParams, lock?: LatLon | null): MoonView;
   /** Same with explicit ground points under the Moon and the sun (golden tests, previews). */
-  flatMoonViewFor(obs: LatLon, moonGround: LatLon, sunGround: LatLon, params: FlatParams): MoonView;
+  flatMoonViewFor(obs: LatLon, moonGround: LatLon, sunGround: LatLon, params: FlatParams, lock?: LatLon | null): MoonView;
 
   /**
    * How much of the segment a -> b is hidden by the Earth, 0..1, blended by morph:

@@ -5,7 +5,7 @@ import { currentSettings, setLabelPref } from "../../app/settings";
 import { pickedPlace } from "../../app/shared";
 import { distanceUnit, fmtKm, fmtKmValue, kmSlider, kmToControl } from "../../app/units";
 import { MOON_PARAM_RANGES } from "../../core/ranges";
-import { OBSERVED_MOON_DIAMETER_DEG } from "../../core";
+import { OBSERVED_MOON_DIAMETER_DEG, MOON_TRUE_SCALE, farSideShare, flatMoonLockAxesAt, moonTrueScale, type MoonTrueScale } from "../../core";
 import { findQuickPlace } from "../../core/places";
 import { toPlace } from "../../app/places";
 import { smoothstep } from "../../engine/flight";
@@ -17,6 +17,8 @@ import { bodyBasis, createMoonBall, flatMoonRadius, loadMoonTexture, type MoonBa
 import { Drift, MAX_DRIFT_SECONDS, MIN_DRIFT_SECONDS } from "./drift";
 import { createInset, type InsetFrame } from "./inset";
 import { meta } from "./meta";
+import { TrueScale, logLerp, trueScaleCamera } from "./truescale";
+import "./moon2.css";
 
 const R_KM = 6371.0088;
 const DEG = Math.PI / 180;
@@ -101,6 +103,35 @@ function create(ctx: DemoContext): DemoInstance {
     state.set({ place: next });
   }
 
+  // ---- Show true scale (globe model): the clock is TrueScale; the rest is what the module does with e
+  const ts = new TrueScale();
+  /** The globe-model Moon's distance (Earth radii) this frame: DISPLAY_DISTANCE normally, eased to the real one while true scale runs. */
+  let gDist = DISPLAY_DISTANCE;
+  /** The globe-model Moon's drawn radius at the start of the animation, frozen (it follows the camera distance otherwise), and now. */
+  let tsR0 = 0.12;
+  let tsR = 0.12;
+  let tsInfo: MoonTrueScale | null = null;
+  let tsLabelOn = false;
+  let tsShield: HTMLElement | null = null;
+  let tsVeil: HTMLElement | null = null;
+  let tsReadoutEl: HTMLElement | null = null;
+  let tsReadoutText = "";
+  let tsKeyHandler: ((e: KeyboardEvent) => void) | null = null;
+  let ruler: THREE.Points | null = null;
+  let rulerLine: THREE.Line | null = null;
+  let rulerPos: Float32Array | null = null;
+  let rulerLinePos: Float32Array | null = null;
+
+  // ---- Lock the Moon's face to a place (flat model only; a what-if)
+  let lockOn = false;
+  let lockPlace: Place = placeOf("london");
+  let lockMarker: THREE.Points | null = null;
+  let lockLine: THREE.Line | null = null;
+  let lockLinePos: Float32Array | null = null;
+  let visKey = "";
+  let visFrames = 0;
+  let refreshMoonDetailRef: (m: "globe" | "flat") => void = () => {};
+
   // ---- views
   let gView: MoonView | null = null;
   let fView: MoonView | null = null;
@@ -139,7 +170,7 @@ function create(ctx: DemoContext): DemoInstance {
   function moonPositionFor(m: number, epochMs: number, out: THREE.Vector3): THREE.Vector3 {
     const d = core.moonSceneDirection(epochMs);
     const fp = core.flatMoonPosition(epochMs, state.get().flat);
-    return out.set(d[0] * DISPLAY_DISTANCE * (1 - m) + fp[0] * m, d[1] * DISPLAY_DISTANCE * (1 - m) + fp[1] * m, d[2] * DISPLAY_DISTANCE * (1 - m) + fp[2] * m);
+    return out.set(d[0] * gDist * (1 - m) + fp[0] * m, d[1] * gDist * (1 - m) + fp[1] * m, d[2] * gDist * (1 - m) + fp[2] * m);
   }
 
   /** Eases the camera so the model and the Moon are both in frame. Not per frame: on enter, on a change of cities, on a change of model. */
@@ -242,9 +273,100 @@ function create(ctx: DemoContext): DemoInstance {
     upArrow.renderOrder = 42;
     scope.add(stage.layers.overlay, upArrow);
 
+    // true scale: a dotted ruler from the Earth's centre to the Moon, one dot per Earth diameter (the Moon is about 28 to 31 of them away)
+    const dotCanvas = document.createElement("canvas");
+    dotCanvas.width = dotCanvas.height = 32;
+    const dg = dotCanvas.getContext("2d");
+    if (dg) {
+      dg.fillStyle = "rgba(243,238,226,1)";
+      dg.beginPath();
+      dg.arc(16, 16, 9, 0, Math.PI * 2);
+      dg.fill();
+    }
+    const dotTex = new THREE.CanvasTexture(dotCanvas);
+    dotTex.colorSpace = THREE.SRGBColorSpace;
+    rulerPos = new Float32Array(40 * 3);
+    const rg = new THREE.BufferGeometry();
+    rg.setAttribute("position", new THREE.BufferAttribute(rulerPos, 3));
+    rg.setDrawRange(0, 0);
+    ruler = new THREE.Points(rg, new THREE.PointsMaterial({ size: 5, sizeAttenuation: false, map: dotTex, transparent: true, opacity: 0, depthTest: false, depthWrite: false, color: 0xf3eee2 }));
+    ruler.frustumCulled = false;
+    ruler.renderOrder = 7;
+    ruler.visible = false;
+    scope.add(stage.layers.overlay, ruler);
+    rulerLinePos = new Float32Array(6);
+    const rlg = new THREE.BufferGeometry();
+    rlg.setAttribute("position", new THREE.BufferAttribute(rulerLinePos, 3));
+    rulerLine = new THREE.Line(rlg, new THREE.LineBasicMaterial({ color: 0xf3eee2, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+    rulerLine.frustumCulled = false;
+    rulerLine.renderOrder = 6;
+    rulerLine.visible = false;
+    scope.add(stage.layers.overlay, rulerLine);
+    scope.onDispose(() => {
+      rg.dispose();
+      rlg.dispose();
+      dotTex.dispose();
+      (ruler?.material as THREE.Material | undefined)?.dispose();
+      (rulerLine?.material as THREE.Material | undefined)?.dispose();
+    });
+
+    // the face lock's marker on the disc (amber, so it cannot be mistaken for the observer's pin or the Moon's ring) and a line from the Moon to it
+    const LOCK_COLOUR = 0xe3b04b;
+    const lc = document.createElement("canvas");
+    lc.width = lc.height = 64;
+    const lg = lc.getContext("2d");
+    if (lg) {
+      lg.strokeStyle = "#e3b04b";
+      lg.fillStyle = "rgba(227,176,75,0.35)";
+      lg.lineWidth = 6;
+      lg.beginPath();
+      lg.moveTo(32, 6);
+      lg.lineTo(58, 32);
+      lg.lineTo(32, 58);
+      lg.lineTo(6, 32);
+      lg.closePath();
+      lg.fill();
+      lg.stroke();
+    }
+    const lockTex = new THREE.CanvasTexture(lc);
+    lockTex.colorSpace = THREE.SRGBColorSpace;
+    const lpg = new THREE.BufferGeometry();
+    lpg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3), 3));
+    lockMarker = new THREE.Points(lpg, new THREE.PointsMaterial({ size: 20, sizeAttenuation: false, map: lockTex, transparent: true, depthTest: false, depthWrite: false }));
+    lockMarker.frustumCulled = false;
+    lockMarker.renderOrder = 8;
+    lockMarker.visible = false;
+    scope.add(stage.layers.overlay, lockMarker);
+    lockLinePos = new Float32Array(6);
+    const llg = new THREE.BufferGeometry();
+    llg.setAttribute("position", new THREE.BufferAttribute(lockLinePos, 3));
+    lockLine = new THREE.Line(llg, new THREE.LineBasicMaterial({ color: LOCK_COLOUR, transparent: true, opacity: 0.6 }));
+    lockLine.frustumCulled = false;
+    lockLine.renderOrder = 8;
+    lockLine.visible = false;
+    scope.add(stage.layers.overlay, lockLine);
+    scope.onDispose(() => {
+      lpg.dispose();
+      llg.dispose();
+      lockTex.dispose();
+      (lockMarker?.material as THREE.Material | undefined)?.dispose();
+      (lockLine?.material as THREE.Material | undefined)?.dispose();
+    });
+
     if (ctx.overlayRoot) {
       inset = createInset(stage, ctx.overlayRoot, texture);
       scope.onDispose(() => inset?.dispose());
+      // true scale: the cover that hides the swap in reduced motion, the shield that takes the clicks while it runs, and the readout card
+      tsVeil = el("div", { class: "ts-veil", "aria-hidden": "true" });
+      tsVeil.hidden = true;
+      tsReadoutEl = el("p", { class: "ts-readout", role: "status", "aria-live": "polite" });
+      tsReadoutEl.hidden = true;
+      ctx.overlayRoot.append(tsVeil, tsReadoutEl);
+      scope.onDispose(() => {
+        tsVeil?.remove();
+        tsReadoutEl?.remove();
+        tsShield?.remove();
+      });
     }
   }
 
@@ -273,7 +395,7 @@ function create(ctx: DemoContext): DemoInstance {
       labels.set({
         id: "moon-out",
         text: "Moon",
-        detail: flat ? flatMoonDetail() : "Drawn nearer than it is · not to scale",
+        detail: flat ? flatMoonDetail() : tsLabelOn && tsInfo ? `True scale · ${fmtKm(tsInfo.diameterKm, 0)} across, ${fmtKm(tsInfo.distanceKm, 0)} away` : "Drawn nearer than it is · not to scale",
         kind: "moon",
         anchor(out, f) {
           if (!currentSettings().labels.moon || !(f.mode === "outside" || f.mode === "transition")) return false;
@@ -283,12 +405,34 @@ function create(ctx: DemoContext): DemoInstance {
         },
       });
     };
+    refreshMoonDetailRef = refreshMoonDetail;
     refreshMoonDetail(state.get().model);
     scope.onDispose(
       state.subscribe((n, p) => {
         if (n.model !== p.model || n.flat !== p.flat) refreshMoonDetail(n.model);
       }),
     );
+    labels.set({
+      id: "face-lock",
+      text: "",
+      kind: "place",
+      anchor: () => false,
+    });
+    const lockText = (): void => {
+      labels.set({
+        id: "face-lock",
+        text: `Face locked to ${lockPlace.name}`,
+        kind: "place",
+        anchor(out, f) {
+          if (!lockOn || f.state.model !== "flat" || f.morph < 0.9 || !(f.mode === "outside" || f.mode === "transition")) return false;
+          const fr = morphFrame(lockPlace.lat, lockPlace.lon, f.morph, frame);
+          out.set(fr.position.x + fr.up.x * 0.3, fr.position.y + fr.up.y * 0.3, fr.position.z + fr.up.z * 0.3);
+          return true;
+        },
+      });
+    };
+    lockText();
+    refreshLockLabel = lockText;
     labels.set({
       id: "moon-obs",
       text: "Moon",
@@ -334,10 +478,11 @@ function create(ctx: DemoContext): DemoInstance {
     cityText();
     refreshCityLabels = cityText;
     scope.onDispose(() => {
-      for (const id of ["moon-out", "moon-obs", "city-A", "city-B"]) labels.remove(id);
+      for (const id of ["moon-out", "moon-obs", "city-A", "city-B", "face-lock"]) labels.remove(id);
     });
   }
   let refreshCityLabels: () => void = () => {};
+  let refreshLockLabel: () => void = () => {};
 
   // ---- panel
   const routeChips = (): PanelSection["controls"][number] => ({
@@ -433,6 +578,40 @@ function create(ctx: DemoContext): DemoInstance {
             onClick: () => findGoodTime(),
           },
           { type: "readout", id: "find-note", label: "Clock", value: "…" },
+        ],
+      },
+      {
+        id: "scale",
+        title: "Scale and face",
+        icon: "pin",
+        defaultOpen: true,
+        controls: [
+          {
+            type: "button",
+            id: "true-scale",
+            label: "Show true scale",
+            variant: "secondary",
+            icon: "moon",
+            hint: "Globe model. Eases the camera out while the Moon moves to its real distance and size, holds for two seconds, then returns to exactly where you were. Click or Esc cuts it short.",
+            onClick: () => toggleTrueScale(),
+          },
+          {
+            type: "note",
+            id: "lock-note",
+            label: "About",
+            text: "The Flat Earth Society wiki says observers everywhere see the face of the Moon that points straight down, because light bends upward. It gives no rule for turning the Moon toward one place. This option is a what-if, not something a source states: it turns the Moon's face toward one chosen place so you can see what other places would then observe.",
+          },
+          {
+            type: "toggle",
+            id: "face-lock",
+            label: "Lock the Moon's face to a place",
+            hint: "Flat model only. Off is the flat model's own face rule, as above.",
+            value: lockOn,
+            onChange: (v) => setLock(v),
+          },
+          { type: "place", id: "lock-place", label: "Lock place", value: lockPlace, presets, onChange: (p) => setLockPlace(p) },
+          { type: "readout", id: "lock-angle", label: "Angle between your view and the locked face", value: "…", tone: "model-flat", hint: "0° is looking straight at the middle of the face. Over 90° the face is turned away from you." },
+          { type: "readout", id: "lock-far", label: "Far side visible", value: "…", tone: "model-flat", hint: "The share of the Moon's disc, as you see it, that is far side." },
         ],
       },
       {
@@ -563,6 +742,144 @@ function create(ctx: DemoContext): DemoInstance {
     reframe(stage.morph >= 0.5 ? 1 : 0);
   }
 
+  // ---- Show true scale
+  const reducedMotion = (): boolean => state.get().reducedMotion === true;
+
+  function startTrueScale(): void {
+    if (ts.running || state.get().model !== "globe" || stage.morph >= 0.5) return;
+    if (!ctx.overlayRoot) return;
+    ctx.audio.sfx("flyStart");
+    tsR0 = clamp(0.035 * stage.camera.position.length(), 0.12, 0.6);
+    tsR = tsR0;
+    drift.pause();
+    ts.start(reducedMotion());
+    tsInfo = moonTrueScale(state.get().time.epochMs);
+    // the shield takes the clicks and gestures meant for the picture while it runs: a click cancels, a drag or wheel does nothing
+    tsShield = el("div", { class: "ts-shield", "aria-hidden": "true" });
+    tsShield.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      cancelTrueScale();
+    });
+    tsShield.addEventListener("wheel", (e) => e.preventDefault(), { passive: false });
+    ctx.overlayRoot.append(tsShield);
+    tsKeyHandler = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation(); // Esc cuts the animation short and does nothing else (it would otherwise also leave the demo)
+        cancelTrueScale();
+      }
+    };
+    window.addEventListener("keydown", tsKeyHandler, true);
+    panel.update("true-scale", { label: "Cancel" });
+    panel.update("drift-go", { disabled: true });
+  }
+
+  function cancelTrueScale(): void {
+    if (!ts.running) return;
+    ts.cancel();
+    ctx.audio.sfx("back");
+  }
+
+  function toggleTrueScale(): void {
+    if (ts.running) cancelTrueScale();
+    else startTrueScale();
+  }
+
+  /** The animation is over (finished, or the model or view changed under it): hand everything back exactly as it was. */
+  function endTrueScale(): void {
+    ts.abort();
+    gDist = DISPLAY_DISTANCE;
+    stage.setOutsideOverride?.(null);
+    tsShield?.remove();
+    tsShield = null;
+    if (tsKeyHandler) window.removeEventListener("keydown", tsKeyHandler, true);
+    tsKeyHandler = null;
+    if (tsVeil) {
+      tsVeil.hidden = true;
+      tsVeil.style.opacity = "0";
+    }
+    if (tsReadoutEl) {
+      tsReadoutEl.hidden = true;
+      tsReadoutEl.style.opacity = "0";
+    }
+    tsReadoutText = "";
+    if (tsLabelOn) {
+      tsLabelOn = false;
+      refreshMoonDetailRef(state.get().model);
+    }
+    panel.update("true-scale", { label: "Show true scale" });
+    panel.update("drift-go", { disabled: false });
+    ctx.audio.sfx("flyEnd");
+  }
+
+  /** Per frame while the animation runs: e to the Moon's distance and size, the camera, the veil, the readout. */
+  function trueScaleFrame(f: FrameInfo): void {
+    if (!ts.running) return;
+    if (f.mode !== "outside" || f.state.model !== "globe") {
+      endTrueScale();
+      return;
+    }
+    ts.advance(f.dt);
+    if (!ts.running) {
+      endTrueScale();
+      return;
+    }
+    const e = ts.e;
+    const info = moonTrueScale(f.epochMs);
+    tsInfo = info;
+    gDist = logLerp(DISPLAY_DISTANCE, info.distanceScene, e);
+    tsR = logLerp(tsR0, info.radiusScene, e);
+    const u = core.moonSceneDirection(f.epochMs);
+    const fit = trueScaleCamera(gDist, tsR, stage.camera.fov, stage.camera.aspect);
+    stage.setOutsideOverride?.({ target: [u[0] * fit.centreAlong, u[1] * fit.centreAlong, u[2] * fit.centreAlong], distance: fit.distance, blend: e });
+    if (tsVeil) {
+      const v = ts.veil;
+      tsVeil.hidden = v <= 0.001;
+      tsVeil.style.opacity = String(v);
+    }
+    const on = e > 0.97;
+    if (on !== tsLabelOn) {
+      tsLabelOn = on;
+      refreshMoonDetailRef("globe");
+    }
+    if (tsReadoutEl) {
+      const r = ts.readout;
+      const text = `True scale · Moon ${fmtKm(info.distanceKm, 0)} away, about ${Math.round(info.distanceInEarthDiameters)} Earth diameters · average ${fmtKm(MOON_TRUE_SCALE.meanDistanceKm, 0)}`;
+      tsReadoutEl.hidden = r <= 0.001;
+      tsReadoutEl.style.opacity = String(r);
+      if (r > 0.5 && tsReadoutText !== text) {
+        tsReadoutText = text;
+        tsReadoutEl.textContent = text;
+      }
+    }
+  }
+
+  // ---- Lock the Moon's face to a place
+  function setLock(on: boolean): void {
+    lockOn = on;
+    visKey = "";
+    ctx.audio.sfx("toggle");
+  }
+  function setLockPlace(p: Place): void {
+    lockPlace = p;
+    panel.update("lock-place", { value: p.name });
+    refreshLockLabel();
+    ctx.audio.sfx("select");
+  }
+  /** Which controls show: the true-scale button on the globe model, the face lock on the flat model (its place and readouts only while it is on). */
+  function syncVisibility(model: "globe" | "flat"): void {
+    const key = `${model}|${lockOn}`;
+    if (key === visKey && visFrames > 4) return;
+    if (key !== visKey) visFrames = 0;
+    visKey = key;
+    visFrames++;
+    const flat = model === "flat";
+    panel.update("true-scale", { hidden: flat });
+    panel.update("lock-note", { hidden: !flat });
+    panel.update("face-lock", { hidden: !flat });
+    for (const id of ["lock-place", "lock-angle", "lock-far"]) panel.update(id, { hidden: !(flat && lockOn) });
+  }
+
   function findGoodTime(): void {
     ctx.audio.sfx("select");
     const from = state.get().time.epochMs;
@@ -606,9 +923,13 @@ function create(ctx: DemoContext): DemoInstance {
       panel.update("drift-p", { value: drift.p });
     }
 
+    trueScaleFrame(f);
+    if (!ts.running) gDist = DISPLAY_DISTANCE;
+    syncVisibility(s.model);
+
     const place = state.get().place;
     gView = core.moonView(place, f.epochMs);
-    fView = core.flatMoonView(place, f.epochMs, s.flat);
+    fView = core.flatMoonView(place, f.epochMs, s.flat, lockOn ? lockPlace : null);
     const m = f.morph;
     const view = m < 0.5 ? gView : fView;
     inset?.setObserverDock(f.mode === "observer");
@@ -620,17 +941,20 @@ function create(ctx: DemoContext): DemoInstance {
     // The globe-model Moon is drawn pulled in and enlarged (the label says so). The flat-model Moon is drawn at the size the model states:
     // diameter / 2 / Earth radius, times the Magnify slider (default x1). The two blend in log space through the morph.
     const mp = core.resolveMoonParams(s.flat);
-    const rGlobe = clamp(0.035 * camLen, 0.12, 0.6);
+    const rGlobe = ts.running ? tsR : clamp(0.035 * camLen, 0.12, 0.6);
     const rFlat = flatMoonRadius(mp.moonDiameterKm, magnify);
     const radius = Math.exp((1 - m) * Math.log(rGlobe) + m * Math.log(rFlat));
     const outside = f.mode === "outside" || f.mode === "transition";
     if (locator && heightLine && heightPos) {
       const show = outside && m > 0.9;
-      locator.visible = show && magnify <= 1;
+      const ringOn = (show && magnify <= 1) || (ts.running && ts.e > 0.8);
+      locator.visible = ringOn;
       heightLine.visible = show;
-      if (show) {
+      if (ringOn) {
         (locator.geometry.getAttribute("position") as THREE.BufferAttribute).setXYZ(0, moonPos.x, moonPos.y, moonPos.z);
         (locator.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+      }
+      if (show) {
         heightPos[0] = moonPos.x;
         heightPos[1] = 0;
         heightPos[2] = moonPos.z;
@@ -652,7 +976,10 @@ function create(ctx: DemoContext): DemoInstance {
       const inx = h > 1e-6 ? -fp[0] / h : 0;
       const inz = h > 1e-6 ? -fp[2] / h : -1;
       const rule = core.resolveMoonParams(s.flat).moonFace;
-      if (rule === "down") bodyBasis([inx, 0, inz], [0, -1, 0], qF);
+      if (lockOn) {
+        const ax = flatMoonLockAxesAt(lockPlace, f.epochMs, s.flat);
+        bodyBasis(ax.north, ax.face, qF);
+      } else if (rule === "down") bodyBasis([inx, 0, inz], [0, -1, 0], qF);
       else bodyBasis([0, 1, 0], [inx, 0, inz], qF);
       ball.group.quaternion.copy(qG).slerp(qF, m);
     }
@@ -664,6 +991,54 @@ function create(ctx: DemoContext): DemoInstance {
       tmp.lerp(tmp2, m).normalize();
       light.position.copy(moonPos).addScaledVector(tmp, 10);
       light.target.position.copy(moonPos);
+    }
+
+    // ---- true scale's ruler: one dot per Earth diameter along the line from the Earth to the Moon
+    if (ruler && rulerLine && rulerPos && rulerLinePos) {
+      const on = ts.running && ts.e > 0.5;
+      ruler.visible = on;
+      rulerLine.visible = on;
+      if (on) {
+        const a = clamp((ts.e - 0.5) / 0.5, 0, 1);
+        (ruler.material as THREE.PointsMaterial).opacity = 0.8 * a;
+        (rulerLine.material as THREE.LineBasicMaterial).opacity = 0.35 * a;
+        const dist = moonPos.length();
+        const n = Math.min(40, Math.floor(dist / 2));
+        for (let i = 0; i < n; i++) {
+          const k = ((i + 1) * 2) / dist;
+          rulerPos[i * 3] = moonPos.x * k;
+          rulerPos[i * 3 + 1] = moonPos.y * k;
+          rulerPos[i * 3 + 2] = moonPos.z * k;
+        }
+        ruler.geometry.setDrawRange(0, n);
+        (ruler.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+        rulerLinePos[3] = moonPos.x;
+        rulerLinePos[4] = moonPos.y;
+        rulerLinePos[5] = moonPos.z;
+        (rulerLine.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+      }
+    }
+
+    // ---- the face lock's marker on the disc, and the line from the Moon to it
+    if (lockMarker && lockLine && lockLinePos) {
+      const on = lockOn && s.model === "flat" && m > 0.9 && outside;
+      lockMarker.visible = on;
+      lockLine.visible = on;
+      if (on) {
+        const fr = morphFrame(lockPlace.lat, lockPlace.lon, m, frame);
+        const px = fr.position.x + fr.up.x * 0.012;
+        const py = fr.position.y + fr.up.y * 0.012;
+        const pz = fr.position.z + fr.up.z * 0.012;
+        (lockMarker.geometry.getAttribute("position") as THREE.BufferAttribute).setXYZ(0, px, py, pz);
+        (lockMarker.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+        lockLinePos[0] = moonPos.x;
+        lockLinePos[1] = moonPos.y;
+        lockLinePos[2] = moonPos.z;
+        lockLinePos[3] = px;
+        lockLinePos[4] = py;
+        lockLinePos[5] = pz;
+        (lockLine.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+      }
     }
 
     // ---- the Moon in the observer's sky
@@ -775,6 +1150,10 @@ function create(ctx: DemoContext): DemoInstance {
     panel.update("size-globe", { value: `${gView.angularDiameterDeg.toFixed(2)}°` });
     panel.update("size-flat", { value: `${fView.angularDiameterDeg.toFixed(2)}°` });
     panel.update("turn-flat", { value: `${fView.faceOffsetDeg.toFixed(0)}°` });
+    if (lockOn) {
+      panel.update("lock-angle", { value: `${fView.faceOffsetDeg.toFixed(0)}°` });
+      panel.update("lock-far", { value: `${Math.round(farSideShare(fView.faceOffsetDeg) * 100)}%` });
+    }
     panel.update("globe-dist", { value: fmtKm(gView.distanceKm, 0) });
     panel.update("find-note", { value: findNote || `${new Date(f.epochMs).toISOString().slice(0, 16).replace("T", " ")} UT` });
     void p;
@@ -811,6 +1190,38 @@ function create(ctx: DemoContext): DemoInstance {
     },
     setCities,
     drift_: drift,
+    trueScale: {
+      get running() {
+        return ts.running;
+      },
+      get phase() {
+        return ts.phase;
+      },
+      get e() {
+        return ts.e;
+      },
+      get distanceScene() {
+        return gDist;
+      },
+      start: startTrueScale,
+      cancel: cancelTrueScale,
+    },
+    faceLock: {
+      get on() {
+        return lockOn;
+      },
+      get place() {
+        return lockPlace;
+      },
+      set(on: boolean, p?: Place) {
+        if (p) setLockPlace(p);
+        setLock(on);
+        panel.update("face-lock", { value: on });
+      },
+      get readouts() {
+        return fView ? { angleDeg: fView.faceOffsetDeg, farSideShare: farSideShare(fView.faceOffsetDeg), rollDeg: fView.rollDeg } : null;
+      },
+    },
   };
 
   return {
@@ -879,8 +1290,11 @@ function create(ctx: DemoContext): DemoInstance {
     },
     exit() {
       drift.pause();
+      if (ts.running) endTrueScale();
     },
     dispose() {
+      if (ts.running) endTrueScale();
+      stage.setOutsideOverride?.(null);
       stage.setEarthOpacity(1);
     },
   };
