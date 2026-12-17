@@ -36,5 +36,6 @@ describe("Methods and sources links", () => {
     expect(shell).toMatch(/begin, about, methodsButton\(\)/);
     expect(shell).toMatch(/methodsLink\(\), " · ", safeLocal\("privacy\.html"/);
     expect(shell).toMatch(/new Panel\(entry\.meta\.title, panelFooterExtras\(\)\)/);
+    expect(readFileSync("src/ui/settingsSheet.ts", "utf8")).toMatch(/el\("div", \{ class: "st-foot" \}, reset, methodsLink\(\), done\)/);
   });
 });
