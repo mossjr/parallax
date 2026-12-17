@@ -18,7 +18,7 @@ describe("title screen model switch", () => {
     expect(shell).toMatch(/this\.d\.state\.set\(\{ model: this\.d\.state\.get\(\)\.model === "globe" \? "flat" : "globe" \}\)/);
   });
   it("a click on the Earth itself does the same, on the title screen only", () => {
-    expect(shell).toMatch(/if \(this\.screen === "title"\) \{\s+if \(this\.d\.stage\.pick\(x, y\)\) this\.heroToggle\?\.\(\);\s+return;/);
+    expect(shell).toMatch(/if \(this\.screen === "title"\) \{\s+if \(this\.d\.stage\.hitsEarth\(x, y\)\) this\.heroToggle\?\.\(\);\s+return;/);
   });
   it("reduced motion cross-fades the canvas instead of morphing", () => {
     expect(shell).toMatch(/c\.style\.transition = "opacity 120ms linear"/);

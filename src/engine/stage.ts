@@ -23,6 +23,43 @@ const MORPH_SECONDS_OBSERVER = 0.5;
 export const PIXEL_RATIO_CAP: Record<QualityTier, number> = { high: 2, balanced: 1.5, low: 1 };
 
 /** The stage: renderer, layers, shared uniforms, the sim clock, the morph and the camera. Implements the StageApi contract. */
+/** Radius of the Earth sphere and of the flat disc, scene units (the disc is the azimuthal map, radius PI). */
+const GLOBE_R = 1;
+const DISC_R = Math.PI;
+
+/** Does a ray from `o` along unit `d` meet the Earth at this morph (0 globe, 1 disc)? Sphere at the origin below 0.95, disc in the plane y = 0 above 0.05. */
+export function rayHitsEarth(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, morph: number, discScale = 1): boolean {
+  if (morph < 0.95) {
+    const b = o.x * d.x + o.y * d.y + o.z * d.z;
+    const c = o.x * o.x + o.y * o.y + o.z * o.z - GLOBE_R * GLOBE_R;
+    const disc = b * b - c;
+    if (disc >= 0 && -b + Math.sqrt(disc) > 0) return true;
+  }
+  if (morph > 0.05 && Math.abs(d.y) > 1e-9) {
+    const t = -o.y / d.y;
+    if (t > 0 && Math.hypot(o.x + t * d.x, o.z + t * d.z) <= DISC_R * discScale) return true;
+  }
+  return false;
+}
+
+/** Does the sphere of radius r at the origin sit in front of point `p` as seen from `c`? Points on the near side of the surface are not hidden. */
+export function segmentHidesBehindSphere(cx: number, cy: number, cz: number, px: number, py: number, pz: number, r: number): boolean {
+  const dx = px - cx;
+  const dy = py - cy;
+  const dz = pz - cz;
+  const len = Math.hypot(dx, dy, dz);
+  if (len < 1e-9) return false;
+  const ux = dx / len;
+  const uy = dy / len;
+  const uz = dz / len;
+  const b = cx * ux + cy * uy + cz * uz;
+  const c = cx * cx + cy * cy + cz * cz - r * r;
+  const disc = b * b - c;
+  if (disc < 0) return false;
+  const tNear = -b - Math.sqrt(disc);
+  return tNear > 0 && tNear < len - 0.03;
+}
+
 export class Stage implements StageApi {
   readonly layers = { earth: new THREE.Group(), skyGlobe: new THREE.Group(), skyFlat: new THREE.Group(), overlay: new THREE.Group() };
   readonly uniforms: SkyUniforms = {
@@ -224,7 +261,27 @@ export class Stage implements StageApi {
     if (this.cam.mode !== "outside") return null;
     const cam = this.cam.camera;
     this.tmpV.set(ndcX, ndcY, 0.5).unproject(cam).sub(cam.position).normalize();
-    return pickSurface({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph);
+    return pickSurface({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph, this.discScaleNow);
+  }
+  /**
+   * Is this scene point hidden behind the globe, seen from the outside camera? The segment from the camera to the point meets the sphere
+   * well before the point (points on the near surface meet it at the point itself, so a small margin keeps them visible). Only while the
+   * model is a globe, only from outside, and not while the Earth is faded out (the Moon demo ghosts it so the Moon shows through).
+   */
+  behindEarth(p: THREE.Vector3): boolean {
+    if (this.cam.mode !== "outside" || this._morph > 0.35 || this.earthOpacityNow < 0.5) return false;
+    const c = this.cam.camera.position;
+    return segmentHidesBehindSphere(c.x, c.y, c.z, p.x, p.y, p.z, GLOBE_R);
+  }
+
+  /**
+   * Is this screen point on the Earth (the sphere while it is a globe, the disc while it is flat, either while it morphs)? A plain ray test
+   * against the two shapes, not a surface pick, so it works in every camera mode, including the slow orbit on the title screen.
+   */
+  hitsEarth(ndcX: number, ndcY: number): boolean {
+    const cam = this.cam.camera;
+    this.tmpV.set(ndcX, ndcY, 0.5).unproject(cam).sub(cam.position).normalize();
+    return rayHitsEarth({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph, this.discScaleNow);
   }
   requestRender(): void {
     /* the loop renders every frame while a scene is on screen */
@@ -234,6 +291,22 @@ export class Stage implements StageApi {
 
   private earthOpacityT = 1;
   private earthOpacityNow = 1;
+  private discScaleT = 1;
+  private discScaleNow = 1;
+  private pinHidden = false;
+
+  /** Demo 4: the disc's scale k (0.05 to 1), eased like the Earth opacity. The globe never changes. */
+  setDiscScale(k: number): void {
+    this.discScaleT = Math.max(0.05, Math.min(1, Number.isFinite(k) ? k : 1));
+  }
+  /** The disc scale as drawn this frame (eased). */
+  get discScale(): number {
+    return this.discScaleNow;
+  }
+  /** Demo 4 and 5 have no observer place: hide the pin. */
+  setPinVisible(on: boolean): void {
+    this.pinHidden = !on;
+  }
   private insets = new Set<InsetSpec>();
 
   /** Eases the Earth surface toward this opacity (time constant about 0.3 s, 0.12 s with reduced motion). The observer ground follows. */
@@ -436,7 +509,7 @@ export class Stage implements StageApi {
 
   private placePin(s: Readonly<SharedState>): void {
     const mode = this.cam.mode;
-    this.pin.visible = mode !== "observer" && mode !== "title";
+    this.pin.visible = mode !== "observer" && mode !== "title" && !this.pinHidden;
     if (!this.pin.visible) return;
     const f = morphFrame(s.place.lat, s.place.lon, this._morph);
     // free orbit can take the camera round to the far side: the pin is not drawn through the model from there (it is only drawn over the surface)
@@ -504,6 +577,7 @@ export class Stage implements StageApi {
     this.lookT.alt = s.look.altDeg;
     this.lookT.fov = s.look.fovDeg;
     this.cam.pullback = this.cam.mode === "observer" || reduced ? 1 : 1 + 0.15 * Math.sin(Math.PI * this.morphRaw);
+    this.cam.discScale = this.discScaleNow;
     this.cam.update(dt, m, this.lookT);
     const mode = this.cam.mode;
     const observer = mode === "observer";
@@ -513,6 +587,9 @@ export class Stage implements StageApi {
     this.earthOpacityNow += (this.earthOpacityT - this.earthOpacityNow) * kOp;
     if (Math.abs(this.earthOpacityT - this.earthOpacityNow) < 0.002) this.earthOpacityNow = this.earthOpacityT;
     this.earth.setOpacity(this.earthOpacityNow);
+    this.discScaleNow += (this.discScaleT - this.discScaleNow) * kOp;
+    if (Math.abs(this.discScaleT - this.discScaleNow) < 0.0005) this.discScaleNow = this.discScaleT;
+    this.earth.setDiscScale(this.discScaleNow);
     this.earth.setDayNight(!!this.layers.earth.userData["dayNight"]);
     this.earth.material.uniforms.uLimb!.value = observer ? 0 : 1;
 
@@ -537,7 +614,7 @@ export class Stage implements StageApi {
         this.renderer.render(this.scene, cam);
       }
       this.renderInsets();
-      this.labels.update((p, out) => this.projectToNdc(p, out), info, this.width, this.height);
+      this.labels.update((p, out) => this.projectToNdc(p, out), info, this.width, this.height, (p) => this.behindEarth(p));
     } else if (this.fish || this.fisheyeDpr) this.releaseFisheye(); // left the scene: give the cube faces back
   }
 

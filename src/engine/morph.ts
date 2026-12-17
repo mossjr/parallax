@@ -52,12 +52,13 @@ export function morphFrame(latDeg: number, lonDeg: number, t: number, out?: Morp
 export const morphPosition = (latDeg: number, lonDeg: number, t: number): V3 => morphFrame(latDeg, lonDeg, t).position;
 
 /** Largest distance from the origin of any point on the surface at morph t, sampled along one meridian (the shape is symmetric about Y). */
-export function morphRadius(t: number, samples = 48): number {
+export function morphRadius(t: number, samples = 48, discScale = 1): number {
   let r = 0;
+  const s = (1 - t) + t * discScale; // Demo 4 scales the disc's x and z by this (1 = the usual disc)
   for (let i = 0; i <= samples; i++) {
     const c = (i / samples) * Math.PI;
     const a = (1 - t) * c;
-    const rho = c * sinc(a);
+    const rho = c * sinc(a) * s;
     const y = 1 - t - c * oneMinusCosOverA(a);
     r = Math.max(r, Math.hypot(rho, y));
   }

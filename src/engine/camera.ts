@@ -137,9 +137,13 @@ export class CameraController {
     return Math.min(this.outsideVFov(), Math.min(clampHFov(this.look.fov), RECTILINEAR_MAX_DEG));
   }
 
+  /** Demo 4: the disc's scale, set by the stage every frame. A smaller disc lets the camera come in so the picture stays the size it was. */
+  discScale = 1;
+  private lastDiscScale = 1;
+
   /** Largest sensible distance for a morph value: the whole model fits the lens. */
   farDistance(morph: number, fov = this.frameFov()): number {
-    return (morphRadius(morph) / Math.tan((fov * DEG) / 2)) * 1.12;
+    return (morphRadius(morph, 48, this.discScale) / Math.tan((fov * DEG) / 2)) * 1.12;
   }
 
   /** The model is switching while the viewer looks at it from outside: ease to the framing that shows the whole of the new shape. */
@@ -328,6 +332,15 @@ export class CameraController {
       this.logDT += Math.log(k);
     }
     this.lastFrameFov = ff;
+    if (Math.abs(this.discScale - this.lastDiscScale) > 1e-6) {
+      // the disc was rescaled while viewed from outside: the camera follows so the model stays the same size on screen (the same way a change of lens does)
+      if (this.mode === "outside" && !this.flight && !this.dive && morph > 0.5) {
+        const r = morphRadius(morph, 48, this.discScale) / morphRadius(morph, 48, this.lastDiscScale);
+        this.D *= r;
+        this.logDT += Math.log(r);
+      }
+      this.lastDiscScale = this.discScale;
+    }
 
     if (this.mode === "title") {
       const hero = this.titleHero === "disc";
