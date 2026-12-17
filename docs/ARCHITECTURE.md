@@ -508,6 +508,129 @@ Each frame the demo computes `occ = max(core.earthOcclusion(cameraPos, moonDrawn
 - **Third-party calls:** none new. Horizons was used at design time only and is never called by the app. Place search is the same Open-Meteo call as everywhere.
 - **Security:** the inset DOM and all labels use `textContent`. City names from search are untrusted text as before. No new CSP entries.
 
+### 6.4 Flight paths (Demo 4)
+
+Design note (Vikram, 2026-12-17). Contracts on main, additive: `Airport`, `SourceRef`, `RouteRecord`, `FlightRoute`, `FlightsCoreApi` at the end of `core.ts`; `StageApi.setDiscScale?` in `app.ts`. Build order: round 2, then the Moon, then this.
+
+**What it shows.** A route (curated, or any two airports) drawn on both models, the distance on each, the time at a cruise speed, the speed each model needs to match a published scheduled time, and a red circle that says where the two models' circumferences are made equal. The Outside view only; there is no Observer view in this demo.
+
+#### 6.4.1 The matching circle and the scale k
+
+The flat model in the other demos is the azimuthal equidistant map centred on the north pole with **true meridian distances**: disc radius ρ = R·c, c = colatitude in radians. That is the same as k = 1 below. This demo makes the scale a stated, adjustable choice: ρ(c) = k·R·c.
+
+A circle of latitude φ₀ (colatitude c₀ = π/2 − φ₀) has circumference 2πR·sin c₀ on the globe and 2π·k·R·c₀ on the disc. Setting them equal:
+
+```
+k = sin(c₀) / c₀                                   (c₀ in radians; sinc, with k = 1 at c₀ = 0)
+```
+
+| Matching latitude | k | Disc radius k·π·R | Matched circumference 2πR·cos φ₀ |
+|---|---|---|---|
+| North Pole (90°N) | 1 | 20,015 km | a point |
+| **Equator (default)** | **2/π = 0.6366** | **12,742 km (= 2R)** | **40,030 km** |
+| 60°S (the cap) | 0.1910 | 3,823 km | 20,015 km |
+
+(R = 6371.0088 km, so the equator is 40,030 km here; the 40,075 km figure belongs to the ellipsoid. Say so on the card.) Every point of the disc keeps its direction (longitude) and its radial order; only the overall size changes, so land shapes on the disc do not change with k. Distances scale linearly: **flat distance at k = k × flat distance at k = 1**, for every pair of places. The red ring is the parallel at φ₀ drawn on both models, and the same circle has the same length on both by construction. At the two ends of the morph its radius is the same too (R·cos φ₀), so at the equator a ring of radius R is drawn in the same place on the globe and on the disc (it moves a little in between).
+
+**Slider range.** +90° (pole) to −60° (the cap). As c₀ → π the factor sin c₀/c₀ → 0, so the whole disc collapses to a point and every distance goes to zero: a degenerate case, not a useful model. 60°S already shrinks the disc to 3,823 km. The covered routes (Sydney, Perth, Johannesburg, Santiago, Melbourne, São Paulo) all lie north of 40°S. The readout shows the matching latitude, k, the disc radius and the ring's circumference, and the card says why the slider stops. At exactly +90° the ring is a point (drawn as a dot at the centre). South of the equator the ring's radius shrinks again (R·sin c₀) while the disc keeps shrinking faster, so the ring appears to drift towards the rim: that is correct, it is not a bug.
+
+**A matching latitude is a choice, not a measurement.** The flat model does not say which circle to match. So the demo also shows the one scale at which this route's flat distance would equal its globe distance (`breakEvenMatchLat`). It is a fact about the geometry, not a verdict. See the table below: it differs from route to route.
+
+**Golden values** (independent script, OurAirports coordinates, R = 6371.0088 km, great circle by the dot-product form; Karan's tests must reproduce these to 1 km, and published figures to the tolerance in 6.4.7):
+
+| Route | Globe km | Flat straight km at k = 1 / 2/π / 60°S | Globe's route on the disc, km, k = 1 / 2/π | Scale k* at which flat = globe | Matching latitude for k* |
+|---|---|---|---|---|---|
+| SYD–SCL | 11,340 | 25,678 / 16,347 / 4,904 | 39,438 / 25,107 | 0.442 | 26.3°S |
+| MEL–SCL | 11,296 | 26,578 / 16,920 / 5,076 | 42,782 / 27,236 | 0.425 | 28.5°S |
+| SYD–JNB | 11,024 | 23,457 / 14,933 / 4,480 | 32,556 / 20,726 | 0.470 | 22.6°S |
+| PER–JNB | 8,310 | 18,349 / 11,682 / 3,504 | 21,387 / 13,616 | 0.453 | 24.8°S |
+| JNB–GRU | 7,439 | 15,492 / 9,862 / 2,959 | 17,226 / 10,966 | 0.480 | 21.2°S |
+| LHR–JFK | 5,540 | 5,914 / 3,765 / 1,130 | 5,949 / 3,787 | 0.937 | 54.3°N |
+| LAX–NRT | 8,753 | 9,478 / 6,034 / 1,810 | 9,666 / 6,153 | 0.924 | 50.7°N |
+| SYD–LAX | 12,061 | 15,167 / 9,656 / 2,897 | 17,622 / 11,219 | 0.795 | 24.4°N |
+| LHR–SYD | 17,021 | 17,670 / 11,249 / 3,375 | 20,080 / 12,783 | 0.963 | 62.9°N |
+| JFK–HND | 10,875 | 11,053 / 7,036 / 2,111 | 11,136 / 7,089 | 0.984 | 72.2°N |
+
+These are outputs of the stated geometry and are shown next to the schedule data. With the default (equator) scale the flat distance is longer than the globe's for the Southern routes and shorter for the Northern ones; no single scale gives equality for all of them. Copy says exactly that and nothing more: "Flat model predicts / Globe model predicts / What airlines schedule".
+
+#### 6.4.2 Is k applied to the whole disc? **Yes, the whole disc mesh, in this demo only.**
+
+Options:
+- **(A) Scale the disc mesh, the paths, the ring and everything drawn on it (recommended).** The picture is the map the numbers measure: a 16,347 km line is drawn 16,347 km long. The card's disc radius is the drawn radius.
+- (B) Scale only the distance maths and draw the k = 1 disc. Then the drawn line and its stated length disagree, and the red ring cannot sit where it says. Rejected.
+- (C) Apply k to every demo through `SharedState.flat`. It would silently change Demos 1 to 3: `lightRadiusKm` = 14,153 km is calibrated for the k = 1 disc (D3), and the Moon and star-dome heights are fixed km above a k = 1 disc. Rejected; the other demos are untouched.
+
+Implementation: the Earth vertex shader gets one uniform `uDiscScale` (default 1) and does `pos.xz *= mix(1.0, uDiscScale, t)` after the morph formula in 4.3, so the globe (t = 0) never changes and at t = 1 the disc radius is k·π. The normal is `(n.x / s, n.y, n.z / s)` renormalised, s = mix(1, k, t) (it is exactly (0,1,0) at t = 1). CPU twin `FlightsCoreApi.surfacePointK` is the same formula, and the shader read-back check gains a k case. `StageApi.setDiscScale(k)` eases `uDiscScale` (same time constant as `setEarthOpacity`); picking and labels divide by it (`fromDiscPointK`); `frameBounds` takes the larger of the globe sphere and a disc of radius kπ. The module sets k on enter and resets it to 1 on dispose, which Siddharth checks by entering Demo 4, leaving, and comparing a Demo 1 screenshot with the baseline. The matching latitude is stored per demo as `flightsMatchLat` in `parallax.settings.v1` (additive) and in the URL as `ml=`. The Demos 1 to 3 flat disc is therefore pole-matched (k = 1) while Demo 4 defaults to the equator; a "Disc scale" line in Demo 4's Model parameters and a one-line note in the others' Model parameters say so (D23).
+
+#### 6.4.3 What is drawn, and the two route styles
+
+Both routes are polylines in lat/lon space, pushed through `surfacePointK(lat, lon, t, k)` for the current morph `t` and `k` (CPU, whenever `t` or `k` changes; about 800 vertices in all, a trivial cost, no custom shader). That gives one picture on both models:
+
+| Line | Defined as | On the globe | On the disc | Style (Aditya) |
+|---|---|---|---|---|
+| **Great-circle route** | Equal steps along the globe's shortest path | the shortest path | the globe's route mapped onto the disc: a curve | solid |
+| **Straight line on the disc** | The chord between the two disc points, mapped back to lat/lon (radius ÷ k), equal steps on the disc | a curve | the disc's shortest path: a straight line | dashed |
+
+Neither line is called wrong or impossible; each is the shortest path on its own surface. Colours come from the existing model tones (globe and flat), not from the red used by the ring. The red **matching ring** is the circle of latitude at φ₀ (181 samples), constant width, red with AA contrast against both the map and the satellite map (Aditya, A4). Endpoints get airport pins and IATA labels (the existing label system; the Labels toggle applies). Paths float 0.004 scene units above the surface. The chord never leaves the disc (it is convex) and no antimeridian handling is needed: Δλ is an angle on the disc, so the chord is the same whichever way round the longitude difference is taken.
+
+#### 6.4.4 Playback: two planes, one speed, one clock
+
+- **Plane G** flies the great-circle route; **plane F** flies the straight disc line. Each moves at the same cruise speed v (km/h) along its own path, using `positionAlong(path, totalKm, v·t)`. Both are visible on both models (they are lat/lon positions through the same morph), tinted with the model tones, so the picture is the same on either surface and only the arrival times differ. A "show only this model's plane" toggle is Aditya's choice.
+- **Optional third plane (off by default): "Also fly the globe's route on the disc"** moves along the mapped route at v using `positionAlongCumulative`. Its time is `mappedKm / v`. Default stays two planes (the brief); this is for people who ask "what if the plane follows the great circle on the flat map".
+- **Clock.** One simulated flight clock (hh:mm) shared by the planes. At 1×, the longer of the two flights takes 20 s of real time; 0.5×, 2×, 4× available. Each plane stops at its arrival and shows its own arrival time ("Arrived 12 h 36 min"). Start, pause, restart, scrub bar. Reduced motion: no animation; the scrub bar and readouts remain. Eased start and stop as in the Moon demo drift.
+- Nothing in the playback depends on a real date or time zone.
+
+#### 6.4.5 The comparison card (copy is neutral and fixed)
+
+| Row | Globe model predicts | Flat model predicts |
+|---|---|---|
+| Distance | great-circle km | straight-line km at the current scale |
+| Time at cruise speed | globeKm / v | flatKm / v |
+| Speed needed to match the scheduled time | globeKm / T | flatKm / T |
+| This route's matching latitude | (not applicable) | latitude where flat = globe (`breakEvenMatchLat`) |
+
+Then **"What airlines schedule"**: flight number, airline, scheduled block time, typical airborne time where a source gives one, schedule period, and the source link with the date it was read. A basis toggle chooses which time the "speed needed" lines use (default: airborne if the record has it, else block, always labelled). Beneath the card, one fixed note: "Scheduled times include taxi, winds, routing and traffic, which neither model includes. The speeds are distance divided by time, not measured speeds." Cruise speed slider: 600 to 1,000 km/h, default 900 (a Mach 0.85 airliner at cruise altitude is about 900 km/h, speed of sound about 1,060 km/h at 11 km; Karan cites a manufacturer or regulator page for the default and the range). In "any two airports" mode there is no schedule data, so the card shows distances and times at cruise only and says "No published time loaded for this pair".
+
+**Label (D26).** Arjun's brief heads the schedule data "What cameras record". A published schedule is not a camera record or an observation of the ground, so I propose "What airlines schedule" for it and keep "What cameras record" for photographs. If actual flown tracks are added in phase 2 they would be "What was recorded (ADS-B)".
+
+Optional but recommended (D27): an **"All routes at this scale"** table (route, globe km, flat km, scheduled time, speed needed by each) so the effect of one scale on all routes can be seen at once. It is pure computation over `routes.json`, and it is what makes the matching-latitude slider informative rather than a dial for one route.
+
+#### 6.4.6 Data (Karan)
+
+- **`public/data/airports.json`**: OurAirports (released to the Public Domain, no guarantee of accuracy, per ourairports.com/data). Subset: `large_airport` and `medium_airport`, `scheduled_service = yes`, with an IATA code. I counted 3,244 airports (1,146 large); compact JSON `[iata, name, city, country, lat, lon]` is 226 KB, **85 KB gzip**. Lazy-loaded on first picker use, not at startup. Large-only would be 33 KB gzip, but would miss Hervey Bay-class airports. Coordinates rounded to 0.001° (about 100 m). Credit "Airport data: OurAirports (public domain)" in Credits and THIRD_PARTY.md.
+- **`public/data/routes.json`**: `RouteRecord[]`, directional, each time with a `SourceRef` (URL and the date read). Order of preference for a source: the airline's timetable page, then the airport's schedule page, then a flight-schedule aggregator that names its source. **No figure from memory; a route without a citable time is not shipped.** Start with: SYD–SCL, SCL–SYD, MEL–SCL, SYD–JNB (if scheduled; otherwise PER–JNB), JNB–SYD or JNB–PER, JNB–GRU, GRU–JNB, SYD–AKL as a short southern sanity check (optional), and the northern LHR–JFK, JFK–LHR, LAX–NRT (or HND), NRT–LAX, SYD–LAX. Record the schedule period on each, because airlines change times and flights are seasonal. A route with no direct service is not invented (for example, a Perth–Johannesburg flight must exist in a timetable to be listed).
+- **Cruise speed cite** and the **GCMap** (or equivalent) distances for the tests are Karan's citations; anything he cannot read stays out.
+- No third-party requests at run time in v1. The CSP does not change.
+
+#### 6.4.7 Tests
+
+1. `matchScale`: 1 at 90°, 2/π at 0° (to 1e-12), 0.1910 at −60°; `matchLatForScale` inverts it to 1e-9; `discRadiusKm(2/π)` = 12,742 km.
+2. Ring invariant: for every matching latitude, the disc ring radius `k·R·c₀` equals `R·cos φ₀`, and `ringCircumferenceKm` is the same number both ways.
+3. `flatDistanceKm(a, b, k) = k × flatDistanceKm(a, b, 1)` for 20 random pairs; golden rows above to 1 km.
+4. Great-circle distances against published values (Karan names the source; GCMap or similar): within **0.5%** if the source uses an ellipsoid (WGS84 differs from a sphere by up to about 0.3%), within 0.05% if it uses a sphere of the same radius. Antipodal pair and identical pair do not return NaN.
+5. Path sampling: `flightRoute` samples are equally spaced in km on their own surface (to 0.1%); both paths start and end exactly at the airports; `mappedCumKm` is monotone and ends at `mappedKm`.
+6. CPU/shader: `surfacePointK` read-back at three vertices for k = 1, 2/π and 0.19 at t = 0, 0.5, 1; at t = 0 it equals `surfacePoint`.
+7. UI (Siddharth, screenshots with `?t=`-style hooks): slider moves the ring on both models and the readouts change; defaults to the equator; both route styles are visible on both models; the planes arrive at globeKm/v and flatKm/v (within 1 s of the shown clock); Demo 1 is unchanged after visiting Demo 4; the "airlines schedule" card always shows a source link and a date.
+
+#### 6.4.8 Cost, security
+
+About 8 extra draw calls (2 route lines, ring, 2 planes, 3 airport pins or fewer, optional third plane) and about 800 CPU-computed vertices when `t` or `k` changes. No frame-by-frame cost. No new third party. Inputs are limited to a chosen airport pair, a cruise speed and a latitude, all clamped; `routes.json` strings are rendered as text only (no `innerHTML`), and its URLs are shown only if `https:`.
+
+#### 6.4.9 Phase 2: real flight-number lookup (shortlist and recommendation)
+
+Why it needs a Worker: every provider below needs a secret key, which cannot be in the browser. The Worker (`/api/flight?number=QF27&date=2026-12-18`) validates the input (`^[A-Z0-9]{2,3}[0-9]{1,4}[A-Z]?$`, a date window), looks up its cache (KV, keyed by number + date), calls the provider only on a miss, and returns a trimmed JSON (airports, scheduled and actual times, status). The key is a Worker secret. Per-IP rate limiting and a monthly spend ceiling protect the quota. Same origin, so no CORS and no CSP change (`connect-src 'self'` already). Kabir reviews it.
+
+What I read on the official pages today (2026-12-17):
+
+| Provider | Free tier | Paid / cost | Terms that matter | What it returns | Fits? |
+|---|---|---|---|---|---|
+| **AeroDataBox** (aerodatabox.com/pricing; sold direct, via API.Market, via RapidAPI) | Marketplace "Basic": 400 API units a month (a flight-status call costs about 2 units, so roughly 200 lookups; third-party summary, unverified). **Commercial use: Not allowed; attribution required.** | Pro about $7.50 to $8 a month (5,000 units); direct Starter $19 a month (40,000 units; per their comparison table commercial use allowed on every paid plan); overage about $0.0004 a unit | Free plan is non-commercial with a visible credit; **caching of API responses is limited to 7 days unless the plan or response headers allow more** (official FAQ); sublicensing to businesses needs a special plan (not our case) | Flight status by number and date: scheduled and actual/estimated times, airports, status, aircraft. Flight plans only for mainland US flights. **No flown track** (my reading of the pricing page; unverified). Coverage is "extensive but not worldwide". | **Best fit for the question asked**: it gives the real times, which is what the "speed needed" lines use |
+| **FlightAware AeroAPI** (flightaware.com/commercial/aeroapi) | Personal tier: no minimum, per-query fees, about $5 a month free ($10 for ADS-B feeders), 10 result sets a minute | Standard from $100 a month minimum, Premium $1,000 | **Personal tier is for personal or academic use only** (official wording: storage and distribution of derivative works for personal or academic purposes only); Historical data is Standard and above; Aireon space-based ADS-B is Premium only | Status, times, **the actual track flown** (positions, speed, altitude); history from 2011 | Best data, wrong terms and price for a public POC; tracks over oceans may have gaps without the Premium feed (unverified) |
+| **OpenSky Network** (openskynetwork.github.io/opensky-api) | Free with an account: 4,000 credits a day per endpoint family (anonymous 400) | Licensed users 14,400 an hour (price not published here) | **REST API is for non-profit research and education only; any for-profit or commercial entity needs a written licence** (their terms, section on the REST API); flights are updated nightly, tracks are "experimental" and limited to 30 days back | ADS-B state vectors and tracks **by aircraft ICAO24**, not by flight number; departure and arrival airports are estimated | Tracks, but no flight-number lookup, short history, non-commercial terms, and terrestrial coverage (oceanic gaps; my reading, unverified). Not a fit |
+| **Aviationstack** (aviationstack.com/pricing) | 100 requests a month; the pricing page says "Personal use", "Non-commercial use" (the sign-up page lists a commercial licence on the free plan: the two pages disagree, so ask them) | Basic $49.99 a month (10,000 requests, historical flights, commercial) | Free plan quota is tiny | Flight status and schedules by number; live position of airborne flights only, no full tracks (my reading; unverified) | Works, but dearer per call than AeroDataBox; tiny free tier |
+
+**Recommendation: AeroDataBox through the Worker, on the direct Starter plan ($19 a month, commercial use allowed, about 20,000 flight-status lookups a month at 2 units each), with a 7-day KV cache.** Develop on the free marketplace Basic plan (non-commercial, with attribution) and keep it off the public site until Kyle approves the monthly cost. The reason: the demo's question is "what time did real flights take", not "which track did they fly"; flown tracks add cost and licence risk (FlightAware at $100 a month, or OpenSky's non-commercial terms) for a polyline we already draw from the two airports. The honest caveat for the demo: a flight's real route is not exactly a great circle (winds, airspace); a flown track would show that, and if Kyle wants it later, FlightAware Standard is the supported way, at $100 a month. All provider terms above are from the providers' public pages as of today; Kabir and Karan read the full terms of use before any key is created. Needs from Kyle: provider and budget, and an account in his name.
+
 ## 7. Audio manager
 
 Web Audio API graph (`src/audio/manager.ts`):
@@ -683,6 +806,24 @@ Q3 adds a Moon section to the plan, using the golden values in 6.3.4 as the orac
 | Aditya | L3 | The lens slider with six labelled ticks in the glass panel style (equal spacing, the 50 mm mark emphasised as the default, "Fisheye" at the end), the readout line, the info note, and the two small states "Fisheye projection" and "Fisheye is shown in Observer view" | Mock-ups at 1440, 768 and 375; labels do not collide at 375 (abbreviate to "200 mm", "85", "50", "26", "14", "Fisheye" if needed); contrast AA; one primary button rule unaffected. |
 | Siddharth | L4 | The six tests in 5.9 | Reported with numbers; Sun and Moon readouts unchanged across 10°, 39.6°, 104.25°, 180°. |
 
+### Demo 4 tasks (Flight paths; design in 6.4)
+
+Order: Karan K4a to K4c and Aditya A4 start now (data and design first); Rohan builds after the Moon module, stubbing `FlightsCoreApi` from the contract until K4 lands. Phase 2 (flight numbers) is not scheduled until Kyle picks a provider and a budget.
+
+| Owner | ID | Task | Accept |
+|---|---|---|---|
+| Karan | K4a | `src/core/flights.ts`: `matchScale`, `matchLatForScale`, `discRadiusKm`, `ringCircumferenceKm`, `surfacePointK`, `fromDiscPointK`, `flatDistanceKm`, `flightRoute`, `breakEvenMatchLat`, `positionAlong`, `positionAlongCumulative`, `hoursAtSpeed`, `speedNeededKmh`; `FlightsCoreApi` check in `api.check.ts` | Tests 1 to 6 in 6.4.7; the golden table in 6.4.1 reproduces to 1 km; great-circle values match a named published source within the stated tolerance; the antipodal and identical pairs are finite. |
+| Karan | K4b | `scripts/build-airports.ts` and `public/data/airports.json` from OurAirports (the subset in 6.4.6); `searchAirports` (IATA first, then city and name prefix, ranked large before medium) | About 3,244 rows and about 85 KB gzip; "Hervey Bay", "SCL", "Sydney" resolve; the credit line is in Credits and THIRD_PARTY.md; a test that the file has no airport without an IATA code. |
+| Karan | K4c | `public/data/routes.json` and the sources list | Each record has a `SourceRef` with an `https:` URL and a retrieval date for every time; no figure from memory; a build check fails a record with a missing source or a block time shorter than its airborne time; cruise speed default and range cited. |
+| Karan | K4d | A one-page note for Kyle: which routes could and could not be sourced, and why | Skipped routes are named, with the reason. |
+| Aditya | A4 | The panel: route picker (Southern and Northern groups plus "any two airports"), matching-circle slider (marks at North Pole, Equator, 60°S; live readout of latitude, k, disc radius, ring circumference; the cap explanation), cruise slider, time-basis toggle, play/pause/restart/speed/scrub, the comparison card, the optional "All routes" table, route line styles and the red ring style | Mock-ups at 1440, 768 and 375; ring contrast AA on the line map and the satellite map; neutral copy per 6.4.5; the 375 px card stays readable (two stacked columns). |
+| Rohan | U4a | `StageApi.setDiscScale` and the shader and picking changes in 6.4.2 (`uDiscScale`, labels, `frameBounds`), with the read-back check | k = 1 renders pixel-identically to today (Siddharth's baseline); at k = 2/π the disc radius is 2 scene units; globe unchanged at t = 0. |
+| Rohan | U4b | `src/demos/flight-paths` via the registry: route lines, ring, airport pins, planes, clock; make `DemoMeta.photoDemo` nullable and the shared photo card absent for this demo (the schedule card replaces it) | Demos 1 to 3 untouched; the module resets the disc scale on dispose; reduced motion shows no animation. |
+| Rohan | U4c | Panel wiring, URL `ml=` and `route=`, settings `flightsMatchLat`, `flightsCruiseKmh` | The URL and reload restore the state; unknown values fall back to defaults. |
+| Siddharth | Q4 | The Flights section: tests 3, 5 and 7 in 6.4.7 and the neutrality read-through of every string | Reported with numbers. |
+| Kabir | S4 | Review: data licences (OurAirports public domain, no warranty), source URLs shown only as `https:`, no `innerHTML`; later, the Worker proxy design (6.4.9) | Sign-off or list of changes. |
+| Rahul | R4 | Nothing for v1 (static JSON, no new origin). Phase 2: Worker route, KV, secret, rate limit, spend ceiling | Not scheduled. |
+
 ## 13. Decisions for Arjun (he decides and logs; Kyle reviews later)
 
 - **D1. No UI framework** (vanilla TS with a schema-driven panel). My recommendation, with Preact as an allowed alternative for Rohan.
@@ -707,6 +848,13 @@ Q3 adds a Moon section to the plan, using the golden values in 6.3.4 as the orac
 - **D20 (place search and the donate button).** Open-Meteo's terms (open-meteo.com/en/terms, read today) list "Voluntary donations, including contributions through a tip jar" as **permitted** non-commercial use, alongside "private or non-profit websites or apps that do not have subscriptions or advertising". So **a donate button does not conflict, and no swap is needed for it.** What would conflict, per the same page: subscriptions, advertising, "commercial products or promotional activities". So keep the button a plain tip jar: no perks or gated features, no memberships with benefits, no sponsor logos or ads, and nothing in the app that sells the studio's paid services. Use a plain outbound link (`rel="noopener noreferrer"`), not an embedded payment widget (no new script or CSP entry). Two softer points: the limits are "applied by IP addresses and application", which for browser-side calls mostly means per visitor (my reading; unverified), and the terms let them block misuse without notice. I am not a lawyer; for certainty ask info@open-meteo.com. Options if Kyle wants no dependency at all: **(A) keep Open-Meteo** (zero effort); **(B) bundle GeoNames cities** in the app (no API call): GeoNames is CC BY 4.0 (its readme); I measured the compact form (name, country, lat/lon to 0.01°, population, time zone): `cities15000` is 34,294 places, 1.43 MB raw and **616 KB gzip**; `cities5000` is 70,244 places, 2.92 MB raw and **1.24 MB gzip** (both contain Hervey Bay, Sydney, London, Quito, Santiago). Effort about a day for Karan (a build script, a lazy-loaded file fetched when the search box first gets focus, an ASCII-name prefix search ranked by population behind the existing `createPlaceSearch` interface, tests, the credits line); Rohan and Aditya change nothing; the CSP loses `connect-src geocoding-api.open-meteo.com`; the privacy page loses the third-party sentence. Trade-offs: no villages below the cut-off, no street-level places, English and ASCII names only (alternate names add size), a yearly refresh; clicking the model still picks any point. **(C) Photon (komoot)** I do not recommend: its public server is "okay for very occasional searches" and says anything more needs your own instance (a planet database is about 95 GB), and OpenStreetMap data brings ODbL attribution. **Recommendation: A for the donate button now, and schedule B soon after go-live.** The MIT licence makes B more attractive: forks of an MIT repo that call Open-Meteo inherit its non-commercial restriction without knowing it; a bundled list does not.
   **Update (Kyle chose Ko-fi plus GitHub Sponsors):** still allowed, with settings that keep it a tip jar. Ko-fi: one-off donations only, with Memberships, Shop and Commissions switched off and no supporter-only content. GitHub Sponsors: one-time sponsorship, or at most a single monthly amount with no perks and no tier benefits; no sponsor names or logos in the app or on the site. The studio line "A Serious Goose Media app" stays a plain credit with no link to anything the studio sells. The "Support the project" link is an outbound link to Ko-fi only. **Recommendation now: keep Open-Meteo, ship the links under those settings, ask Open-Meteo for a one-line written confirmation (draft below), and do option B in the week after go-live.** If Open-Meteo objects, B is a one-day swap, so the risk is bounded. Draft for Kyle to send from his own address to info@open-meteo.com: "Hi, I run a free, ad-free, personal website (parallaxskylab.com, open source under MIT) that uses your free geocoding API for place search, with attribution to Open-Meteo and GeoNames. I plan to add a voluntary tip-jar link (Ko-fi, no perks, no subscriptions or ads). Your terms say voluntary donations are permitted; can you confirm this is fine?"
 - **D21 (public repo: the architecture doc itself).** The tree I own had Kyle's two work email addresses in the hosting line (fixed now in the current tree; history still needs Rahul's scrub). `docs/ARCHITECTURE.md` also names team members about 90 times (task tables and decisions addressed to a person) and `DECISIONS.md` and `BOARD.md` do too. Whether that is acceptable in public is Arjun's and Kyle's call. If not, I can produce a public-safe version (role names instead of first names, sections 12 to 14 reduced to "work breakdown" and "decisions") in about an hour after round 2 ships, and the replace-text file for filter-repo can map the names to roles for history.
+- **D22 (Flights). The matching scale k is applied to the whole disc mesh, in Demo 4 only (6.4.2).** Not the distance maths alone (the drawn line would disagree with its stated length), and not globally (it would break the 14,153 km light radius calibration and the Moon and star-dome heights in Demos 1 to 3). Reply "yes" to accept.
+- **D23 (Flights). Demo 4 defaults to the equator (Kyle's choice); Demos 1 to 3 keep the pole-matched disc (k = 1).** So the flat disc is a different size in Demo 4 from the others. I recommend a "Disc scale" line in Model parameters in every demo (Demos 1 to 3 say "pole-matched, k = 1") so nobody reads it as an inconsistency.
+- **D24 (Flights). Slider range +90° to −60°, cap explained on screen.** Beyond that k tends to 0 and the disc collapses to a point. Tell me if Kyle wants a different cap; the routes in the brief sit north of 40°S.
+- **D25 (Flights). The flat plane flies the disc's straight line; the globe's route mapped onto the disc is drawn dashed or solid per 6.4.3 and flown only by an optional third plane (off by default).** Alternative: fly the mapped route by default. That makes the flat model's trip much longer (SYD–SCL: 25,107 km against 16,347 km at the equator scale) and presents the longer path as the flat model's answer, which I think is less neutral; but it is what "following the same route" means, so it is one click away.
+- **D26 (Flights). Heading for the schedule data: "What airlines schedule", not "What cameras record".** A timetable is not a camera record or an observation. Scheduled times also include taxi, winds and routing that neither model includes; the fixed note says so.
+- **D27 (Flights). Add an "All routes at this scale" table and the per-route "matching latitude where flat equals globe" readout.** Both are plain outputs of the stated geometry. They are what lets a viewer see that one scale is chosen for the whole map (the table in 6.4.1 shows the break-even latitude is about 21°S to 28°S for the Southern routes and 51°N to 72°N for the routes within the Northern Hemisphere; the Sydney–Los Angeles route, which crosses the equator, gives 24°N). Without them the slider is a dial for one route at a time. It stays neutral because both columns and the schedules are always shown.
+- **D28 (Flights phase 2). Flight-number lookup: AeroDataBox through a Worker proxy with a 7-day KV cache, direct Starter plan, $19 a month (6.4.9).** Needs Kyle's provider and budget decision before any key is made. The free marketplace plan is non-commercial and requires a visible credit, so keep it off the public site. FlightAware (actual flown tracks) needs the $100 a month Standard plan for a public site (Personal is for personal or academic use only); OpenSky's REST API is for non-profit research and education only. Terms read from the providers' public pages today; Kabir reads the full terms before a key is created.
 
 ## 14. Risks
 
@@ -723,7 +871,11 @@ Q3 adds a Moon section to the plan, using the golden values in 6.3.4 as the orac
 | Moon texture mirrored or rotated on the sphere (Demo 3) | The inset shows the wrong orientation, which would misstate both models | Crisium/Tycho test before anything else (U3c); the "N" tick read-back against `rollDeg`; golden rows |
 | Moon series or pole model error (Demo 3) | Roll off by more than expected | Pole model checked against Horizons (0.03°); Karan's series tested against the same rows; tolerances stated |
 | Zenith pass spins the image fast (Demo 3) | Looks like a flip | It is continuous and physical (at most about 3.4° per frame at 60 fps in the London to Sydney case); guard the exact-zenith singularity; Siddharth tests continuity |
+| Disc scale k leaks into other demos (Demo 4) | Demos 1 to 3 change size or break the light-radius calibration | Per-demo only; the module resets k on dispose; Siddharth compares a Demo 1 screenshot after visiting Demo 4 |
+| A published flight time is read as an observation of distance (Demo 4) | Copy takes a side, or the numbers mislead | "What airlines schedule" heading, the fixed note on taxi, winds and routing, both models always shown, every time sourced and dated |
+| Schedules and flight numbers change (Demo 4) | The card goes stale | Each record carries its schedule period and the date it was read; Karan's skip-if-not-citable rule; refresh before each release |
+| Provider terms (phase 2) | A key on a public site breaks a licence | Paid plan with commercial use, 7-day cache cap, Kabir reads the full terms first (D28) |
 
 ## 15. Later (not v1, noted so the module system does not block them)
 
-The brief's later list fits the contracts without change: Polaris altitude vs latitude, midnight sun and polar night, flights drawn on both maps (an `overlay` layer plus `greatCircle`), horizon drop (needs a local scene at the observer, the third render pass can host it), moon phases (adds `moonEquatorial` to core), time zones and day/night now (reuses the terminator), lunar eclipse. Each is a folder in `src/demos/` and one registry line.
+The brief's later list fits the contracts without change: Polaris altitude vs latitude, midnight sun and polar night, flights drawn on both maps (now Demo 4, section 6.4; an `overlay` layer plus `greatCircle`), horizon drop (needs a local scene at the observer, the third render pass can host it), moon phases (adds `moonEquatorial` to core), time zones and day/night now (reuses the terminator), lunar eclipse. Each is a folder in `src/demos/` and one registry line.

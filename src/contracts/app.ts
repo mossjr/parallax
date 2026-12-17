@@ -212,6 +212,12 @@ export interface StageApi {
    * Instant with reduced motion. Never called every frame: only on enter, on a change of cities, and on a model change.
    */
   frameBounds(center: Vec3, radius: number): void;
+  /**
+   * Demo 4. Optional until U4 lands, then required. Scales the DISC only, in X and Z, by (1 - t) + t * k at morph t (the globe is untouched;
+   * k = 1 is today's disc). Applies to the Earth mesh, its picking and its labels. Default 1; the module resets it to 1 on dispose.
+   * CPU twin: core FlightsCoreApi.surfacePointK. Eased with the same time constant as setEarthOpacity.
+   */
+  setDiscScale?(k: number): void;
 }
 
 export interface InsetSpec {
