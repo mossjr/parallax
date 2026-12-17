@@ -147,3 +147,17 @@ Pinned snapshot of 479aeea (Rohan has not named a hash; this is main's tip with 
 - Occlusion: at a time when the Moon is below the horizon at the start of the path, the Earth is faded to 0.22 opacity and rises smoothly to 1.0 across the horizon crossing (-1.1 to +0.9 degrees altitude), no flicker; roll still continuous (largest step 2.0 degrees).
 - Note (Info): the Moon core takes epoch milliseconds; a JavaScript Date gives NaN silently. The app passes numbers, so no user effect.
 - NOT tested: the flat-model orientation arithmetic, the inset, Moon photos against hemisphere (Tycho position), drift controls (play, speed, Stop), Labels toggle for the Moon, 375 px layout of the Moon panel.
+
+### Round 2 release verdict on origin/main 89d00b9, Siddharth, 2026-12-17
+89d00b9 = 4cb9692 plus the PX-13 fix only (6 lines of CSS and a test). Typecheck clean, 405 of 405 tests, build OK.
+
+**PX-13: FIXED.** The menu is `overflow-y: auto`, takes the pointer and stops above the mute bead. Real wheel and touch scrolling and a real click on the Moon row opens the Moon demo at 320 x 568, 360 x 640, 375 x 812, 390 x 844, 667 x 375 (landscape), 1280 x 720 and 1440 x 900. At 375 x 812 the scroll area ends at y 736 and the bead starts at 752; a screenshot shows the menu fading out above the bead. **R2-5 (bead over the menu row) is therefore resolved** (the only remaining geometric "overlap" is the clipped part of a row's box below the scroll edge, not visible).
+
+**Re-run on 89d00b9:** ring texture 0 of 129 wrong; backdrop on in title and menu, off from the first poll in star trails (16 of 16); segmented pills 0 px deviation over 5 collapse and expand cycles; the bead is visible, on top and overlap-free on title, menu, star trails, sunrise and the Moon at 375, 768 and 1440; no console errors, warnings or CSP violations at any of them.
+
+**Verdict: PASS for round 2 (items 1 to 16 plus the Moon demo), with the open items below.** Everything else carries over from the 2ca6a2f, 479aeea and 4cb9692 tests because the three later commits changed only the files named in their diffs (the PX-13 delta changes app.css and a test).
+
+Open, non-blocking:
+- Not tested at all: the soundtrack zip download contents, privacy page wording for mute and Ko-fi, track change or cross-fade while muted, Safari and iOS, the deployed CSP and headers (the local preview does not send `_headers`), the flat-model Moon arithmetic, the Moon inset, the Moon photos against hemisphere, picking in fisheye, Outside framing at 10 and 180 degrees, the fisheye frame-time ratio and leak test, flat and Outside trail arcs, the phone bottom sheet on pill, items 7 and 10 in the flat model and at the poles, Round 3 item 1 (not built).
+- Frame rate: NOT TESTED (the test browser is the limit; the blank-canvas control ran no faster).
+- PX-8 (favicon and share tags) PX-9 (debug handle in production), PX-10 (HSTS), R2-1, R2-2, R2-3, R2-4, R2-6, R2-7 stay Info or Low.
