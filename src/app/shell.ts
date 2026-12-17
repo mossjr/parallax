@@ -8,7 +8,7 @@ import { icon } from "../ui/icons";
 import { demoById, demos } from "../demos/registry";
 import { buildSections, fmtDeg, lensStateText, mountPlaceSearch, pickedPlace, type SharedDeps } from "./shared";
 import { buildHud } from "./hud";
-import { PROJECT_CREDIT, STUDIO_CREDIT, creditStack, supportSlot } from "./credits";
+import { PROJECT_CREDIT, STUDIO_CREDIT, creditStack, methodsButton, methodsLink, panelFooterExtras, supportSlot } from "./credits";
 import { SOUNDTRACK_LABEL, SOUNDTRACK_MB, downloadSoundtrack } from "./soundtrack";
 import { resetSettings, type Settings } from "./settings";
 import { openSettingsSheet } from "../ui/settingsSheet";
@@ -225,7 +225,7 @@ export class Shell {
         el("p", { class: "eyebrow", text: "A sky observation lab" }),
         el("h1", { class: "title-display", id: "title-h", text: "Parallax" }),
         el("p", { class: "title-sub", text: "Stand anywhere on Earth and look up. See what we observe, and what the globe and the flat disc each predict." }),
-        el("div", { class: "title-menu" }, begin, about),
+        el("div", { class: "title-menu" }, begin, about, methodsButton()),
       ),
       el(
         "footer",
@@ -374,7 +374,7 @@ export class Shell {
       return;
     }
 
-    const panel = new Panel(entry.meta.title, supportSlot());
+    const panel = new Panel(entry.meta.title, panelFooterExtras());
     panel.mountPlaceSearch = (host, o) => mountPlaceSearch(host, core, audio, o);
     const scope = new Scope();
     const abort = new AbortController();
@@ -610,7 +610,7 @@ export class Shell {
       tracks.length ? soundtrackBlock : null,
       el("h3", { text: "Software and type" }),
       list(["three.js (MIT), Vite (MIT).", "Fonts: Instrument Serif and Geist, SIL Open Font License 1.1, self-hosted."]),
-      el("p", {}, safeLocal("privacy.html", "Privacy"), " · ", safeLocal("terms.html", "Terms")),
+      el("p", {}, methodsLink(), " · ", safeLocal("privacy.html", "Privacy"), " · ", safeLocal("terms.html", "Terms")),
       el("div", { class: "sheet-actions" }, closeBtn),
     );
     const backdrop = el("div", { class: "sheet-backdrop", role: "presentation" }, sheet);
