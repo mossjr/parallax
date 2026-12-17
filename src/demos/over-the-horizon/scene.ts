@@ -12,7 +12,8 @@ import { degreesToPixels, resolutionFlags, type HorizonView } from "../../core/h
 import { currentSettings } from "../../app/settings";
 import { el } from "../../ui/dom";
 import { aimPitchDeg, panelFrame, PANEL_MAX_HFOV_DEG, rowOffsetPx, vFovDeg, type PanelFrame, type PanelModel } from "./frame";
-import type { ViewMode } from "./model";
+/** Two panels (both) or one. The same three words as the Model switch (Karan's model.ts has an identical type). */
+export type ViewMode = "both" | "globe" | "flat";
 import { buildObject } from "./objects";
 import { drawProfile, fitExaggeration, formatHeight } from "./profile";
 import "./scene.css";
