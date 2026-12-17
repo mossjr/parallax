@@ -19,7 +19,8 @@ im = np.asarray(Image.open(path).convert("L")).astype(float)
 H, W = im.shape
 bright = im > THR
 
-# 1. centre fit
+# 1. centre fit (or take it from the command line: the pole position read from the camera matrix is exact)
+CENTRE_ARGS = len(sys.argv) > 5
 ys, xs = np.nonzero(bright)
 sel = np.random.default_rng(1).choice(len(xs), min(len(xs), 60000), replace=False)
 xs, ys = xs[sel].astype(float), ys[sel].astype(float)
@@ -36,6 +37,8 @@ for it, (span, step) in enumerate([(60, 4), (6, 1), (1.5, 0.25)]):
             best = (score, cx, cy)
     cx0, cy0 = best[1], best[2]
 cx, cy = best[1], best[2]
+if CENTRE_ARGS:
+    cx, cy = float(sys.argv[4]), float(sys.argv[5])
 
 # 2. polar unwrap
 RMIN, RMAX = 150, 520
@@ -52,12 +55,19 @@ L = P > THR
 L = ndimage.maximum_filter1d(L.astype(np.uint8), size=3, axis=0).astype(bool)  # tolerate +/-1 px in radius
 N = L.shape[1]
 runs = []
+full_rings = 0
+near_full = []
 for i in range(len(rs)):
     if not full_ring[i]:
         continue
     row = L[i]
-    if row.all() or not row.any():
+    if row.all():
+        full_rings += 1
         continue
+    if not row.any():
+        continue
+    if row.mean() > 0.97:
+        near_full.append((float(rs[i]), round(float(row.mean()) * 360, 1)))
     row = ndimage.binary_closing(np.concatenate([row, row, row]), structure=np.ones(15))[N:2 * N]  # close 1.5 deg gaps
     # circular runs
     start = np.argmin(row)  # an unlit index to start from so no run wraps
@@ -68,6 +78,7 @@ for i in range(len(rs)):
         if ln >= 3:
             runs.append((rs[i], ln))
 vals = np.array([v for _, v in runs])
+print(f"{path}: rings lit all the way round (360 deg, no gap): {full_rings}; rings lit 97-99.99 percent (a gap): {len(near_full)} {near_full[:5]}")
 print(f"{path}: centre fitted at ({cx:.1f}, {cy:.1f}) of {W}x{H}; rings fully in frame to r={rs[full_ring].max():.0f}; arc runs found: {len(vals)}")
 if len(vals):
     hist, edges = np.histogram(vals, bins=np.arange(0, 361, 5))
