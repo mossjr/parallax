@@ -488,6 +488,21 @@ export class Panel implements PanelHandle {
     const wrap = el("div", { class: "slider-marked" }, input, tickRow, readout);
     const { root } = this.field(c, wrap, label);
     paint();
+    // Mark labels that would run into each other are hidden (the tick and its button stay): the default and the two ends win, then the rest in order.
+    const declutter = (): void => {
+      if (tickRow.getBoundingClientRect().width < 40) return;
+      const order = ticks.map((_t, i) => i).sort((a, b) => rank(ticks[a]!) - rank(ticks[b]!) || a - b);
+      const kept: DOMRect[] = [];
+      for (const i of order) {
+        const t = ticks[i]!;
+        t.classList.remove("is-crowded");
+        const r = t.getBoundingClientRect();
+        if (kept.some((k) => r.left < k.right + 6 && r.right > k.left - 6)) t.classList.add("is-crowded");
+        else kept.push(r);
+      }
+    };
+    const rank = (t: HTMLElement): number => (t.classList.contains("is-emph") ? 0 : t.classList.contains("is-first") || t.classList.contains("is-last") ? 1 : 2);
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(declutter).observe(tickRow);
     const apply = (p: Patch) => {
       if (typeof p.value === "number") set(p.value, false);
       if (p.disabled !== undefined) input.disabled = !!p.disabled;

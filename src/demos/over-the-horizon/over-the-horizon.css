@@ -1,26 +1,41 @@
-/* Demo 5: Over the horizon. Tokens only (Aditya's design/tokens.css): steel = Globe model, clay = Flat model. Aditya restyles this file against his layout (79f9210). */
-.ho-objects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-1); }
-.ho-object { display: grid; gap: 1px; justify-items: start; text-align: left; min-height: 48px; padding: var(--s-2) var(--s-3); border-radius: var(--r-control); border: 1px solid transparent; background: rgba(243, 238, 226, 0.12); color: var(--ivory-100); font: 400 13px/1.25 var(--font-ui); }
-.ho-object small { font: 400 11px/1.25 var(--font-ui); color: var(--ivory-300); font-variant-numeric: tabular-nums; }
+/* Demo 5: Over the horizon. Tokens only (design/tokens.css): steel = Globe model, clay = Flat model. Restyled against the layout in 79f9210. Nothing here is under 12px. */
+.ho-objects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(60px, auto); gap: var(--s-2); }
+.ho-object { display: grid; align-content: center; gap: 2px; justify-items: start; text-align: left; min-height: 60px; padding: var(--s-2) var(--s-3); border-radius: var(--r-control); border: 1px solid transparent; background: rgba(243, 238, 226, 0.12); color: var(--ivory-100); font: 500 14px/1.25 var(--font-ui); overflow-wrap: anywhere; }
+.ho-object small { font: 400 12px/1.25 var(--font-ui); color: var(--ivory-300); font-variant-numeric: tabular-nums; }
 .ho-object:hover { background: rgba(243, 238, 226, 0.2); }
-.ho-object[aria-checked="true"] { border-color: var(--ivory-100); box-shadow: inset 0 0 0 1px var(--ivory-100); }
-.ho-obj-note { margin-top: var(--s-2); }
+.ho-object[aria-checked="true"] { border-color: var(--ivory-100); box-shadow: inset 0 0 0 1px var(--ivory-100); background: rgba(243, 238, 226, 0.2); }
+.ho-obj-note { margin-top: var(--s-3); }
 
 .ho-card { display: grid; gap: 0; }
-.ho-row { display: grid; grid-template-columns: minmax(84px, 1fr) minmax(92px, 1fr) minmax(92px, 1fr); gap: var(--s-2); align-items: start; padding: var(--s-2) 0; border-top: 1px solid var(--line-1, rgba(243, 238, 226, 0.12)); }
-.ho-head { border-top: 0; padding-top: 0; align-items: end; }
-.ho-label { font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
-.ho-val { display: grid; gap: 1px; font-variant-numeric: tabular-nums; }
-.ho-val strong { font: 500 15px/1.2 var(--font-ui); }
-.ho-val small { font: 400 11px/1.3 var(--font-ui); color: var(--ivory-300); }
-.ho-tone { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1.2 var(--font-ui); }
+.ho-row { display: grid; grid-template-columns: minmax(82px, 0.9fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-3); align-items: start; padding: var(--s-3) 0; border-top: 1px solid var(--line-1, rgba(243, 238, 226, 0.12)); }
+.ho-head { border-top: 0; padding-top: 0; padding-bottom: var(--s-2); align-items: end; }
+.ho-label { font: 400 13px/1.3 var(--font-ui); color: var(--ivory-300); }
+.ho-val { display: grid; gap: 2px; min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ho-val strong { font: 600 15px/1.25 var(--font-ui); }
+.ho-val small { font: 400 12px/1.3 var(--font-ui); color: var(--ivory-300); }
+.ho-tone { display: inline-flex; align-items: flex-start; gap: 6px; font: 600 12px/1.25 var(--font-ui); }
+.ho-tone .tone-dot { flex: none; margin-top: 3px; }
 .ho-tone-globe .tone-dot { background: var(--model-globe); }
 .ho-tone-flat .tone-dot { background: var(--model-flat); }
 .ho-tone-obs .tone-dot { background: var(--ivory-100); }
-.ho-foot { margin-top: var(--s-3); }
+.ho-foot { margin-top: var(--s-3); padding-top: var(--s-3); border-top: 1px solid var(--line-1, rgba(243, 238, 226, 0.12)); }
 .ho-zoom-note:empty { display: none; }
-.ho-pred-head { font: 500 13px/1.3 var(--font-ui); }
-.ho-photo-pred { display: grid; gap: var(--s-1); }
+.ho-zoom-note { margin-top: var(--s-2); }
+.ho-pred-head { font: 600 13px/1.3 var(--font-ui); }
+.ho-photo-pred { display: grid; gap: var(--s-2); }
 .ho-photo-pred p { margin: 0; font: 400 13px/1.4 var(--font-ui); }
-.ho-use { margin-top: var(--s-2); width: 100%; }
+.ho-use { margin-top: var(--s-3); width: 100%; }
 .ho-use[hidden] { display: none; }
+
+/* A phone panel is narrow: the label moves above its two values so the values keep their room. */
+@media (max-width: 480px) {
+  .ho-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: var(--s-1); }
+  .ho-row > .ho-label { grid-column: 1 / -1; color: var(--ivory-100); font-weight: 600; }
+  .ho-head > .ho-label { display: none; }
+  /* once the column heads have scrolled away, each value still says which model it belongs to */
+  .ho-row:not(.ho-head) > .ho-val { padding-left: var(--s-2); border-left: 3px solid var(--line-3); }
+  .ho-row:not(.ho-head) > .ho-val:nth-child(2) { border-left-color: var(--model-globe); }
+  .ho-row:not(.ho-head) > .ho-val:nth-child(3) { border-left-color: var(--model-flat); }
+  .ho-row:not(.ho-head) > .ho-val:nth-child(2)::before { content: "Globe model"; font: 600 12px/1.3 var(--font-ui); color: var(--ivory-300); }
+  .ho-row:not(.ho-head) > .ho-val:nth-child(3)::before { content: "Flat model"; font: 600 12px/1.3 var(--font-ui); color: var(--ivory-300); }
+}
