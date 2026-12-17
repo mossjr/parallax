@@ -2,8 +2,9 @@
 Data: public/data/routes.json and airports.json of the checkout (or --data DIR). Sphere R = 6371.0088 km; flat model: azimuthal equidistant about the north pole,
 disc radius k R colatitude, matching circle at colatitude c0 with k = sin(c0)/c0 (the matching latitude is 90 - c0, so 90 S is c0 = 180).
 
-  python3 modes.py table  [--match-lat 0] [--time block|typical] [--cruise FILE.json | --cruise-kmh N] [--offset-min M] [--both 1]
-        (--offset-min is D45 "time not spent at cruise", subtracted from the airline time; --both 1 is D46 "both directions averaged", the mean of the two published times)
+  python3 modes.py table  [--match-lat 0] [--time block|typical] [--cruise FILE.json | --cruise-kmh N] [--offset-min M] [--both 1] [--types 1] [--fallback 0]
+        (--types 1 takes each route's cruise speed from its aircraft type (MACH table above); --fallback 0 turns off the app's fall-back to the other time basis.
+         --offset-min is D45 "time not spent at cruise", subtracted from the airline time; --both 1 is D46 "both directions averaged", the mean of the two published times)
         one row per route: globe and flat distance, hemisphere group derived from the endpoint latitudes, mid-latitude by two definitions, and, when
         a cruise speed is given, both modes for both models.
           Mode A (airline time -> speed): v = distance / airline time; deviation = v - cruise (km/h) and (v - cruise) / cruise (%).
@@ -18,12 +19,18 @@ import json, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import oracle as O
 
+# Typical cruise Mach per aircraft type id, typed by me from the manufacturer pages Karan cites (not read from the app's code): 787 table and airport-planning chart, A380 and A350 Facts and Figures,
+# 777 Design Highlights, A330 Facts and Figures (Airbus 0.82; SKYbrary reads 0.81), SKYbrary for the A340-300. Speed of sound: ISA at 11 km, 216.65 K, computed here.
+MACH = {"b789": 0.85, "a388": 0.85, "a35k": 0.85, "b772": 0.84, "a332": 0.82, "a343": 0.82}
+SOUND_11KM = math.sqrt(1.4 * 287.052874 * 216.65)
+def type_kmh(t): return MACH[t] * SOUND_11KM * 3.6
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "..", "..", "public", "data")
 
 
 def args():
-    a = {"match-lat": 0.0, "time": "block", "cruise": None, "cruise-kmh": None, "data": DATA}
+    a = {"match-lat": 0.0, "time": "typical", "cruise": None, "cruise-kmh": None, "data": DATA, "types": "0", "fallback": "1"}
     argv = sys.argv[2:]; pos = []
     i = 0
     while i < len(argv):
@@ -62,18 +69,23 @@ def rows(a):
     for r in routes:
         p, q = A[r["from"]], A[r["to"]]; P, Q = (p["lat"], p["lon"]), (q["lat"], q["lon"])
         g = O.haversine(P, Q); f = O.flat_dist(P, Q, k)
-        t = r.get(a["time"] + "Min")
+        want = "block" if a["time"] in ("block", "scheduled") else "typical"; other = "typical" if want == "block" else "block"
+        tm = lambda rec, kind: rec.get(kind + "Min")
+        t = tm(r, want)
+        if t is None and str(a.get("fallback", "1")) not in ("0", "no"): t = tm(r, other)   # the app falls back to the other basis rather than leave a row empty
+        row_basis = want if tm(r, want) is not None else (other if t is not None else None)
         if both:
             # return flight: the same airline's flight on the reversed pair if there is one, else the only flight on the reversed pair (a pairing rule I assume; Q6)
             rev = pair.get((r["airline"], r["to"], r["from"]))
             if rev is None:
                 c = byap.get((r["to"], r["from"]), []); rev = c[0] if len(c) == 1 else None
-            tr = rev.get(a["time"] + "Min") if rev else None
+            tr = tm(rev, want) if rev else None
             t = (t + tr) / 2 if (t and tr) else None   # D46: the mean of the two published times; none where there is no return flight with a time
         if t: t = t - off                                # D45: time not spent at cruise, subtracted from the airline time
-        cr = (cruise or {}).get(r["id"]) if cruise else (float(a["cruise-kmh"]) if a["cruise-kmh"] else None)
+        if str(a.get("types", "0")) not in ("0", "no") and r.get("aircraft"): cr = type_kmh(r["aircraft"]["typeId"])
+        else: cr = (cruise or {}).get(r["id"]) if cruise else (float(a["cruise-kmh"]) if a["cruise-kmh"] else None)
         row = {"id": r["id"], "flightNumber": r["flightNumber"], "globeKm": g, "flatKm": f, "k": k, "group": group_of(P[0], Q[0]), "storedGroup": r["group"],
-               "midLatMean": (P[0] + Q[0]) / 2, "midLatGC": gc_midlat(P, Q), "airlineMin": t, "cruiseKmh": cr}
+               "midLatMean": (P[0] + Q[0]) / 2, "midLatGC": gc_midlat(P, Q), "airlineMin": t, "basis": row_basis, "cruiseKmh": cr}
         if t and cr:
             hrs = t / 60
             row["modeA"] = {m: {"speedKmh": d / hrs, "devKmh": d / hrs - cr, "devPct": (d / hrs - cr) / cr * 100} for m, d in (("globe", g), ("flat", f))}
@@ -100,7 +112,7 @@ def get(d, path):
     return d
 
 
-KEYS = [("globeKm", "globeKm", 0.5), ("flatKm", "flatKm", 0.5), ("midLatMean", "midLat", 0.05)]
+KEYS = [("globeKm", "globeKm", 0.5), ("flatKm", "flatKm", 0.5), ("midLatGC", "midLat", 0.01), ("airlineMin", "airlineMin", 0.001), ("cruiseKmh", "cruiseKmh", 0.05)]
 MODE_KEYS = [("modeA.%s.speedKmh", 0.5), ("modeA.%s.devKmh", 0.5), ("modeA.%s.devPct", 0.05), ("modeB.%s.timeMin", 0.5), ("modeB.%s.devMin", 0.5), ("modeB.%s.devPct", 0.05)]
 
 
@@ -110,7 +122,8 @@ def cmd_check(a, pos):
     for d in dump:
         o = mine.get(d["id"])
         if not o: print("app route not in data:", d["id"]); bad += 1; continue
-        if d.get("group") != o["group"]: print("GROUP", d["id"], "app", d.get("group"), "oracle", o["group"]); bad += 1
+        g = {"cross": "cross-equator"}.get(d.get("group"), d.get("group"))
+        if g != o["group"]: print("GROUP", d["id"], "app", d.get("group"), "oracle", o["group"]); bad += 1
         for ok, ak, tol in KEYS:
             if ak in d:
                 n += 1; e = abs(d[ak] - o[ok]); worst[ak] = max(worst.get(ak, 0), e)
