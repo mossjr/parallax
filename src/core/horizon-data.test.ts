@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { HORIZON_OBJECTS, objectById, objectClaim } from "./horizon-objects";
 import { HORIZON_CLAIMS, HORIZON_SOURCES } from "./horizon-sources";
@@ -109,5 +110,29 @@ describe("telephoto marks", () => {
     const c = HORIZON_CLAIMS.find((x) => x.id === "horizon.lens.superzoom")!;
     expect(c.value).toBe(3000);
     expect(TELE_MARKS[2]!.focalMm).toBe(c.value);
+  });
+});
+
+describe("Over the horizon photographs (public/photos/photos.json)", () => {
+  const photos = (JSON.parse(readFileSync(new URL("../../public/photos/photos.json", import.meta.url), "utf8")) as { id: string; demo: string; kind: string; caption: string; horizon?: { distanceKm?: number; eyeHeightM?: number }; licence: string; sourceUrl: string }[]).filter((p) => p.demo === "over-the-horizon");
+  it("there are 3 to 6, each with a horizon kind, a licence and a Commons file page", () => {
+    expect(photos.length).toBeGreaterThanOrEqual(3);
+    expect(photos.length).toBeLessThanOrEqual(6);
+    for (const p of photos) {
+      expect(["hull-down", "skyline-across-water", "sail-away-series"]).toContain(p.kind);
+      expect(p.sourceUrl).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+      expect(p.licence).toMatch(/^CC BY/);
+    }
+  });
+  it("a stated distance is the miles in the caption (25 and 35 miles), converted exactly; no eye height is guessed", () => {
+    const d = (id: string): number | undefined => photos.find((p) => p.id === id)?.horizon?.distanceKm;
+    expect(d("horizon-chicago-dune-acres")).toBeCloseTo(25 * 1.609344, 3);
+    expect(d("horizon-chicago-beverly-shores")).toBeCloseTo(35 * 1.609344, 3);
+    for (const p of photos) expect(p.horizon?.eyeHeightM).toBeUndefined();
+  });
+  it("what the globe model predicts at those distances for the Willis Tower, as the demo will show beside the photo", () => {
+    const v = horizonView({ eyeHeightM: 2, distanceKm: 35 * 1.609344, targetHeightM: objectById("willis")!.heightM, k: 0.13 });
+    expect(v.globe.hiddenM).toBeGreaterThan(100);
+    expect(v.globe.visibleM).toBeGreaterThan(100);
   });
 });
