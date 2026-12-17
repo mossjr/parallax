@@ -23,8 +23,12 @@ class SegLine {
   private readonly buffer: THREE.InterleavedBuffer;
   readonly material: LineMaterial;
 
-  constructor(readonly samples: number, readonly dashed: boolean, color: number, width: number, order: number) {
-    const segs = dashed ? Math.floor(samples / 2) : samples - 1;
+  /** Segments one path takes in the buffer. */
+  readonly segsPer: number;
+
+  constructor(readonly samples: number, readonly dashed: boolean, color: number, width: number, order: number, readonly paths = 1) {
+    this.segsPer = dashed ? Math.floor(samples / 2) : samples - 1;
+    const segs = this.segsPer * paths;
     const geo = new LineSegmentsGeometry();
     geo.setPositions(new Float32Array(segs * 6));
     this.buffer = (geo.attributes["instanceStart"] as THREE.InterleavedBufferAttribute).data;
@@ -35,42 +39,53 @@ class SegLine {
     this.object.renderOrder = order;
   }
 
-  /** Fill from a function that writes sample i into `out` (x, y, z). */
-  fill(write: (i: number, out: THREE.Vector3) => void): void {
+  /** Fill path `path` from a function that writes sample i into `out` (x, y, z). Call `commit()` after the last path. */
+  fill(write: (i: number, out: THREE.Vector3) => void, path = 0): void {
     const v = this.tmp;
     const d = this.data;
+    const o = path * this.segsPer * 6;
     if (this.dashed) {
-      const segs = Math.floor(this.samples / 2);
-      for (let s = 0; s < segs; s++) {
+      for (let s = 0; s < this.segsPer; s++) {
         write(s * 2, v);
-        d[s * 6] = v.x;
-        d[s * 6 + 1] = v.y;
-        d[s * 6 + 2] = v.z;
+        d[o + s * 6] = v.x;
+        d[o + s * 6 + 1] = v.y;
+        d[o + s * 6 + 2] = v.z;
         write(s * 2 + 1, v);
-        d[s * 6 + 3] = v.x;
-        d[s * 6 + 4] = v.y;
-        d[s * 6 + 5] = v.z;
+        d[o + s * 6 + 3] = v.x;
+        d[o + s * 6 + 4] = v.y;
+        d[o + s * 6 + 5] = v.z;
       }
     } else {
       for (let i = 0; i < this.samples - 1; i++) {
         write(i, v);
-        d[i * 6] = v.x;
-        d[i * 6 + 1] = v.y;
-        d[i * 6 + 2] = v.z;
+        d[o + i * 6] = v.x;
+        d[o + i * 6 + 1] = v.y;
+        d[o + i * 6 + 2] = v.z;
         write(i + 1, v);
-        d[i * 6 + 3] = v.x;
-        d[i * 6 + 4] = v.y;
-        d[i * 6 + 5] = v.z;
+        d[o + i * 6 + 3] = v.x;
+        d[o + i * 6 + 4] = v.y;
+        d[o + i * 6 + 5] = v.z;
       }
     }
     this.buffer.needsUpdate = true;
   }
+
   private readonly tmp = new THREE.Vector3();
 
   dispose(): void {
     this.object.geometry.dispose();
     this.material.dispose();
   }
+}
+
+/** Distance in pixels from a point to the segment a-b. */
+export function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const l2 = dx * dx + dy * dy;
+  if (l2 < 1e-12) return Math.hypot(px - ax, py - ay);
+  const u = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
+  return Math.hypot(px - (ax + u * dx), py - (ay + u * dy));
 }
 
 /** A top-down aircraft silhouette, nose toward -Z, lying in the XZ plane facing +Y. Unit length 2 (nose to tail), wing span about 1.8. */
@@ -92,6 +107,16 @@ interface Aircraft {
   halo: THREE.Mesh;
 }
 
+/** Every listed route, faint, so one can be hovered and picked. `id` is the route record's id. */
+export interface BackgroundRoute {
+  id: string;
+  globePath: readonly LatLon[];
+  flatPath: readonly LatLon[];
+}
+/** How strongly the faint routes show: resting, and while one is hovered. */
+const BG_OPACITY = { rest: 0.24, hover: 0.07 };
+const SELECTED_OPACITY = { rest: 1, hover: 0.5 };
+
 export interface RouteLines {
   /** Latitude and longitude samples of the great circle and of the straight disc line (mapped back to lat/lon), first = from, last = to. */
   globePath: readonly LatLon[];
@@ -111,6 +136,14 @@ export class FlightScene {
   private readonly pinGeo = new THREE.SphereGeometry(1, 14, 10);
   private readonly materials: THREE.Material[] = [];
   private route: RouteLines | null = null;
+  private bg: readonly BackgroundRoute[] = [];
+  private bgGlobe: SegLine | null = null;
+  private bgFlat: SegLine | null = null;
+  private hlGlobe: SegLine;
+  private hlFlat: SegLine;
+  private hoverId: string | null = null;
+  private hlDirty = false;
+  private pickOut = new THREE.Vector3();
   private ringLat = 0;
   private from: LatLon = { lat: 0, lon: 0 };
   private to: LatLon = { lat: 0, lon: 0 };
@@ -130,7 +163,11 @@ export class FlightScene {
     this.globeLine = new SegLine(129, false, COLOURS.globe, 3.2, 12);
     this.flatLine = new SegLine(129, true, COLOURS.flat, 3.2, 13);
     this.ring = new SegLine(this.ringSamples, false, COLOURS.ring, 2.6, 11);
-    this.group.add(this.ring.object, this.globeLine.object, this.flatLine.object);
+    this.hlGlobe = new SegLine(65, false, COLOURS.globe, 5, 17);
+    this.hlFlat = new SegLine(65, true, COLOURS.flat, 5, 18);
+    this.hlGlobe.object.visible = false;
+    this.hlFlat.object.visible = false;
+    this.group.add(this.ring.object, this.globeLine.object, this.flatLine.object, this.hlGlobe.object, this.hlFlat.object);
     this.planes = { globe: this.makePlane(COLOURS.globe, 1), flat: this.makePlane(COLOURS.flat, 1), third: this.makePlane(COLOURS.globe, 0.62) };
     this.planes.third.group.visible = false;
     const pinMat = new THREE.MeshBasicMaterial({ color: COLOURS.pin, depthWrite: true });
@@ -171,6 +208,76 @@ export class FlightScene {
     this.dirty = true;
   }
 
+  /** The faint routes behind the chosen one (every listed route, both models' lines). Rebuilt on the next `refresh`. */
+  setBackground(list: readonly BackgroundRoute[]): void {
+    const same = this.bg.length === list.length && this.bgGlobe !== null;
+    this.bg = list;
+    if (!same) {
+      for (const l of [this.bgGlobe, this.bgFlat]) {
+        if (l) {
+          this.group.remove(l.object);
+          l.dispose();
+        }
+      }
+      if (list.length > 0) {
+        this.bgGlobe = new SegLine(65, false, COLOURS.globe, 1.6, 9, list.length);
+        this.bgFlat = new SegLine(65, true, COLOURS.flat, 1.6, 10, list.length);
+        this.bgGlobe.material.opacity = this.bgFlat.material.opacity = BG_OPACITY.rest;
+        this.group.add(this.bgGlobe.object, this.bgFlat.object);
+      } else {
+        this.bgGlobe = this.bgFlat = null;
+      }
+    }
+    this.dirty = true;
+    this.hlDirty = true;
+  }
+
+  /** Highlight one listed route (thicker, brighter) and dim the rest; null puts everything back. */
+  setHover(id: string | null): void {
+    if (id === this.hoverId) return;
+    this.hoverId = id;
+    this.hlDirty = true;
+    const on = id !== null;
+    if (this.bgGlobe && this.bgFlat) this.bgGlobe.material.opacity = this.bgFlat.material.opacity = on ? BG_OPACITY.hover : BG_OPACITY.rest;
+    const sel = on ? SELECTED_OPACITY.hover : SELECTED_OPACITY.rest;
+    this.globeLine.material.opacity = this.flatLine.material.opacity = sel;
+    this.hlGlobe.object.visible = this.hlFlat.object.visible = on;
+  }
+  get hovered(): string | null {
+    return this.hoverId;
+  }
+
+  /**
+   * The listed route whose line passes within `tolPx` of a point on the screen, or null. Both models' lines count (the faint ones and the chosen one). Points on
+   * the far side of the globe do not count, so a line cannot be picked through the Earth. `project` writes a scene point's pixel position and returns false when it is
+   * behind the camera; `hidden` says whether a scene point is behind the globe.
+   */
+  pick(px: number, py: number, tolPx: number, t: number, k: number, project: (p: THREE.Vector3, out: { x: number; y: number }) => boolean, hidden: (p: THREE.Vector3) => boolean): { id: string; distPx: number } | null {
+    let best: { id: string; distPx: number } | null = null;
+    const a = { x: 0, y: 0 };
+    const b = { x: 0, y: 0 };
+    const v = this.pickOut;
+    for (const r of this.bg) {
+      let d = Infinity;
+      for (const path of [r.globePath, r.flatPath]) {
+        let have = false;
+        const step = Math.max(1, Math.floor(path.length / 48));
+        for (let i = 0; i < path.length; i += step) {
+          const q = path[Math.min(i, path.length - 1)]!;
+          this.lifted(q.lat, q.lon, t, k, LIFT.route, v);
+          const ok = project(v, b) && !hidden(v);
+          if (ok && have) d = Math.min(d, segDist(px, py, a.x, a.y, b.x, b.y));
+          else if (ok && !have) d = Math.min(d, Math.hypot(px - b.x, py - b.y));
+          have = ok;
+          a.x = b.x;
+          a.y = b.y;
+        }
+      }
+      if (d <= tolPx && (!best || d < best.distPx)) best = { id: r.id, distPx: d };
+    }
+    return best;
+  }
+
   setRingVisible(on: boolean): void {
     this.ring.object.visible = on;
   }
@@ -193,7 +300,10 @@ export class FlightScene {
   /** Rewrites the line vertices when the morph, the disc scale or the route changed. Cheap otherwise. */
   refresh(t: number, k: number): void {
     if (!this.route) return;
-    if (!this.dirty && Math.abs(t - this.lastT) < 1e-5 && Math.abs(k - this.lastK) < 1e-5) return;
+    if (!this.dirty && Math.abs(t - this.lastT) < 1e-5 && Math.abs(k - this.lastK) < 1e-5) {
+      this.paintHover(t, k);
+      return;
+    }
     this.dirty = false;
     this.lastT = t;
     this.lastK = k;
@@ -210,6 +320,36 @@ export class FlightScene {
     this.ring.fill((i, out) => {
       const lon = -180 + (i / (this.ringSamples - 1)) * 360;
       this.lifted(this.ringLat, lon, t, k, LIFT.ring, out);
+    });
+    this.hlDirty = true;
+    if (this.bgGlobe && this.bgFlat) {
+      this.bg.forEach((r, n) => {
+        this.bgGlobe!.fill((i, out) => {
+          const p = r.globePath[Math.round((i / (this.bgGlobe!.samples - 1)) * (r.globePath.length - 1))]!;
+          this.lifted(p.lat, p.lon, t, k, LIFT.route * 0.6, out);
+        }, n);
+        this.bgFlat!.fill((i, out) => {
+          const p = r.flatPath[Math.round((i / (this.bgFlat!.samples - 1)) * (r.flatPath.length - 1))]!;
+          this.lifted(p.lat, p.lon, t, k, LIFT.route * 1.0, out);
+        }, n);
+      });
+    }
+    this.paintHover(t, k);
+  }
+
+  /** The highlighted route's own lines, rewritten when the hover or the shape changed. */
+  private paintHover(t: number, k: number): void {
+    if (!this.hlDirty) return;
+    this.hlDirty = false;
+    const r = this.hoverId === null ? undefined : this.bg.find((x) => x.id === this.hoverId);
+    if (!r) return;
+    this.hlGlobe.fill((i, out) => {
+      const p = r.globePath[Math.round((i / (this.hlGlobe.samples - 1)) * (r.globePath.length - 1))]!;
+      this.lifted(p.lat, p.lon, t, k, LIFT.route * 2.2, out);
+    });
+    this.hlFlat.fill((i, out) => {
+      const p = r.flatPath[Math.round((i / (this.hlFlat.samples - 1)) * (r.flatPath.length - 1))]!;
+      this.lifted(p.lat, p.lon, t, k, LIFT.route * 2.6, out);
     });
   }
 
@@ -249,13 +389,17 @@ export class FlightScene {
 
   /** LineMaterial needs the drawing-surface size to turn a width in pixels into a width on screen. */
   setResolution(w: number, h: number): void {
-    for (const l of [this.globeLine, this.flatLine, this.ring]) l.material.resolution.set(w, h);
+    for (const l of [this.globeLine, this.flatLine, this.ring, this.hlGlobe, this.hlFlat, this.bgGlobe, this.bgFlat]) l?.material.resolution.set(w, h);
   }
 
   dispose(): void {
     this.globeLine.dispose();
     this.flatLine.dispose();
     this.ring.dispose();
+    this.hlGlobe.dispose();
+    this.hlFlat.dispose();
+    this.bgGlobe?.dispose();
+    this.bgFlat?.dispose();
     this.planeGeo.dispose();
     this.pinGeo.dispose();
     for (const m of this.materials) m.dispose();

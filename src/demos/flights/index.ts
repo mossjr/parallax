@@ -12,10 +12,17 @@ import { greatCircle } from "../../core/geo";
 import { SPEED_LABEL, displaySpeedSlider, formatNumber, kmToUnits, sliderValueToKm } from "../../core/units";
 import { currentUnits, fmtKm, fmtKmh } from "../../app/units";
 import { el } from "../../ui/dom";
+import { isTyping } from "../../ui/muteButton";
+import { loadPrefs, savePrefs } from "./prefs";
+import * as THREE from "three";
+import { segmentHidesBehindSphere } from "../../engine/stage";
+import { COMPARE_MODES, DEFAULT_COMPARE_MODE, compareRow, type CompareMode } from "./compare";
+import { hoverCard } from "./hoverCard";
+import { compareView } from "./compareView";
 import { meta } from "./meta";
-import { FlightScene } from "./scene";
+import { FlightScene, type BackgroundRoute } from "./scene";
 import {
-  CLOCK_SECONDS_AT_1X, clockRate, compare, defaultBasis, latText, placeOf, planePlace, progressAt, tableRows, timing, timeOf,
+  CLOCK_SECONDS_AT_1X, clockRate, compare, defaultBasis, latText, placeOf, planePlace, progressAt, tableRows, timing, timeOf, type TableRow,
   type Comparison, type PlaneKind, type RouteSel, type SpeedStep, type TimeBasis, type Timing,
 } from "./model";
 import { cityOf, clockBar, renderCard, renderTable, routePicker, routeTitle } from "./ui";
@@ -62,6 +69,18 @@ function create(ctx: DemoContext): DemoInstance {
   let cmp!: Comparison;
   let tm!: Timing;
   let loadNote = "";
+  let compareMode: CompareMode = DEFAULT_COMPARE_MODE;
+  let rowsNow: TableRow[] = [];
+  let bgLat = "";
+  const card = hoverCard((id) => {
+    const row = rowsNow.find((r) => r.record.id === id);
+    if (row) {
+      audio.sfx("select");
+      setRoute({ from: row.from, to: row.to, record: row.record });
+      card.hide();
+      scene.setHover(null);
+    }
+  });
 
   const scene = new FlightScene();
   const cardHost = el("div", { class: "fl-card", "aria-label": "What each model predicts" });
@@ -82,8 +101,43 @@ function create(ctx: DemoContext): DemoInstance {
       step = s;
       audio.sfx("tick");
     },
+    onCollapse: (c) => {
+      savePrefs({ playerCollapsed: c });
+      audio.sfx("tick");
+    },
   });
 
+  let chartHover = false;
+  const ptr = { x: 0, y: 0, over: false, type: "mouse", down: false, dx: 0, dy: 0, moved: false };
+  const sheet = compareView({
+    onPick: (row) => {
+      audio.sfx("select");
+      setRoute({ from: row.from, to: row.to, record: row.record });
+    },
+    onMode: (m) => {
+      compareMode = m;
+      audio.sfx("toggle");
+      paintPanel();
+    },
+    onClose: () => audio.sfx("back"),
+    onMarker: (id, x, y) => {
+      // a marker on the chart shows the same card as a route on the picture (and lights that route there)
+      chartHover = id !== null;
+      if (id === null) {
+        if (!scene.hovered || ptr.type === "touch") return;
+        card.hide();
+        scene.setHover(null);
+        return;
+      }
+      const row = rowsNow.find((r) => r.record.id === id);
+      if (!row) return;
+      ptr.x = x;
+      ptr.y = y;
+      scene.setHover(id);
+      if (card.id !== id) card.show(compareRow(row, basis), compareMode, x, y, false);
+      else card.move(x, y);
+    },
+  });
   const k = (): number => matchScale(clampMatchLat(matchLat));
   const midPlace = (): Place => {
     const m = greatCircle(placeOf(sel.from), placeOf(sel.to), 0.5);
@@ -110,6 +164,24 @@ function create(ctx: DemoContext): DemoInstance {
     tm = timing(cmp.globeKm, cmp.flatKm, mapped.lengthKm, cruise, showThird);
     clockH = clamp(clockH, 0, tm.spanHours);
     scene.setRoute(a, b, { globePath: fr.globePath, flatPath: fr.flatPath }, lat);
+    rowsNow = tableRows(routes, byIata, lat);
+    const bgKey = `${lat}|${sel.record?.id ?? ""}`;
+    if (bgKey !== bgLat) {
+      // every listed route, faint, so any of them can be hovered; the flat lines depend on the matching circle, so they follow it.
+      // A flight and its return are the same line, so each pair is drawn once (the direction on screen if it is one of the pair, else the first listed).
+      bgLat = bgKey;
+      const seen = new Map<string, TableRow>();
+      for (const r of rowsNow) {
+        const pair = [r.record.from, r.record.to].sort().join("-");
+        const have = seen.get(pair);
+        if (!have || r.record.id === sel.record?.id) seen.set(pair, r);
+      }
+      const bg: BackgroundRoute[] = [...seen.values()].map((r) => {
+        const f = flightRoute(placeOf(r.from), placeOf(r.to), lat, 64);
+        return { id: r.record.id, globePath: f.globePath, flatPath: f.flatPath };
+      });
+      scene.setBackground(bg);
+    }
     stage.setDiscScale?.(k());
     setLabels();
     paintPanel();
@@ -163,7 +235,9 @@ function create(ctx: DemoContext): DemoInstance {
     panel.update("fl-match", { value: -matchLat });
     panel.update("fl-match-reset", { disabled: Math.abs(matchLat - MATCH_LAT_DEFAULT_DEG) < 1e-9 });
     panel.update("fl-basis", { value: basis });
-    renderTable(tableHost, tableRows(routes, byIata, matchLat), sel.record?.id, matchLat, (r) => {
+    panel.update("fl-mode", { value: compareMode });
+    sheet.update({ rows: rowsNow, basis, mode: compareMode, matchLatDeg: matchLat, discScale: k(), ...(sel.record ? { selectedId: sel.record.id } : {}) });
+    renderTable(tableHost, rowsNow, sel.record?.id, matchLat, (r) => {
       audio.sfx("select");
       setRoute({ from: r.from, to: r.to, record: r.record });
     });
@@ -297,9 +371,135 @@ function create(ctx: DemoContext): DemoInstance {
         icon: "sliders",
         collapsible: true,
         defaultOpen: false,
-        controls: [{ type: "custom", id: "fl-table-host", label: "All routes", mount(host) { host.append(tableHost); return { dispose() {} }; } }],
+        controls: [
+          {
+            type: "segmented",
+            id: "fl-mode",
+            label: "How to compare",
+            hint: "Both models are always calculated the same way. Pick what to hold fixed: the airline's time (and work out the speed) or a typical cruise speed (and work out the time).",
+            value: compareMode,
+            options: COMPARE_MODES.map((m) => ({ value: m.id, label: m.id === "airline-time" ? "Airline time" : "Cruise speed" })),
+            onChange: (v) => {
+              compareMode = v === "cruise-speed" ? "cruise-speed" : "airline-time";
+              audio.sfx("toggle");
+              paintPanel();
+            },
+          },
+          { type: "button", id: "fl-open-compare", label: "Compare every route", variant: "secondary", onClick: () => { audio.sfx("select"); sheet.open(document.getElementById("fl-open-compare")); } },
+          { type: "custom", id: "fl-table-host", label: "All routes", mount(host) { host.append(tableHost); return { dispose() {} }; } },
+        ],
       },
     ];
+  };
+
+  // ---- hovering and tapping a flight path
+  const tmpV = new THREE.Vector3();
+  const project = (p: THREE.Vector3, out: { x: number; y: number }): boolean => {
+    tmpV.copy(p).project(stage.camera);
+    if (tmpV.z > 1 || tmpV.z < -1) return false;
+    out.x = (tmpV.x * 0.5 + 0.5) * window.innerWidth;
+    out.y = (-tmpV.y * 0.5 + 0.5) * window.innerHeight;
+    return true;
+  };
+  const hiddenByGlobe = (p: THREE.Vector3): boolean => {
+    if (stage.morph > 0.35) return false; // as the labels do: a disc, or a shape part way there, hides nothing
+    const c = stage.camera.position;
+    return segmentHidesBehindSphere(c.x, c.y, c.z, p.x, p.y, p.z, 1);
+  };
+  const pickRoute = (): string | null => {
+    const hit = scene.pick(ptr.x, ptr.y, ptr.type === "touch" ? 10 : 6, stage.morph, stage.discScale ?? 1, project, hiddenByGlobe);
+    return hit ? hit.id : null;
+  };
+  const cardFor = (id: string, touch: boolean): void => {
+    const row = rowsNow.find((r) => r.record.id === id);
+    if (!row) return;
+    card.show(compareRow(row, basis), compareMode, ptr.x, ptr.y, touch);
+  };
+  let canvasEl: HTMLElement | null = null;
+  const setCursor = (on: boolean): void => {
+    if (canvasEl) canvasEl.style.cursor = on ? "pointer" : "";
+  };
+  const hoverMouse = (): void => {
+    if (chartHover) return; // the pointer is on a marker in the compare sheet: that already lit the route and showed the card
+    if (!ptr.over || ptr.type === "touch" || ptr.down) {
+      if (scene.hovered && !(ptr.type === "touch")) scene.setHover(null);
+      if (ptr.type !== "touch") card.hide();
+      setCursor(false);
+      return;
+    }
+    const id = pickRoute();
+    scene.setHover(id);
+    setCursor(id !== null);
+    if (id === null) card.hide();
+    else {
+      if (card.id !== id) cardFor(id, false);
+      card.move(ptr.x, ptr.y);
+    }
+  };
+  const onMove = (e: PointerEvent): void => {
+    const onCanvas = e.target instanceof HTMLCanvasElement;
+    canvasEl = onCanvas ? (e.target as HTMLElement) : canvasEl;
+    ptr.over = onCanvas;
+    ptr.x = e.clientX;
+    ptr.y = e.clientY;
+    ptr.type = e.pointerType || "mouse";
+    if (ptr.down && Math.hypot(e.clientX - ptr.dx, e.clientY - ptr.dy) > 5) ptr.moved = true;
+  };
+  const onDown = (e: PointerEvent): void => {
+    if (!(e.target instanceof HTMLCanvasElement)) {
+      // a press anywhere else (the panel, the player, the card) is not a tap on the picture; a touch card only goes away on a tap on the picture itself
+      if (!card.root.contains(e.target as Node)) {
+        card.hide();
+        scene.setHover(null);
+      }
+      return;
+    }
+    canvasEl = e.target;
+    ptr.down = true;
+    ptr.moved = false;
+    ptr.dx = ptr.x = e.clientX;
+    ptr.dy = ptr.y = e.clientY;
+    ptr.type = e.pointerType || "mouse";
+    ptr.over = true;
+    if (ptr.type !== "touch") {
+      card.hide();
+      scene.setHover(null);
+    }
+  };
+  const onUp = (e: PointerEvent): void => {
+    const wasDown = ptr.down;
+    ptr.down = false;
+    if (!wasDown || ptr.moved || !(e.target instanceof HTMLCanvasElement)) return;
+    ptr.x = e.clientX;
+    ptr.y = e.clientY;
+    const id = pickRoute();
+    if (ptr.type === "touch") {
+      // a tap shows the card for that route (with its button); a tap on empty picture hides it
+      if (id === null) {
+        card.hide();
+        scene.setHover(null);
+      } else {
+        scene.setHover(id);
+        cardFor(id, true);
+      }
+      return;
+    }
+    if (id !== null) {
+      // a click on a route chooses it
+      const row = rowsNow.find((r) => r.record.id === id);
+      if (row && sel.record?.id !== id) {
+        audio.sfx("select");
+        setRoute({ from: row.from, to: row.to, record: row.record });
+      }
+    }
+  };
+  const onLeave = (): void => {
+    ptr.over = false;
+    if (ptr.type !== "touch") {
+      card.hide();
+      scene.setHover(null);
+    }
+    setCursor(false);
   };
 
   // ---- the frame
@@ -313,6 +513,7 @@ function create(ctx: DemoContext): DemoInstance {
         audio.sfx("flyEnd");
       }
     }
+    hoverMouse();
     const t = stage.morph;
     const kk = stage.discScale ?? 1;
     scene.refresh(t, kk);
@@ -345,6 +546,13 @@ function create(ctx: DemoContext): DemoInstance {
     get comparison() { return cmp; },
     get scene() { return scene; },
     get playing() { return playing; },
+    get playerCollapsed() { return clock.collapsed; },
+    get compareMode() { return compareMode; },
+    get hovered() { return scene.hovered; },
+    pickAt: (x: number, y: number) => { ptr.x = x; ptr.y = y; return pickRoute(); },
+    openCompare: () => sheet.open(null),
+    closeCompare: () => sheet.close(false),
+    togglePlayer: () => clock.toggle(false),
     setRoute: (from: string, to: string): boolean => {
       const a = byIata.get(from);
       const b = byIata.get(to);
@@ -407,8 +615,33 @@ function create(ctx: DemoContext): DemoInstance {
       scope.onDispose(() => state.set({ place: before.place, view: before.view, placeMotion: before.placeMotion ?? "fly" }));
       state.set({ view: "outside", place: midPlace(), placeMotion: "fly", pickMode: false });
       reframe();
-      ctx.overlayRoot.append(clock.root);
-      scope.onDispose(() => clock.root.remove());
+      ctx.overlayRoot.append(clock.root, clock.bead, sheet.root, card.root);
+      scope.onDispose(() => {
+        clock.root.remove();
+        clock.bead.remove();
+        sheet.root.remove();
+        card.root.remove();
+      });
+      addEventListener("pointermove", onMove, { passive: true });
+      addEventListener("pointerdown", onDown, { passive: true });
+      addEventListener("pointerup", onUp, { passive: true });
+      document.documentElement.addEventListener("pointerleave", onLeave);
+      scope.onDispose(() => {
+        removeEventListener("pointermove", onMove);
+        removeEventListener("pointerdown", onDown);
+        removeEventListener("pointerup", onUp);
+        document.documentElement.removeEventListener("pointerleave", onLeave);
+        setCursor(false);
+      });
+      // F folds the player into its bead and back (not while typing, and not with a modifier); the choice is remembered
+      const onKey = (e: KeyboardEvent): void => {
+        if ((e.key !== "f" && e.key !== "F") || e.ctrlKey || e.metaKey || e.altKey || e.repeat || isTyping(e.target)) return;
+        e.preventDefault();
+        clock.toggle(true);
+      };
+      addEventListener("keydown", onKey);
+      scope.onDispose(() => removeEventListener("keydown", onKey));
+      if (loadPrefs().playerCollapsed) clock.setCollapsed(true);
       scope.onDispose(
         state.subscribe((n, p) => {
           if (n.model !== p.model) reframe();

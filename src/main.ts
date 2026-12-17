@@ -7,6 +7,7 @@ import type { SharedState } from "./contracts/app";
 import * as core from "./core";
 import { Stage } from "./engine/stage";
 import { el } from "./ui/dom";
+import { mountModelButton } from "./ui/modelButton";
 import { mountPlayer } from "./ui/player";
 import { bindMediaSession } from "./app/mediaSession";
 import { mountSoundTip } from "./ui/soundTip";
@@ -105,6 +106,9 @@ function boot(): void {
       settings = updateSettings(patch);
     },
   });
+  // the model switch as a bead beside the mute bead, on every screen; the panel's Model switch reads and writes the same state
+  const modelBead = mountModelButton(document.body, { state, compareAvailable: () => shell.compareAvailable, choose: (c) => shell.chooseModel(c) });
+  shell.onScreenChange = () => modelBead.refresh();
   shell.start();
   showCredits = () => shell.showCredits();
   // a handle for the console and the test harness
