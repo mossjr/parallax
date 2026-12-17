@@ -408,6 +408,7 @@ function create(ctx: DemoContext): DemoInstance {
       if (f.simDt > 0) grown = Math.min(2 * Math.PI, grown + f.simDt * SIDEREAL_RAD_PER_S);
       exposure = Math.min(grown, arc);
       sky.setTrailAngle(exposure);
+      sky.setTrailDetail(stage.fisheyeActive); // five cube faces a frame: draw the trails coarser while the fisheye is on
       if (Number.isNaN(precessAt) || Math.abs(f.epochMs - precessAt) > 20 * 86_400_000) {
         precessAt = f.epochMs;
         sky.setPrecession(core.precessionMatrix(f.epochMs));
