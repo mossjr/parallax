@@ -114,11 +114,13 @@ export interface PhotoRecord {
   id: string;
   /** Which demo shows it. */
   demo: 'star-trails' | 'sunrise-sunset' | 'moon-face' | 'over-the-horizon';
-  kind: 'trails-north' | 'trails-south' | 'trails-equator' | 'sunset' | 'sunrise' | 'moon-north' | 'moon-south' | 'moon-equator' | 'hull-down' | 'skyline-across-water' | 'sail-away-series';
+  kind: 'trails-north' | 'trails-south' | 'trails-equator' | 'sunset' | 'sunrise' | 'moon-north' | 'moon-south' | 'moon-equator' | 'hull-down' | 'skyline-across-water' | 'sail-away-series' | 'object-at-distance';
   /**
    * Over-the-horizon photos only: the setup, where the file page or the photographer states it. The demo uses it to show what each model
    * predicts for that photo (hidden height, visible height) next to the photo. Omit a field rather than guess it.
    */
+  /** Over-the-horizon photos only: which of the ten objects (src/core/horizon-objects.ts) the photo shows, so the card can list the selected object's photos first. Omit if it shows none of them. */
+  objectId?: string;
   horizon?: { eyeHeightM?: number; distanceKm?: number; targetLabel?: string; targetHeightM?: number; lensFocalMm?: number };
   /** Moon photos only: when the photo was taken (ISO 8601, UTC), if the file page states it. With lat/lon this lets the demo show what each model predicts for that moment. */
   takenAtUtc?: string;
