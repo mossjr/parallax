@@ -554,7 +554,7 @@ function create(ctx: DemoContext): DemoInstance {
     const m = f.morph;
     const view = m < 0.5 ? gView : fView;
     inset?.setObserverDock(f.mode === "observer");
-    inset?.show(view);
+    inset?.show(view, OBSERVED_MOON_DIAMETER_DEG);
 
     // ---- the drawn Moon, outside
     moonPositionFor(m, f.epochMs, moonPos);
@@ -716,6 +716,9 @@ function create(ctx: DemoContext): DemoInstance {
     },
     get tickDeg() {
       return inset?.tickDeg() ?? null;
+    },
+    get telescope() {
+      return inset?.telescopeNow() ?? null;
     },
     get occlusion() {
       return occNow;
