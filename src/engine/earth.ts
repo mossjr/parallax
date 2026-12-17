@@ -6,6 +6,7 @@ import type { MapStyle } from "../app/settings";
 const VERT = /* glsl */ `
   attribute vec2 aCL;            // x: colatitude c (radians, 0 at the north pole), y: longitude (radians)
   uniform float uMorph;
+  uniform float uDiscScale;      // Demo 4: the disc's scale k (1 = the usual true-distance disc); only x and z of the DISC change, never the globe
   varying vec2 vUv;
   varying vec3 vN;               // outward normal of the morphed surface
   varying vec3 vNV;              // the same normal in view space (the globe is lit relative to the camera)
@@ -24,7 +25,9 @@ const VERT = /* glsl */ `
     float rho = c * sinc;
     vec3 rh = vec3(sin(lon), 0.0, cos(lon));
     vec3 pos = vec3(rho * rh.x, (1.0 - uMorph) - c * omc, rho * rh.z);
-    vN = vec3(sa * rh.x, ca, sa * rh.z);
+    float ds = mix(1.0, uDiscScale, uMorph);
+    pos.xz *= ds;
+    vN = normalize(vec3(sa * rh.x / ds, ca, sa * rh.z / ds));
     vNV = normalize(normalMatrix * vN);
     vNGlobe = vec3(sin(c) * rh.x, cos(c), sin(c) * rh.z);
     vDiscXZ = c * rh.xz;
@@ -66,6 +69,9 @@ const FRAG = /* glsl */ `
     float litGlobe = mix(0.86, 1.0, smoothstep(0.0, 0.7, dot(NV, normalize(vec3(-0.35, 0.45, 0.82)))));
     float lit = mix(litGlobe, 0.925, uMorph);
     col *= mix(lit, 0.62 + 0.38 * lit, uSat);
+    // The satellite globe reads a touch greyer than the disc (the photograph is hazier at oblique angles), so give it a small, even saturation lift.
+    float satLift = 1.0 + 0.04 * uSat * (1.0 - uMorph);
+    col = clamp(mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, satLift), 0.0, 1.0);
 
     // Day and night. Globe: the sign of dot(normal, sun direction) with a soft twilight band.
     // Flat: inside the lit circle of radius uFlat.y around the point under the sun, with a soft 2% edge.
@@ -79,8 +85,8 @@ const FRAG = /* glsl */ `
     col += uDayNight * (1.0 - day) * vec3(0.010, 0.016, 0.034);
 
     // The limb: a thin atmosphere glow at the very edge, mixed toward a blue tint (adding grey haze washed out the oblique faces).
-    float rim = pow(1.0 - max(dot(NV, normalize(V)), 0.0), 5.5) * (1.0 - uMorph) * uLimb;
-    col = mix(col, vec3(0.42, 0.62, 0.95), clamp(rim * 0.45 * mix(0.55, 1.0, mix(dayGlobe, 1.0, 1.0 - uDayNight)), 0.0, 1.0));
+    float rim = pow(1.0 - max(dot(NV, normalize(V)), 0.0), 6.0) * (1.0 - uMorph) * uLimb;
+    col = mix(col, vec3(0.42, 0.62, 0.95), clamp(rim * 0.30 * mix(0.55, 1.0, mix(dayGlobe, 1.0, 1.0 - uDayNight)), 0.0, 1.0));
     gl_FragColor = vec4(col, uOpacity);
     #include <colorspace_fragment>
   }
@@ -172,6 +178,7 @@ export class EarthMesh {
         uLimb: { value: 1 },
         uSat: { value: 0 },
         uOpacity: { value: 1 },
+        uDiscScale: { value: 1 },
       },
     });
     this.mesh = new THREE.Mesh(buildGeometry(q.lon, q.lat), this.material);
@@ -294,6 +301,12 @@ export class EarthMesh {
   }
 
   /** The rim ring fades in as the disc flattens, so the edge reads as an edge. */
+  /** Demo 4: scales the DISC (x and z by mix(1, k, morph)); the globe is untouched. 1 is the usual disc. Also scales the rim ring. */
+  setDiscScale(k: number): void {
+    this.material.uniforms.uDiscScale!.value = k;
+    this.rim.scale.set(k, 1, k);
+  }
+
   setMorph(t: number): void {
     const m = this.rim.material as THREE.LineBasicMaterial;
     m.opacity = Math.max(0, (t - 0.6) / 0.4) * 0.5;

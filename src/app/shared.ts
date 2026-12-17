@@ -278,9 +278,9 @@ export function morePlacesSection(d: SharedDeps): PanelSection {
   };
 }
 
-export function modelSection(d: SharedDeps): PanelSection {
+export function modelSection(d: SharedDeps, opts: { hideView?: boolean; hideLens?: boolean } = {}): PanelSection {
   const s = d.state.get();
-  return {
+  const section: PanelSection = {
     id: "model",
     title: "Model and view",
     icon: "globe",
@@ -344,6 +344,10 @@ export function modelSection(d: SharedDeps): PanelSection {
       { type: "note", id: "lens-info", label: "About the lens", text: LENS_NOTES.peripheral },
     ],
   };
+  // a demo with no observer (Flight paths) is seen from outside only: no View switch, and the lens waits until a demo that needs it asks
+  if (opts.hideView) section.controls = section.controls.filter((c) => c.id !== "view");
+  if (opts.hideLens) section.controls = section.controls.filter((c) => c.id !== "lens" && c.id !== "lens-info");
+  return section;
 }
 
 /**
@@ -519,5 +523,11 @@ export function buildSections(d: SharedDeps, entry: DemoEntry, demoSections: Pan
   const photoSection: PanelSection[] = photoDemo
     ? [{ id: "photos", title: "What cameras record", icon: "image", collapsible: true, defaultOpen: true, controls: [photoControl(photos, d.core, d.state, photoDemo, facing)] }]
     : [];
+  if (entry.meta.usesLocation === false) {
+    // no place on Earth (Demos 4 and 5): no Place search, no observer position, no View switch
+    // the demo's first section (its main choice, such as the route) leads, then the Model switch, then the rest
+    const [lead, ...rest] = demoSections;
+    return [...(lead ? [lead] : []), modelSection(d, { hideView: true, hideLens: !entry.meta.lens }), ...rest, ...photoSection, soundSection(d)];
+  }
   return [placeSection(d), modelSection(d), ...demoSections, ...photoSection, morePlacesSection(d), soundSection(d)];
 }

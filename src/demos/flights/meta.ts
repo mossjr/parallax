@@ -1,7 +1,5 @@
 import type { DemoMeta } from "../../contracts/app";
 
-// Demo 4, not built yet: the menu shows it as a "Coming soon" card that cannot be opened. When it ships, set status to "ready"
-// and give the registry a real `load`.
 export const meta: DemoMeta = {
   id: "flights",
   title: "Flight paths",
@@ -9,5 +7,7 @@ export const meta: DemoMeta = {
   order: 4,
   icon: "plane",
   photoDemo: null,
-  status: "soon",
+  status: "ready",
+  // seen from outside only, with no place on Earth: the panel has no Place search and no View switch, and the pin is hidden
+  usesLocation: false,
 };
