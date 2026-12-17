@@ -8,6 +8,7 @@ import {
   FES_DIAMETER_MILES, FES_HEIGHT_EA_MILES, FES_HEIGHT_STRAIGHT_LINE_MILES, FLAT_BODY_DIAMETER_KM, FLAT_BODY_HEIGHT_KM, ROWBOTHAM_1865_SUN_UNDER_MILES, ROWBOTHAM_1881_ALL_LUMINARIES_MILES,
   ROWBOTHAM_1881_SUN_HEIGHT_MILES,
 } from "./flat-figures";
+import { HORIZON_CLAIMS, HORIZON_SOURCES } from "./horizon-sources";
 import { KM_PER_MILE } from "./units";
 
 export const SOURCES_REVIEWED = "2026-12-17";
@@ -78,11 +79,12 @@ export const SOURCES: readonly Source[] = Object.freeze([
   { id: "ourairports", side: "data", kind: "dataset", title: "OurAirports open data", author: "David Megginson", year: "n.d.", url: "https://ourairports.com/data/", retrieved: R, read: "page", licence: "Public Domain, with no guarantee of accuracy (as the site states)" },
   { id: "airportia", side: "data", kind: "web-page", title: "Airportia flight pages (scheduled and typical duration)", author: "Airportia", year: "2026", url: "https://www.airportia.com/flights/", retrieved: R, read: "page", note: "A third-party aggregator whose figures change day to day; each route record in routes.json links the exact flight page and the date." },
   { id: "airmiles", side: "data", kind: "web-page", title: "Air Miles Calculator: distance between airports", author: "airmilescalculator.com", year: "2026", url: "https://www.airmilescalculator.com/distance/syd-to-scl/", retrieved: R, read: "page", note: "Nine published distances and airport coordinates used to check our distance maths." },
+  ...HORIZON_SOURCES,
 ]);
 
 /* ------------------------------------------------------------------ claims */
 
-export type Demo = "trails" | "sunset" | "moon" | "flights" | "all";
+export type Demo = "trails" | "sunset" | "moon" | "flights" | "horizon" | "all";
 export interface Claim {
   id: string;
   side: SourceSide;
@@ -138,6 +140,7 @@ export const CLAIMS: readonly Claim[] = Object.freeze([
   { id: "flat.sunset.perspective", side: "flat", demos: ["sunset"], text: "Rowbotham: sunrise and sunset are an effect of perspective, the Sun staying at a constant height above the plane.", sourceIds: ["rowbotham-1881"], quote: "a simple and everywhere visible law of perspective", locator: "Chapter IX, p. 124", url: `${RB}/chapter-ix-cause-of-sunrise-and-sunset` },
   { id: "flat.sunsize.rowbotham", side: "flat", demos: ["sunset"], text: "Rowbotham: the Sun looks larger at sunrise and sunset because its light shines through a greater length of denser air.", sourceIds: ["rowbotham-1881"], quote: "the light must be dilated or magnified", locator: "Chapter X, p. 128", url: `${RB}/chapter-x-cause-of-sun-appearing-larger-when-rising-and-setting-than-at-noonday` },
   { id: "flat.map", side: "flat", demos: ["all"], text: "Gleason's 1892 map is a flat circular map of the world with the North Pole at the centre and the latitude circles running outward to 90 degrees south, as the patent describes.", sourceIds: ["gleason-patent", "gleason-map"], quote: "circular lines from the center or north pole to ninety degrees south representing the latitudes of the earth", locator: "US patent 497,917, description" },
+  ...HORIZON_CLAIMS,
 ]);
 
 /* ------------------------------------------------------------------ where the flat sources disagree */
