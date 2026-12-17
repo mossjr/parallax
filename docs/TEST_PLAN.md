@@ -459,3 +459,35 @@ Status: DRAFT from Arjun's brief, written before Vikram's note and Karan's data.
 5. Cruise slider range and default, and the citation for the typical figure.
 6. Antipodal and same-airport pairs: message and no path, or something else?
 7. In the "any two airports" case there is no scheduled time. Do the "what cameras record" and "speed needed" rows show "no cited time for this pair", or are they hidden? (I will test either, and check that nothing is made up.)
+
+## 17. Menu change: fixed page, scrolling card list, "Coming soon" cards (Kyle, via Arjun, 2026-12-17)
+
+Status: DRAFT, NOT RUN. It replaces the menu check from PX-13 (there the whole menu scrolled; here only the list does). Run at 1440 x 900, 768 x 1024, 375 x 812 and also 667 x 375 (landscape phone), 320 x 568 and 1440 x 500 (short desktop window, to force an overflow). Real wheel, touch and keyboard events, not state setters.
+
+### 17.1 The page does not scroll
+- M1: `document.scrollingElement.scrollHeight <= clientHeight` at every size above, on the menu only; no horizontal overflow; the wheel over the heading, intro, studio credits or footer moves nothing; keyboard (Space, PageDown, End) with focus on the body moves nothing on the page.
+- M2: with the list scrolled to the bottom, the bounding boxes of heading, intro, credits and footer are identical (0 px change) to those at scrollTop 0.
+
+### 17.2 The list scrolls inside its own area
+- M3: one element holds the cards, with computed `overflow-y: auto` (not `visible` or `hidden`). When the cards do not fit (1440 x 500, 375 x 812, 667 x 375, 320 x 568) it scrolls by mouse wheel, touch swipe, scrollbar drag and keyboard: Tab to a card scrolls it fully into view (not hidden under a fade or the mute bead), arrow keys and PageDown work with the list focused (it has a focus stop and an accessible name, or the cards are the stops). The last card is fully reachable and clickable.
+- M4: edge fades: no top fade at scrollTop 0, no bottom fade at the end, both present in between, none when everything fits. Fades take no pointer events (a click through the fade hits the card) and the text under them stays readable at rest. Reduced motion: the fades are static.
+- M5: **minimum list height (the likely failure).** With heading, intro, credits and footer fixed, a short screen can leave the list almost no height. Pass: at 667 x 375 and 320 x 568 at least one full card is visible without scrolling the page and the list is still usable; fail if the list is under about 80 px or if the fixed blocks push it off screen. Also at browser zoom 200 percent and large text. If it fails, the fixed blocks need to compress or hide on short viewports (Aditya).
+- M6: PX-13 stays fixed: the list area ends above the mute bead at 375 x 812 and 320 x 568 (scroll area bottom less than bead top); the bead and the first-visit tooltip overlap no card text; at 1440 and 768 no overlap.
+- M7: round trip: open a demo and come back; the list works again, scroll position is reset or kept (state which; I test the one Aditya specifies), no console error, and 20 round trips leave heap and listeners flat.
+
+### 17.3 "Coming soon" cards
+- S1: the registry has `status: 'live' | 'soon'` (typed, required); a unit test fails if a demo lacks it or uses another value. Live demos (Star trails, Sunrise and sunset, and the Moon once it ships) behave as before: click and Enter open them, hash changes, no regression.
+- S2: soon cards ("The Moon's face" while soon, "Flight paths"): visibly different (greyed or a quiet badge reading "Coming soon"), one-line description, `aria-disabled="true"` (not just a CSS class), not a link and no `href` or route, cursor not "pointer", no hover or press lift, and the accessible name says "Coming soon". Click, double click, Enter, Space, a touch tap and a click on the badge change nothing: the hash stays `#/menu` or whatever it was, no demo module is fetched (network log), no error. They are in the tab order or skipped (state which); either way Tab never gets stuck.
+- S3: **direct route:** typing `#/demo/moon-face` or `#/demo/flights` while the status is soon. Which of these should happen (open anyway, redirect to menu, show a message) needs Arjun's answer; I test the one chosen and check there is no crash. If the route still opens, "not clickable" is cosmetic only, and I will say so.
+- S4: when Moon flips to live: the card becomes a normal live card with no leftover badge or `aria-disabled`, order stays Star trails, Sunrise, Moon, Flights; Flights stays soon until it ships.
+- S5: colour and legibility: the greyed text and badge keep at least 3:1 against the glass at the worst backdrop (disabled controls are exempt from 4.5:1, but the badge text is not decoration: measure it), and the soon cards are not mistaken for live ones in forced-colors or high-contrast mode.
+- S6: tone: the new strings are neutral and promise no date ("Coming soon" only). Tone sweep as in section 7.
+
+### 17.4 Neighbours I re-check after this change
+Title screen, Settings and credits screen (it has its own scrolling), the mute bead and tooltip on every screen, quick-pick locations, and the PX-13 menu checks at the five phone sizes. Segmented-pill and Back/Home navigation are untouched.
+
+### 17.5 Questions for Arjun and Aditya
+1. Direct URLs of soon demos (S3): open, redirect, or message?
+2. Are soon cards focusable? (Disabled with `aria-disabled` normally stays focusable so screen readers find it; I test whichever you pick.)
+3. Scroll position when returning from a demo: kept or reset?
+4. What happens to the fixed blocks on short screens (M5)? A one-line rule for when the intro collapses removes the guesswork.
