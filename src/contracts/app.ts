@@ -292,8 +292,8 @@ export interface DemoMeta {
   blurb: string;
   order: number;
   icon: IconName;
-  /** Which photo set the shared "What cameras record" card draws from. */
-  photoDemo: PhotoRecord['demo'];
+  /** Which photo set the shared "What cameras record" card draws from. Null for a demo with no photographs (it has its own card instead). */
+  photoDemo: PhotoRecord['demo'] | null;
   status: 'ready' | 'soon';
   /**
    * Demo 5 (round 3). Default true. false: the demo has no place on Earth (a controlled scene), so the shell hides the Place section
