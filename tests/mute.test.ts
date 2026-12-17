@@ -56,12 +56,13 @@ afterEach(() => vi.unstubAllGlobals());
 const masterOf = (): FakeNode => created[0]!; // the first gain made is the master
 
 describe("global mute", () => {
-  it("is off by default, and the saved choice is read back (anything else is ignored)", () => {
-    expect(DEFAULT_SETTINGS.muted).toBe(false);
-    expect(parseSettings(null).muted).toBe(false);
+  it("a first visit is muted, and the saved choice is read back (anything else falls back to muted)", () => {
+    expect(DEFAULT_SETTINGS.muted).toBe(true);
+    expect(parseSettings(null).muted).toBe(true);
     expect(parseSettings(JSON.stringify({ muted: true })).muted).toBe(true);
-    expect(parseSettings(JSON.stringify({ muted: "yes" })).muted).toBe(false);
-    expect(parseSettings(JSON.stringify({ muted: 1 })).muted).toBe(false);
+    expect(parseSettings(JSON.stringify({ muted: false })).muted).toBe(false); // a returning visitor who left sound on
+    expect(parseSettings(JSON.stringify({ muted: "no" })).muted).toBe(true);
+    expect(parseSettings(JSON.stringify({ muted: 0 })).muted).toBe(true);
   });
 
   it("silences the master only, leaving the music and sfx sliders where they were", async () => {
@@ -82,11 +83,17 @@ describe("global mute", () => {
     expect(a.getVolume("music")).toBe(0.8);
   });
 
-  it("a mute pressed before Begin holds through Begin (the master starts at 0, no fade-in)", async () => {
+  it("a muted visit never creates the audio context until the person unmutes", async () => {
     const a = new AudioManager();
-    a.setMuted(true); // locked: nothing exists yet
-    expect(a.isMuted).toBe(true);
-    await a.unlock(); // Begin
+    a.setMuted(true);
+    a.playScene("title"); // the screen only records which track belongs to it
+    expect(a.state).toBe("locked");
+    expect(created.length).toBe(0);
+  });
+  it("a context that is made while muted still starts silent, with no fade-in", async () => {
+    const a = new AudioManager();
+    a.setMuted(true);
+    await a.unlock();
     expect(masterOf().gain.value).toBe(0);
     expect(a.isMuted).toBe(true);
   });

@@ -1,10 +1,18 @@
-# Parallax (app)
+# Parallax
 
-Kyle's three.js sky lab. It shows what we observe (star trails, sunrise and sunset) beside what each model of the Earth predicts: the globe, and a flat disc with the north pole in the centre. The tone is neutral: each model's geometry is drawn honestly next to real, openly licensed photographs.
+A three.js sky lab by Kyle Davis (a Serious Goose Media app). It shows what we observe (star trails, sunrise and sunset) beside what each model of the Earth predicts: the globe, and a flat disc with the north pole in the centre. The tone is neutral: each model's geometry is computed from its stated assumptions and drawn honestly next to real, openly licensed photographs. It never judges.
 
-Vite + TypeScript + three.js. A static site: no backend, no cookies, no keys. The only call to another host is the place search (Open-Meteo geocoding).
+Live: https://parallaxskylab.com
+
+Vite + TypeScript + three.js. A static site: no backend, no cookies, no keys, no analytics. The only call to another host is the place search (Open-Meteo geocoding).
 
 Read first: `docs/BRIEF.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/SECURITY-CHECKLIST.md`.
+
+## Licences, in short
+- The **code** is MIT (`LICENSE`). Copy it, change it, build your own.
+- The **music** in `public/audio` is by Kyle Davis under CC BY 4.0 (credit "Kyle Davis"): see `public/audio/LICENSE.md`. Forks may keep it.
+- **Photographs, the satellite map and data** keep their own licences and credits: see `THIRD_PARTY.md`.
+- Security reports: `SECURITY.md`. Contributing: `CONTRIBUTING.md`.
 
 ## Run it
 
@@ -43,14 +51,14 @@ Reduced motion: follows the operating system by default (Settings: "Calm" forces
 ## Layout
 
 ```
-src/contracts/   the types the team agreed (core.ts for Karan, app.ts for the app). Do not edit without Vikram.
-src/core/        the sky maths (Karan). Pure TypeScript, no three.js, no DOM.
+src/contracts/   the types the code agrees on (core.ts for the sky maths, app.ts for the app). Change with care.
+src/core/        the sky maths. Pure TypeScript, no three.js, no DOM.
 src/engine/      three.js: stage, camera, earth mesh and morph, observer render path, labels, stars, sun
 src/app/         shell (screens, routing), shared panel sections, audio, settings, store
 src/ui/          panel renderer, icons, DOM helpers. Text only goes in through textContent.
 src/demos/       one folder per demo + registry.ts (the only list of demos) + _template/
-src/styles/      app.css (imports Aditya's tokens from docs/design/tokens.css)
-public/          _headers (Rahul's CSP, do not add another), 404/privacy/terms, photos (Karan), audio (Kyle)
+src/styles/      app.css (imports the design tokens from docs/design/tokens.css)
+public/          _headers (the CSP; keep it the only one), 404/privacy/terms, photos, audio
 tests/           engine maths, app code, tone grep
 ```
 
@@ -63,16 +71,16 @@ Copy `src/demos/_template`, add its `meta.ts` and `index.ts`, add one line to `s
 
 ### Adding music
 
-Put files in `public/audio/` and list them in `public/audio/soundtrack.json` (see `SoundtrackManifest` in `src/contracts/app.ts`: title, artist, licence, file, scene, loop, gainDb). An empty or missing manifest plays a quiet generated ambience instead. Every track needs a licence, and it shows in Settings and credits.
+Put files in `public/audio/` and list them in `public/audio/soundtrack.json` (see `SoundtrackManifest` in `src/contracts/app.ts`: title, artist, licence, file, scene, loop, gainDb). An empty or missing manifest plays a quiet generated ambience instead. Every track needs a licence, and it shows in Settings and credits. Mind the licence of anything you add (`LICENSE-AUDIO.md` covers only the music shipped here).
 
 ### Photos
 
-`public/photos/photos.json` (Karan) lists each photo with author, licence, licence URL, source URL and the date it was checked. Records that are incomplete, or whose file is not a plain relative path, are ignored. Files must be 200 KB or less (CI checks).
+`public/photos/photos.json` lists each photo with author, licence, licence URL, source URL and the date it was checked. Records that are incomplete, or whose file is not a plain relative path, are ignored. Files must be 200 KB or less (CI checks).
 
 ## Not done yet / known limits
 
-- Real photographs depend on Karan's manifest. Until it lands the photo card says "No photo matches this place yet."
-- The soundtrack manifest is empty; the generated ambience and UI sounds play instead.
+- Photographs: a place with no matching photo shows "No photo matches this place yet."
+- Music: `public/audio/soundtrack.json` lists the tracks. An empty or missing manifest plays a quiet generated ambience instead (this is what a fork without the music gets).
 - Speed was checked on a laptop in headless Chrome only. It lowers its own resolution if frames run slow (never below 60 percent).
 - Observer view is one model at a time; changing model there cross-fades the sky.
 - Screen reader support: the panel is real buttons, sliders and a combobox, labelled; the 3D view is not described beyond the readouts.

@@ -3,7 +3,7 @@ import os, math
 import art, sky, sunmath, scenes2 as sc
 from ui_parts import *
 
-OUT = './'
+OUT = os.environ.get('PX_DESIGN_OUT', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')) + '/'
 LAT, LON = -25.29, 152.85
 PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('demo-sun.html', 'Sunrise and sunset'), ('map-style.html', 'Map style'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
 

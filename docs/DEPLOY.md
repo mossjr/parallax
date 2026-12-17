@@ -5,11 +5,11 @@ and `robots.txt` Disallow stay until QA passes on the real app, then both flip (
 Only deploy finished work: anyone can see it. Bar per deploy: no console errors, no broken screens, credits complete.
 
 ## Where it lives
-- Code: GitHub `mossjr/parallax` (PRIVATE). Push only with `git@github-mossjr:mossjr/parallax.git`. Before every push:
-  `curl -s -o /dev/null -w '%{http_code}' https://api.github.com/repos/mossjr/parallax` must print `404`, and `gitleaks git --redact --no-banner .` must be clean.
+- Code: GitHub `mossjr/parallax`, **public** (MIT; see LICENSE, public/audio/LICENSE.md, THIRD_PARTY.md). Push only with `git@github-mossjr:mossjr/parallax.git`. Because the repo is public, every push and every deploy is checked for secrets and personal details:
+  `gitleaks git --redact --no-banner .` and `sh scripts/check-public-safe.sh` (no home-directory paths; the owner's private names come from `.public-safe-extra` or the `PUBLIC_SAFE_EXTRA` secret) must both be clean. CI runs them too. Never commit `.env*`, `.dev.vars*` or `.public-safe-extra`.
 - Site: Cloudflare Worker `parallax-site` with static assets (the `dist/` folder), URL `https://parallaxskylab.com` (the workers.dev address and `www` redirect to it; Worker `parallax-site` serves it, Worker `parallax` is the redirect Worker; see DOMAIN.md).
 - Access: NONE now. The Access app "Parallax (private preview)" (id 5e3c41f7-beea-42fa-acd8-72ac90177f6f) was deleted when Kyle approved going public.
-  Before that it allowed [approved reviewer] and [approved reviewer]. To make the site private again: set `workers_dev: false` and
+  Before that it allowed the two approved reviewer emails. To make the site private again: set `workers_dev: false` and
   redeploy (instant, no login needed), or recreate an Access app on the hostname. Preview URLs stay off (`preview_urls: false`).
 - The Worker has no secrets, no D1, no R2, no KV. It serves the static files, plus one small job: `worker/index.ts` handles `/audio/*` only (`run_worker_first`) and answers byte
   Range requests (206/416). Workers static assets ignore Range and send the whole file, and the soundtrack streams through an `<audio>` element, which Safari/iOS will not play

@@ -20,7 +20,7 @@ export interface LabelPrefs {
 export interface Settings {
   music: number;
   sfx: number;
-  /** Master mute, remembered. Silences everything without moving the sliders. */
+  /** Master mute, remembered. Silences everything without moving the sliders. A first visit is muted: the bead is how sound is turned on. */
   muted: boolean;
   /** The lens: horizontal field of view in degrees (10 to 180), shared by every demo. Default is the 50 mm "natural view". */
   lensFovDeg: number;
@@ -33,7 +33,7 @@ export interface Settings {
 }
 
 export const DEFAULT_LABELS: Readonly<LabelPrefs> = { moon: true, cities: true, place: true, terminator: true, sun: true, polaris: true, sigma: true, cross: true };
-export const DEFAULT_SETTINGS: Readonly<Settings> = { music: 0.5, sfx: 0.6, muted: false, lensFovDeg: LENS_DEFAULT_DEG, motion: "auto", quality: "balanced", mapStyle: "lines", labels: { ...DEFAULT_LABELS } };
+export const DEFAULT_SETTINGS: Readonly<Settings> = { music: 0.5, sfx: 0.6, muted: true, lensFovDeg: LENS_DEFAULT_DEG, motion: "auto", quality: "balanced", mapStyle: "lines", labels: { ...DEFAULT_LABELS } };
 const KEY = "parallax:settings:v1";
 
 const num01 = (v: unknown, d: number): number => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
@@ -54,7 +54,7 @@ export function parseSettings(raw: string | null): Settings {
   return {
     music: num01(r["music"], DEFAULT_SETTINGS.music),
     sfx: num01(r["sfx"], DEFAULT_SETTINGS.sfx),
-    muted: bool(r["muted"], false),
+    muted: bool(r["muted"], DEFAULT_SETTINGS.muted),
     lensFovDeg: typeof r["lensFovDeg"] === "number" && Number.isFinite(r["lensFovDeg"]) && r["lensFovDeg"] >= LENS_MIN_DEG && r["lensFovDeg"] <= LENS_MAX_DEG ? r["lensFovDeg"] : LENS_DEFAULT_DEG,
     motion: r["motion"] === "reduced" || r["motion"] === "full" || r["motion"] === "auto" ? r["motion"] : "auto",
     quality: r["quality"] === "low" || r["quality"] === "high" || r["quality"] === "balanced" ? r["quality"] : "balanced",
