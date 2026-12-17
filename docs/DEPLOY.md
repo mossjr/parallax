@@ -20,7 +20,7 @@ Only deploy finished work: anyone can see it. Bar per deploy: no console errors,
 ## What CI checks (`.github/workflows/ci.yml`, every push and PR)
 1. gitleaks on the full history.
 2. No `.env*` or `.dev.vars*` tracked (the `.example` names are allowed).
-3. No image over 200 KB outside `docs/` (photos must be resized before committing), with one exception: `public/earth/*` may be up to 1.5 MB each (Satellite map texture, lazy-loaded). `scripts/check-image-sizes.sh` is the rule; `scripts/test-image-guard.sh` proves it in a throwaway repo.
+3. No image over 200 KB outside `docs/` (photos must be resized before committing), with one exception: `public/earth/*` may be up to 1.5 MB each (Satellite map texture, lazy-loaded) and `public/moon/*` up to 500 KB each (Moon texture). `scripts/check-image-sizes.sh` is the rule; `scripts/test-image-guard.sh` proves it in a throwaway repo.
 4. No `node_modules/`, `dist/` or `.wrangler/` tracked.
 5. Once a `package.json` exists: `npm ci`, `npm run typecheck`, `npm run lint` (if the script exists), `npm test`, `npm run build` (if it exists), and no `.map` or `.env*` files in `dist/`.
 

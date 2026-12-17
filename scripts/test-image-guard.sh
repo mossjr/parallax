@@ -22,5 +22,15 @@ head -c 1700000 /dev/urandom > public/earth/huge.jpg
 git add -A
 echo "--- case 3: a 1.7 MB earth image (expect: TOO BIG, exit 1)"
 sh check-image-sizes.sh && echo "exit 0 (WRONG)" || echo "exit $?"
+rm public/earth/huge.jpg
+mkdir -p public/moon
+head -c 480000 /dev/urandom > public/moon/ok.jpg
+git add -A
+echo "--- case 4: a 480 KB moon texture (expect: image sizes ok, exit 0)"
+sh check-image-sizes.sh; echo "exit $?"
+head -c 520000 /dev/urandom > public/moon/big.jpg
+git add -A
+echo "--- case 5: a 520 KB moon image (expect: TOO BIG, exit 1)"
+sh check-image-sizes.sh && echo "exit 0 (WRONG)" || echo "exit $?"
 cd /
 rm -rf "$d"
