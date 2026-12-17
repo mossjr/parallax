@@ -22,6 +22,24 @@ One record per direction (scheduled times differ by direction). Fields, as in `R
 | `typicalMin`, `typicalSource` | Extra to the contract. Airportia's "Typical Duration": the median flight time of recent flights that landed. Airportia's flight pages list actual departure and arrival times, so this is typical actual departure-to-arrival time, not wheels-up to wheels-down. Airportia does not define it further. |
 | `period` | The sources do not state a season, so it says "As listed on 17 Dec 2026". |
 
+### Airline cross-check (2026-12-17, Arjun's request)
+
+Where an airline's own page gives a flight time for the route, `airlineCheck` holds it, with the page and the exact words, and the difference from Airportia's scheduled time (`blockMin` minus the airline's figure). These are general route figures on airline marketing pages ("approximately 12 hours and 20 minutes"), not dated timetables, so a gap of 5 to 25 minutes is expected and is not an error in either.
+
+| Route | Airportia scheduled | Airline's own page | Difference |
+|---|---|---|---|
+| QF27 SYD-SCL | 12 h 30 | Qantas 12 h 20 | +10 min |
+| QF63 SYD-JNB | 14 h 30 | Qantas 14 h 40 | -10 min |
+| QF11 SYD-LAX | 13 h 45 | Qantas 13 h 45 | 0 |
+| QF12 LAX-SYD | 15 h 00 | Qantas 15 h 25 | -25 min |
+| LA804 MEL-SCL | 12 h 55 | LATAM 12 h 45 | +10 min |
+| LA800 AKL-SCL | 11 h 05 | LATAM 11 h | +5 min |
+| BA175 LHR-JFK | 8 h 00 | British Airways "around 8 hours" | 0 (rounded) |
+
+Not checked (no airline page that gives a time could be read): LA810, LA809, LA805, QF28, QF64, QF66, SA281, JJ8058, JJ8059, BA182, JL15, JL16. Reasons: the Qantas timetable page is a search form; the LATAM and SAA pages for these directions returned 404 or could not be fetched; SAA's published schedule PDF dates from September 2025; JAL's schedule page for JL15/JL16 is the 2020 Haneda launch page (northern summer times, so not comparable with a December time); British Airways' timetable page returned no times to a fetch. Qantas also publishes a Perth-Johannesburg time (11 h 15, the same as SA281's 11 h 15) but for Qantas's own flight, so it is not counted as a check of SA281.
+
+How the Methods page should describe the times: "typical scheduled time, source and date checked", then, for the seven above, "the airline's own page says X".
+
 Airportia is a third-party aggregator. Its figures move day to day (LA810's typical time read 12 h 5 min and 12 h 10 min within one afternoon), so each is a snapshot.
 
 Skipped, with the reason:

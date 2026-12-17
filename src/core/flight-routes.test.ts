@@ -169,3 +169,23 @@ describe("credits", () => {
     expect(FLIGHT_CREDITS[0]!.licence).toMatch(/Public Domain/);
   });
 });
+
+describe("airline cross-checks (public/data/routes.json)", () => {
+  const file = JSON.parse(readFileSync(new URL("../../public/data/routes.json", import.meta.url), "utf8")) as RouteFileRecord[];
+  it("every record is still valid, and 7 carry a check read on the airline's own page", () => {
+    expect(file.every(isValidRoute)).toBe(true);
+    const checked = file.filter((r) => r.airlineCheck);
+    expect(checked.map((r) => r.id).sort()).toEqual(["ba175-lhr-jfk", "la800-akl-scl", "la804-mel-scl", "qf11-syd-lax", "qf12-lax-syd", "qf27-syd-scl", "qf63-syd-jnb"]);
+    for (const r of checked) expect(new URL(r.airlineCheck!.source.url).hostname).toMatch(/(qantas|latamairlines|britishairways)\.com$/);
+  });
+  it("the stated difference is the timetable time minus the airline's figure, and none is more than half an hour", () => {
+    for (const r of file.filter((x) => x.airlineCheck)) {
+      expect(r.airlineCheck!.differenceMin).toBe(r.blockMin - r.airlineCheck!.minutes);
+      expect(Math.abs(r.airlineCheck!.differenceMin)).toBeLessThanOrEqual(30);
+    }
+  });
+  it("a record whose difference does not add up is dropped", () => {
+    const r = file.find((x) => x.airlineCheck)!;
+    expect(isValidRoute({ ...r, airlineCheck: { ...r.airlineCheck!, differenceMin: 99 } })).toBe(false);
+  });
+});
