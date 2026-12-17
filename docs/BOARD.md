@@ -17,5 +17,6 @@
 | L1 | Launch checklist (meta/OG, 404, favicon, privacy/terms drafts) | Rohan + Arjun |
 | D3 | Demo 3, The Moon's face: orientation by location, "Keep your eye on the Moon" drift (after round 2 ships) | Vikram (design note), Karan (core, texture, photos), Aditya (panel, inset), Rohan (module), Siddharth (QA) |
 | D4 | Demo 4, Flight paths: curated routes + any two airports, globe vs flat distance, matching-circle scale slider (default equator), cruise time vs scheduled time, required speed. Flight-number lookup = phase 2 (paid API, Kyle to choose) | Vikram (design + API shortlist), Karan (maths, airports, cited routes), Aditya (panel), Rohan (after D3), Siddharth (QA) |
+| D5 | Demo 5, Over the horizon: curvature + refraction calculator you can see. No location; split observer view globe vs flat plane at true scale, side profile, eye height, distance, object presets (cited sizes), refraction k, "Sail away" | Vikram, Karan, Aditya, Rohan (after D4), Siddharth |
 
 ## Done

@@ -29,7 +29,7 @@ function env(status = 200) {
         // Like Workers static assets: the Range header is ignored.
         expect(req.headers.get("Range")).toBeNull();
         return status === 200
-          ? new Response(bytes, { status: 200, headers: { "Content-Type": "audio/mpeg" } })
+          ? new Response(bytes, { status: 200, headers: { "Content-Type": "audio/mpeg", "Content-Length": "100" } })
           : new Response("nope", { status });
       },
     },

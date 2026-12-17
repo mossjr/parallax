@@ -40,12 +40,33 @@ const COMMON = {
   "Cache-Control": "public, max-age=86400",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
+  "Strict-Transport-Security": "max-age=15552000",
   "X-Robots-Tag": "noindex, nofollow",
 };
 
+/** Where an insecure (http) request should go: the same address over https. Null when the request is already https, or is local development. */
+export function httpsRedirectTarget(url: URL): string | null {
+  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
+  return url.protocol === "http:" && !local ? `https://${url.host}${url.pathname}${url.search}` : null;
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    // The Worker also runs first for the page entry points ("/", /privacy, /terms), so a plain-http visit is sent to https.
+    const secure = httpsRedirectTarget(url);
+    if (secure) return new Response(null, { status: 301, headers: { Location: secure, "Cache-Control": "public, max-age=300" } });
+    // Anything that is not audio is served by the assets binding unchanged (headers from public/_headers included).
+    if (!url.pathname.startsWith("/audio/")) return env.ASSETS.fetch(request);
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("method not allowed", { status: 405 });
+    // Whole-file requests (no Range header) are streamed straight through: no buffering, almost no CPU.
+    if (!request.headers.has("Range")) {
+      const whole = await env.ASSETS.fetch(new Request(request.url, { method: request.method }));
+      if (whole.status !== 200) return whole;
+      const h = new Headers(whole.headers);
+      for (const [k, v] of Object.entries(COMMON)) h.set(k, v);
+      return new Response(request.method === "HEAD" ? null : whole.body, { status: 200, headers: h });
+    }
     // Fetch the whole file from the assets binding (without the Range header: assets would ignore it anyway).
     const asset = await env.ASSETS.fetch(new Request(request.url, { method: "GET" }));
     if (asset.status !== 200) return asset;
