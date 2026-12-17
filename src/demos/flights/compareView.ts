@@ -1,5 +1,5 @@
 // Flight paths, round 2: "Compare every route". One sheet, both models side by side and calculated the same way: a table grouped by hemisphere (sortable on every
-// column), a mode switch (airline time to speed, or cruise speed to time) and a chart of the speed each model needs against where the route lies.
+// column), a mode switch (airline time to speed, or cruise speed to time) and a chart of the speed each model needs against the route's latitude.
 // Labels say what the number is and nothing more: no verdicts. Text goes in through textContent only.
 import { fmtKm, fmtKmh } from "../../app/units";
 import { clear, el, nextId, safeLink } from "../../ui/dom";
@@ -79,7 +79,7 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
   return n;
 }
 
-/** The chart: where a route lies (x, the latitude of its midpoint) against the speed each model needs (y), with the typical cruise band. Points are shapes as well as colours. */
+/** The chart: where a route is (x, the latitude of its midpoint) against the speed each model needs (y), with the typical cruise band. Points are shapes as well as colours. */
 export function speedChart(rows: readonly RouteCompare[], cruise: CruiseRef, onPick: (id: string) => void, selectedId?: string): SVGSVGElement {
   const pts = chartPoints(rows);
   const W = 640;
@@ -92,7 +92,7 @@ export function speedChart(rows: readonly RouteCompare[], cruise: CruiseRef, onP
   const X = (v: number): number => m.l + ((v - lo) / (hi - lo)) * (W - m.l - m.r);
   const Y = (v: number): number => H - m.b - (v / top) * (H - m.t - m.b);
   const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "fl-chart", role: "img", "aria-label": `Speed needed on each model against the latitude of the route's midpoint, for ${pts.length} routes. The same numbers are in the table.` });
-  root.append(svg("title", {}, "Speed needed on each model, against where the route lies"));
+  root.append(svg("title", {}, "Speed needed on each model, against the route's latitude"));
   // the typical cruise band first, so everything draws over it
   root.append(svg("rect", { class: "fl-chart-band", x: m.l, y: Y(cruise.maxKmh), width: W - m.l - m.r, height: Math.max(1, Y(cruise.minKmh) - Y(cruise.maxKmh)) }));
   for (let v = 0; v <= top; v += 500) {
@@ -147,7 +147,7 @@ export function compareView(deps: CompareDeps): CompareView {
     modeGroup,
     modeHint,
     tableWrap,
-    el("h3", { class: "fl-cmp-sub", text: "Speed needed, by where the route lies" }),
+    el("h3", { class: "fl-cmp-sub", text: "Speed needed, by the route's latitude" }),
     chartWrap,
     legend,
     notes,
