@@ -79,3 +79,8 @@ export function loadMoonTexture(signal?: AbortSignal): Promise<THREE.Texture | n
     );
   });
 }
+
+/** Earth radii: the radius the flat-model Moon is drawn at. diameter / 2 / Earth radius (6371.0088 km), times the Magnify slider (1 = true size). */
+export function flatMoonRadius(diameterKm: number, magnify = 1): number {
+  return (diameterKm / 2 / 6371.0088) * Math.max(1, magnify);
+}
