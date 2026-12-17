@@ -54,7 +54,7 @@ afterEach(() => {
 
 const press = (type: string, target: Element, init: { pointerType?: string; x?: number; y?: number; button?: number } = {}): void => {
   const e = new Event(type, { bubbles: true, cancelable: true });
-  Object.defineProperties(e, { pointerType: { value: init.pointerType ?? "mouse" }, button: { value: init.button ?? 0 }, isPrimary: { value: true }, clientX: { value: init.x ?? 0 }, clientY: { value: init.y ?? 0 } });
+  Object.defineProperties(e, { pointerType: { value: init.pointerType ?? "mouse" }, button: { value: init.button ?? 0 }, isPrimary: { value: true }, clientX: { value: init.x ?? 0 }, clientY: { value: init.y ?? 0 }, timeStamp: { value: performance.now() } });
   target.dispatchEvent(e);
 };
 /** A press on the bead that is held for `ms`, then released (and the click a browser sends after a release). */
@@ -128,6 +128,32 @@ describe("the bead: a short press mutes, a long press opens", () => {
     audio.setMuted(true);
     hold(LONG_PRESS_MS);
     expect(player.isOpen()).toBe(true);
+  });
+  it("a release that reaches the page late still counts by the page's own timestamps: held 500 ms or more by timestamp, with the timer not yet run, opens and does not mute (PL-1)", async () => {
+    const bead = q("#mute-toggle");
+    const down = performance.now();
+    press("pointerdown", bead);
+    // the 500 ms timer has not run (a busy frame); the release carries a timestamp 518 ms after the press
+    const up = new Event("pointerup", { bubbles: true, cancelable: true });
+    Object.defineProperties(up, { pointerType: { value: "mouse" }, button: { value: 0 }, isPrimary: { value: true }, clientX: { value: 0 }, clientY: { value: 0 }, timeStamp: { value: down + 518 } });
+    bead.dispatchEvent(up);
+    click(bead);
+    await flush();
+    expect(player.isOpen()).toBe(true);
+    expect(audio.isMuted).toBe(true); // unchanged
+    expect(opts.saveMuted).not.toHaveBeenCalled();
+  });
+  it("and by timestamp 495 ms is still a short press", async () => {
+    const bead = q("#mute-toggle");
+    const down = performance.now();
+    press("pointerdown", bead);
+    const up = new Event("pointerup", { bubbles: true, cancelable: true });
+    Object.defineProperties(up, { pointerType: { value: "mouse" }, button: { value: 0 }, isPrimary: { value: true }, clientX: { value: 0 }, clientY: { value: 0 }, timeStamp: { value: down + 495 } });
+    bead.dispatchEvent(up);
+    click(bead);
+    await flush();
+    expect(player.isOpen()).toBe(false);
+    expect(audio.isMuted).toBe(false);
   });
   it("the ring fills while the bead is held, and goes when it is released or the press is dragged away", () => {
     const bead = q("#mute-toggle");

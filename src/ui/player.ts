@@ -307,22 +307,27 @@ export function mountPlayer(host: HTMLElement, audio: AudioManager, o: PlayerOpt
     holdFrom = null;
     root.classList.remove("is-holding");
   };
+  let holdStart = 0;
+  const fireLong = (): void => {
+    longFired = true;
+    endHold();
+    toggleFromBead(false);
+  };
   bead.button.addEventListener("pointerdown", (e) => {
     endHold();
     longFired = false;
     if (e.button !== 0 || !e.isPrimary) return;
     holdFrom = { x: e.clientX, y: e.clientY };
+    holdStart = e.timeStamp;
     root.classList.add("is-holding"); // the ring fills over LONG_PRESS_MS
-    holdTimer = setTimeout(() => {
-      longFired = true;
-      endHold();
-      toggleFromBead(false);
-    }, LONG_PRESS_MS);
+    holdTimer = setTimeout(fireLong, LONG_PRESS_MS);
   });
   bead.button.addEventListener("pointermove", (e) => {
     if (holdFrom && Math.hypot(e.clientX - holdFrom.x, e.clientY - holdFrom.y) > HOLD_SLOP_PX) endHold(); // a drag off the bead is not a press
   });
-  bead.button.addEventListener("pointerup", () => {
+  bead.button.addEventListener("pointerup", (e) => {
+    // The page's own timestamps decide, not only the timer: under load the 500 ms timer can run a frame after the release, and a hold of 500 ms or more is a long press either way.
+    if (holdTimer !== undefined && !longFired && e.timeStamp - holdStart >= LONG_PRESS_MS) fireLong();
     endHold();
     if (longFired) {
       eatClick = true; // the click that follows this release must not flip the mute
