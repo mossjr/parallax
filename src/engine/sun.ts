@@ -10,6 +10,7 @@ const VERT = /* glsl */ `
   uniform float uPhys;
   uniform float uHeight;
   uniform float uMinPx;
+  uniform float uMag;
   varying float vFrac;
   varying float vPx;
   const float GLOW = 7.0;
@@ -17,7 +18,7 @@ const VERT = /* glsl */ `
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mv;
     float dist = length(mv.xyz);
-    float ang = uPhys > 0.0 ? uPhys / max(dist, 1e-5) : uAng;
+    float ang = (uPhys > 0.0 ? uPhys / max(dist, 1e-5) : uAng) * uMag;
     float px = ang * projectionMatrix[1][1] * uHeight * 0.5;
     float disc = max(px, uMinPx);
     vPx = px;
@@ -59,6 +60,7 @@ export class SunSprite {
         uPhys: { value: 0 },
         uHeight: { value: 720 },
         uMinPx: { value: mode === "far" ? 5 : 5 },
+        uMag: { value: 1 },
         uAlpha: alpha,
         uColor: { value: new THREE.Color(0xf2c56e) },
       },
@@ -84,6 +86,10 @@ export class SunSprite {
   }
   setMinPx(px: number): void {
     this.mat.uniforms.uMinPx!.value = px;
+  }
+  /** Draws the sun this many times larger (the viewer's own choice; 1 is the true size). */
+  setMagnify(n: number): void {
+    this.mat.uniforms.uMag!.value = n;
   }
   dispose(): void {
     this.geo.dispose();

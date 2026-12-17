@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import type { DemoContext, DemoInstance, DemoModule, FrameInfo, PanelSection } from "../../contracts/app";
 import type { FlatParams, LatLon, StarCatalogue } from "../../contracts/core";
-import { formatClock, startOfLocalDay, sunDay, flatLightDay, dayLengthHours, subsolarPoint, type SunDay, type FlatLightDay } from "../../core";
+import { formatClock, startOfLocalDay, sunDay, flatLightDay, dayLengthHours, subsolarPoint, flatSunView, sunAngularDiameterDeg, type SunDay, type FlatLightDay } from "../../core";
+import { currentSettings, setLabelPref } from "../../app/settings";
+import { flatParametersSection } from "../../app/shared";
 import { smoothstep } from "../../engine/flight";
 import { morphFrame } from "../../engine/morph";
 import { StarSky } from "../../engine/starfield";
@@ -47,6 +49,8 @@ function create(ctx: DemoContext): DemoInstance {
   let precessAt = NaN;
   let lastText = 0;
   let evKey = "";
+  let magnify = 1;
+  let range = { min: 0, max: 0, key: "" };
   let gEv: SunDay | null = null;
   let fEv: FlatLightDay | null = null;
   const sky = { sun: [0, 1, 0], day: 0, glow: 0 };
@@ -118,9 +122,46 @@ function create(ctx: DemoContext): DemoInstance {
           { type: "readout", id: "f-len", label: "Flat: daylight", value: "…", tone: "model-flat" },
           { type: "readout", id: "f-now", label: "Flat: sun now", value: "…", tone: "model-flat" },
           { type: "readout", id: "f-lit", label: "Flat: place is", value: "…", tone: "model-flat", hint: "Inside or outside the circle of light around the point under the sun." },
-          { type: "readout", id: "f-par", label: "Flat sun, as stated", value: "…", tone: "model-flat", hint: "Change these under Flat model parameters." },
+          { type: "readout", id: "f-par", label: "Flat sun, as stated", value: "…", tone: "model-flat", hint: "Change these under Flat model: the sun." },
         ],
       },
+      {
+        id: "sun-size",
+        title: "How big the sun looks",
+        icon: "sun",
+        defaultOpen: true,
+        controls: [
+          { type: "readout", id: "a-observed", label: "Observed", value: "about 0.53°", hint: "Mean apparent diameter of the sun seen from Earth (NASA Sun Fact Sheet): 0.52° to 0.54° over the year." },
+          { type: "readout", id: "a-globe", label: "Globe model, now", value: "…", tone: "model-globe", hint: "Computed from the Earth to sun distance on this date." },
+          { type: "readout", id: "a-flat", label: "Flat model, now", value: "…", tone: "model-flat", hint: "2 × atan(diameter ÷ 2 ÷ distance), from the stated height and diameter. It changes as the sun moves nearer and farther." },
+          { type: "readout", id: "a-flat-range", label: "Flat model, over the day", value: "…", tone: "model-flat" },
+          {
+            type: "slider",
+            id: "magnify",
+            label: "Magnify sun",
+            hint: "Draws the sun this many times larger so changes are easier to see. The numbers above are always the true size.",
+            min: 1,
+            max: 10,
+            step: 1,
+            value: magnify,
+            format: (v) => (v <= 1 ? "×1, true size" : `×${Math.round(v)}, enlarged`),
+            onChange: (v) => {
+              magnify = Math.max(1, Math.round(v));
+            },
+          },
+          {
+            type: "toggle",
+            id: "label-sun",
+            label: "Label the sun",
+            hint: "Shows the word Sun beside it in the sky.",
+            value: currentSettings().labels.sun,
+            onChange: (v) => {
+              setLabelPref("sun", v);
+            },
+          },
+        ],
+      },
+      flatParametersSection(state, core, ["sunHeightKm", "sunDiameterKm", "lightRadiusKm"], "Flat model: the sun"),
     ];
   };
 
@@ -139,6 +180,15 @@ function create(ctx: DemoContext): DemoInstance {
     evKey = key;
     gEv = sunDay(p, day0);
     fEv = flatLightDay(p, day0, flat);
+    // the flat sun's apparent size over this local day, every 10 minutes
+    let mn = Infinity;
+    let mx = 0;
+    for (let t = day0; t < day0 + 24 * 3_600_000; t += 600_000) {
+      const a = flatSunView(p, t, flat).angularDiameterDeg;
+      if (a < mn) mn = a;
+      if (a > mx) mx = a;
+    }
+    range = { min: mn, max: mx, key };
   }
 
   const clock = (t: number | null): string => (t == null ? "none today" : formatClock(t, tz()));
@@ -215,7 +265,7 @@ function create(ctx: DemoContext): DemoInstance {
         kind: "sun",
         detail: undefined,
         anchor(out, f) {
-          if (f.mode !== "observer") return false;
+          if (f.mode !== "observer" || !currentSettings().labels.sun) return false;
           const flat = f.morph >= 0.5;
           const p = f.state.place;
           const a = flat ? core.flatSunView(p, f.epochMs, f.state.flat) : core.sunAltAz(p, f.epochMs);
@@ -253,9 +303,13 @@ function create(ctx: DemoContext): DemoInstance {
       const P = U.uSunPos.value;
       sunFlat.object.position.set(c * P.x + sn * P.z, P.y, -sn * P.x + c * P.z);
       sunFlat.setPhysicalDiameter(s.flat.sunDiameterKm / R_KM);
-      const minPx = f.mode === "observer" ? 9 : 11;
+      // true angular size: no minimum-size floor in the ground view, so a change in distance can be seen. "Magnify" is the viewer's own choice.
+      const minPx = f.mode === "observer" ? 1 : 11;
       sunFlat.setMinPx(minPx);
       sunGlobe.setMinPx(minPx);
+      sunFlat.setMagnify(magnify);
+      sunGlobe.setMagnify(magnify);
+      sunGlobe.setAngularDiameterRad(sunAngularDiameterDeg(f.epochMs) * DEG);
 
       if (Number.isNaN(precessAt) || Math.abs(f.epochMs - precessAt) > 20 * 86_400_000) {
         precessAt = f.epochMs;
@@ -296,6 +350,9 @@ function create(ctx: DemoContext): DemoInstance {
       ctx.panel.update("f-now", { value: `${flatSun.altDeg.toFixed(1)}° up, bearing ${Math.round(flatSun.azDeg)}°, ${flatSun.angularDiameterDeg.toFixed(2)}° wide, ${Math.round(flatSun.distanceKm).toLocaleString("en-AU")} km away` });
       ctx.panel.update("f-lit", { value: flatSun.inLight ? "inside the light" : "outside the light" });
       ctx.panel.update("f-par", { value: `${Math.round(s.flat.sunHeightKm).toLocaleString("en-AU")} km up, ${Math.round(s.flat.sunDiameterKm)} km wide, lights ${Math.round(s.flat.lightRadiusKm).toLocaleString("en-AU")} km` });
+      ctx.panel.update("a-globe", { value: `${sunAngularDiameterDeg(f.epochMs).toFixed(2)}°` });
+      ctx.panel.update("a-flat", { value: `${flatSun.angularDiameterDeg.toFixed(2)}°` });
+      ctx.panel.update("a-flat-range", { value: `${range.min.toFixed(2)}° to ${range.max.toFixed(2)}°` });
     },
     onShared(next, prev) {
       if (next.place !== prev.place) {

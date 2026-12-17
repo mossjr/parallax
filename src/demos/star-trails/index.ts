@@ -6,6 +6,8 @@ import { StarSky } from "../../engine/starfield";
 import { observerFromFlatSky } from "../../engine/observer";
 import { el } from "../../ui/dom";
 import { icon } from "../../ui/icons";
+import { currentSettings, setLabelPref } from "../../app/settings";
+import { flatParametersSection } from "../../app/shared";
 import { meta } from "./meta";
 
 /** The stars the viewer can ask to have named. The first key of a group carries the tag; the others get a ring. */
@@ -59,7 +61,7 @@ function create(ctx: DemoContext): DemoInstance {
   let complexity = 0.54;
   let precessAt = NaN;
   let lastText = 0;
-  const shown: Record<string, boolean> = { polaris: true, sigma: true, cross: true };
+  const shown: Record<string, boolean> = { ...currentSettings().labels };
   const flatM = new Matrix4();
 
   const runLabel = (playing: boolean): string => (playing ? "Stop" : "Start");
@@ -149,6 +151,7 @@ function create(ctx: DemoContext): DemoInstance {
                 b.title = g.hint;
                 b.addEventListener("click", () => {
                   shown[g.id] = !shown[g.id];
+                  setLabelPref(g.id as "polaris" | "sigma" | "cross", shown[g.id]!);
                   b.setAttribute("aria-pressed", String(shown[g.id]));
                   ctx.audio.sfx("toggle");
                 });
@@ -172,6 +175,7 @@ function create(ctx: DemoContext): DemoInstance {
           { type: "readout", id: "sigma", label: "Sigma Octantis altitude", value: "…" },
         ],
       },
+      flatParametersSection(state, core, ["starApexHeightKm", "starSurface"], "Flat model: star dome"),
     ];
   };
 
