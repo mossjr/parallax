@@ -110,11 +110,11 @@ export class Shell {
       }
     });
     d.root.addEventListener("pointerover", (e) => {
-      const t = (e.target as HTMLElement).closest?.(".btn, .demo-row, .chip-btn, .bead, .seg-opt");
+      const t = (e.target as HTMLElement).closest?.(".btn, .demo-row:not(.is-soon), .chip-btn, .bead, .seg-opt");
       if (t && !(e.relatedTarget && t.contains(e.relatedTarget as Node))) d.audio.sfx("hover");
     });
     d.root.addEventListener("click", (e) => {
-      const t = (e.target as HTMLElement).closest?.(".btn-primary, .demo-row");
+      const t = (e.target as HTMLElement).closest?.(".btn-primary, .demo-row:not(.is-soon)");
       if (t) d.audio.sfx("select");
     });
   }
@@ -133,14 +133,16 @@ export class Shell {
   }
 
   private async route(): Promise<void> {
+    const isOpenable = (id: string): boolean => demoById(id)?.meta.status === "ready";
     const my = ++this.routeSeq;
     const h = location.hash.replace(/^#\/?/, "");
     const [a, b0] = h.split("/");
     const b = b0?.split("?")[0]; // a demo may take parameters after a "?" (Demo 3: a, b, u, t, face)
     const wanted = new URLSearchParams(location.search).get("demo");
-    if (!a && !b && wanted && demoById(wanted)) await this.showDemo(wanted, my);
-    else if (a === "demo" && b && demoById(b)) await this.showDemo(b, my);
-    else if (a === "menu") this.showMenu();
+    // a demo that is only "coming soon" is never opened, even from a typed address
+    if (!a && !b && wanted && isOpenable(wanted)) await this.showDemo(wanted, my);
+    else if (a === "demo" && b && isOpenable(b)) await this.showDemo(b, my);
+    else if (a === "menu" || (a === "demo" && b && demoById(b))) this.showMenu(); // a demo that is only coming soon lands on the menu
     else this.showTitle();
   }
 
@@ -253,22 +255,43 @@ export class Shell {
     const list = el("div", { class: "demo-list", role: "list" });
     const entries = [...demos].sort((a, b) => a.meta.order - b.meta.order);
     entries.forEach((e, i) => {
-      const row = el("button", { class: "demo-row", type: "button", role: "listitem", disabled: e.meta.status !== "ready" });
+      if (e.meta.status !== "ready") {
+        // "Coming soon": visible so people can see what is next, but not a control: no button, no focus stop, no click
+        const card = el("div", { class: "demo-row is-soon", role: "listitem", "aria-disabled": "true" });
+        card.style.setProperty("--i", String(i));
+        card.append(
+          el("span", { class: "demo-ico", "aria-hidden": "true" }, icon(e.meta.icon, 22)),
+          el("span", {}, el("h3", { text: e.meta.title }), el("p", { text: e.meta.blurb })),
+          el("span", { class: "demo-go demo-soon" }, "Coming soon"),
+        );
+        list.append(card);
+        return;
+      }
+      const row = el("button", { class: "demo-row", type: "button", role: "listitem" });
       row.style.setProperty("--i", String(i));
       row.append(
         el("span", { class: "demo-ico", "aria-hidden": "true" }, icon(e.meta.icon, 22)),
-        el("span", {}, el("h3", { text: e.meta.title }), el("p", { text: e.meta.status === "ready" ? e.meta.blurb : `${e.meta.blurb} (coming soon)` })),
+        el("span", {}, el("h3", { text: e.meta.title }), el("p", { text: e.meta.blurb })),
         el("span", { class: "demo-go", "aria-hidden": "true" }, "Open", icon("chevronRight", 18)),
       );
       row.addEventListener("click", () => this.go("demo", e.meta.id));
       list.append(row);
     });
+    // Only this list scrolls. The heading, the intro and the footer stay where they are, and the page itself never moves.
+    const scroller = el("div", { class: "demo-scroll", tabindex: "-1" }, list);
+    const syncFades = (): void => {
+      scroller.classList.toggle("can-up", scroller.scrollTop > 1);
+      scroller.classList.toggle("can-down", scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1);
+    };
+    scroller.addEventListener("scroll", syncFades, { passive: true });
+    new ResizeObserver(syncFades).observe(scroller);
+    new ResizeObserver(syncFades).observe(list);
     const screen = el(
       "section",
       { class: "screen menu-screen", "aria-labelledby": "menu-h" },
       el("div", { class: "menu-top" }, back, settings),
       el("div", { class: "menu-head" }, el("p", { class: "eyebrow", text: "Choose an observation" }), el("h1", { id: "menu-h", text: "What would you like to look at?" }), el("p", { text: "Each one sets what we observe beside what the globe model and the flat model each predict. Photographs sit next to the geometry, with their credits." })),
-      list,
+      scroller,
       el("p", { class: "menu-foot", text: "Drag to look around. Scroll to zoom. Every control lives in the panel on the right." }),
     );
     this.swap(screen, "menu");
