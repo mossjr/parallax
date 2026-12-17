@@ -113,8 +113,13 @@ export interface NamedStar {
 export interface PhotoRecord {
   id: string;
   /** Which demo shows it. */
-  demo: 'star-trails' | 'sunrise-sunset' | 'moon-face';
-  kind: 'trails-north' | 'trails-south' | 'trails-equator' | 'sunset' | 'sunrise' | 'moon-north' | 'moon-south' | 'moon-equator';
+  demo: 'star-trails' | 'sunrise-sunset' | 'moon-face' | 'over-the-horizon';
+  kind: 'trails-north' | 'trails-south' | 'trails-equator' | 'sunset' | 'sunrise' | 'moon-north' | 'moon-south' | 'moon-equator' | 'hull-down' | 'skyline-across-water' | 'sail-away-series';
+  /**
+   * Over-the-horizon photos only: the setup, where the file page or the photographer states it. The demo uses it to show what each model
+   * predicts for that photo (hidden height, visible height) next to the photo. Omit a field rather than guess it.
+   */
+  horizon?: { eyeHeightM?: number; distanceKm?: number; targetLabel?: string; targetHeightM?: number; lensFocalMm?: number };
   /** Moon photos only: when the photo was taken (ISO 8601, UTC), if the file page states it. With lat/lon this lets the demo show what each model predicts for that moment. */
   takenAtUtc?: string;
   /** Moon photos only: our estimate of the clockwise tilt of lunar north from the photo's up, degrees, +-10. Estimated by eye from the image and labelled as such in the UI. Omit if unsure. */
