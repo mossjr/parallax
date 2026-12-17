@@ -13,6 +13,8 @@ import { starColorFromBV } from "../core";
 // The layer these objects live in carries the extra rotation by -GMST, so the shaders only add the trail's own past angle.
 
 export const TRAIL_SEGMENTS = 56;
+/** The coarse trail uses every 4th vertex pair: 56 / 4 = 14 segments. */
+const COARSE_STEP = 4;
 
 const COMMON = /* glsl */ `
   const float PI = 3.141592653589793;
@@ -67,10 +69,11 @@ const TRAIL_VERT = /* glsl */ `
   attribute vec2 aSK;       // x: side (-1 or 1), y: position along the trail, 0 at the star's present place and 1 at its oldest
   uniform float uTrail;     // total angle the sky has turned over the exposure, radians
   uniform vec2 uRes;        // drawing buffer size in pixels
+  uniform float uSegStep;   // 1 normally; 4 on the coarse index (the fisheye path draws the trails 4 times coarser, see setTrailDetail)
   void main() {
     float b = bright();
     float j = aSK.y;
-    float dj = 1.0 / ${TRAIL_SEGMENTS}.0;
+    float dj = uSegStep / ${TRAIL_SEGMENTS}.0;
     float j1 = j + dj <= 1.0 + 1e-5 ? j + dj : j - dj;
     float sgn = j + dj <= 1.0 + 1e-5 ? 1.0 : -1.0;
     vec4 c0 = projectionMatrix * modelViewMatrix * vec4(starAt(j * uTrail), 1.0);
@@ -114,12 +117,16 @@ export class StarSky {
     uPrecess: { value: new THREE.Matrix3() },
     uTrail: { value: 0 },
     uRes: { value: new THREE.Vector2(1, 1) },
+    uSegStep: { value: 1 },
     uPx: { value: 1 },
     uDim: { value: 0 },
     uBoost: { value: 1 },
   };
   private mats: THREE.ShaderMaterial[] = [];
   private drawn = 0;
+  private fineIndex!: THREE.BufferAttribute;
+  private coarseIndex!: THREE.BufferAttribute;
+  private coarse = false;
 
   constructor(cat: StarCatalogue, u: SkyUniforms, maxStars = 5200) {
     const n = Math.min(cat.count, maxStars);
@@ -165,6 +172,16 @@ export class StarSky {
     this.trailGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array((S + 1) * 2 * 3), 3));
     this.trailGeo.setAttribute("aSK", new THREE.BufferAttribute(sk, 2));
     this.trailGeo.setIndex(idx);
+    this.fineIndex = this.trailGeo.getIndex()!;
+    // the same ribbon at a quarter of the segments: every 4th pair of vertices (14 segments instead of 56)
+    const STEP = COARSE_STEP;
+    const coarse: number[] = [];
+    for (let j = 0; j + STEP <= S; j += STEP) {
+      const a = j * 2;
+      const c = (j + STEP) * 2;
+      coarse.push(a, a + 1, c, a + 1, c + 1, c);
+    }
+    this.coarseIndex = new THREE.BufferAttribute(new Uint16Array(coarse), 1);
     this.trailGeo.setAttribute("aDir", new THREE.InstancedBufferAttribute(dir, 3));
     this.trailGeo.setAttribute("aMag", new THREE.InstancedBufferAttribute(mag, 1));
     this.trailGeo.setAttribute("aCol", new THREE.InstancedBufferAttribute(col, 3));
@@ -219,6 +236,20 @@ export class StarSky {
   }
   get drawnCount(): number {
     return this.drawn;
+  }
+
+  /**
+   * Coarse trails: a quarter of the segments (14 instead of 56). The fisheye path draws the scene once per cube face, up to five times a
+   * frame, and full-detail trails would be several million triangles (ARCHITECTURE 5.9), so it asks for this while it is on.
+   */
+  setTrailDetail(coarse: boolean): void {
+    if (coarse === this.coarse) return;
+    this.coarse = coarse;
+    this.trailGeo.setIndex(coarse ? this.coarseIndex : this.fineIndex);
+    this.shared.uSegStep.value = coarse ? COARSE_STEP : 1;
+  }
+  get trailTriangles(): number {
+    return (this.trailGeo.getIndex()!.count / 3) * this.drawn;
   }
 
   /** Radians the sky has turned during the exposure. 0 shows heads only. */

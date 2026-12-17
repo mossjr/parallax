@@ -193,6 +193,10 @@ export interface StageApi {
   readonly camera: PerspectiveCamera;
   /** Current morph, 0..1. */
   readonly morph: number;
+  /** True while the picture is drawn through the fisheye path (several cube faces a frame): demos with heavy geometry draw it coarser. */
+  readonly fisheyeActive: boolean;
+  /** The viewer's lens now: horizontal field of view, degrees. */
+  readonly lensHFov: number;
   /** Cast a ray from normalised device coordinates onto the current surface. null while morphing or off the model. */
   pick(ndcX: number, ndcY: number): LatLon | null;
   requestRender(): void;
