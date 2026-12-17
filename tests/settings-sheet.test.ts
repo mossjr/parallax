@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "../src/app/store";
 import { DEFAULT_LABELS, DEFAULT_SETTINGS, allLabels, labelsState, parseSettings, resetSettings, updateSettings, type Settings } from "../src/app/settings";
-import { openSettingsSheet, lensReadout, type SettingsSheetDeps } from "../src/ui/settingsSheet";
+import { openSettingsSheet, lensReadout, UNITS_ROW, type SettingsSheetDeps } from "../src/ui/settingsSheet";
 import type { SharedState } from "../src/contracts/app";
 import { LENS_DEFAULT_DEG } from "../src/core/lens";
 
@@ -79,15 +79,22 @@ describe("the Settings sheet", () => {
     expect(dlg.getAttribute("aria-modal")).toBe("true");
     expect(document.getElementById("st-h")!.textContent).toBe("Settings");
     expect([...dlg.querySelectorAll(".st-group h3")].map((h) => h.textContent)).toEqual(["View", "Sound", "Accessibility and performance"]);
-    expect([...dlg.querySelectorAll(".st-name")].map((n) => n.textContent)).toEqual(["Map style", "Labels", "Units", "Default lens", "Music", "Effects", "Motion", "Graphics quality"]);
+    expect([...dlg.querySelectorAll(".st-name")].map((n) => n.textContent)).toEqual(["Map style", "Labels", "Default lens", "Music", "Effects", "Motion", "Graphics quality"]);
+    // SET-1: no Units row while UNITS_ROW is false
+    expect(UNITS_ROW).toBe(false);
+    // SET-3: the Map style and Labels groups have accessible names
+    const named = (n: string): string | null => {
+      const g = [...dlg.querySelectorAll<HTMLElement>('[role="radiogroup"]')].find((x) => document.getElementById(x.getAttribute("aria-labelledby") ?? "")?.textContent === n);
+      return g ? g.getAttribute("aria-labelledby") : null;
+    };
+    for (const n of ["Map style", "Labels", "Motion", "Graphics quality"]) expect(named(n), n).not.toBeNull();
+    expect([...dlg.querySelectorAll('[role="radiogroup"]')].every((g) => g.hasAttribute("aria-labelledby"))).toBe(true);
     expect(document.activeElement?.id).toBe("st-done");
   });
 
-  it("units, labels, motion and quality save and apply at once", () => {
+  it("labels, motion and quality save and apply at once", () => {
     const t = setup();
     openSettingsSheet(t.deps);
-    radio("Units", "Miles").click();
-    expect(t.s.units).toBe("mi");
     radio("Labels", "Off").click();
     expect(labelsState(t.s.labels)).toBe("none");
     radio("Motion", "Reduced").click();
@@ -172,8 +179,30 @@ describe("the Settings sheet", () => {
     expect(t.calls.reset).toBe(1);
     expect(t.s.units).toBe("km");
     expect(t.s.muted).toBe(false);
-    expect(radio("Units", "Kilometres").getAttribute("aria-checked")).toBe("true");
     expect(t.state.get().look.fovDeg).toBe(LENS_DEFAULT_DEG);
+  });
+
+  it("SET-2: while the reset question is open, Tab and Shift+Tab stay on Cancel and Reset, and the settings behind it are inert", () => {
+    const t = setup();
+    openSettingsSheet(t.deps);
+    document.getElementById("st-reset")!.click();
+    const body = document.querySelector<HTMLElement>(".st-body")!;
+    expect(body.hasAttribute("inert")).toBe(true);
+    expect(body.getAttribute("aria-hidden")).toBe("true");
+    const tab = (shift = false): void => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: shift, bubbles: true, cancelable: true }));
+    expect(document.activeElement?.id).toBe("st-cancel");
+    // (the browser moves focus between the two on its own; the trap only has to wrap the ends)
+    tab(true);
+    expect(document.activeElement?.id).toBe("st-confirm");
+    tab();
+    expect(document.activeElement?.id).toBe("st-cancel");
+    // focus that has slipped out (a click on the backdrop copy) comes back inside
+    (document.querySelector(".st-head") as HTMLElement).tabIndex = -1;
+    (document.querySelector(".st-head") as HTMLElement).focus();
+    tab();
+    expect(["st-cancel", "st-confirm"]).toContain(document.activeElement?.id);
+    document.getElementById("st-cancel")!.click();
+    expect(document.querySelector(".st-body")!.hasAttribute("inert")).toBe(false);
   });
 
   it("Escape closes it (or backs out of the reset question first) and hands focus back", () => {

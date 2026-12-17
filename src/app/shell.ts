@@ -11,6 +11,7 @@ import { buildHud } from "./hud";
 import { PROJECT_CREDIT, STUDIO_CREDIT, creditStack, methodsButton, methodsLink, panelFooterExtras, supportSlot } from "./credits";
 import { SOUNDTRACK_LABEL, SOUNDTRACK_MB, downloadSoundtrack } from "./soundtrack";
 import { resetSettings, type Settings } from "./settings";
+import { kmToControl } from "./units";
 import { openSettingsSheet } from "../ui/settingsSheet";
 import * as THREE from "three";
 import { LookLock } from "./lookLock";
@@ -467,10 +468,10 @@ export class Shell {
         if (next.look.fovDeg !== prev.look.fovDeg || next.view !== prev.view) panel.update("lens", { hint: lensStateText(next.look.fovDeg, next.view) });
         if (next.pickMode !== prev.pickMode) panel.update("pick-mode", { value: next.pickMode });
         if (next.flat !== prev.flat) {
-          panel.update("p-sun-h", { value: next.flat.sunHeightKm });
-          panel.update("p-sun-d", { value: next.flat.sunDiameterKm });
-          panel.update("p-light-r", { value: next.flat.lightRadiusKm });
-          panel.update("p-star-h", { value: next.flat.starApexHeightKm });
+          panel.update("p-sun-h", { value: kmToControl(next.flat.sunHeightKm) });
+          panel.update("p-sun-d", { value: kmToControl(next.flat.sunDiameterKm) });
+          panel.update("p-light-r", { value: kmToControl(next.flat.lightRadiusKm) });
+          panel.update("p-star-h", { value: kmToControl(next.flat.starApexHeightKm) });
           panel.update("p-dome", { value: next.flat.starSurface === "dome" });
         }
         instance.onShared?.(next, prev);

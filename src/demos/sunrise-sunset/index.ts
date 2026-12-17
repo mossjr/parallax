@@ -4,6 +4,7 @@ import type { FlatParams, LatLon, StarCatalogue } from "../../contracts/core";
 import { formatClock, startOfLocalDay, sunDay, flatLightDay, dayLengthHours, subsolarPoint, sunAngularDiameterDeg, flatSunSizeRange, OBSERVED_SUN_DIAMETER, type SunDay, type FlatLightDay } from "../../core";
 import { currentSettings, setLabelPref } from "../../app/settings";
 import { flatParametersSection } from "../../app/shared";
+import { fmtKm } from "../../app/units";
 import { el } from "../../ui/dom";
 import { icon } from "../../ui/icons";
 import { smoothstep } from "../../engine/flight";
@@ -276,7 +277,7 @@ function create(ctx: DemoContext): DemoInstance {
   const nameCam = new THREE.Vector3();
   const nameS = new THREE.Vector3();
   let sunFlatText = "";
-  const flatSunText = (km: number): string => `Sun, ${Math.round(km).toLocaleString("en-AU")} km up (assumed) · marker not to scale`;
+  const flatSunText = (km: number): string => `Sun, ${fmtKm(km, 0)} up (assumed) · marker not to scale`;
 
   function setupOutsideLabels(): void {
     const outside = (f: FrameInfo): boolean => f.mode === "outside" || f.mode === "transition";
@@ -366,7 +367,7 @@ function create(ctx: DemoContext): DemoInstance {
       return false; // the edge of the light is off the disc here
     };
     const setLight = (): void =>
-      ctx.labels.set({ id: "light-radius", text: `Light radius ${Math.round(state.get().flat.lightRadiusKm).toLocaleString("en-AU")} km (assumed)`, kind: "place", anchor: lightAnchor });
+      ctx.labels.set({ id: "light-radius", text: `Light radius ${fmtKm(state.get().flat.lightRadiusKm, 0)} (assumed)`, kind: "place", anchor: lightAnchor });
     setLight();
 
     scope.onDispose(
@@ -487,9 +488,9 @@ function create(ctx: DemoContext): DemoInstance {
       ctx.panel.update("f-set", { value: lit ?? clock(fl.sunset) });
       const flen = fl.sunrise != null && fl.sunset != null ? ((fl.sunset - fl.sunrise) / 3_600_000 + 24) % 24 : fl.state === "lit-all-window" ? 24 : 0;
       ctx.panel.update("f-len", { value: hm(flen) });
-      ctx.panel.update("f-now", { value: `${flatSun.altDeg.toFixed(1)}° up, bearing ${Math.round(flatSun.azDeg)}°, ${flatSun.angularDiameterDeg.toFixed(2)}° wide, ${Math.round(flatSun.distanceKm).toLocaleString("en-AU")} km away` });
+      ctx.panel.update("f-now", { value: `${flatSun.altDeg.toFixed(1)}° up, bearing ${Math.round(flatSun.azDeg)}°, ${flatSun.angularDiameterDeg.toFixed(2)}° wide, ${fmtKm(flatSun.distanceKm, 0)} away` });
       ctx.panel.update("f-lit", { value: flatSun.inLight ? "inside the light" : "outside the light" });
-      ctx.panel.update("f-par", { value: `${Math.round(s.flat.sunHeightKm).toLocaleString("en-AU")} km up, ${Math.round(s.flat.sunDiameterKm)} km wide, lights ${Math.round(s.flat.lightRadiusKm).toLocaleString("en-AU")} km` });
+      ctx.panel.update("f-par", { value: `${fmtKm(s.flat.sunHeightKm, 0)} up, ${fmtKm(s.flat.sunDiameterKm)} wide, lights ${fmtKm(s.flat.lightRadiusKm, 0)}` });
       ctx.panel.update("a-globe", { value: `${sunAngularDiameterDeg(f.epochMs).toFixed(2)}°` });
       ctx.panel.update("a-flat", { value: `${flatSun.angularDiameterDeg.toFixed(2)}°` });
       ctx.panel.update("a-flat-range", { value: Number.isNaN(range.min) ? "no light today" : `${range.min.toFixed(2)}° to ${range.max.toFixed(2)}°` });
