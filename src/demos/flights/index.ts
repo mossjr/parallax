@@ -1,0 +1,439 @@
+// Demo 4: Flight paths (ARCHITECTURE 6.4). A flight between two airports on both models, drawn on one surface that morphs between them, with the matching
+// circle that makes the disc's size a stated choice. Outside view only, no place on Earth. The numbers come from core; this file wires them to the picture,
+// the panel and the clock.
+import type { DemoContext, DemoInstance, DemoModule, FrameInfo, PanelSection } from "../../contracts/app";
+import type { LatLon, Place } from "../../contracts/core";
+import { loadAirports } from "../../core/airports";
+import { CRUISE_KMH_MAX, CRUISE_KMH_MIN, DEFAULT_CRUISE_KMH, flightRoute, matchScale } from "../../core/flights";
+import { MATCH_LAT_DEFAULT_DEG, SLIDER_MATCH_LAT_MAX_DEG, SLIDER_MATCH_LAT_MIN_DEG, clampMatchLat, describeDiscScale, mapRouteToDisc, type MappedRoute } from "../../core/flights-ui";
+import { loadRoutes, type RouteFileRecord } from "../../core/flight-routes";
+import type { Airport, FlightRoute } from "../../core/flights-types";
+import { greatCircle } from "../../core/geo";
+import { SPEED_LABEL, displaySpeedSlider, formatNumber, kmToUnits, sliderValueToKm } from "../../core/units";
+import { currentUnits, fmtKm, fmtKmh } from "../../app/units";
+import { el } from "../../ui/dom";
+import { meta } from "./meta";
+import { FlightScene } from "./scene";
+import {
+  CLOCK_SECONDS_AT_1X, clockRate, compare, defaultBasis, latText, placeOf, planePlace, progressAt, tableRows, timing, timeOf,
+  type Comparison, type PlaneKind, type RouteSel, type SpeedStep, type TimeBasis, type Timing,
+} from "./model";
+import { cityOf, clockBar, renderCard, renderTable, routePicker, routeTitle } from "./ui";
+import "./flights.css";
+
+const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
+const DEFAULT_ROUTE_ID = "qf27-syd-scl";
+
+/** A link can name the route and the settings: ?from=SYD&to=SCL&match=34S&speed=900&basis=scheduled&clock=7 (hours). Anything else is ignored. */
+function linkParams(): URLSearchParams {
+  const q = location.hash.includes("?") ? location.hash.slice(location.hash.indexOf("?") + 1) : "";
+  const p = new URLSearchParams(location.search);
+  for (const [k, v] of new URLSearchParams(q)) p.set(k, v);
+  return p;
+}
+/** "34S", "-34", "26N", "0". */
+function parseLat(s: string | null): number | null {
+  if (!s) return null;
+  const m = /^(-?\d{1,2}(?:\.\d+)?)\s*([NSns]?)$/.exec(s.trim());
+  if (!m) return null;
+  const v = Number(m[1]);
+  return m[2]!.toUpperCase() === "S" ? -Math.abs(v) : v;
+}
+
+function create(ctx: DemoContext): DemoInstance {
+  const { state, stage, panel, labels, scope, audio } = ctx;
+
+  let airports: readonly Airport[] = [];
+  let routes: readonly RouteFileRecord[] = [];
+  let byIata = new Map<string, Airport>();
+  let sel!: RouteSel;
+  let matchLat = MATCH_LAT_DEFAULT_DEG;
+  let cruise = DEFAULT_CRUISE_KMH;
+  let basis: TimeBasis = "typical";
+  let showRing = true;
+  let showAirports = true;
+  let showDistances = true;
+  let showThird = false;
+  let clockH = 0;
+  let playing = false;
+  let step: SpeedStep = 1;
+  let fr!: FlightRoute;
+  let mapped!: MappedRoute;
+  let cmp!: Comparison;
+  let tm!: Timing;
+  let loadNote = "";
+
+  const scene = new FlightScene();
+  const cardHost = el("div", { class: "fl-card", "aria-label": "What each model predicts" });
+  const tableHost = el("div", { class: "fl-table-host" });
+  let pickerImpl: ReturnType<typeof routePicker> | null = null;
+  const clock = clockBar({
+    onPlay: () => togglePlay(),
+    onRestart: () => {
+      clockH = 0;
+      playing = !state.get().reducedMotion;
+      audio.sfx("tick");
+    },
+    onScrub: (h) => {
+      clockH = clamp(h, 0, tm.spanHours);
+      playing = false;
+    },
+    onSpeed: (s) => {
+      step = s;
+      audio.sfx("tick");
+    },
+  });
+
+  const k = (): number => matchScale(clampMatchLat(matchLat));
+  const midPlace = (): Place => {
+    const m = greatCircle(placeOf(sel.from), placeOf(sel.to), 0.5);
+    return { name: "Route midpoint", lat: m.lat, lon: m.lon, timezone: "Etc/GMT", region: "Flight paths" };
+  };
+
+  function togglePlay(): void {
+    if (state.get().reducedMotion) return;
+    if (!playing && clockH >= tm.spanHours - 1e-9) clockH = 0;
+    playing = !playing;
+    audio.sfx(playing ? "flyStart" : "tick");
+  }
+
+  // ---- the numbers and the picture follow one function, so they cannot disagree
+  function recompute(): void {
+    const a = placeOf(sel.from);
+    const b = placeOf(sel.to);
+    const lat = clampMatchLat(matchLat);
+    matchLat = lat;
+    fr = flightRoute(a, b, lat, 128);
+    mapped = mapRouteToDisc(a, b, matchScale(lat), 128);
+    if (!timeOf(sel.record, basis)) basis = defaultBasis(sel.record);
+    cmp = compare(sel, lat, cruise, basis);
+    tm = timing(cmp.globeKm, cmp.flatKm, mapped.lengthKm, cruise, showThird);
+    clockH = clamp(clockH, 0, tm.spanHours);
+    scene.setRoute(a, b, { globePath: fr.globePath, flatPath: fr.flatPath }, lat);
+    stage.setDiscScale?.(k());
+    setLabels();
+    paintPanel();
+  }
+
+  function reframe(): void {
+    const flat = state.get().model === "flat";
+    stage.frameBounds([0, 0, 0], flat ? Math.max(1, Math.PI * k()) * 1.04 : 1.04);
+  }
+
+  function setRoute(s: RouteSel): void {
+    sel = s;
+    basis = defaultBasis(s.record);
+    clockH = 0;
+    playing = false;
+    recompute();
+    state.set({ place: midPlace(), placeMotion: "fly" });
+    reframe();
+  }
+
+  // ---- labels: airports and the two distances; the stage hides any that sit on the far side of the globe
+  function setLabels(): void {
+    const t = (): number => stage.morph;
+    const kk = (): number => stage.discScale ?? 1;
+    const at = (ll: LatLon, lift: number) => (out: import("three").Vector3): boolean => {
+      scene.anchor(ll.lat, ll.lon, t(), kk(), out, lift);
+      return true;
+    };
+    for (const [id, ap] of [["fl-from", sel.from], ["fl-to", sel.to]] as const) {
+      const ll = placeOf(ap);
+      const a = at(ll, 0.03);
+      labels.set({ id, text: ap.iata, detail: cityOf(ap), kind: "place", anchor: (out) => showAirports && a(out) });
+    }
+    const gMid = fr.globePath[Math.floor(fr.globePath.length / 2)]!;
+    const fMid = fr.flatPath[Math.floor(fr.flatPath.length / 2)]!;
+    const gA = at(gMid, 0.05);
+    const fA = at(fMid, 0.05);
+    labels.set({ id: "fl-dist-g", text: fmtKm(cmp.globeKm), detail: "Great circle", kind: "place", anchor: (out) => showDistances && gA(out) });
+    labels.set({ id: "fl-dist-f", text: fmtKm(cmp.flatKm), detail: "Straight line", kind: "place", anchor: (out) => showDistances && fA(out) });
+  }
+
+  // ---- panel
+  function paintPanel(): void {
+    pickerImpl?.refresh();
+    renderCard(cardHost, sel, cmp, basis);
+    const d = describeDiscScale(matchLat);
+    panel.update("fl-lat", { value: latText(matchLat) });
+    panel.update("fl-scale", { value: d.k.toFixed(3) });
+    panel.update("fl-radius", { value: fmtKm(d.discRadiusKm) });
+    panel.update("fl-ring-len", { value: fmtKm(d.ringCircumferenceKm) });
+    panel.update("fl-match", { value: -matchLat });
+    panel.update("fl-match-reset", { disabled: Math.abs(matchLat - MATCH_LAT_DEFAULT_DEG) < 1e-9 });
+    panel.update("fl-basis", { value: basis });
+    renderTable(tableHost, tableRows(routes, byIata, matchLat), sel.record?.id, matchLat, (r) => {
+      audio.sfx("select");
+      setRoute({ from: r.from, to: r.to, record: r.record });
+    });
+  }
+
+  const sections = (): PanelSection[] => {
+    const speedLimits = { min: CRUISE_KMH_MIN, max: CRUISE_KMH_MAX, step: 10, default: DEFAULT_CRUISE_KMH };
+    const u = currentUnits();
+    const ds = displaySpeedSlider(speedLimits, u);
+    return [
+      {
+        id: "fl-route",
+        title: "Route",
+        icon: "plane",
+        defaultOpen: true,
+        controls: [
+          {
+            type: "custom",
+            id: "fl-route-picker",
+            label: "Route",
+            mount(host) {
+              pickerImpl = routePicker({ routes, byIata, airports, current: () => sel, onPick: (s) => setRoute(s), sfx: () => audio.sfx("select") });
+              pickerImpl.mount(host);
+              if (loadNote) host.append(el("p", { class: "hint", text: loadNote }));
+              return { dispose() {} };
+            },
+          },
+        ],
+      },
+      {
+        id: "fl-card",
+        title: "What each model predicts",
+        icon: "globe",
+        defaultOpen: true,
+        controls: [
+          { type: "custom", id: "fl-card-host", label: "Comparison", mount(host) { host.append(cardHost); return { dispose() {} }; } },
+          {
+            type: "segmented",
+            id: "fl-basis",
+            label: "Airline time to compare",
+            hint: "Typical is the median of recent flights; scheduled is the timetable's figure. The card shows both, with their sources.",
+            value: basis,
+            options: [
+              { value: "typical", label: "Typical" },
+              { value: "scheduled", label: "Scheduled" },
+            ],
+            onChange: (v) => {
+              audio.sfx("toggle");
+              basis = v === "scheduled" ? "scheduled" : "typical";
+              recompute();
+            },
+          },
+        ],
+      },
+      {
+        id: "fl-scale",
+        title: "Matching circle",
+        icon: "orbit",
+        defaultOpen: true,
+        controls: [
+          {
+            type: "slider",
+            id: "fl-match",
+            label: "Matching latitude",
+            hint: "The flat model does not say how big its disc is, so you choose the circle (the red ring) whose length is the same on both models. The slider stops at 75° S: beyond that the disc shrinks towards a point.",
+            // left to right as the disc is drawn: the North Pole is the centre, the south is the rim
+            min: -SLIDER_MATCH_LAT_MAX_DEG,
+            max: -SLIDER_MATCH_LAT_MIN_DEG,
+            step: 1,
+            value: -matchLat,
+            marks: [
+              { value: -SLIDER_MATCH_LAT_MAX_DEG, label: "N pole", detail: "North Pole · scale 1" },
+              { value: 0, label: "Equator", detail: "Equator · scale 0.637", emphasis: true },
+              { value: -SLIDER_MATCH_LAT_MIN_DEG, label: "75° S", detail: "75° S (limit)" },
+            ],
+            snapWithin: 1.5,
+            format: (v) => latText(-v),
+            shortFormat: (v) => latText(-v),
+            onChange: (v) => {
+              matchLat = -v;
+              recompute();
+              reframe();
+            },
+          },
+          { type: "readout", id: "fl-lat", label: "Matching latitude", value: latText(matchLat) },
+          { type: "readout", id: "fl-scale", label: "Disc scale", value: k().toFixed(3) },
+          { type: "readout", id: "fl-radius", label: "Disc radius", value: "" },
+          { type: "readout", id: "fl-ring-len", label: "Length of the ring", value: "", hint: "R = 6,371.0088 km, so the equator is 40,030 km here (40,075 km belongs to the ellipsoid)." },
+          { type: "button", id: "fl-match-reset", label: "Back to the equator", variant: "secondary", onClick: () => { audio.sfx("tick"); matchLat = MATCH_LAT_DEFAULT_DEG; recompute(); reframe(); } },
+        ],
+      },
+      {
+        id: "fl-flight",
+        title: "Flight",
+        icon: "clock",
+        defaultOpen: true,
+        controls: [
+          {
+            type: "slider",
+            id: "fl-speed",
+            label: "Cruise speed",
+            hint: `Typical airliner cruise is about ${fmtKmh(DEFAULT_CRUISE_KMH)}. Both planes fly at this speed; only the distance differs.`,
+            min: ds.min,
+            max: ds.max,
+            step: ds.step,
+            value: kmToUnits(cruise, u),
+            format: (v) => `${formatNumber(Math.abs(v - ds.default) < ds.step / 2 ? ds.default : v)} ${SPEED_LABEL[u]}`,
+            onChange: (v) => {
+              cruise = sliderValueToKm(v, u, speedLimits);
+              recompute();
+            },
+          },
+          { type: "toggle", id: "fl-third", label: "Third plane", hint: "Flies the globe's great-circle route as drawn on the disc, tinted for the Globe model.", value: showThird, onChange: (v) => { showThird = v; scene.setThirdVisible(v); recompute(); } },
+        ],
+      },
+      {
+        id: "fl-show",
+        title: "Labels",
+        icon: "pin",
+        collapsible: true,
+        defaultOpen: false,
+        controls: [
+          { type: "toggle", id: "fl-show-ring", label: "Matching circle", value: showRing, onChange: (v) => { showRing = v; scene.setRingVisible(v); } },
+          { type: "toggle", id: "fl-show-airports", label: "Airports", value: showAirports, onChange: (v) => { showAirports = v; } },
+          { type: "toggle", id: "fl-show-dist", label: "Distances", value: showDistances, onChange: (v) => { showDistances = v; } },
+        ],
+      },
+      {
+        id: "fl-all",
+        title: "All routes at this scale",
+        icon: "sliders",
+        collapsible: true,
+        defaultOpen: false,
+        controls: [{ type: "custom", id: "fl-table-host", label: "All routes", mount(host) { host.append(tableHost); return { dispose() {} }; } }],
+      },
+    ];
+  };
+
+  // ---- the frame
+  function frameUpdate(f: FrameInfo): void {
+    const reduced = state.get().reducedMotion;
+    if (playing && !reduced) {
+      clockH += f.dt * clockRate(tm.spanHours, step);
+      if (clockH >= tm.spanHours) {
+        clockH = tm.spanHours;
+        playing = false;
+        audio.sfx("flyEnd");
+      }
+    }
+    const t = stage.morph;
+    const kk = stage.discScale ?? 1;
+    scene.refresh(t, kk);
+    scene.setResolution(window.innerWidth, window.innerHeight);
+    const a = placeOf(sel.from);
+    const b = placeOf(sel.to);
+    const prog = progressAt(clockH, tm);
+    const planes: Partial<Record<PlaneKind, { here: LatLon; ahead: LatLon; reverse?: boolean }>> = {};
+    for (const kind of ["globe", "flat", "third"] as const) {
+      const p = prog[kind];
+      const dp = 0.004;
+      const end = p + dp > 1;
+      planes[kind] = {
+        here: planePlace(kind, p, a, b, k(), mapped),
+        ahead: planePlace(kind, end ? p - dp : p + dp, a, b, k(), mapped),
+        ...(end ? { reverse: true } : {}),
+      };
+    }
+    scene.place(t, kk, stage.camera.position.length(), planes);
+    const air = timeOf(sel.record, basis);
+    clock.update({ clockH, playing, step, timing: tm, reduced, ...(air ? { airline: { label: basis === "typical" ? "Typical airline time" : "Scheduled airline time", minutes: air.minutes } } : {}), third: showThird });
+  }
+
+  const debug = {
+    get route() { return sel; },
+    get matchLat() { return matchLat; },
+    get k() { return k(); },
+    get clockH() { return clockH; },
+    get timing() { return tm; },
+    get comparison() { return cmp; },
+    get scene() { return scene; },
+    get playing() { return playing; },
+    setRoute: (from: string, to: string): boolean => {
+      const a = byIata.get(from);
+      const b = byIata.get(to);
+      if (!a || !b) return false;
+      setRoute({ from: a, to: b, ...(routes.find((r) => r.from === from && r.to === to) ? { record: routes.find((r) => r.from === from && r.to === to)! } : {}) });
+      return true;
+    },
+    setMatchLat: (v: number) => { matchLat = v; recompute(); reframe(); },
+    setClock: (h: number) => { clockH = clamp(h, 0, tm.spanHours); playing = false; },
+    play: () => togglePlay(),
+    CLOCK_SECONDS_AT_1X,
+    routeTitle: () => routeTitle(sel),
+  };
+
+  return {
+    sections,
+    async enter() {
+      const w = window as unknown as { __parallax?: Record<string, unknown> };
+      w.__parallax ??= {};
+      w.__parallax["flights"] = debug;
+      scope.onDispose(() => {
+        if (w.__parallax) delete w.__parallax["flights"];
+      });
+      const [apRes, rtRes] = await Promise.allSettled([loadAirports(ctx.signal), loadRoutes(ctx.signal)]);
+      if (ctx.signal.aborted) return;
+      if (apRes.status === "rejected") throw apRes.reason;
+      airports = apRes.value;
+      byIata = new Map(airports.map((a) => [a.iata, a]));
+      if (rtRes.status === "fulfilled") routes = rtRes.value;
+      else loadNote = "The list of airline times could not be loaded, so only distances and times at the cruise speed are shown.";
+
+      const q = linkParams();
+      const fromQ = byIata.get((q.get("from") ?? "").toUpperCase());
+      const toQ = byIata.get((q.get("to") ?? "").toUpperCase());
+      const rec = (fromQ && toQ ? routes.find((r) => r.from === fromQ.iata && r.to === toQ.iata) : undefined) ?? (fromQ && toQ ? undefined : routes.find((r) => r.id === DEFAULT_ROUTE_ID && byIata.has(r.from) && byIata.has(r.to)) ?? routes.find((r) => byIata.has(r.from) && byIata.has(r.to)));
+      if (fromQ && toQ && fromQ.iata !== toQ.iata) sel = { from: fromQ, to: toQ, ...(rec ? { record: rec } : {}) };
+      else if (rec) sel = { from: byIata.get(rec.from)!, to: byIata.get(rec.to)!, record: rec };
+      else {
+        const [a, b] = [byIata.get("SYD") ?? airports[0]!, byIata.get("SCL") ?? airports[1]!];
+        sel = { from: a, to: b };
+      }
+      const lat = parseLat(q.get("match"));
+      if (lat !== null) matchLat = clampMatchLat(lat);
+      const sp = Number(q.get("speed"));
+      if (Number.isFinite(sp) && sp > 0) cruise = clamp(sp, CRUISE_KMH_MIN, CRUISE_KMH_MAX);
+      basis = q.get("basis") === "scheduled" ? "scheduled" : defaultBasis(sel.record);
+      if (q.get("basis") === "typical" && sel.record?.typicalMin !== undefined) basis = "typical";
+      showThird = q.get("third") === "1";
+
+      scope.add(stage.layers.overlay, scene.group);
+      scope.onDispose(() => scene.dispose());
+      scene.setThirdVisible(showThird);
+      recompute();
+      const c = Number(q.get("clock"));
+      if (q.has("clock") && Number.isFinite(c)) clockH = clamp(c, 0, tm.spanHours);
+
+      stage.setPinVisible?.(false);
+      // the route's midpoint stands in for a place while this demo is open (the camera turns to it); the person's own place and view come back on the way out
+      const before = state.get();
+      scope.onDispose(() => state.set({ place: before.place, view: before.view, placeMotion: before.placeMotion ?? "fly" }));
+      state.set({ view: "outside", place: midPlace(), placeMotion: "fly", pickMode: false });
+      reframe();
+      ctx.overlayRoot.append(clock.root);
+      scope.onDispose(() => clock.root.remove());
+      scope.onDispose(
+        state.subscribe((n, p) => {
+          if (n.model !== p.model) reframe();
+          if (n.view !== "outside") state.set({ view: "outside" });
+        }),
+      );
+      scope.onDispose(() => {
+        stage.setDiscScale?.(1);
+        stage.setPinVisible?.(true);
+        labels.remove("fl-from");
+        labels.remove("fl-to");
+        labels.remove("fl-dist-g");
+        labels.remove("fl-dist-f");
+      });
+    },
+    update: frameUpdate,
+    exit() {
+      playing = false;
+    },
+    dispose() {
+      stage.setDiscScale?.(1);
+      stage.setPinVisible?.(true);
+    },
+  };
+}
+
+const demo: DemoModule = { meta, create };
+export default demo;
