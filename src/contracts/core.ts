@@ -152,7 +152,7 @@ export interface PlaceSearch {
   cancel(): void;
 }
 
-export interface SkyCoreApi {
+export interface SkyCoreApi extends MoonCoreApi {
   // ---- geometry shared by both models (geo.ts) ----
   /** Globe: unit sphere. y is north. lon 0 faces +z, lon 90E faces +x. */
   globePoint(latDeg: number, lonDeg: number): Vec3;

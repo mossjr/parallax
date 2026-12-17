@@ -81,3 +81,37 @@ describe("selectPhotos", () => {
     expect(selectPhotos([], "star-trails", HB)).toEqual([]);
   });
 });
+
+describe("Moon photos (Demo 3)", () => {
+  const moon = photos.filter((p) => p.demo === "moon-face");
+  it("there are 4: two from the southern hemisphere, two from the northern, no composites; each states its place and, where the page gives a time, takenAtUtc", () => {
+    expect(moon.map((p) => p.kind).sort()).toEqual(["moon-north", "moon-north", "moon-south", "moon-south"]);
+    for (const p of moon) {
+      expect(p.lat, p.id).toBeDefined();
+      expect(p.lon, p.id).toBeDefined();
+      expect(p.place, p.id).toBeTruthy();
+      expect(p.licence, p.id).toMatch(/^(CC BY(-SA)? [0-9.]+|CC0)$/);
+      expect(p.modifications, p.id).toMatch(/metadata/i);
+      expect(p.caption, p.id).not.toMatch(/\b(composite|collage|montage|flipped|mirrored|rotated)\b/i);
+      if (p.kind === "moon-south") expect(p.lat!, p.id).toBeLessThan(0);
+      if (p.kind === "moon-north") expect(p.lat!, p.id).toBeGreaterThan(0);
+    }
+    expect(moon.filter((p) => p.takenAtUtc).map((p) => p.id).sort()).toEqual(["moon-nz-2009", "moon-nz-2013", "moon-sussex-2025"]);
+    for (const p of moon) if (p.takenAtUtc) expect(p.takenAtUtc).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+    expect(moon.find((p) => p.id === "moon-nz-2009")!.takenAtUtc).toBe("2009-08-02T08:47:00Z");
+  });
+  it("a southern observer gets a southern Moon photo first, a northern observer a northern one, in both directions", () => {
+    expect(selectPhotos(photos, "moon-face", HB)[0]!.kind).toBe("moon-south");
+    expect(selectPhotos(photos, "moon-face", { lat: -33.87, lon: 151.21 })[0]!.kind).toBe("moon-south");
+    expect(selectPhotos(photos, "moon-face", { lat: 51.5, lon: -0.12 })[0]!.id).toBe("moon-sussex-2025");
+    expect(selectPhotos(photos, "moon-face", { lat: 51.5, lon: -0.12 }).at(-1)!.kind).toBe("moon-south");
+    expect(selectPhotos(photos, "moon-face", HB).every((p) => p.demo === "moon-face")).toBe(true);
+    expect(selectPhotos(photos, "moon-face", { lat: 0, lon: 0 }).length).toBe(4);
+  });
+  it("a moon-equator photo is treated as equatorial whatever its latitude, like the trails ones", () => {
+    const eq: PhotoRecord = { ...moon[0]!, id: "eq", kind: "moon-equator", lat: 8 };
+    const south: PhotoRecord = { ...moon[0]!, id: "s", kind: "moon-south", lat: -30 };
+    const north: PhotoRecord = { ...moon[0]!, id: "n", kind: "moon-north", lat: 30 };
+    expect(ids(selectPhotos([north, south, eq], "moon-face", { lat: 2, lon: 0 }))[0]).toBe("eq");
+  });
+});
