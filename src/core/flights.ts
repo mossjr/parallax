@@ -1,5 +1,5 @@
 // Demo 4, "Flight paths" (ARCHITECTURE 6.4): distances, the matching circle, the two route styles, playback maths. Pure (no three, no DOM).
-// Implements the maths half of FlightsCoreApi (src/contracts/core.ts); the data half is airports.ts and flight-routes.ts.
+// Implements the maths half of FlightsCoreApi (src/core/flights-types.ts); the data half is airports.ts and flight-routes.ts.
 //
 // Globe model: a sphere of radius EARTH_RADIUS_KM, a route is the great circle.
 // Flat model: the azimuthal equidistant disc of every other demo (centre = north pole, y = 0) with a PER-DEMO scale k: a point at colatitude c
@@ -7,7 +7,8 @@
 // The matching circle: the parallel at latitude phi0 (colatitude c0) has circumference 2*pi*R*sin(c0) on the globe and 2*pi*k*R*c0 on the disc,
 // so k = sin(c0) / c0. Pole: k = 1. Equator: k = 2/pi (the default). The scale is applied to the whole disc and every distance on it, in this demo only.
 import { DEG, EARTH_RADIUS_KM, RAD, clamp, greatCircle, norm180, surfacePoint } from "./geo";
-import type { FlightRoute, LatLon, Vec3 } from "../contracts/core";
+import type { LatLon, Vec3 } from "../contracts/core";
+import type { FlightRoute } from "./flights-types";
 
 const R = EARTH_RADIUS_KM;
 
@@ -101,9 +102,9 @@ export function vincentyKm(p: LatLon, q: LatLon): number | null {
 // ---------------------------------------------------------------- the matching circle
 
 export const EQUATOR_MATCH_LAT_DEG = 0 as const;
-/** Slider limits: the pole (k = 1, the ring is a point) down to 60 S. Past that sin(c0)/c0 heads to 0 at the rim and the whole disc collapses (6.4.1). */
+/** Domain of the maths: the pole (k = 1, the ring is a point) down to 75 S (ARCHITECTURE D24, the slider's south end; k = 0.0899, the disc is 1,800 km across). Past that sin(c0)/c0 heads to 0 at the rim and the whole disc collapses (6.4.1). The slider itself stops at 85 N (clampMatchLat, flights-ui.ts). */
 export const MATCH_LAT_MAX_DEG = 90 as const;
-export const MATCH_LAT_MIN_DEG = -60 as const;
+export const MATCH_LAT_MIN_DEG = -75 as const;
 
 /** k = sin(c0) / c0, c0 = (90 - matchLat) in radians. 1 at the pole, 2/pi at the equator, 0.1910 at 60 S. */
 export function matchScale(matchLatDeg: number): number {

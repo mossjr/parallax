@@ -7,7 +7,7 @@
 //   typicalMin: extra to the contract. Airportia's "Typical Duration": the median flight time of recent flights that landed. Its flight pages list
 //               ACTUAL departure and arrival times, so this is typical actual departure-to-arrival time, not wheels-up to wheels-down.
 // These are third-party aggregator figures and they move day to day (LA810's typical time read 12 h 5 min and then 12 h 10 min within one afternoon).
-import type { Airport, RouteRecord, RouteTimeBasis, SourceRef } from "../contracts/core";
+import type { Airport, RouteRecord, RouteTimeBasis, SourceRef } from "./flights-types";
 import { DEFAULT_CRUISE_KMH, clampCruiseKmh, flatDistanceKm, haversineKm, hoursAtSpeed, matchScale, speedNeededKmh } from "./flights";
 
 /** The contract's RouteRecord plus Airportia's typical time (see the header: not wheels-up to wheels-down). */

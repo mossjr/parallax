@@ -1,6 +1,6 @@
 // The airport list for Demo 4 ("any two airports" pickers). Data: public/data/airports.json, built by scripts/build-airports.ts from OurAirports
 // (public domain, https://ourairports.com/data/): large and medium airports with scheduled service and an IATA code. Lazy-loaded on first picker use.
-import type { Airport } from "../contracts/core";
+import type { Airport } from "./flights-types";
 
 /** The contract's Airport plus OurAirports' size class, kept only to rank search results (large airports first). */
 export interface AirportRow extends Airport {

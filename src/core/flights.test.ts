@@ -52,9 +52,9 @@ const rnd = (): number => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 429496
 const randomPlace = (): LatLon => ({ lat: -85 + 170 * rnd(), lon: -180 + 360 * rnd() });
 
 describe("1. matchScale: k = sin(c0) / c0", () => {
-  it("is 1 at the pole, 2/pi at the equator (to 1e-12) and 0.1910 at 60 S; the contract constants are 0, 90 and -60", () => {
+  it("is 1 at the pole, 2/pi at the equator (to 1e-12) and 0.1910 at 60 S; the domain is 90 N down to 75 S (D24)", () => {
     expect(EQUATOR_MATCH_LAT_DEG).toBe(0);
-    expect([MATCH_LAT_MAX_DEG, MATCH_LAT_MIN_DEG]).toEqual([90, -60]);
+    expect([MATCH_LAT_MAX_DEG, MATCH_LAT_MIN_DEG]).toEqual([90, -75]);
     expect(matchScale(90)).toBe(1);
     expect(Math.abs(matchScale(0) - K_EQ)).toBeLessThan(1e-12);
     expect(matchScale(-60)).toBeCloseTo(0.191, 4);
@@ -65,11 +65,12 @@ describe("1. matchScale: k = sin(c0) / c0", () => {
       prev = matchScale(lat);
     }
   });
-  it("matchLatForScale inverts it to 1e-9 on the allowed range, and is null outside [k at 60 S, 1]", () => {
+  it("matchLatForScale inverts it to 1e-9 on the allowed range, and is null outside [k at 75 S, 1]", () => {
     for (let lat = 90; lat >= -60; lat -= 7.5) expect(Math.abs(matchLatForScale(matchScale(lat))! - lat), String(lat)).toBeLessThan(1e-9);
     expect(matchLatForScale(1)).toBe(90);
     expect(matchLatForScale(1.01)).toBeNull();
-    expect(matchLatForScale(0.1)).toBeNull();
+    expect(matchLatForScale(0.05)).toBeNull();
+    expect(matchLatForScale(matchScale(-75))!).toBeCloseTo(-75, 6);
     expect(matchLatForScale(Number.NaN)).toBeNull();
     expect(matchLatForScale(matchScale(-60))!).toBeCloseTo(-60, 7);
   });
@@ -223,7 +224,8 @@ describe("5. flightRoute: sampling", () => {
     }
   });
   it("the matching latitude is clamped to the slider range, a bad n falls back to the default, and n = 2 is just the ends", () => {
-    expect(flightRoute(a, b, -75).matchLatDeg).toBe(-60);
+    expect(flightRoute(a, b, -80).matchLatDeg).toBe(-75);
+    expect(flightRoute(a, b, -75).matchLatDeg).toBe(-75);
     expect(flightRoute(a, b, 120).matchLatDeg).toBe(90);
     expect(flightRoute(a, b, Number.NaN).matchLatDeg).toBe(0);
     expect(flightRoute(a, b, 0).globePath.length).toBe(256);
