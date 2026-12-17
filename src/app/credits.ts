@@ -41,20 +41,21 @@ export function creditStack(): HTMLElement {
   return el("div", { class: "credit-stack" }, el("p", { class: "studio-credit project-credit", text: PROJECT_CREDIT }), el("p", { class: "studio-credit", text: STUDIO_CREDIT }));
 }
 
-/** The Methods & sources page (public/methods.html, a static page). One home for the words and the address, so the links cannot drift. */
-export const METHODS_LABEL = "Methods & sources";
+// ---- Methods and sources: a static page, so these are plain links (a full page load; the page has a "Back to Parallax" link)
 export const METHODS_HREF = "/methods";
+export const METHODS_LABEL = "Methods and sources";
 
-/**
- * A link to the Methods page. On the title screen it opens in the same tab; from inside a demo, the Settings sheet and the Credits sheet it opens in a
- * new tab, so the view the person was looking at is not lost.
- */
-export function methodsLink(opts: { newTab?: boolean; class?: string } = {}): HTMLAnchorElement {
-  const a = el("a", { class: opts.class ?? "link-quiet", href: METHODS_HREF, text: METHODS_LABEL });
-  if (opts.newTab) {
-    a.target = "_blank";
-    a.rel = "noopener";
-    a.setAttribute("aria-label", `${METHODS_LABEL} (opens in a new tab)`);
-  }
-  return a;
+/** A quiet text link, for the Credits sheet. */
+export function methodsLink(): HTMLAnchorElement {
+  return el("a", { class: "link-quiet", href: METHODS_HREF, text: METHODS_LABEL });
+}
+
+/** The title screen's button, the same weight as "Settings and credits". */
+export function methodsButton(): HTMLAnchorElement {
+  return el("a", { class: "btn btn-ghost btn-lg", href: METHODS_HREF, text: METHODS_LABEL });
+}
+
+/** What sits under the studio line in each demo's panel footer: the Support link and a small Methods link. */
+export function panelFooterExtras(): HTMLElement {
+  return el("span", { class: "panel-foot-extras" }, el("a", { class: "link-quiet panel-foot-link", href: METHODS_HREF, text: METHODS_LABEL }), supportSlot());
 }
