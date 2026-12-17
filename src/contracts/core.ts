@@ -113,8 +113,10 @@ export interface NamedStar {
 export interface PhotoRecord {
   id: string;
   /** Which demo shows it. */
-  demo: 'star-trails' | 'sunrise-sunset' | 'moon-face' | 'over-the-horizon';
-  kind: 'trails-north' | 'trails-south' | 'trails-equator' | 'sunset' | 'sunrise' | 'moon-north' | 'moon-south' | 'moon-equator' | 'hull-down' | 'skyline-across-water' | 'sail-away-series' | 'object-at-distance';
+  demo: 'star-trails' | 'sunrise-sunset' | 'moon-face' | 'over-the-horizon' | 'lunar-eclipse';
+  kind: 'trails-north' | 'trails-south' | 'trails-equator' | 'sunset' | 'sunrise' | 'moon-north' | 'moon-south' | 'moon-equator' | 'hull-down' | 'skyline-across-water' | 'sail-away-series' | 'object-at-distance' | 'eclipse-sequence';
+  /** Lunar-eclipse photos only: the catalogue id (`LunarEclipse.id`, the UT date of greatest eclipse) of the eclipse the photograph shows. place, lat and lon say where the photographer stood. */
+  eclipseId?: string;
   /**
    * Over-the-horizon photos only: the setup, where the file page or the photographer states it. The demo uses it to show what each model
    * predicts for that photo (hidden height, visible height) next to the photo. Omit a field rather than guess it.

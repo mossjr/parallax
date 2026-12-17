@@ -274,5 +274,61 @@
     "place": "Gibraltar Point, Lincolnshire (coordinates from the file page)",
     "lat": 53.10739,
     "lon": 0.3485
+  },
+  {
+    "id": "eclipse-2022-ksc-composite",
+    "title": "File:Total Lunar Eclipse (NHQ202211080009).jpeg",
+    "demo": "lunar-eclipse",
+    "kind": "eclipse-sequence",
+    "eclipseId": "2022-11-08",
+    "caption": "A composite of ten images of the total lunar eclipse of 8 November 2022 above the Vehicle Assembly Building at NASA's Kennedy Space Center, Florida; Mars is visible beside the Moon. The file page states the eclipse, the place and that it is a ten-image composite.",
+    "place": "Kennedy Space Center, Florida (Vehicle Assembly Building; coordinates of the building from Wikipedia)",
+    "lat": 28.58639,
+    "lon": -80.65139,
+    "extraModifications": "Photo credit: NASA/Joel Kowsky. NASA does not endorse this project."
+  },
+  {
+    "id": "eclipse-2025-03-carmel",
+    "title": "File:Lunar Eclipse Composite as Seen from Carmel Indiana.jpg",
+    "demo": "lunar-eclipse",
+    "kind": "eclipse-sequence",
+    "eclipseId": "2025-03-14",
+    "caption": "A composite showing the progression from the start to totality of the lunar eclipse of 14 March 2025 from Carmel, Indiana. The file page states the eclipse, the place and that it is a composite; it states no times.",
+    "place": "Carmel, Indiana (coordinates of the city from Wikipedia)",
+    "lat": 39.96806,
+    "lon": -86.1125
+  },
+  {
+    "id": "eclipse-2025-03-costarica",
+    "title": "File:Luna Eclipse Collage six phases CRI 03 2025 (1).jpg",
+    "demo": "lunar-eclipse",
+    "kind": "eclipse-sequence",
+    "eclipseId": "2025-03-14",
+    "caption": "A collage of six phases of the lunar eclipse of March 2025 from San José, Costa Rica. The file page states the eclipse, the place and that it is a six-phase collage; it states no times.",
+    "place": "San José, Costa Rica (coordinates of the city from Wikipedia)",
+    "lat": 9.9325,
+    "lon": -84.08
+  },
+  {
+    "id": "eclipse-2025-09-netherlands",
+    "title": "File:Lunar eclipse 7 sep 2025 (54780145409).jpg",
+    "demo": "lunar-eclipse",
+    "kind": "eclipse-sequence",
+    "eclipseId": "2025-09-07",
+    "caption": "A compilation of part of the lunar eclipse of 7 September 2025 shot at the Martinus Nijhoff bridge, Zaltbommel, the Netherlands. The file page states the eclipse, the place and that it is a compilation of part of the eclipse; it states no times.",
+    "place": "Zaltbommel, the Netherlands (coordinates of the town from Wikipedia)",
+    "lat": 51.8,
+    "lon": 5.25
+  },
+  {
+    "id": "eclipse-2025-09-vietnam",
+    "title": "File:Total lunar eclipse phases on September 7.jpg",
+    "demo": "lunar-eclipse",
+    "kind": "eclipse-sequence",
+    "eclipseId": "2025-09-07",
+    "caption": "All phases of the total lunar eclipse of 7 to 8 September 2025 from Tuyen Quang, Vietnam. The file page states the eclipse, the place (by its categories) and that it shows all phases; it states no times.",
+    "place": "Tuyen Quang, Vietnam (coordinates of the city from Wikipedia)",
+    "lat": 21.81667,
+    "lon": 105.21667
   }
 ]
