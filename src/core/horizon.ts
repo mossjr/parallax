@@ -30,8 +30,8 @@ export const HORIZON_EARTH_RADIUS_KM = EARTH_RADIUS_KM;
 export const EARTH_RADIUS_M = EARTH_RADIUS_KM * 1000;
 /** Slider limits (core/ranges.ts has them for the Methods page; design 6.6.7): eye height 0.5 m to 1,000 m and distance 0.1 to 200 km (both log), waves 0 to 2 m, Earth radius 1,000 to 20,000 km. */
 export const RADIUS_RANGE_KM = Object.freeze({ min: HORIZON_RANGES.radiusKm.min, max: HORIZON_RANGES.radiusKm.max });
-export const EYE_HEIGHT_RANGE_M = Object.freeze({ min: HORIZON_RANGES.eyeHeightM.min, max: HORIZON_RANGES.eyeHeightM.max, default: 1.7 });
-export const DISTANCE_RANGE_KM = Object.freeze({ min: HORIZON_RANGES.distanceKm.min, max: HORIZON_RANGES.distanceKm.max, default: 10 });
+export const EYE_HEIGHT_RANGE_M = Object.freeze({ min: HORIZON_RANGES.eyeHeightM.min, max: HORIZON_RANGES.eyeHeightM.max, default: 2 });
+export const DISTANCE_RANGE_KM = Object.freeze({ min: HORIZON_RANGES.distanceKm.min, max: HORIZON_RANGES.distanceKm.max, default: 20 });
 export const WAVE_RANGE_M = Object.freeze({ min: HORIZON_RANGES.waveHeightM.min, max: HORIZON_RANGES.waveHeightM.max, default: 0 });
 /** The custom k field: 0 to 0.5 (the maths accepts K_RANGE below, for tests and for negative k). */
 export const K_SLIDER_RANGE = Object.freeze({ min: HORIZON_RANGES.k.min, max: HORIZON_RANGES.k.max });
@@ -58,7 +58,7 @@ export const DEFAULT_HORIZON_PARAMS: Readonly<HorizonParams> = Object.freeze({
   eyeHeightM: EYE_HEIGHT_RANGE_M.default,
   distanceKm: DISTANCE_RANGE_KM.default,
   targetHeightM: 1.75,
-  k: 0.13,
+  k: 1 / 7,
   radiusKm: HORIZON_EARTH_RADIUS_KM,
   waveHeightM: 0,
 });
@@ -80,17 +80,17 @@ export function horizonParams(p: Partial<HorizonParams> = {}): HorizonParams {
 /* ------------------------------------------------------------------ refraction presets (each tied to a claim in horizon-sources.ts) */
 
 export interface KPreset {
-  id: "none" | "standard" | "seven-sixths" | "sealevel" | "strong";
+  id: "none" | "survey" | "standard" | "sealevel" | "strong";
   label: string;
   k: number;
   /** The claim in horizon-sources.ts carrying the source and quote. "none" is geometry only. */
   claimId?: string;
 }
-/** Design 6.6.7: None 0, Standard 0.13, "7/6 Earth" 0.143, Strong 0.25 (the radio "4/3 Earth"); we add Bislin's sea-level 0.17. */
+/** Final design 6.6.7: None 0, Surveyors' 0.13, Standard 1/7 (7/6 Earth, the default), Sea level 0.17 (Bislin), Strong 0.25 (the radio 4/3 Earth, our illustration for optical use). */
 export const K_PRESETS: readonly KPreset[] = Object.freeze([
   { id: "none", label: "None (k = 0)", k: 0 },
-  { id: "standard", label: "Standard (k = 0.13)", k: 0.13, claimId: "horizon.k.gauss" },
-  { id: "seven-sixths", label: "7/6 Earth (k = 0.143)", k: 1 / 7, claimId: "horizon.k.standard" },
+  { id: "survey", label: "Surveyors' standard (k = 0.13)", k: 0.13, claimId: "horizon.k.gauss" },
+  { id: "standard", label: "Standard, 7/6 Earth (k = 0.143)", k: 1 / 7, claimId: "horizon.k.standard" },
   { id: "sealevel", label: "Sea-level standard (k = 0.17)", k: 0.17, claimId: "horizon.k.sealevel" },
   { id: "strong", label: "Strong, 4/3 Earth (k = 0.25)", k: 0.25, claimId: "horizon.k.strong" },
 ]);
