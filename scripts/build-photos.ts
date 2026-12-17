@@ -28,7 +28,9 @@ interface Entry {
   id: string;
   title: string;
   demo: "star-trails" | "sunrise-sunset" | "moon-face" | "over-the-horizon";
-  kind: "trails-north" | "trails-south" | "trails-equator" | "sunset" | "sunrise" | "moon-north" | "moon-south" | "moon-equator" | "hull-down" | "skyline-across-water" | "sail-away-series";
+  kind: "trails-north" | "trails-south" | "trails-equator" | "sunset" | "sunrise" | "moon-north" | "moon-south" | "moon-equator" | "hull-down" | "skyline-across-water" | "sail-away-series" | "object-at-distance";
+  /** Over the horizon: which of the ten objects the photo shows (src/core/horizon-objects.ts ids). */
+  objectId?: string;
   /** Over the horizon: the setup, only the fields the file page or the photographer states. */
   horizon?: { eyeHeightM?: number; distanceKm?: number; targetLabel?: string; targetHeightM?: number; lensFocalMm?: number };
   caption: string;
@@ -79,7 +81,7 @@ for (const e of entries) {
     if (e.pageTime && !val("DateTimeOriginal").includes(e.pageTime)) throw new Error(`${e.id}: page time is "${val("DateTimeOriginal")}", expected to contain "${e.pageTime}"`);
   }
   const licence = val("LicenseShortName");
-  const licenceUrl: string = m.LicenseUrl?.value ?? "";
+  const licenceUrl: string = String(m.LicenseUrl?.value ?? "").replace(/^http:\/\//, "https://"); // Commons still gives http for some licences; the same page works on https
   // The rules in ARCHITECTURE 8: no NC, no ND, nothing unclear.
   if (!licence || /NC|ND|non-?commercial|no ?deriv|all rights|fair use/i.test(licence + " " + val("UsageTerms")) || val("NonFree") === "true") throw new Error(`${e.id}: licence not acceptable: "${licence}"`);
   if (!/^CC BY(-SA)? [0-9.]+$|^CC0|^Public domain/i.test(licence)) throw new Error(`${e.id}: unexpected licence wording "${licence}", check by hand`);
@@ -123,6 +125,7 @@ for (const e of entries) {
     ...(e.place ? { place: e.place } : {}),
     ...(e.lat !== undefined ? { lat: e.lat, lon: e.lon } : {}),
     ...(e.facingAzDeg !== undefined ? { facingAzDeg: e.facingAzDeg } : {}),
+    ...(e.objectId ? { objectId: e.objectId } : {}),
     ...(e.horizon ? { horizon: e.horizon } : {}),
     ...(e.takenAtLocal !== undefined && e.utcOffsetHours !== undefined ? { takenAtUtc: new Date(Date.parse(`${e.takenAtLocal}Z`) - e.utcOffsetHours * 3_600_000).toISOString().replace(".000Z", "Z") } : {}),
     author,

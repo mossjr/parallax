@@ -135,9 +135,9 @@ describe("Zoom to see it", () => {
 describe("photographs: a prediction only where the file page states a distance", () => {
   const all = JSON.parse(readFileSync("public/photos/photos.json", "utf8")) as { photos?: PhotoRecord[] } | PhotoRecord[];
   const photos = horizonPhotos(Array.isArray(all) ? all : all.photos ?? []);
-  it("there are four horizon photos; two have a stated distance, two have none", () => {
-    expect(photos).toHaveLength(4);
-    expect(photos.filter((p) => photoPrediction(p, DEFAULT_CONTROLS)).map((p) => p.id).sort()).toEqual(["horizon-chicago-beverly-shores", "horizon-chicago-dune-acres"]);
+  it("there are eleven horizon photos; four have a stated distance (both Chicago photos, Toronto from Port Dalhousie, Scroby Sands), seven have none", () => {
+    expect(photos).toHaveLength(11);
+    expect(photos.filter((p) => photoPrediction(p, DEFAULT_CONTROLS)).map((p) => p.id).sort()).toEqual(["horizon-chicago-beverly-shores", "horizon-chicago-dune-acres", "horizon-toronto-port-dalhousie", "horizon-turbines-scroby"]);
     expect(photoPrediction(photos.find((p) => p.id === "horizon-toronto-niagara")!, DEFAULT_CONTROLS)).toBeNull();
   });
   it("Chicago from Dune Acres: 40.2336 km, the Willis Tower from its base, eye height from the controls and said so", () => {

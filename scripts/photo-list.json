@@ -155,6 +155,7 @@
     "title": "File:Chicago Skyline Dune Park (3542717685).jpg",
     "demo": "over-the-horizon",
     "kind": "skyline-across-water",
+    "objectId": "willis",
     "caption": "The Chicago skyline across Lake Michigan from Dune Acres, Indiana. The file page says the skyline is 25 miles (40 km) away; it does not state the eye height or the lens.",
     "place": "Dune Acres, Indiana (coordinates from the file page)",
     "lat": 41.65717,
@@ -169,6 +170,7 @@
     "title": "File:Chicago Skyline from Beach, Lake Front Drive, Beverly Shores, IN.jpg",
     "demo": "over-the-horizon",
     "kind": "skyline-across-water",
+    "objectId": "willis",
     "caption": "The Chicago skyline, faintly visible above Lake Michigan from the beach at Beverly Shores, Indiana. The file page says it is 35 miles (56 km) across the lake; it does not state the eye height or the lens.",
     "place": "Beverly Shores, Indiana (coordinates from the file page)",
     "lat": 41.684347,
@@ -183,9 +185,94 @@
     "title": "File:Toronto skyline viewed from Queen's Royal Park.jpg",
     "demo": "over-the-horizon",
     "kind": "skyline-across-water",
+    "objectId": "cntower",
     "caption": "The Toronto skyline across Lake Ontario from Queen's Royal Park, Niagara-on-the-Lake. The file page gives the place but no distance, eye height or lens, so no setup is recorded.",
     "place": "Queen's Royal Park, Niagara-on-the-Lake, Ontario (coordinates from the file page)",
     "lat": 43.258908,
     "lon": -79.070686
+  },
+  {
+    "id": "horizon-toronto-port-dalhousie",
+    "title": "File:Twilight Toronto across Lake Ontario51km with ship5-10km.jpg",
+    "demo": "over-the-horizon",
+    "kind": "skyline-across-water",
+    "objectId": "cntower",
+    "caption": "Toronto across Lake Ontario at twilight, from the end of the pier at Port Dalhousie, Ontario. The file page says the CN Tower is 51 km away and that the ship on the lake is about 5 to 10 km away; it does not state the eye height or the lens.",
+    "place": "Port Dalhousie pier, Ontario (coordinates from the file page)",
+    "lat": 43.210439,
+    "lon": -79.264383,
+    "horizon": {
+      "distanceKm": 51,
+      "targetLabel": "CN Tower"
+    }
+  },
+  {
+    "id": "horizon-toronto-olcott",
+    "title": "File:Toronto seen acrooss lake Ontario from Olcott.JPG",
+    "demo": "over-the-horizon",
+    "kind": "skyline-across-water",
+    "objectId": "cntower",
+    "caption": "Toronto across Lake Ontario from Olcott Beach, New York, on an evening in July, says the file page. The page gives no distance, eye height or lens, so no setup is recorded.",
+    "place": "Olcott Beach, New York (coordinates from the file page)",
+    "lat": 43.339044,
+    "lon": -78.714992
+  },
+  {
+    "id": "horizon-container-north-sea",
+    "title": "File:Containerfrachter hinter dem Horizont.jpg",
+    "demo": "over-the-horizon",
+    "kind": "hull-down",
+    "objectId": "container",
+    "caption": "A container ship at the horizon in the North Sea, seen across a sandbank with gulls. The file page describes the vessel as half below the horizon, beyond the earth's curvature. It gives no distance, eye height or lens, so no setup is recorded.",
+    "place": "North Sea (the file page gives no coordinates)"
+  },
+  {
+    "id": "horizon-sailboats-sarnia",
+    "title": "File:Sailing, sailing (3908830712).jpg",
+    "demo": "over-the-horizon",
+    "kind": "object-at-distance",
+    "objectId": "sailboat",
+    "caption": "Sailboats near the horizon off the beach at Canatara Park, Sarnia, Ontario: the file page says a plethora of sailboats dot the horizon. It gives no distance, eye height or lens, so no setup is recorded.",
+    "place": "Canatara Park beach, Sarnia, Ontario (coordinates from the file page)",
+    "lat": 43.005761,
+    "lon": -82.403737
+  },
+  {
+    "id": "horizon-sailboats-shore",
+    "title": "File:Sailboats on the horizon (49987189023).jpg",
+    "demo": "over-the-horizon",
+    "kind": "object-at-distance",
+    "objectId": "sailboat",
+    "caption": "Two sailboats near the horizon, from a lake shore. The file page says only 'Sailboats on the horizon' and gives coordinates; it gives no distance, eye height or lens, so no setup is recorded.",
+    "place": "Shore at 43.39 N, 87.86 W (coordinates from the file page)",
+    "lat": 43.390425,
+    "lon": -87.86382
+  },
+  {
+    "id": "horizon-turbines-scroby",
+    "title": "File:View across the beach - geograph.org.uk - 581897.jpg",
+    "demo": "over-the-horizon",
+    "kind": "object-at-distance",
+    "objectId": "turbine",
+    "caption": "The turbines of the Scroby Sands wind farm in the distance, seen from a beach near Great Yarmouth, Norfolk. The file page says the farm is 2.5 km off the coast and that its turbines have a centre-point some 60 m above mean sea level with 40 m blades (so about 100 m to a blade tip, our sum). It does not state the eye height or the lens.",
+    "place": "Beach near Great Yarmouth, Norfolk (coordinates from the file page)",
+    "lat": 52.69616,
+    "lon": 1.7081,
+    "horizon": {
+      "distanceKm": 2.5,
+      "targetLabel": "Scroby Sands wind turbine",
+      "targetHeightM": 100
+    }
+  },
+  {
+    "id": "horizon-turbines-skegness",
+    "title": "File:Skegness Offshore Wind Farm on the Horizon - geograph.org.uk - 668435.jpg",
+    "demo": "over-the-horizon",
+    "kind": "object-at-distance",
+    "objectId": "turbine",
+    "caption": "The offshore wind farm off Skegness on the horizon, from the beach at Gibraltar Point, Lincolnshire, while it was being built (January 2008, says the file page). The page gives no distance, eye height or lens, so no setup is recorded.",
+    "place": "Gibraltar Point, Lincolnshire (coordinates from the file page)",
+    "lat": 53.10739,
+    "lon": 0.3485
   }
 ]

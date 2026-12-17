@@ -40,3 +40,27 @@ Refraction is handled the way Bislin and Metabunk handle it: keep the ray straig
 - Live: `npx vite-node scripts/check-sources.ts` finds every Demo 5 quote on its page (16 of 20 quotes are scriptable; the other 4 were read by hand: Hirt abstract (403), the Metabunk working text (inside its script), the Flanders PDF, the WEF page (403 to our checker's user-agent, readable otherwise)).
 
 Retrieved 2026-12-17.
+
+
+## Photographs by object (horizon-photos, 2026-12-18)
+
+Eleven photographs now, each tied to one of the ten objects by `objectId` in `public/photos/photos.json` (the card lists the selected object's photographs first, the others below).
+
+| Object | Photographs | Stated setup (file page only) |
+|---|---|---|
+| Willis Tower | 2 (Dune Acres, Beverly Shores; already there) | 25 and 35 miles |
+| CN Tower | 3: Port Dalhousie (WikiPedant, CC BY-SA 4.0), Olcott (Ad Meskens, CC BY-SA 3.0), Niagara-on-the-Lake (APK; already there) | 51 km for Port Dalhousie; none for the others |
+| Container ship | 1: North Sea, "half below the horizon" per the file page (Rhetos, CC0) | none |
+| Sailboat | 2: Sarnia (Loozrboy, CC BY-SA 2.0), a lake shore (Joseph Gage, CC BY-SA 2.0) | none |
+| Wind turbine | 2: Scroby Sands from a beach (Evelyn Simak, CC BY-SA 2.0), the Skegness farm under construction (Ian Paterson, CC BY-SA 2.0) | 2.5 km off the coast, hub 60 m and 40 m blades, for Scroby Sands; none for Skegness |
+| Person, striped pole, NDBC weather buoy, lighthouse, cruise ship | none | none found; nothing substituted |
+
+No eye height is stated on any file page, so none is recorded; the card says "eye height not stated: your setting" and uses the slider's.
+
+What was searched (Wikimedia Commons file search, about 90 queries, and Wikipedia article image lists; read 2026-12-17/18): persons on distant shores, survey/ranging poles and the Bedford Level experiment, NDBC and other weather buoys, lighthouses seen from the sea (the Cape Hatteras files are all from land and close), cruise ships on the horizon, offshore wind farms with the bases hidden, ships "hull down". What Commons has instead, and was left out:
+
+- Bedford Level: one 1904 photograph (Edgar Clifton, public domain, `Blount-photo-bedford-level.jpg`) of a canal view; its file page quotes an account of "the six miles view" but the picture shows no identifiable pole or screen, so it is not used.
+- NDBC buoys: official NOAA product photographs, close up, none across water.
+- Wind farms: none with the bases hidden; Scroby Sands (2.5 km) shows them whole.
+- Lighthouses: close-ups from land or boat; none at a stated distance across water.
+- Rhetos' `Horizontformel (Wangerooge).png` (CC0) gives three estimated camera heights (a few decimetres, about 1.7 m, about 10 m) at one beach but shows no target of ours.
