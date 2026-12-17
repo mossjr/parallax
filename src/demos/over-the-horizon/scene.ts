@@ -15,6 +15,7 @@ import { aimPitchDeg, panelFrame, PANEL_MAX_HFOV_DEG, rowOffsetPx, vFovDeg, type
 /** Two panels (both) or one. The same three words as the Model switch (Karan's model.ts has an identical type). */
 export type ViewMode = "both" | "globe" | "flat";
 import { buildObject } from "./objects";
+import { fracFromPointer, loadSplit, saveSplit, shareFor, shareLimits, splitAfterKey, SPLIT_GAP_PX, SPLIT_HANDLE_PX, viewHeightFor } from "./split";
 import { drawProfile, fitExaggeration, formatHeight } from "./profile";
 import "./scene.css";
 
@@ -248,6 +249,13 @@ export class HorizonScene {
   private units = currentSettings().units;
   /** Which panel shows when the screen is too narrow for two. */
   private narrowShows: PanelModel = "globe";
+  /** The views' share of the free height (null = default), remembered per device. */
+  private split: number | null = loadSplit();
+  private splitEl: HTMLElement | null = null;
+  private splitAvailH = 0;
+  private splitTopY = 0;
+  private splitDrag: { id: number; grab: number } | null = null;
+  private splitCleanup: (() => void) | null = null;
 
   /** Width in CSS pixels of one panel (the readout card uses it for "N pixels tall at this lens"). */
   panelWidthPx(): number {
@@ -272,6 +280,7 @@ export class HorizonScene {
     this.stage = a.stage;
     this.root = a.overlayRoot;
     this.attached = true;
+    this.buildSplitHandle();
     a.scope.onDispose(() => this.dispose());
   }
 
@@ -311,6 +320,10 @@ export class HorizonScene {
   dispose(): void {
     for (const p of this.panels) p.dispose();
     this.panels = [];
+    this.splitCleanup?.();
+    this.splitCleanup = null;
+    this.splitEl?.remove();
+    this.splitEl = null;
     this.stage?.setMainPassEnabled?.(true);
     this.stage = null;
     this.root = null;
@@ -442,9 +455,9 @@ export class HorizonScene {
     const narrow = this.panels.length === 2 && availW < 560;
     const shown = narrow ? this.panels.filter((p) => p.model === this.narrowShows) : this.panels;
     const n = shown.length;
-    const gap = 12;
-    const stripH = availH > 420 ? Math.min(170, Math.round(availH * 0.26)) : availH > 300 ? 84 : 64;
-    const viewH = Math.max(100, availH - stripH - gap);
+    const gap = SPLIT_GAP_PX;
+    const viewH = this.split === null ? viewHeightFor(availH, null) : viewHeightFor(availH, this.split);
+    const stripH = Math.max(40, availH - gap - viewH);
     const colW = (availW - gap * (n - 1)) / n;
     for (const p of this.panels) {
       const on = shown.includes(p);
@@ -468,6 +481,107 @@ export class HorizonScene {
       setBox(p.strip, p.stripRect);
       p.root.classList.toggle("hz-small", viewH < 230 || colW < 300);
     });
+    this.placeSplitHandle(left, top, availW, availH, viewH);
+  }
+
+  /* ---------------------------------------------------------------- the draggable divider */
+
+  private buildSplitHandle(): void {
+    if (!this.root) return;
+    const grip = el("span", { class: "hz-split-grip", "aria-hidden": "true" });
+    const h = el("div", { class: "hz-split", role: "separator", tabindex: "0", "aria-orientation": "horizontal", "aria-label": "Divider between the views and the side profiles. Up and Down arrows move it, Home and End go to the limits, double-click resets." }, grip);
+    h.style.height = `${SPLIT_HANDLE_PX}px`;
+    h.addEventListener("pointerdown", (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const r = h.getBoundingClientRect();
+      this.splitDrag = { id: e.pointerId, grab: e.clientY - (r.top + r.height / 2) };
+      try {
+        h.setPointerCapture(e.pointerId);
+      } catch {
+        /* a synthetic pointer: the move listeners on the handle still work */
+      }
+      h.classList.add("hz-split-active");
+    });
+    // Moves and the release are listened for on the window for the length of a drag, so they arrive even where pointer capture is not available.
+    const move = (e: PointerEvent): void => {
+      const d = this.splitDrag;
+      if (!d || e.pointerId !== d.id) return;
+      this.setSplit(fracFromPointer(this.splitAvailH, e.clientY - this.splitTopY, d.grab), false);
+    };
+    const end = (e: PointerEvent): void => {
+      const d = this.splitDrag;
+      if (!d || e.pointerId !== d.id) return;
+      this.splitDrag = null;
+      h.classList.remove("hz-split-active");
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      saveSplit(this.split);
+    };
+    this.splitCleanup = () => {
+      this.splitDrag = null;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+    };
+    h.addEventListener("pointerdown", () => {
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", end);
+      window.addEventListener("pointercancel", end);
+    });
+    h.addEventListener("keydown", (e) => {
+      const next = splitAfterKey(this.splitAvailH, this.split, e.key);
+      if (next === null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.setSplit(next, true);
+    });
+    h.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.resetSplit();
+    });
+    this.root.appendChild(h);
+    this.splitEl = h;
+  }
+
+  /** Sets the views' share of the free height (clamped when used), and keeps it when `save` is true. */
+  setSplit(frac: number, save: boolean): void {
+    const { min, max } = shareLimits(this.splitAvailH || 600);
+    this.split = Math.min(max, Math.max(min, frac));
+    if (save) saveSplit(this.split);
+    this.stage?.requestRender();
+  }
+
+  /** Back to the default split, and forget the remembered one. */
+  resetSplit(): void {
+    this.split = null;
+    saveSplit(null);
+    this.stage?.requestRender();
+  }
+
+  /** The current split for tests and readouts: the views' share of the free height, 0..1. */
+  get splitShare(): number {
+    return shareFor(this.splitAvailH || 600, this.split);
+  }
+
+  private placeSplitHandle(left: number, top: number, availW: number, availH: number, viewH: number): void {
+    this.splitAvailH = availH;
+    this.splitTopY = top;
+    const h = this.splitEl;
+    if (!h) return;
+    const s = h.style;
+    s.left = `${left}px`;
+    s.width = `${availW}px`;
+    s.top = `${Math.round(top + viewH + SPLIT_GAP_PX / 2 - SPLIT_HANDLE_PX / 2)}px`;
+    const lim = shareLimits(availH);
+    const now = String(Math.round(shareFor(availH, this.split) * 100));
+    if (h.getAttribute("aria-valuenow") !== now) h.setAttribute("aria-valuenow", now);
+    h.setAttribute("aria-valuemin", String(Math.ceil(lim.min * 100)));
+    h.setAttribute("aria-valuemax", String(Math.floor(lim.max * 100)));
+    h.setAttribute("aria-valuetext", `Views ${now}% of the height, profiles ${100 - Number(now)}%`);
   }
 
   private updatePanel(p: Panel, inp: SceneInput): void {
