@@ -20,8 +20,8 @@ Refraction is handled the way Bislin and Metabunk handle it: keep the ray straig
 
 1. **Distance means "along the water" (the arc).** Metabunk's calculator measures along the line of sight by default and also prints the arc version (its "Hidden2"). Both are tested: the printed "hidden" against `hiddenHeightFromSightDistanceM`, the arc one against `sightLineHeightM`. They differ by about 1 part in 10,000 at 100 km.
 2. **Refraction does not apply to the flat model.** The flat model states no figure for it and the effective-radius trick needs a curved surface. The result is the same as before whatever k is (tested). The panel should say so.
-3. **Waves** raise the hidden part beyond the horizon by the crest height and bring the horizon in (eye height measured from the crests). Not applied to the flat model. A simplification; the Methods page should say so.
-4. **Default k is the standard 1/7 (7/6 R).** Presets: None 0, Surveyors' 0.13, Standard 0.143, Sea level 0.17, Strong 0.25. The Strong value is our own illustration and is labelled that way; measured values run from -4 to +16 (Hirt et al. 2010). Mirages and ducting are not modelled (`REFRACTION_NOT_MODELLED` has the sentence).
+3. **Waves** (design 6.6.1): wave height w raises the effective waterline by w / 2 in the globe model, which hides w / 2 more of a distant target and brings the horizon in. The flat model is unchanged (it never shows a hidden height other than 0). A simplification.
+4. **Defaults follow design 6.6**: eye 1.7 m, distance 10 km, k = 0.13, radius 6,371.0088 km (IUGG). Presets: None 0, Standard 0.13, 7/6 Earth 0.143, Sea level 0.17 (Bislin), Strong 0.25 (= the radio standard atmosphere's 4/3 Earth, ITU-R P.310; an optical k over water can be far larger: Hirt et al. 2010 measured -4 to +16). Mirages and ducting are not modelled (`REFRACTION_NOT_MODELLED`).
 5. **The eye's limit is 1 arcminute** (Webvision: the minimum angle of resolution for 6/6 vision). The better-than-average figure of 0.47 arcminute is not used.
 6. **Towers on land** (CN Tower, Willis Tower) are measured from their base. Their base height above the lake is not in any cited figure, so it is not added; the card says so (`measuredFrom: "base"`).
 7. **Skipped: the oil platform.** The pages found disagree (Hibernia: 50 m of topsides out of the water on one, 224 m total with 80 m under water on another; Statfjord A and Snorre B give decks 18 to 25 m up). Add one when a height has two agreeing sources.
@@ -29,9 +29,13 @@ Refraction is handled the way Bislin and Metabunk handle it: keep the ray straig
 9. **Cruise ship** is the Oasis class at 72 m (air draft, funnels extended). The Icon class has no height above the waterline we could trace.
 10. **Telephoto marks** live in `lens-tele.ts`; the contract's `LENS_MIN_DEG: 10` and `LensMark` keys are unchanged. Vikram to decide whether to fold them in.
 
+## The names design 6.6 / K5a uses
+
+`EARTH_RADIUS_M`, `REFRACTION_PRESETS`, `EYE_RESOLUTION_ARCMIN`, `effectiveRadius`, `horizonDistance` (the sight line, sqrt(2R'h + h^2)), `horizonDip`, `hiddenHeight`, `visibleHeight`, `entirelyHiddenDistance`, `elevationAngles`, `angularHeight`, `angularWidth`, `resolutionFlags`, `eyeFrameBase` are all in `horizon.ts`, metres in and out, next to the kilometre-based `horizonView` set. `horizon-golden.test.ts` reproduces the whole golden table of 6.6.1 (R = 6,371,008.8 m) to the digits it prints. Ranges are in `ranges.ts` (`HORIZON_RANGES`).
+
 ## Checks
 
-- `horizon.test.ts` (90 tests): 28 Metabunk cases (miles and km, k from 0 to 0.36), each against the printed horizon, dip, hidden height (both distance meanings), refracted versions, and the "Pure Angular Size" angles; Bislin's effective radii; hand-checked figures; invariants (the lowest visible point sits on the horizon line to 1e-9 degrees, hidden + visible = height, the vector construction of the elevation, 1 mm at 200 km); waves; vanishing distances; sail-away; the side profile.
+- `horizon.test.ts` (90 tests, plus 11 in `horizon-golden.test.ts`): 28 Metabunk cases (miles and km, k from 0 to 0.36), each against the printed horizon, dip, hidden height (both distance meanings), refracted versions, and the "Pure Angular Size" angles; Bislin's effective radii; hand-checked figures; invariants (the lowest visible point sits on the horizon line to 1e-9 degrees, hidden + visible = height, the vector construction of the elevation, 1 mm at 200 km); waves; vanishing distances; sail-away; the side profile.
 - `horizon-data.test.ts`: object claims, presets, telephoto marks.
 - Live: `npx vite-node scripts/check-sources.ts` finds every Demo 5 quote on its page (16 of 20 quotes are scriptable; the other 4 were read by hand: Hirt abstract (403), the Metabunk working text (inside its script), the Flanders PDF, the WEF page (403 to our checker's user-agent, readable otherwise)).
 

@@ -20,3 +20,14 @@ Result on 2026-12-17: 27 links (22 ok); 19 quotes found on the live page; 0 quot
 - The Flat Earth Wiki's Sun and Moon pages give 32 miles across and "several thousand miles" up, with no number. Its "Distance to the Sun" page gives two: about 3,000 miles (straight-line model) and about 6,000 miles (Electromagnetic Acceleration). Rowbotham himself (1881, ch. V) has the Sun at 700 statute miles and every luminary within 1,000; his 1865 edition says "less than 4,000". The figure "Rowbotham: 3,000 miles" that circulates (for example on Wikipedia) is not in the text of either edition we read.
 - Gleason's map is dated 1892; the patent on its time-chart device was granted on 23 May 1893 (filed 15 August 1892).
 - The Yale Bright Star Catalogue is credited to Hoffleit and Warren (1991) and is not called public domain. `public/data/stars.json` said "Public-domain data." until this change.
+
+
+## The register the Methods page reads (`SOURCE_ENTRIES`, round 3)
+
+`src/core/sources.ts` exports `SOURCE_ENTRIES: Record<SourceId, SourceEntry>`: 47 entries, one per id used in a `MethodsBlock` plus the Over the horizon ids. Most are views of `SOURCES` (same URL and date, nothing typed twice). `source-entries.test.ts` checks that every id used in the three Methods blocks resolves, that every URL is https and every date ISO, that quotes are under 25 words and that every flat-side entry carries one. `scripts/check-sources.ts` now also opens every entry's URL and looks for its quote (2026-12-17: 0 missing; 8 quotes read by hand: a PDF, a 403 page, text inside a script, or an Internet Archive record).
+
+Findings for the flat side, read on the primary pages:
+- The Flat Earth wiki's Sun and Moon pages say 32 miles across and "several thousand miles" up. The only numbers for the height are on its Distance to the Sun page: about 3,000 miles (straight-line model), about 6,000 (Electromagnetic Acceleration). So the 3,000-mile figure cites `fes-wiki-sun-distance`, not `fes-wiki-sun`, and the Moon's height has no FES number at all (we use the Sun's and say so). Shenton's 2,550 miles is a Wikipedia statement (secondary).
+- Rowbotham (1881, ch. V, p. 104): 700 statute miles. The "3,000 miles" attributed to him is in neither the 1865 nor the 1881 edition.
+- Gleason: the patent describes a flat circular map with latitude circles from the pole to 90 degrees south; it does not state their spacing. The projection is called azimuthal equidistant by the Internet Archive record (an uploader's subject tag, so weak) and by a modern reproduction site; azimuthal equidistant means true distance from the pole, which is our Flight paths scale k = 1.
+- The FES wiki explains the horizon two ways (perspective with a vanishing point at one arcminute; Electromagnetic Acceleration bending light up). Demo 5 uses the first.

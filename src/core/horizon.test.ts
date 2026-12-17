@@ -211,7 +211,7 @@ describe("invariants", () => {
 });
 
 describe("waves", () => {
-  it("raise the hidden part by the crest height beyond the horizon and shorten the horizon; calm water changes nothing", () => {
+  it("raise the hidden part by half the wave height beyond the horizon and shorten the horizon; calm water changes nothing", () => {
     const base = { eyeHeightM: 3, distanceKm: 40, targetHeightM: 200, k: 1 / 7, radiusKm: 6371 };
     const calm = horizonView(base).globe;
     const rough = horizonView({ ...base, waveHeightM: 1 }).globe;
@@ -219,11 +219,11 @@ describe("waves", () => {
     expect(rough.horizonDistanceKm!).toBeLessThan(calm.horizonDistanceKm!);
     expect(horizonView({ ...base, waveHeightM: 0 }).globe).toEqual(calm);
   });
-  it("an eye below the crests has its horizon at its feet", () => {
-    // the eye (1 m) is below the 3 m crests, so the horizon is at its feet: the 7.85 m the water drops in 10 km, plus the 3 m of crest, is hidden
-    const v = horizonView({ eyeHeightM: 1, distanceKm: 10, targetHeightM: 20, k: 0, waveHeightM: 3 }).globe;
+  it("an eye below the raised waterline has its horizon at its feet", () => {
+    // 3 m waves raise the waterline 1.5 m, above the 1 m eye, so the horizon is at its feet: the 7.85 m the water drops in 10 km, plus the 1.5 m, is hidden
+    const v = horizonView({ eyeHeightM: 1, distanceKm: 10, targetHeightM: 20, k: 0, radiusKm: 6371, waveHeightM: 3 }).globe;
     expect(v.horizonDistanceKm).toBe(0);
-    expect(v.hiddenM).toBeCloseTo(curvatureDropM(10, 0, 6371) + 3, 6);
+    expect(v.hiddenM).toBeCloseTo(curvatureDropM(10, 0, 6371) + 1.5, 6);
   });
 });
 

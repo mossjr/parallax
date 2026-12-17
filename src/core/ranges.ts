@@ -26,3 +26,18 @@ export const MAGNIFY_RANGES = Object.freeze({
   sun: { min: 1, max: 20, step: 1 },
   moon: { min: 1, max: 100, step: 1 },
 } as const satisfies Record<string, ParamRange>);
+
+/** Over the horizon (design 6.6.7). Eye height and distance sliders are logarithmic (the `scale` says so); the Methods page prints min and max. Earth radius is a Model-parameters slider. */
+export interface LogRange {
+  min: number;
+  max: number;
+  scale: "linear" | "log";
+}
+export const HORIZON_RANGES = Object.freeze({
+  eyeHeightM: { min: 0.5, max: 1000, scale: "log" },
+  distanceKm: { min: 0.1, max: 200, scale: "log" },
+  waveHeightM: { min: 0, max: 2, scale: "linear" },
+  radiusKm: { min: 1000, max: 20000, scale: "linear" },
+  /** The custom refraction coefficient field. */
+  k: { min: 0, max: 0.5, scale: "linear" },
+} as const satisfies Record<string, LogRange>);

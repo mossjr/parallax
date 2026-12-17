@@ -3,7 +3,7 @@
 // For each source: does the URL answer (HTTP status)? For each claim with a quote: is that exact quote on the page (whitespace and curly quotes ignored)?
 // Some hosts refuse scripts (Cloudflare 403 on sacred-texts.com, 403 on airportia.com): those are reported as "blocked" and need a person with a browser; they are not failures here.
 // Needs the network. Not part of the unit tests, which must work offline. Exit code 1 if a link is dead (404/410/5xx/timeout) or a quote is missing from a page we could read.
-import { CLAIMS, SOURCES } from "../src/core/sources";
+import { CLAIMS, SOURCES, SOURCE_ENTRIES, SOURCE_ENTRY_NOT_SCRIPTABLE } from "../src/core/sources";
 
 const UA = "Mozilla/5.0 (compatible; parallax-source-check/1.0; +https://github.com/mossjr/parallax)";
 const TIMEOUT_MS = 25_000;
@@ -86,6 +86,23 @@ if (checkQuotes) {
     lines.push(`quote ${(found ? "found" : "MISSING").padEnd(14)} ${c.id.padEnd(30)} ${url}`);
   });
 }
+
+// The register the Methods page reads (SOURCE_ENTRIES): every URL answers, every quote is on its page.
+const entryList = Object.values(SOURCE_ENTRIES);
+await pool(entryList, 4, async (e) => {
+  const f = await get(e.url);
+  const verdict = f.status === "error" ? `ERROR ${f.error}` : blocked(f) ? `blocked (${f.status})` : f.status >= 200 && f.status < 400 ? "ok" : `DEAD (${f.status})`;
+  if (verdict.startsWith("DEAD") || verdict.startsWith("ERROR")) dead++;
+  lines.push(`entry ${verdict.padEnd(14)} ${e.id.padEnd(28)} ${e.url}`);
+  if (!checkQuotes || !e.quote) return;
+  if (SOURCE_ENTRY_NOT_SCRIPTABLE.has(e.id) || f.status === "error" || blocked(f) || f.text === "") {
+    lines.push(`equote unchecked      ${e.id.padEnd(28)} (read by hand, or the page is not readable by script)`);
+    return;
+  }
+  const found = norm(f.text).includes(norm(e.quote));
+  if (!found) missing++;
+  lines.push(`equote ${(found ? "found" : "MISSING").padEnd(13)} ${e.id.padEnd(28)} ${e.url}`);
+});
 
 lines.sort();
 console.log(lines.join("\n"));

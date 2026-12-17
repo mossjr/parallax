@@ -11,25 +11,30 @@
 //   elevation of a point z metres up, at arc distance d:   atan2((R'+z) cos(phi) - (R'+h), (R'+z) sin(phi)),  phi = d / R'      (angles at the eye)
 // FLAT (a plane): nothing is hidden by geometry, the horizon is at eye level (dip 0), elevation of a point is atan2(z - h, d). Refraction is not applied: the flat model states no figure for it
 //   (the effective-radius trick needs a curved surface), so k does nothing here and the panel says so.
-// WAVES: w is the height of the wave crests above the mean water level. We treat the sea as a surface w higher everywhere: the eye is h - w above it, the target stands in it up to w.
-//   Beyond the horizon this hides w more of the target; it never reveals anything. A simplification (stated on the Methods page): real swell is not uniform.
+// WAVES (design 6.6.1): wave height w raises the effective waterline of the globe model by w / 2 (the far troughs hide part of the base): the eye is h - w/2 above that surface and the target stands
+//   in it up to w/2. Beyond the horizon this hides w/2 more of the target; it never reveals anything. The flat model is unchanged: it never shows a hidden height other than 0. A simplification.
 // The eye's limit: about one minute of arc (Webvision, "Visual Acuity": for 6/6 vision "the minimum angle of resolution (MAR) is one minute of arc"). Below that, "too small to see".
 //
 // Why double precision: R' is about 7,000 km and the quantities of interest are millimetres to metres. Everything below works in metres, in a frame centred on the eye, and every
 // subtraction of nearly equal numbers has been rewritten (sin^2 forms, atan2) so the answers keep about 1e-9 m of accuracy at 200 km. A GPU would use float32 (about 0.5 m at this size), so the
 // renderer must take positions and angles from here, not from its own sphere.
-import { clamp } from "./geo";
+import { EARTH_RADIUS_KM, clamp } from "./geo";
+import { HORIZON_RANGES } from "./ranges";
 
 const DEG = Math.PI / 180;
 const RAD = 180 / Math.PI;
 
-/** NASA's volumetric mean radius, 6,371.000 km (Earth Fact Sheet), the figure Metabunk and Bislin also default to. Adjustable in the panel. */
-export const HORIZON_EARTH_RADIUS_KM = 6371;
-export const RADIUS_RANGE_KM = Object.freeze({ min: 1000, max: 20000 }); // other planets and a test of the maths; the panel's default is the Earth
-/** Slider limits requested by Kyle (Arjun's message): eye height 0.5 m to about 1,000 m (log), distance 0.1 to about 200 km (log). */
-export const EYE_HEIGHT_RANGE_M = Object.freeze({ min: 0.5, max: 1000, default: 2 });
-export const DISTANCE_RANGE_KM = Object.freeze({ min: 0.1, max: 200, default: 20 });
-export const WAVE_RANGE_M = Object.freeze({ min: 0, max: 10, default: 0 });
+/** The IUGG mean radius, 6,371.0088 km, the Earth radius the whole app uses (source id iugg-mean-radius). Adjustable in the panel. Metabunk and Bislin default to 6,371 km, 9 m less. */
+export const HORIZON_EARTH_RADIUS_KM = EARTH_RADIUS_KM;
+/** In metres, as design 6.6.1 writes it. */
+export const EARTH_RADIUS_M = EARTH_RADIUS_KM * 1000;
+/** Slider limits (core/ranges.ts has them for the Methods page; design 6.6.7): eye height 0.5 m to 1,000 m and distance 0.1 to 200 km (both log), waves 0 to 2 m, Earth radius 1,000 to 20,000 km. */
+export const RADIUS_RANGE_KM = Object.freeze({ min: HORIZON_RANGES.radiusKm.min, max: HORIZON_RANGES.radiusKm.max });
+export const EYE_HEIGHT_RANGE_M = Object.freeze({ min: HORIZON_RANGES.eyeHeightM.min, max: HORIZON_RANGES.eyeHeightM.max, default: 1.7 });
+export const DISTANCE_RANGE_KM = Object.freeze({ min: HORIZON_RANGES.distanceKm.min, max: HORIZON_RANGES.distanceKm.max, default: 10 });
+export const WAVE_RANGE_M = Object.freeze({ min: HORIZON_RANGES.waveHeightM.min, max: HORIZON_RANGES.waveHeightM.max, default: 0 });
+/** The custom k field: 0 to 0.5 (the maths accepts K_RANGE below, for tests and for negative k). */
+export const K_SLIDER_RANGE = Object.freeze({ min: HORIZON_RANGES.k.min, max: HORIZON_RANGES.k.max });
 /** k below -1 and at or above 1 are outside what a slider should offer (k = 1 means the ray follows the planet: infinite R'). */
 export const K_RANGE = Object.freeze({ min: -1, max: 0.95 });
 export const EYE_RESOLUTION_ARCMIN = 1;
@@ -45,7 +50,7 @@ export interface HorizonParams {
   k: number;
   /** Radius of the globe, km. */
   radiusKm: number;
-  /** Wave crest height above the mean water level, metres (0 = calm). */
+  /** Wave height, metres (0 = calm); the effective waterline rises by half of it. */
   waveHeightM: number;
 }
 
@@ -53,7 +58,7 @@ export const DEFAULT_HORIZON_PARAMS: Readonly<HorizonParams> = Object.freeze({
   eyeHeightM: EYE_HEIGHT_RANGE_M.default,
   distanceKm: DISTANCE_RANGE_KM.default,
   targetHeightM: 1.75,
-  k: 1 / 7,
+  k: 0.13,
   radiusKm: HORIZON_EARTH_RADIUS_KM,
   waveHeightM: 0,
 });
@@ -75,19 +80,21 @@ export function horizonParams(p: Partial<HorizonParams> = {}): HorizonParams {
 /* ------------------------------------------------------------------ refraction presets (each tied to a claim in horizon-sources.ts) */
 
 export interface KPreset {
-  id: "none" | "survey" | "standard" | "sealevel" | "strong";
+  id: "none" | "standard" | "seven-sixths" | "sealevel" | "strong";
   label: string;
   k: number;
-  /** The claim in horizon-sources.ts carrying the source and quote. "none" is geometry only; "strong" is our own illustration and says so. */
+  /** The claim in horizon-sources.ts carrying the source and quote. "none" is geometry only. */
   claimId?: string;
 }
+/** Design 6.6.7: None 0, Standard 0.13, "7/6 Earth" 0.143, Strong 0.25 (the radio "4/3 Earth"); we add Bislin's sea-level 0.17. */
 export const K_PRESETS: readonly KPreset[] = Object.freeze([
   { id: "none", label: "None (k = 0)", k: 0 },
-  { id: "survey", label: "Surveyors' standard (k = 0.13)", k: 0.13, claimId: "horizon.k.gauss" },
-  { id: "standard", label: "Standard atmosphere, 7/6 R (k = 0.143)", k: 1 / 7, claimId: "horizon.k.standard" },
+  { id: "standard", label: "Standard (k = 0.13)", k: 0.13, claimId: "horizon.k.gauss" },
+  { id: "seven-sixths", label: "7/6 Earth (k = 0.143)", k: 1 / 7, claimId: "horizon.k.standard" },
   { id: "sealevel", label: "Sea-level standard (k = 0.17)", k: 0.17, claimId: "horizon.k.sealevel" },
-  { id: "strong", label: "Strong (k = 0.25)", k: 0.25, claimId: "horizon.k.strong" },
+  { id: "strong", label: "Strong, 4/3 Earth (k = 0.25)", k: 0.25, claimId: "horizon.k.strong" },
 ]);
+export const REFRACTION_PRESETS = K_PRESETS;
 export const DEFAULT_K_PRESET: KPreset["id"] = "standard";
 /** Mirages and ducting (rays that follow the water for tens of kilometres, k near or above 1) are outside this model. The panel says so next to the control. */
 export const REFRACTION_NOT_MODELLED = "Mirages and ducting (light following the water's surface) are not modelled: k is one steady number along the whole path.";
@@ -104,7 +111,7 @@ const horizonAngle = (hM: number, rM: number): number => Math.atan2(Math.sqrt(Ma
 const secantExcess = (rM: number, a: number): number => (a >= Math.PI / 2 ? Infinity : (2 * rM * Math.sin(a / 2) ** 2) / Math.cos(a));
 
 /** Eye height above the crest surface (the eye cannot be below it). */
-const effectiveEyeM = (p: HorizonParams): number => Math.max(0, p.eyeHeightM - p.waveHeightM);
+const effectiveEyeM = (p: HorizonParams): number => Math.max(0, p.eyeHeightM - p.waveHeightM / 2);
 
 /** Distance to the horizon along the water, km. Waves lower the effective eye height, so a bigger wave brings the horizon closer. */
 export function horizonDistanceKm(p: Partial<HorizonParams>): number {
@@ -134,7 +141,7 @@ export function hiddenHeightM(p: Partial<HorizonParams>): number {
   const th = horizonAngle(effectiveEyeM(q), r);
   const phi = (q.distanceKm * 1000) / r;
   const beyond = phi > th ? secantExcess(r, phi - th) : 0;
-  return Math.min(q.targetHeightM, beyond + q.waveHeightM);
+  return Math.min(q.targetHeightM, beyond + q.waveHeightM / 2);
 }
 
 /** The height of the straight sight line from the eye through the horizon, above the water, at the target's distance: the unbounded "hidden" figure Metabunk prints (no cap, no waves). */
@@ -282,7 +289,7 @@ export function horizonView(p: Partial<HorizonParams> = {}): HorizonView {
 export function globeVanishDistanceKm(p: Partial<HorizonParams>): number {
   const q = horizonParams(p);
   const r = rPrimeM(q.k, q.radiusKm);
-  const w = q.waveHeightM;
+  const w = q.waveHeightM / 2;
   const eye = effectiveEyeM(q);
   // with waves the target's top above the crest surface is H - w; if H <= w it is never in view
   if (q.targetHeightM <= w) return 0;
@@ -451,3 +458,64 @@ export const exaggerationLabel = (n: number): string => (n === 1 ? "True scale" 
 export const degreesToPixels = (deg: number, hFovDeg: number, widthPx: number): number => (widthPx / 2) * (Math.tan(deg * DEG) / Math.tan((hFovDeg * DEG) / 2));
 /** Pixel offset from the screen centre of an elevation, for a camera pitched at pitchDeg (positive up), straight ahead in azimuth: +y is up. */
 export const elevationToScreenY = (elevDeg: number, pitchDeg: number, hFovDeg: number, widthPx: number): number => (widthPx / 2) * (Math.tan((elevDeg - pitchDeg) * DEG) / Math.tan((hFovDeg * DEG) / 2));
+
+/* ------------------------------------------------------------------ the names design 6.6 / task K5a uses (metres in, metres out; globe model unless the name says flat) */
+
+/** R' = R / (1 - k), metres. */
+export const effectiveRadius = (k: number, radiusM: number = EARTH_RADIUS_M): number => radiusM / (1 - clamp(k, K_RANGE.min, K_RANGE.max));
+/** d_h = sqrt(2 R' h + h^2): the length of the sight line from the eye to the horizon, metres (design 6.6.1; about 3.57 sqrt(h) km at k = 0). */
+export const horizonDistance = (hM: number, k = 0, radiusM: number = EARTH_RADIUS_M): number => {
+  const r = effectiveRadius(k, radiusM);
+  return Math.sqrt(Math.max(0, hM) * (2 * r + Math.max(0, hM)));
+};
+/** alpha = acos(R' / (R' + h)), radians. */
+export const horizonDip = (hM: number, k = 0, radiusM: number = EARTH_RADIUS_M): number => horizonAngle(hM, effectiveRadius(k, radiusM));
+/** The part of a target at arc distance dM hidden below the horizon line, metres, uncapped; 0 inside the horizon. */
+export const hiddenHeight = (hM: number, dM: number, k = 0, radiusM: number = EARTH_RADIUS_M): number => {
+  const r = effectiveRadius(k, radiusM);
+  const x = dM / r - horizonAngle(hM, r);
+  return x > 0 ? secantExcess(r, x) : 0;
+};
+export const visibleHeight = (targetM: number, hM: number, dM: number, k = 0, radiusM: number = EARTH_RADIUS_M): number => Math.max(0, targetM - hiddenHeight(hM, dM, k, radiusM));
+/** Distance (arc, metres) beyond which none of a target of height targetM is left in view: R' (alpha(h) + alpha(H)). Design 6.6.1 writes d_h(h) + d_h(H); the two agree to a few parts in 1e5. */
+export const entirelyHiddenDistance = (hM: number, targetM: number, k = 0, radiusM: number = EARTH_RADIUS_M): number => {
+  const r = effectiveRadius(k, radiusM);
+  return r * (horizonAngle(hM, r) + horizonAngle(targetM, r));
+};
+/** Elevation angles (degrees from eye level) of the target's top and base for each model. */
+export function elevationAngles(hM: number, dM: number, targetM: number, k = 0, radiusM: number = EARTH_RADIUS_M): { globe: { top: number; base: number }; flat: { top: number; base: number } } {
+  const km = dM / 1000;
+  const rKm = radiusM / 1000;
+  return {
+    globe: { top: globeElevationDeg(targetM, km, hM, k, rKm), base: globeElevationDeg(0, km, hM, k, rKm) },
+    flat: { top: flatElevationDeg(targetM, km, hM), base: flatElevationDeg(0, km, hM) },
+  };
+}
+/** Angular height of what is visible, degrees: top minus the higher of the base and the horizon line (globe); top minus base (flat). */
+export function angularHeight(model: "globe" | "flat", hM: number, dM: number, targetM: number, k = 0, radiusM: number = EARTH_RADIUS_M): number {
+  const e = elevationAngles(hM, dM, targetM, k, radiusM)[model];
+  if (model === "flat") return Math.max(0, e.top - e.base);
+  const dip = -horizonDip(hM, k, radiusM) * RAD;
+  return Math.max(0, e.top - Math.max(e.base, dip));
+}
+/** Angular width of an object w metres wide at distance d, degrees: 2 atan(w / 2d). */
+export const angularWidth = (widthM: number, dM: number): number => (dM > 0 ? 2 * Math.atan(widthM / (2 * dM)) * RAD : 180);
+/** Design 6.6.1's "below what the eye can resolve" and "below one pixel at this lens". */
+export function resolutionFlags(angularHeightDeg: number, hFovDeg: number, panelWidthPx: number): { belowEye: boolean; belowOnePixel: boolean; pixelArcmin: number } {
+  const pixelArcmin = (hFovDeg * 60) / panelWidthPx;
+  return { belowEye: angularHeightDeg * 60 < EYE_RESOLUTION_ARCMIN, belowOnePixel: angularHeightDeg * 60 < pixelArcmin, pixelArcmin };
+}
+/**
+ * The eye frame (design 6.6.3): origin at the eye, +y up, +z toward the target, +x right. Returns where the target's foot is, which way its "up" leans (away from the observer by beta = d / R'),
+ * and the centre of the water, all in doubles and relative to the eye. Positions go to the GPU only after this subtraction, as float32.
+ */
+export function eyeFrameBase(hM: number, dM: number, k = 0, radiusM: number = EARTH_RADIUS_M): { foot: [number, number, number]; up: [number, number, number]; waterCentre: [number, number, number]; betaRad: number } {
+  const r = effectiveRadius(k, radiusM);
+  const beta = dM / r;
+  return {
+    foot: [0, -hM - 2 * r * Math.sin(beta / 2) ** 2, r * Math.sin(beta)],
+    up: [0, Math.cos(beta), Math.sin(beta)],
+    waterCentre: [0, -(r + hM), 0],
+    betaRad: beta,
+  };
+}
