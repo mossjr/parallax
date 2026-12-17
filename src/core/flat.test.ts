@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { FlatParams, LatLon } from "../contracts/core";
-import { subsolarPoint, sunAltAz, sunDay } from "./astro";
+import { subsolarPoint, sunAltAz, sunAngularDiameterDeg, sunDay } from "./astro";
 import {
-  DEFAULT_FLAT_PARAMS, describeFlatParams, flatAxisView, flatDomeHeight, flatLightDay, flatParams, flatStarPosition, flatStarView, flatSunPosition, flatSunView, flatSunViewFor,
+  DEFAULT_FLAT_PARAMS, OBSERVED_SUN_DIAMETER, describeFlatParams, flatSunSizeRange, flatAxisView, flatDomeHeight, flatLightDay, flatParams, flatStarPosition, flatStarView, flatSunPosition, flatSunView, flatSunViewFor,
 } from "./flat";
 import { discPoint, EARTH_RADIUS_KM, norm180 } from "./geo";
 import { gmstDeg, MS_PER_HOUR } from "./time";
@@ -192,4 +192,45 @@ describe("flat stars and the dome", () => {
     expect(angDiff(polaris.azDeg, axis.azDeg)).toBeLessThan(1);
   });
 });
+describe("sun size over a day (the flat model's own prediction) and the observed value", () => {
+  const dayStart = Date.UTC(2026, 11, 13, 14); // 00:00 14 Dec, Brisbane
+  it("observed range is the NASA Sun Fact Sheet's: 1887 to 1952 arcsec, mean 1919 (0.5331 degrees)", () => {
+    expect(OBSERVED_SUN_DIAMETER.meanDeg).toBeCloseTo(0.5331, 4);
+    expect(OBSERVED_SUN_DIAMETER.minDeg).toBeCloseTo(0.5242, 4);
+    expect(OBSERVED_SUN_DIAMETER.maxDeg).toBeCloseTo(0.5422, 4);
+    expect(OBSERVED_SUN_DIAMETER.url).toMatch(/nssdc\.gsfc\.nasa\.gov/);
+  });
+  it("the sun's apparent size at every sample of Hervey Bay's lit day lies between the overhead size and the lit-edge size, and the range is wide", () => {
+    const r = flatSunSizeRange(HB, dayStart, P)!;
+    const overhead = 2 * Math.atan(26 / 5000) * (180 / Math.PI);
+    const edge = 2 * Math.atan(26 / Math.hypot(14153, 5000)) * (180 / Math.PI);
+    expect(r.maxDeg).toBeLessThanOrEqual(overhead + 1e-9);
+    expect(r.minDeg).toBeGreaterThanOrEqual(edge - 1e-9);
+    expect(r.maxDeg / r.minDeg).toBeGreaterThan(1.5); // clearly visible change, which is what a reader is meant to see
+    expect(r.litSamples).toBeGreaterThan(100);
+    expect(r.maxAtMs).toBeGreaterThan(r.minAtMs - 24 * MS_PER_HOUR);
+  });
+  it("the reported extremes are real samples of flatSunView, and sizes shrink with a taller sun and grow with a wider one", () => {
+    const r = flatSunSizeRange(HB, dayStart, P)!;
+    expect(flatSunView(HB, r.minAtMs, P).angularDiameterDeg).toBeCloseTo(r.minDeg, 12);
+    expect(flatSunView(HB, r.maxAtMs, P).angularDiameterDeg).toBeCloseTo(r.maxDeg, 12);
+    expect(flatSunSizeRange(HB, dayStart, flatParams({ sunHeightKm: 9000 }))!.maxDeg).toBeLessThan(r.maxDeg);
+    expect(flatSunSizeRange(HB, dayStart, flatParams({ sunDiameterKm: 104 }))!.maxDeg).toBeCloseTo(r.maxDeg * 2, 2);
+  });
+  it("null when the observer is never inside the lit circle in the window", () => {
+    expect(flatSunSizeRange(HB, dayStart, flatParams({ lightRadiusKm: 100 }))).toBeNull();
+  });
+  it("the globe model's own sun size stays inside the observed range through the year", () => {
+    let lo = 1;
+    let hi = 0;
+    for (let d = 0; d < 365; d += 5) {
+      const v = sunAngularDiameterDeg(Date.UTC(2026, 0, 1 + d));
+      lo = Math.min(lo, v);
+      hi = Math.max(hi, v);
+    }
+    expect(lo).toBeGreaterThan(OBSERVED_SUN_DIAMETER.minDeg - 0.0005);
+    expect(hi).toBeLessThan(OBSERVED_SUN_DIAMETER.maxDeg + 0.0005);
+  });
+});
+
 const angDiff = (a: number, b: number) => Math.abs(norm180(a - b));

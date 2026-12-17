@@ -207,6 +207,10 @@ export interface SharedDeps {
   settings: () => Settings;
   saveSettings: (patch: Partial<Settings>) => void;
   openCredits: () => void;
+  /** Eases the camera back to the default framing for the current view. */
+  resetView: () => void;
+  /** Line art or satellite for the surface of both models. set() resolves false if the satellite image could not be loaded. */
+  mapStyle: { get(): "lines" | "satellite"; set(style: "lines" | "satellite"): Promise<boolean> };
 }
 
 export function placeSection(d: SharedDeps): PanelSection {
@@ -261,6 +265,21 @@ export function modelSection(d: SharedDeps): PanelSection {
       },
       {
         type: "segmented",
+        id: "map-style",
+        label: "Map",
+        hint: "Line art is a drawn outline. Satellite is NASA's Blue Marble photograph, the same on both models.",
+        value: d.mapStyle.get(),
+        options: [
+          { value: "lines", label: "Line art", icon: "sparkle" },
+          { value: "satellite", label: "Satellite", icon: "image" },
+        ],
+        onChange: (v) => {
+          d.audio.sfx("toggle");
+          void d.mapStyle.set(v === "satellite" ? "satellite" : "lines");
+        },
+      },
+      {
+        type: "segmented",
         id: "view",
         label: "View",
         hint: "Outside looks at the model. Observer stands on it and looks up.",
@@ -274,14 +293,28 @@ export function modelSection(d: SharedDeps): PanelSection {
           d.state.set({ view: v === "observer" ? "observer" : "outside" });
         },
       },
+      {
+        type: "button",
+        id: "reset-view",
+        label: "Reset view",
+        hint: "Back to the default view. Shortcut: R.",
+        variant: "secondary",
+        icon: "orbit",
+        onClick: () => d.resetView(),
+      },
     ],
   };
 }
 
-export function parametersSection(d: SharedDeps): PanelSection {
-  const s = d.state.get();
-  const f = s.flat;
-  const def = d.core.DEFAULT_FLAT_PARAMS;
+export type FlatParamKey = "sunHeightKm" | "sunDiameterKm" | "lightRadiusKm" | "starApexHeightKm" | "starSurface";
+
+/**
+ * The flat model's stated assumptions. Each demo asks only for the ones that matter to it (star trails: how high the star dome is;
+ * sunrise and sunset: the sun's height and size and the radius of its light), so nothing irrelevant is on screen.
+ */
+export function flatParametersSection(state: Store<SharedState>, core: SkyCoreApi, keys: readonly FlatParamKey[], title = "Flat model parameters"): PanelSection {
+  const f = state.get().flat;
+  const def = core.DEFAULT_FLAT_PARAMS;
   const slider = (id: string, label: string, hint: string, key: "sunHeightKm" | "sunDiameterKm" | "lightRadiusKm" | "starApexHeightKm", min: number, max: number, step: number): Control => ({
     type: "slider",
     id,
@@ -292,38 +325,47 @@ export function parametersSection(d: SharedDeps): PanelSection {
     step,
     value: f[key],
     format: (v) => `${Math.round(v).toLocaleString("en-AU")} km`,
-    onChange: (v) => d.state.set({ flat: { ...d.state.get().flat, [key]: v } }),
+    onChange: (v) => state.set({ flat: { ...state.get().flat, [key]: v } }),
   });
+  const all: Record<FlatParamKey, Control> = {
+    sunHeightKm: slider("p-sun-h", "Sun height", "How high above the disc the sun circles.", "sunHeightKm", 1000, 12000, 100),
+    sunDiameterKm: slider("p-sun-d", "Sun diameter", "Physical size of the sun.", "sunDiameterKm", 10, 600, 2),
+    lightRadiusKm: slider("p-light-r", "Light radius", "How far from the point under the sun the ground is lit. The default gives the equator a 12-hour day at the equinox.", "lightRadiusKm", 6000, 20000, 100),
+    starApexHeightKm: slider("p-star-h", "Star dome height", "Height of the stars above the centre of the disc.", "starApexHeightKm", 1000, 12000, 100),
+    starSurface: {
+      type: "toggle",
+      id: "p-dome",
+      label: "Stars on a dome",
+      hint: "On: the height falls to zero at the rim. Off: every star is at the same height.",
+      value: f.starSurface === "dome",
+      onChange: (v) => state.set({ flat: { ...state.get().flat, starSurface: v ? "dome" : "plane" } }),
+    },
+  };
   return {
     id: "parameters",
-    title: "Flat model parameters",
+    title,
     icon: "sliders",
     collapsible: true,
     defaultOpen: false,
     controls: [
-      { type: "note", id: "params-note", label: "About", text: "The flat model needs stated assumptions. These are ours, they are all adjustable, and none is hidden." },
-      slider("p-sun-h", "Sun height", "How high above the disc the sun circles.", "sunHeightKm", 1000, 12000, 100),
-      slider("p-sun-d", "Sun diameter", "Physical size of the sun.", "sunDiameterKm", 10, 600, 2),
-      slider("p-light-r", "Light radius", "How far from the point under the sun the ground is lit. The default gives the equator a 12-hour day at the equinox.", "lightRadiusKm", 6000, 20000, 100),
-      slider("p-star-h", "Star height", "Height of the stars above the centre of the disc.", "starApexHeightKm", 1000, 12000, 100),
-      {
-        type: "toggle",
-        id: "p-dome",
-        label: "Stars on a dome",
-        hint: "On: the height falls to zero at the rim. Off: every star is at the same height.",
-        value: f.starSurface === "dome",
-        onChange: (v) => d.state.set({ flat: { ...d.state.get().flat, starSurface: v ? "dome" : "plane" } }),
-      },
+      { type: "note", id: "params-note", label: "About", text: "The flat model needs stated assumptions. These are ours, they are adjustable, and none is hidden." },
+      ...keys.map((k) => all[k]),
       {
         type: "button",
         id: "p-reset",
         label: "Reset to defaults",
         variant: "ghost",
-        onClick: () => d.state.set({ flat: { ...def } }),
+        onClick: () => {
+          const cur = state.get().flat;
+          const next = { ...cur };
+          for (const k of keys) (next as Record<string, unknown>)[k] = def[k];
+          state.set({ flat: next });
+        },
       },
     ],
   };
 }
+
 
 /** The audio manager also reports the playing track; the shared contract does not, so it is read defensively. */
 interface WithNowPlaying {
@@ -402,5 +444,5 @@ export function buildSections(d: SharedDeps, entry: DemoEntry, demoSections: Pan
     defaultOpen: true,
     controls: [photoControl(photos, d.core, d.state, entry.meta.photoDemo, facing)],
   };
-  return [placeSection(d), modelSection(d), ...demoSections, photoSection, morePlacesSection(d), parametersSection(d), soundSection(d)];
+  return [placeSection(d), modelSection(d), ...demoSections, photoSection, morePlacesSection(d), soundSection(d)];
 }

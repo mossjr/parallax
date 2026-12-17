@@ -153,3 +153,49 @@ export function flatAxisView(obs: LatLon, params: FlatParams): FlatView {
   const v = lookAt(obs, [0, params.starApexHeightKm / R, 0]);
   return { altDeg: v.altDeg, azDeg: v.azDeg, distanceKm: v.distance * R };
 }
+
+/**
+ * What a camera records for the sun's apparent size, from the NASA Sun Fact Sheet ("Apparent diameter from Earth": 1919 arcsec at 1 AU,
+ * 1952 at the maximum, 1887 at the minimum). The globe model's own value, sunAngularDiameterDeg(), reproduces the same range.
+ * https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html  (checked 2026-12-17, page last updated 9 May 2024)
+ */
+export const OBSERVED_SUN_DIAMETER = Object.freeze({
+  meanDeg: 1919 / 3600,
+  minDeg: 1887 / 3600,
+  maxDeg: 1952 / 3600,
+  source: "NASA Sun Fact Sheet (NSSDCA), apparent diameter from Earth",
+  url: "https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html",
+});
+
+export interface FlatSunSizeRange {
+  /** Smallest and largest angular diameter while the observer is inside the lit circle, with when each happened (epoch ms). */
+  minDeg: number;
+  maxDeg: number;
+  minAtMs: number;
+  maxAtMs: number;
+  /** Lit samples used; the window is sampled every `stepMinutes`. */
+  litSamples: number;
+}
+
+/**
+ * How the flat sun's apparent size changes across a day for one observer (the model's own prediction: it shrinks as the sun recedes
+ * and grows as it approaches). Only the lit part of the window counts, because the model has no sun for the observer while dark.
+ * Returns null if the observer is never inside the lit circle in the window.
+ */
+export function flatSunSizeRange(obs: LatLon, windowStartMs: number, params: FlatParams, hours = 24, stepMinutes = 5): FlatSunSizeRange | null {
+  const step = stepMinutes * 60_000;
+  const end = windowStartMs + hours * MS_PER_HOUR;
+  let best: FlatSunSizeRange | null = null;
+  for (let t = windowStartMs; t <= end; t += step) {
+    const v = flatSunView(obs, t, params);
+    if (!v.inLight) continue;
+    const d = v.angularDiameterDeg;
+    if (!best) best = { minDeg: d, maxDeg: d, minAtMs: t, maxAtMs: t, litSamples: 1 };
+    else {
+      best.litSamples++;
+      if (d < best.minDeg) (best.minDeg = d), (best.minAtMs = t);
+      if (d > best.maxDeg) (best.maxDeg = d), (best.maxAtMs = t);
+    }
+  }
+  return best;
+}
