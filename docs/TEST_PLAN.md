@@ -531,3 +531,49 @@ Status: DRAFT, NOT RUN. Adds to section 14. Oracle values below are my own arith
 3. The inset's fraction of Moon diameter to inset size (I2), and the stated field of view per zoom level.
 4. A debug hook or named fiducial marks so I can read the sub-observer point from the inset (I3a) without guessing at pixels.
 5. The "Not to scale" wording and whether the readout during the hold also names the Earth to Moon ratio ("about 30 Earth diameters").
+
+## 19. Global settings on the title screen (Kyle, round 3, via Arjun, 2026-12-17)
+
+Status: DRAFT, NOT RUN. Baseline read from `src/app/settings.ts` and `src/app/shell.ts` on main b54a0bb: one stored object under `parallax:settings:v1` with music, sfx, muted, lensFovDeg, motion (auto | reduced | full), quality (low | balanced | high), mapStyle (lines | satellite) and labels (8 booleans: moon, cities, place, terminator, sun, polaris, sigma, cross). There is no `units` field and no master labels switch yet. Units are not centralised: 35 non-test lines in `src/app/shared.ts`, `src/demos/moon-face`, `src/demos/sunrise-sunset`, `src/engine/flight.ts` and `src/core/*` hard-code " km" and format with `toLocaleString("en-AU")`. That is where a units switch will miss something.
+
+### 19.1 Per setting: Settings to demo to Settings, reload, reset
+Run each row at 1440 x 900 and 375 x 812. For every one of the 7 settings: (a) change it in Settings and open each live demo, which must reflect it on the first frame; (b) change it inside the demo's own panel and return to Settings, which must show the new value without a reload; (c) reload: value kept; (d) Reset all: default restored in Settings, in the demo, and in storage.
+- Map style (Line art | Satellite): globe and disc both change; satellite loads lazily (no `blue-marble.jpg` request until chosen); the saved `mapStyle` matches.
+- Labels On | Off (master): switching Off hides star, Sun, Moon and pole labels in every demo; per-demo chips still work afterwards and are seeded from the master. Define with Arjun what Off then a chip On means (see 19.4); I test that rule exactly, including the 8 stored booleans staying consistent with what is drawn. Load an old saved object (8 booleans, no master) and check it does not lose the user's chip choices.
+- Units (Kilometres | Miles): see 19.2.
+- Default lens: slider with the same marks (10, 24, 40 default "Human eye 50 mm", 69, 104, 180 degrees); the readout "62 degrees horizontal, like a 28 mm lens" format; the value is the same `lensFovDeg` the demos use; fisheye label above 110 degrees; the `?fov=` link still overrides for one visit only and does not write storage.
+- Sound: music and SFX sliders move the same values as in the demos; they do not change `muted`; the mute bead stays the only on/off control; the sliders work while muted without sound starting; a slider drag creates no AudioContext before the user unmutes.
+- Motion: whichever options are shown (the current control is Follow my system | Calm | Full; Kyle wrote Full | Reduced), the `reduced-motion` class, the camera easing, the fades and the pill animation follow it, and it overrides the OS setting both ways (test with the OS preference emulated on and off).
+- Graphics quality: whichever options are shown (current: Low | Balanced | High; Kyle wrote Auto | High | Low), the pixel ratio and star count change as in the existing quality check, and "Auto" picks the right tier on a slow and a fast run.
+- Two-way sync is tested with the demo open and the Settings sheet reachable from it. If Settings can only be opened from the title screen, the sync is tested by leaving the demo and returning; either way no stale value, and no setting is overwritten by the other side (the shared-copy risk in `settings.ts`: change 3 settings alternately in the shell and in a demo, then reload and check all 3 survive).
+
+### 19.2 Units
+- U1: **oracle.** 1 mile = 1.609344 km exactly. Examples I check by hand: 5,000 km = 3,106.86 mi; 51 km = 31.69 mi; 384,400 km = 238,855 mi; 900 km/h = 559.2 mph; 40,075 km (equator) = 24,901 mi; disc radius 20,015 km = 12,437 mi. Each displayed value equals the km value divided by 1.609344, rounded the way the km value is (same significant figures), never converted twice and never "km number with the word miles".
+- U2: **sweep.** With Miles selected, extract all visible text and every accessible name, tooltip, `aria-label`, slider `aria-valuetext`, label on canvas and share or credits text on every screen and demo (title, menu, settings, credits, Star trails, Sunrise and sunset, Moon, and Flights when built, both models, both views) and search for the tokens km, kilometre, km/h and kph. Allowed: none, except a cited source quote. Then Kilometres selected: no "mi" or "mph". I also grep the source for new hard-coded " km" strings after the change; each remaining one is explained or is a bug. Quantities that are NOT distances (degrees, Earth diameters, hours, hPa) do not convert.
+- U3: **flat-model parameters.** Sun height, Sun diameter, light radius, Moon height and Moon diameter sliders (and the Magnify factor, which is unitless) show miles with sensible steps; the stored value stays in km internally (check storage and the state) so switching Kilometres to Miles to Kilometres 50 times leaves 5,000 km exactly 5,000 and 51 exactly 51 (no drift from rounding in the slider); typing or dragging a value in miles converts back correctly; slider min, max, default hint ("Default 3,107 mi") and Reset all use the same unit.
+- U4: Flights (when built): distance, speed, cruise slider, "speed needed to match the real time" in mph; times unchanged; the cited scheduled time is unchanged; the disc radius and matching-circle readouts convert; the comparison card reads the same ratio in both units (ratio of flat to globe distance equals within 0.1 percent).
+- U5: thousands separators and decimal marks stay consistent with the page's locale choice (today "en-AU"); 1,000 and 1 000 must not mix; no "NaN mi", no "-0".
+- U6: units persist (new `units` key), an old saved object without it loads as Kilometres, and a corrupt value ("yards", null, 5, an array) falls back to Kilometres with no console error. Reset all returns Kilometres. Does the default depend on the browser locale (US, UK)? Arjun to say; I test the stated default.
+- U7: the unit change is live: switching in Settings changes an open readout without reload, and does not restart a demo or a flight in progress.
+
+### 19.3 Reset all settings
+- R1: small and secondary (not styled like a primary action), reachable by keyboard, with a confirm (a dialog with focus trap, Esc cancels, Cancel and clicking outside leave everything unchanged, the confirm button names what it does). After confirming: every setting equals the defaults in the UI, in the demos and in storage (compare with `DEFAULT_SETTINGS`), with no leftover keys.
+- R2: what Reset does NOT touch must be stated: place and time of a demo (that is not a setting), the first-visit tooltip flag (`parallax:sound-tip:v1`), and the mute state. Arjun to say whether `muted` is reset: the default is muted, so a reset while listening silences the music; if reset leaves the sound on, that is the stated rule, but whichever it is I test that no sound burst or click occurs and that the bead matches the real state afterwards.
+- R3: cancel path and double-click safety: pressing Reset twice quickly, or confirming while a demo animation runs, causes no crash and no half-reset state.
+- R4: no console errors; all text is neutral and short.
+
+### 19.4 Layout, accessibility, regression
+- L1: the sheet is grouped as Aditya specifies (View, Sound, Accessibility and performance), short and top-level, with no per-demo detail. It fits 375 x 812 and 667 x 375 with its own scroll area (same rule as the menu: the page does not scroll, the sheet does; the mute bead does not cover the last row), 320 x 568 and 200 percent zoom included.
+- L2: every control has a label, a visible focus ring, an accessible name and is operable by keyboard and touch; radios and segmented controls announce their state; the pill sits exactly under the active option after collapse, resize and font load (same pill check as item 15).
+- L3: the existing settings behave as before: the soundtrack download button, credits, privacy and terms links, the sound tooltip and the PX-13 menu behaviour all still work.
+- L4: corrupt or old stored values for each key fall back field by field (as `parseSettings` does today), with no console errors, and a poisoned `labels` object does not break the page.
+- L5: performance: changing any setting repeatedly (30 toggles of map style and units) leaves heap, textures and listeners flat; the satellite texture is requested once.
+- L6: tone sweep over the new strings.
+
+### 19.5 Questions for Arjun, Aditya and Karan
+1. Labels master Off then a per-demo chip On: does that chip show its label (master only seeds), or stay hidden? And does master On turn all 8 chips on, or restore the previous ones?
+2. Motion: is "Follow my system" kept as the default (Kyle wrote only Full | Reduced)? Quality: is "Auto" the same as today's "Balanced", or a new automatic mode?
+3. Does Reset all clear `muted` and the first-visit tooltip flag? I assume it leaves the tooltip flag and the sound alone; please confirm.
+4. Is the default unit chosen from the browser locale, or always Kilometres? And is the locale for number formatting still en-AU for everyone?
+5. Can the Settings sheet be opened from inside a demo? If not, the two-way sync test happens by leaving and returning.
+6. Karan: the unit helper's API (one `formatDistance` and `formatSpeed` used everywhere?) and a unit test that a grep for hard-coded " km" in `src` finds none outside the helper.
