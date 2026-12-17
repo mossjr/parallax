@@ -5,9 +5,9 @@ from ui_parts import *
 
 OUT = './'
 LAT, LON = -25.29, 152.85
-PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('demo-sun.html', 'Sunrise and sunset'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
+PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('demo-sun.html', 'Sunrise and sunset'), ('map-style.html', 'Map style'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
 
-SCRIPT = '<script>document.querySelectorAll("[data-scroll]").forEach(function(e){e.scrollTop=e.scrollHeight})</script>'
+SCRIPT = '<script>document.querySelectorAll("[data-scroll]").forEach(function(e){e.scrollTop=e.scrollHeight});document.querySelectorAll(".panel-body").forEach(function(e){if(e.scrollHeight>e.clientHeight+4&&e.scrollTop+e.clientHeight<e.scrollHeight-4)e.setAttribute("data-more","")})</script>'
 
 def page(title, active, intro, body):
     nav = '<nav class="pagenav">' + ''.join(f'<a href="{h}"{" class=on" if h == active else ""}>{n}</a>' for h, n in PAGES) + '</nav>'
@@ -38,7 +38,7 @@ def photo(p, n='1 of 6'):
     return photo_card(p['src'], p['kind'], p['title'], p['credit'], n, p['alt'])
 
 # ---------------------------------------------------------------- star trails panel
-def stars_panel(model='globe', view='outside', running=False, search_val='', results_=None, three=False, photo_open=True, look='S', exposure='1 h 40 m'):
+def stars_panel(model='globe', view='outside', running=False, search_val='', results_=None, three=False, photo_open=True, look='S', exposure='1 h 40 m', mapstyle='line', open_params=False):
     s = search(search_val or 'Hervey Bay, Australia', focus=bool(results_)) if (search_val or not results_) else ''
     s = search(search_val, focus=True) if results_ else search('Hervey Bay, Australia')
     s += results(results_) if results_ else ''
@@ -46,10 +46,11 @@ def stars_panel(model='globe', view='outside', running=False, search_val='', res
              else f'<button class="btn ghost wide" style="height:48px">{ico("play")}Start trails</button>')
     speed = f'<div>{field_label("Speed", "1 hour per second")}{slider(46, ticks=(0,25,50,75,100))}</div>'
     stars = f'<div>{field_label("Stars shown", "about 1,400")}{slider(62)}</div>'
-    marks = f'<div>{field_label("Name these")}' + chips([('Polaris', True), ('Sigma Octantis', True), ('Southern Cross', True)]) + '</div>'
+    marks = labels_chips([('Polaris', True), ('Sigma Octantis', True), ('Southern Cross', True)], 'Names on the sky. Remembered on this device.')
     demo = f'<div class="section">{start}{speed}{stars}{marks}</div>'
+    par = params_acc('stars', model, open_params)
     ph = accordion('What cameras record', photo(GEMINI), open_=photo_open, right='<span class="caption">1 of 6</span>')
-    body = f'<div>{s}</div>{model_view(model, view, three)}{demo}{ph}'
+    body = f'<div>{s}</div>{model_view(model, view, three, mapstyle)}{demo}{par}{ph}'
     return f'<aside class="panel" aria-label="Controls">{head("Star trails")}<div class="panel-body">{body}</div><div class="panel-foot">{sound_card()}</div></aside>'
 
 def model_chip(model, text, top=24, left=24):
@@ -112,11 +113,12 @@ def observer_stars(model='globe', az0=180, pitch=22, running=True, look='S', res
     inner = ov + model_chip(model, chip) + hud_compass(az0, facing) + hud + look_bar(look) + hint + stars_panel(model, 'observer', running, search_val, results_, three, photo_open, look)
     return stage(sv, inner, label=f'Star trails, observer view, {model} model')
 
-def outside_stars(model='globe', results_=None, search_val='', collapsed=False, running=False):
-    sv, pin = (sc.outside_globe_stars() if model == 'globe' else sc.outside_flat_stars())
+def outside_stars(model='globe', results_=None, search_val='', collapsed=False, running=False, mapstyle='line'):
+    sat = mapstyle == 'sat'
+    sv, pin = (sc.outside_globe_stars(sat=sat) if model == 'globe' else sc.outside_flat_stars(sat=sat))
     hint = f'<div class="hint">{ico("orbit","sm")}Drag to orbit · Scroll to zoom · Click the model to move the observer</div>'
     chipx = model_chip(model, 'what it predicts')
-    panel = rail() if collapsed else stars_panel(model, 'outside', running, search_val, results_)
+    panel = rail() if collapsed else stars_panel(model, 'outside', running, search_val, results_, mapstyle=mapstyle)
     return stage(sv, chipx + hint + panel, label=f'Star trails, outside view, {model} model')
 
 def build_stars():
@@ -157,6 +159,28 @@ def photo_lightbox():
     return stage(sv, box, label='Enlarged photo')
 
 # ---------------------------------------------------------------- sun panel
+SUN_H_NOW = 18.35   # 6:21 pm
+
+def compass_name(az):
+    names = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
+    return names[int((az % 360) / 22.5 + 0.5) % 16]
+
+def clock(h):
+    m = int(round(h * 60)); hh, mm = divmod(m, 60)
+    return f'{hh % 12 or 12}:{mm:02d} {"am" if hh % 24 < 12 else "pm"}'
+
+def sub_lon_at(h):
+    """Longitude under the sun at local time h (AEST), 14 Dec. 55.05 at 6:21 pm to match the earlier frames."""
+    return ((12 - (h - 10.0)) * 15 + 0.3 + 180) % 360 - 180
+
+def sun_state(model, h):
+    sl = sub_lon_at(h)
+    if model == 'globe':
+        alt, az = sunmath.globe_sun(LAT, LON, -23.2, sl)
+        return dict(alt=alt, az=az, size=0.53, lit=alt > 0, slant=149.6e6)
+    f = sunmath.flat_sun(LAT, LON, -23.2, sl)
+    return dict(alt=f['alt'], az=f['az'], size=f['size_deg'], lit=f['lit'], slant=f['slant'])
+
 def sun_times_card():
     rows = [('Sunrise', '4:52 am', '7:12 am'), ('Sunset', '6:34 pm', '4:14 pm')]
     tr = ''.join(f'<div class="row" style="min-height:36px"><span class="k">{a}</span><span class="v" style="display:grid;grid-template-columns:84px 84px;gap:8px;text-align:right"><span>{b}</span><span>{c}</span></span></div>' for a, b, c in rows)
@@ -165,56 +189,115 @@ def sun_times_card():
              '<span style="display:inline-flex;gap:6px;align-items:center;justify-content:flex-end"><i style="width:8px;height:8px;border-radius:50%;background:var(--model-flat);display:inline-block"></i>Flat</span></span></div>')
     return f'<div class="hud-card" style="left:24px;top:80px;width:320px"><h3>What each model predicts, Hervey Bay, 14 Dec</h3><div class="rows">{head_}{tr}</div><div class="caption" style="margin-top:6px">Flat uses the assumed parameters in the panel.</div></div>'
 
-def sun_facts(model):
+def sun_size_card(model, h):
+    """The sun's angular size: now, the observed value, and the range across the day, with a small chart."""
+    st = sun_state(model, h)
+    col = 'var(--model-flat)' if model == 'flat' else 'var(--model-globe)'
+    X0, X1, Y0, Y1 = 8, 280, 12, 56
+    xx = lambda t: X0 + t / 24 * (X1 - X0)
+    yy = lambda s: Y1 - s / 0.7 * (Y1 - Y0)
+    curve = sunmath.day_curve() if model == 'flat' else [(i / 4, 0.53, 4.87 <= i / 4 <= 18.57) for i in range(97)]
+    segs = []; cur = [curve[0][2], [curve[0][:2]]]
+    for p in curve[1:]:
+        if p[2] != cur[0]:
+            cur[1].append(p[:2]); segs.append(cur); cur = [p[2], [p[:2]]]
+        else:
+            cur[1].append(p[:2])
+    segs.append(cur)
+    paths = ''
+    for lit, pts in segs:
+        d = 'M' + 'L'.join(f'{xx(t):.1f},{yy(s):.1f}' for t, s in pts)
+        paths += (f'<path d="{d}" fill="none" stroke="{col}" stroke-width="2.4" stroke-linecap="round"/>' if lit
+                  else f'<path d="{d}" fill="none" stroke="{col}" stroke-opacity=".45" stroke-width="1.6" stroke-dasharray="1 4" stroke-linecap="round"/>')
+    litpts = [c[1] for c in curve if c[2]]
+    lo, hi = min(litpts), max(litpts)
+    yr = yy(0.53)
+    axis = (f'<path d="M{X0},{Y1}L{X1},{Y1}" stroke="#F3EEE2" stroke-opacity=".22"/>'
+            f'<path d="M{X0},{yr:.1f}L{X1},{yr:.1f}" stroke="#F3EEE2" stroke-opacity=".55" stroke-dasharray="4 4"/>'
+            f'<text x="{X1}" y="{yr-5:.1f}" text-anchor="end">Observed 0.53°</text>')
+    nowx, nowy = xx(h), yy(st['size'])
+    now = (f'<path d="M{nowx:.1f},{Y0-6}L{nowx:.1f},{Y1}" stroke="#F3EEE2" stroke-opacity=".3"/>'
+           f'<circle cx="{nowx:.1f}" cy="{nowy:.1f}" r="5" fill="{col}" stroke="#0C0F16" stroke-width="2"/>')
+    ticks = (f'<text x="{X0}" y="76" text-anchor="start">12 am</text><text x="{xx(6):.1f}" y="76" text-anchor="middle">6 am</text><text x="{xx(12):.1f}" y="76" text-anchor="middle">12 pm</text>'
+             f'<text x="{xx(18):.1f}" y="76" text-anchor="middle">6 pm</text><text x="{X1}" y="76" text-anchor="end">12 am</text>')
+    chart = f'<svg class="spark" viewBox="0 0 288 82" width="288" height="82" role="img" aria-label="Angular size of the sun across the day, {model} model">{axis}{paths}{now}{ticks}</svg>'
+    if model == 'flat':
+        rows = [('Angular size now', f'{st["size"]:.2f}°'), ('Observed', '≈ 0.53°'), ('While lit today', f'{lo:.2f}° to {hi:.2f}°')]
+        cap_ = 'Observed value: NASA Sun Fact Sheet. In this model the size is 2·atan(diameter ÷ 2 ÷ distance), from the assumed height and diameter. Dotted: the sun is outside the light radius.'
+    else:
+        rows = [('Angular size now', f'{st["size"]:.2f}°'), ('Observed', '≈ 0.53°'), ('Change over the day', 'under 0.01°')]
+        cap_ = 'Observed value: NASA Sun Fact Sheet. In this model the sun is 149.6 million km away and that does not change in a day. Dotted: the sun is below the horizon.'
+    return f'<div class="hud-card" style="width:320px"><h3>Sun\'s angular size, {model} model</h3><div class="readout">' + ''.join(f'<span class="k">{k}</span><span class="v">{v}</span>' for k, v in rows) + f'</div><div style="margin-top:10px">{chart}</div><div class="caption" style="margin-top:4px;font-size:12px">{cap_}</div></div>'
+
+def sun_facts(model, h=SUN_H_NOW, observer=False):
+    st = sun_state(model, h)
+    az = f'{st["az"]:.0f}° <small>{compass_name(st["az"])}</small>'
     if model == 'globe':
-        rows = [('Sun elevation', '3.2°'), ('Sun direction', '246° <small>WSW</small>'), ('Sun looks', '0.53° <small>wide</small>')]
+        rows = [('Sun elevation', f'{st["alt"]:.1f}°'), ('Sun direction', az)]
         title = 'The sun now, globe model'
     else:
-        f = sunmath.flat_sun(LAT, LON, -23.2, 55.05)
-        rows = [('Sun elevation', f'{f["alt"]:.1f}°'), ('Sun direction', f'{f["az"]:.0f}° <small>NW</small>'), ('Sun looks', f'{f["size_deg"]:.2f}° <small>wide</small>'), ('Distance to the sun', f'{f["slant"]:,.0f} <small>km</small>'), ('Inside the lit circle', 'Yes' if f['lit'] else 'No <small>· night here</small>')]
+        rows = [('Sun elevation', f'{st["alt"]:.1f}°'), ('Sun direction', az), ('Distance to the sun', f'{st["slant"]:,.0f} <small>km</small>'),
+                ('Inside the light', 'Yes' if st['lit'] else 'No <small>· night here</small>')]
         title = 'The sun now, flat model'
-    return sun_times_card() + f'<div class="hud-card" style="left:24px;bottom:56px;width:320px">{readout(rows, title)}</div>'
+    if not observer:
+        rows.append(('Angular size now', f'{st["size"]:.2f}°'))
+        return sun_times_card() + f'<div class="hud-card" style="left:24px;bottom:56px;width:320px">{readout(rows, title)}</div>'
+    return f'<div class="hud-col">{sun_times_card()}{sun_size_card(model, h)}<div class="hud-card push" style="width:320px">{readout(rows, title)}</div></div>'
 
-def sun_panel(model='globe', view='outside', open_params=False, photo_open=True, hl_time='6:21 pm', playing=False, scrolled=False):
+def sun_panel(model='globe', view='outside', open_params=False, photo_open=True, hour=SUN_H_NOW, playing=False, scrolled=False, mapstyle='line', mag=1, labels=None):
     s = search('Hervey Bay, Australia')
     date = (f'<div>{field_label("Date")}<div style="display:flex;gap:8px;align-items:center"><button class="bead" style="width:40px;height:40px" aria-label="Previous day">{ico("chevron-left")}</button>'
             f'<div class="field" style="flex:1;height:44px;font-size:15px"><span style="display:flex;gap:8px;align-items:center">{ico("calendar","sm")}Mon 14 Dec 2026</span></div><button class="bead" style="width:40px;height:40px" aria-label="Next day">{ico("chevron-right")}</button></div></div>')
     sr, ss = (20.3, 77.4) if model == 'globe' else (30.0, 67.6)
-    time_ = (f'<div>{field_label("Time of day", hl_time)}<div style="position:relative;padding-top:16px">'
-             f'<div class="slider day" style="--v:76.5%;--sr:{sr}%;--ss:{ss}%"><span class="track"></span><span class="knob"></span></div>'
+    time_ = (f'<div>{field_label("Time of day", clock(hour))}<div style="position:relative;padding-top:16px">'
+             f'<div class="slider day" style="--v:{hour/24*100:.1f}%;--sr:{sr}%;--ss:{ss}%"><span class="track"></span><span class="knob"></span></div>'
              f'<span class="mark" style="left:{sr}%;top:-2px">{ico("sunrise","sm")}</span><span class="mark" style="left:{ss}%;top:-2px">{ico("sunset","sm")}</span></div>'
              f'<div style="display:flex;justify-content:space-between;margin-top:2px" class="caption"><span>12 am</span><span>6 am</span><span>12 pm</span><span>6 pm</span><span>12 am</span></div></div>')
     play = (f'<div style="display:flex;gap:8px"><button class="btn ghost" style="flex:1;height:48px">{ico("pause" if playing else "play")}{"Pause" if playing else "Play the day"}</button><button class="btn quiet" style="height:48px">Now</button></div>')
-    if model == 'globe':
-        params = [('Earth radius', '6,371', 'km'), ('Axial tilt', '23.44', '°'), ('Sun distance', '149.6 M', 'km')]
-        pnote = 'Fixed in this model. Shown so you can see what it assumes.'
-    else:
-        params = [('Sun height', '5,000', 'km'), ('Sun diameter', '52', 'km'), ('Lit circle radius', '14,153', 'km'), ('Star dome apex', '5,000', 'km')]
-        pnote = 'Assumed values, not a published standard. The lit radius is our calibration: it gives the equator a 12-hour day at the equinox. Change any of them and the scene updates.'
-    prow = ''.join(f'<div class="row" style="min-height:40px"><span class="k">{k}</span><span class="field">{v}<small>{u}</small></span></div>' for k, v, u in params)
-    pbody = f'<div class="rows">{prow}</div><div class="note">{pnote}</div>' + (f'<button class="btn quiet sm" style="align-self:flex-start">{ico("rotate-ccw","sm")}Reset to defaults</button>' if model == 'flat' else '')
-    par = accordion('Model parameters', pbody, open_=open_params, right='<span class="caption">Assumed</span>')
+    if labels is None:
+        labels = [('Sun', True), ('Place', True), ('Terminator' if model == 'globe' else 'Light radius', True)]
+    lab = labels_chips(labels)
+    mg = ''
+    if view == 'observer':
+        mg = (f'<div>{field_label("Magnify sun", f"×{mag}")}{slider(max(0, (mag - 1) / 19 * 100), ticks=(0,))}'
+              f'<div class="note" style="margin-top:6px">Display only. The readouts stay true to the model. At ×1 the sun is drawn at its true angular size.</div></div>')
+    par = params_acc('sun', model, open_params)
     ph = accordion('What cameras record', photo(ESO, '1 of 4'), open_=photo_open, right='<span class="caption">1 of 4</span>')
-    body = f'<div>{s}</div>{model_view(model, view)}{date}{time_}{play}{par}{ph}'
+    body = f'<div>{s}</div>{model_view(model, view, False, mapstyle)}{date}{time_}{play}{lab}{mg}{par}{ph}'
     return f'<aside class="panel" aria-label="Controls">{head("Sunrise and sunset")}<div class="panel-body"{" data-scroll" if scrolled else ""}>{body}</div><div class="panel-foot">{sound_card()}</div></aside>'
 
+def sun_observer(model, h, mag=1, photo_open=False):
+    st = sun_state(model, h)
+    if model == 'globe' and abs(h - SUN_H_NOW) < 1e-6 and mag == 1:
+        ss, sp, hy = sc.sunset_scene()
+    else:
+        ss, sp, hy = sc.day_scene(st['alt'], st['az'], st['size'], mag, uid=f'o{model[0]}{int(h*10)}', lit=st['lit'], pitch=20.0)
+    sub = f'{st["alt"]:.1f}° above the horizon · {st["size"]:.2f}° wide'
+    if not st['lit']:
+        sub = f'{st["alt"]:.1f}° above the horizon · outside the light radius, so no daylight here (this model)'
+    if mag > 1:
+        sub += f' · drawn ×{mag}'
+    sunmk = f'<div class="vtag" style="left:{sp[0]-14:.0f}px;top:{sp[1]-14:.0f}px"><span class="ring"></span><span class="lbl">Sun<small>{sub}</small></span></div>'
+    hud = sun_facts(model, h, observer=True)
+    note = (f'<div class="hint" style="left:24px">{ico("info","sm")}Sun drawn ×{mag} larger than true size. Display only.</div>' if mag > 1
+            else f'<div class="hint" style="left:24px">{ico("info","sm")}A fingernail at arm\'s length is about 1° wide. The sun is about half that.</div>')
+    compass = hud_compass(st['az'], f'{st["az"]:.0f}° {compass_name(st["az"])}')
+    inner = sunmk + model_chip(model, f'looking {compass_name(st["az"])}') + compass + hud + note + sun_panel(model, 'observer', False, photo_open, h, mag=mag)
+    return stage(ss, inner, label=f'Sunrise and sunset, observer, {model} model, {clock(h)}')
+
 def build_sun():
-    b = cap('1 · Outside view', 'Globe: terminator and sun direction. Flat: the sun circling above the disc and its lit circle. Both at 6:21 pm on 14 Dec 2026.') + '<div class="row-of">'
+    b = cap('1 · Outside view', 'Globe: terminator and sun direction. Flat: the sun circling above the disc and its light radius. Both at 6:21 pm on 14 Dec 2026. The sun is a marker here, not to scale.') + '<div class="row-of">'
     sg, pg = sc.outside_globe_sun(); sf, pf = sc.outside_flat_sun()
-    day = (f'<div class="chip-glass" style="top:24px;left:24px"><span class="key globe"></span>Globe model<small>· what it predicts</small></div>')
-    nightday = f'<div class="chip-glass" style="top:24px;left:24px"><span class="key flat"></span>Flat model<small>· what it predicts</small></div>'
+    day = '<div class="chip-glass" style="top:24px;left:24px"><span class="key globe"></span>Globe model<small>· what it predicts</small></div>'
+    nightday = '<div class="chip-glass" style="top:24px;left:24px"><span class="key flat"></span>Flat model<small>· what it predicts</small></div>'
     hint = f'<div class="hint">{ico("orbit","sm")}Drag to orbit · Scroll to zoom</div>'
-    b += stage(sg, day + sun_facts('globe') + hint + sun_panel('globe', 'outside', False, True), label='Sunrise and sunset, outside, globe')
+    b += stage(sg, day + sun_facts('globe') + hint + sun_panel('globe', 'outside', False, False), label='Sunrise and sunset, outside, globe')
     b += stage(sf, nightday + sun_facts('flat') + hint + sun_panel('flat', 'outside', False, False), label='Sunrise and sunset, outside, flat') + '</div>'
-    # observer: sunset art, HUD
-    ss, sp, hy = sc.sunset_scene()
-    cardinal = hud_compass(246, '246° WSW')
-    hud = sun_facts('globe') + f'<div class="hint" style="left:24px">{ico("info","sm")}A fingernail at arm\'s length is about 1° wide. The sun is about half that.</div>'
-    sunmk = f'<div class="vtag" style="left:{sp[0]-14:.0f}px;top:{sp[1]-14:.0f}px"><span class="ring"></span><span class="lbl">Sun<small>3.2° above the horizon</small></span></div>'
-    ruler = alt_ruler(sky.Cam(246, 6.0, 1500, 542, 430), 246, [], False)
-    obs = stage(ss, sunmk + model_chip('globe', 'looking west-south-west') + cardinal + hud + sun_panel('globe', 'observer', False, True, '6:21 pm'), label='Sunrise and sunset, observer, globe')
-    b += cap('2 · Observer view', 'Standing at the pin and looking at the sun. The clock matches the outside view.') + '<div class="row-of">' + obs + '</div>'
-    b += cap('3 · Model parameters open', 'The flat model\'s numbers are stated as parameters, never hidden. Editing one updates the scene live.') + '<div class="row-of">'
+    b += cap('2 · Observer view, same moment (6:21 pm)', 'Standing at the pin and looking at the sun. Globe: the sun is 3.2° up and about to set. Flat: the sun is 14.6° up but outside the light radius, so it is dark here. The sun is drawn as an outline.') + '<div class="row-of">'
+    b += sun_observer('globe', SUN_H_NOW) + sun_observer('flat', SUN_H_NOW) + '</div>'
+    b += cap('3 · Seeing the size change: observer view at 8:00 am, Magnify ×10', 'Each sun is drawn at the angular size its model predicts, then both are magnified ×10 so the difference can be seen. The numbers on the left are true. Slide the time and the flat sun grows toward noon (0.59°) and shrinks toward the edge of the light (0.20°).') + '<div class="row-of">'
+    b += sun_observer('globe', 8.0, 10) + sun_observer('flat', 8.0, 10) + '</div>'
+    b += cap('4 · Model parameters open (Sunrise and sunset)', 'Only the values that matter in this demo: sun height, sun diameter and light radius. Star trails has its own (dome apex only). Editing one updates the scene live.') + '<div class="row-of">'
     b += stage(sf, nightday + sun_facts('flat') + hint + sun_panel('flat', 'outside', True, False, scrolled=True), label='Parameters open') + '</div>'
     return b
 
@@ -412,6 +495,48 @@ def build_responsive():
         ('Touch', 'Same targets (44 px). Drag to look, pinch to zoom, two-finger drag disabled.')])
     return b
 
+# ---------------------------------------------------------------- map style: line art / satellite
+def map_states():
+    def st(inner, w=340): return f'<div style="width:{w}px;padding:16px;border-radius:24px;background:var(--glass-fill);border:var(--glass-rim);box-shadow:var(--glass-shadow);display:flex;flex-direction:column;gap:16px">{inner}</div>'
+    def block(state):
+        return st(f'<div style="display:flex;flex-direction:column;gap:8px">{seg([("globe","Globe",None,"globe"),("flat","Flat",None,"flat")],"globe","Model")}{seg([("outside","Outside","orbit",""),("observer","Observer","eye","")],"outside","View")}</div>' + map_row(state))
+    obs = st(f'<div style="display:flex;flex-direction:column;gap:8px">{seg([("globe","Globe",None,"globe"),("flat","Flat",None,"flat")],"globe","Model")}{seg([("outside","Outside","orbit",""),("observer","Observer","eye","")],"observer","View")}</div><div class="note">The Map control is hidden in Observer view: the observer sees the sky, not the map.</div>')
+    s = ''
+    s += lab('Line art (default)', block('line'))
+    s += lab('Satellite on', block('sat'))
+    s += lab('Loading the first time', block('loading'))
+    s += lab('Failed to load', block('error'))
+    s += lab('Observer view (control hidden)', obs)
+    return s
+
+def build_map():
+    sgs, _ = sc.outside_globe_sun(sat=True); sfs, _ = sc.outside_flat_sun(sat=True)
+    day = '<div class="chip-glass" style="top:24px;left:24px"><span class="key globe"></span>Globe model<small>· what it predicts</small></div>'
+    nightday = '<div class="chip-glass" style="top:24px;left:24px"><span class="key flat"></span>Flat model<small>· what it predicts</small></div>'
+    hint = f'<div class="hint">{ico("orbit","sm")}Drag to orbit · Scroll to zoom</div>'
+    b = cap('1 · Sunrise and sunset, Satellite', 'Same view as the line art, same time (6:21 pm, 14 Dec). The globe has a day side and a night side with a soft terminator. The flat disc is lit inside the light radius and dark outside it.') + '<div class="row-of">'
+    b += stage(sgs, day + sun_facts('globe') + hint + sun_panel('globe', 'outside', False, False, mapstyle='sat'), label='Sunrise and sunset, outside, globe, satellite')
+    b += stage(sfs, nightday + sun_facts('flat') + hint + sun_panel('flat', 'outside', False, False, mapstyle='sat'), label='Sunrise and sunset, outside, flat, satellite') + '</div>'
+    b += cap('2 · Star trails, Satellite', 'No day and night here: the whole map is lit evenly from the upper left, so the continents are easy to find. The graticule (30°) stays on.') + '<div class="row-of">'
+    b += outside_stars('globe', mapstyle='sat') + outside_stars('flat', mapstyle='sat') + '</div>'
+    b += cap('3 · The control, in every state', 'Map sits under Model and View, in the Outside view only. Default is Line art.') + '<div class="row-of" style="align-items:flex-start;gap:24px">' + map_states() + '</div>'
+    b += spec('Map style: Line art or Satellite', [
+        ('Where it sits', 'A segmented control labelled "Map" in the panel, directly under the Model and View switches, with "Line art" and "Satellite" (two options, one sliding pill like the others). It appears only in the Outside view, because the observer sees the sky and not the map; in Observer view the row is removed and the panel closes up. Arjun suggested "under Model"; this is the same block, just below View so that switching View never makes the Map row jump above it.'),
+        ('Default and memory', 'Line art is the default on first visit and stays the title-screen look. The choice is remembered on this device (with the other settings) and applies to both demos and both models.'),
+        ('Loading', 'Satellite is fetched the first time it is picked (about 1 MB, never at page load). While it loads: the pill moves at once, the map stays on line art, a 2 px progress hairline appears under the control with "Loading the satellite map, about 1 MB. Line art stays until it is ready.", then the map cross-fades over 400 ms (120 ms in reduced motion). After the first load it is cached and the switch is instant.'),
+        ('If it fails', 'The pill snaps back to Line art and the note under the control says "The satellite map didn\'t load, so this is still line art." with a quiet "Try again" button. No dialog, no toast.'),
+        ('Texture', 'One equirectangular image feeds both the globe and the disc (the disc samples it with the same azimuthal-equidistant mapping as the line art), so the Globe/Flat morph needs no second asset. 4096×2048 JPEG, about 1 MB. The mock-ups here use NASA Visible Earth "Blue Marble: Land Surface, Shallow Water and Shaded Topography" at 3840×1920 (public domain, via Wikimedia Commons). The texture has no clouds.'),
+        ('Real colours, nothing restyled', 'The imagery is shown as it is: no tint and no colour grading. Only light is added: day side at full brightness, a faint darkening toward the limb, a hairline steel rim on the globe.'),
+        ('Night side (globe)', 'Not black. The unlit hemisphere keeps the continents readable at about 15% brightness with a blue-ink tint (#050810 base), so the viewer can still find Hervey Bay. The terminator is a soft edge about 14° wide (smoothstep over the dot product of the surface normal with the sun direction, from -0.10 to +0.14), with a barely-there warm band at the crossover. No city lights (the texture has none).'),
+        ('Unlit area (flat disc)', 'Outside the light radius the disc is darkened to about 22% brightness with the same ink tint, so the Americas and the Southern Ocean are still legible. The edge of the light is the same dashed amber ring as in line art (1.6 px, 6/5 dash) on a crisp 3% soft edge, not a gradient, because the model states it as a circle.'),
+        ('Graticule', 'Stays on over Satellite so the two views share the same lines: every 30° of latitude and longitude. Drawn twice: a 2.2 px ink line at 30% under a 0.9 px ivory line at 38%, which keeps it legible over snow and desert and still quiet over the ocean. The line art keeps its 7% ivory graticule.'),
+        ('Labels and markers', 'Pills, pin and arrows are unchanged: the glass pill (78% ink) keeps its text above 8:1 even over a plain white backdrop, so it holds over snow and desert. The pin already has an ink outline. Build note: where an amber line or arrow crosses bright land (Sahara, Antarctica), give it a 2 px ink under-stroke; the mock-ups do not apply this.'),
+        ('Atmosphere', 'A hairline steel ring at 45% on the limb and a second at 16% just outside it, as in line art. No glow.'),
+        ('Credit', 'Visible where it is used: a 12 px line under the Map control when Satellite is on ("Imagery: NASA Blue Marble, public domain."), and the full credit on the Credits page (see Pages): NASA Earth Observatory, Visible Earth, Reto Stöckli, with the file link.'),
+        ('Budget', 'One decoded 4096×2048 texture is about 45 MB of GPU memory with mipmaps. Use mipmaps and anisotropy 4. Optional: on the Low quality setting, ask for a 2048×1024 version. Line art uses no texture memory.'),
+        ('Accessibility', 'The control is a labelled group with two pressed buttons. Both maps carry the same alt text for the scene. Reduced motion: no cross-fade, the swap is a 120 ms fade.')])
+    return b
+
 # ---------------------------------------------------------------- 404, legal
 def build_pages():
     gv = art.title_globe(1440, 900, 420, 1100, 760, 'p4')
@@ -426,7 +551,7 @@ def build_pages():
     credits = (f'<div class="stage" style="background:#0C0F16;display:flex;justify-content:center;padding:64px 0"><article style="width:680px"><button class="btn quiet" style="margin-left:-12px">{ico("arrow-left")}Back</button>'
                f'<h1 style="font:var(--t-h1);margin:24px 0 16px">Sources and credits</h1><p class="studio-credit" style="margin:0 0 32px"><i>A</i><b>Serious Goose Media</b><i>app</i></p>'
                f'<h2 style="font:var(--t-h2);margin:0 0 8px">Photographs</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Each photo is shown with its photographer, licence and a link to the original file page. Full list: one line per photo, same wording as the photo card.</p>'
-               f'<h2 style="font:var(--t-h2);margin:32px 0 8px">Data and tools</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Place search: Open-Meteo. Star positions: Yale Bright Star Catalogue. Land outlines: Natural Earth. Type: Instrument Serif and Geist (SIL OFL). Icons: Lucide (ISC). Music: [to come].</p>{foot}</article></div>')
+               f'<h2 style="font:var(--t-h2);margin:32px 0 8px">Data and tools</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Place search: Open-Meteo. Star positions: Yale Bright Star Catalogue. Land outlines: Natural Earth. Satellite imagery: NASA Visible Earth, Blue Marble (Reto Stöckli, NASA Earth Observatory), public domain. Type: Instrument Serif and Geist (SIL OFL). Icons: Lucide (ISC). Music: [to come].</p>{foot}</article></div>')
     b += cap('Privacy (Terms is the same layout)', 'Operator named Serious Goose Media. The contact address stays a placeholder until Kyle supplies one; nothing is invented.') + '<div class="row-of">' + legal + '</div>'
     b += cap('Sources and credits', 'The studio line sits directly under the page title, then the photo, data and type credits.') + '<div class="row-of">' + credits + '</div>'
     b += spec('Studio credit: "A Serious Goose Media app"', [
@@ -449,6 +574,7 @@ def build_index():
              ('menu.html', 'Demo menu', 'Two full-height halves, hover widening, one primary button.'),
              ('demo-stars.html', 'Star trails', 'Outside and observer views in both models, HUD, search, compare, enlarged photo.'),
              ('demo-sun.html', 'Sunrise and sunset', 'Terminator and spotlight sun, time scrubber, model parameters.'),
+             ('map-style.html', 'Map style', 'Line art or Satellite: where the switch sits, loading and failure, night side, light radius and graticule over real imagery.'),
              ('components.html', 'Components', 'Colour, contrast, type, glass panel anatomy, states and fallbacks.'),
              ('motion.html', 'Motion and morph', 'Morph diagram, fly-to curve, durations, reduced motion.'),
              ('responsive.html', 'Tablet and phone', 'Panel becomes a bottom sheet.'),
@@ -469,6 +595,7 @@ def build_all():
         'menu.html': page('Demo menu', 'menu.html', 'Choose a demo.', build_menu()),
         'demo-stars.html': page('Demo: Star trails', 'demo-stars.html', 'The panel layout here is the standard for every demo.', build_stars()),
         'demo-sun.html': page('Demo: Sunrise and sunset', 'demo-sun.html', 'Same panel, different middle section.', build_sun()),
+        'map-style.html': page('Map style: line art and satellite', 'map-style.html', 'A Map switch in the panel. Line art stays the default; Satellite shows real Earth colours on the globe and the disc.', build_map()),
         'components.html': page('Components and tokens', 'components.html', 'Everything the build needs, with the contrast measured.', build_components()),
         'motion.html': page('Motion and the morph', 'motion.html', 'Fast, physical, purposeful; nothing decorative.', build_motion()),
         'responsive.html': page('Tablet and phone', 'responsive.html', 'Desktop first, usable on tablet, simplified on phone.', build_responsive()),

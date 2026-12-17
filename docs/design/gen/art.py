@@ -30,9 +30,21 @@ def svg(w, h, body, defs='', cls='scene', label=''):
     return (f'<svg class="{cls}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="{label}">'
             f'<defs><style>.tag text{{font:500 13px Geist,system-ui,sans-serif;letter-spacing:.005em}}</style>{GRAIN}{defs}</defs>{body}</svg>')
 
-def globe_group(view, uid, sub=None, lit=(-0.55, -0.6), land_fill=('#5E7694', '#1C2738'), ocean=('#1F3A63', '#0A1220'), graticule=True, night_blur=34, extra_clip=''):
-    """Returns (defs, body) for a lit orthographic globe. sub = (lon, lat) subsolar point or None for a plain lit-from-upper-left look."""
+def globe_group(view, uid, sub=None, lit=(-0.55, -0.6), land_fill=('#5E7694', '#1C2738'), ocean=('#1F3A63', '#0A1220'), graticule=True, night_blur=34, extra_clip='', sat=False, grat_on=True):
+    """Returns (defs, body) for a lit orthographic globe. sub = (lon, lat) subsolar point or None for a plain lit-from-upper-left look.
+    sat=True draws the satellite (Blue Marble) map instead of the line art; day and night are baked into the texture render."""
     R, cx, cy = view.R, view.cx, view.cy
+    if sat:
+        import satmap
+        href, n = satmap.render_globe(view, 'g-' + uid, sub)
+        grat = geo.graticule_ortho(view) if grat_on else ''
+        defs = f'<clipPath id="gc{uid}"><circle cx="{cx}" cy="{cy}" r="{R}"/></clipPath>'
+        body = (f'<g><image href="{href}" x="{cx-R}" y="{cy-R}" width="{2*R}" height="{2*R}" clip-path="url(#gc{uid})" preserveAspectRatio="none"/>'
+                f'<g clip-path="url(#gc{uid})"><path d="{grat}" fill="none" stroke="#07090D" stroke-opacity=".30" stroke-width="2.2"/>'
+                f'<path d="{grat}" fill="none" stroke="{IVORY}" stroke-opacity=".38" stroke-width=".9"/></g>'
+                f'<circle cx="{cx}" cy="{cy}" r="{R - .5}" fill="none" stroke="{STEEL}" stroke-opacity=".45" stroke-width="1.2"/>'
+                f'<circle cx="{cx}" cy="{cy}" r="{R + 4}" fill="none" stroke="{STEEL}" stroke-opacity=".16" stroke-width="1"/></g>')
+        return defs, body
     lx, ly = cx + lit[0] * R, cy + lit[1] * R
     land = geo.land_paths_ortho(LAND, view)
     grat = geo.graticule_ortho(view) if graticule else ''
@@ -53,9 +65,26 @@ def globe_group(view, uid, sub=None, lit=(-0.55, -0.6), land_fill=('#5E7694', '#
             f'{night}<circle cx="{cx}" cy="{cy}" r="{R - .5}" fill="none" stroke="url(#gr{uid})" stroke-width="1.2"/></g>')
     return defs, body
 
-def disc_group(D, uid, rim=CLAY, lit=(-0.5, -0.7), land_fill=('#5E7694', '#1C2738'), ocean=('#1F3A63', '#0A1220'), wall=22, spot=None):
-    """D: geo.Disc. spot = (x, y, r) light circle in disc plane coords (px, unsquashed x, y) or None."""
+def disc_group(D, uid, rim=CLAY, lit=(-0.5, -0.7), land_fill=('#5E7694', '#1C2738'), ocean=('#1F3A63', '#0A1220'), wall=22, spot=None, sat=False, grat_on=True):
+    """D: geo.Disc. spot = (x, y, r) light circle in disc plane coords (px, unsquashed x, y) or None. sat=True draws the satellite map."""
     R, cx, cy, sq = D.R, D.cx, D.cy, D.squash
+    if sat:
+        import satmap
+        href, (iw, ih) = satmap.render_disc(D, 'd-' + uid, spot)
+        grat = D.graticule(30, 30) if grat_on else ''
+        wall_path = f'M{cx-R:.1f},{cy:.1f} A{R},{R*sq:.1f} 0 0 0 {cx+R:.1f},{cy:.1f} L{cx+R:.1f},{cy+wall:.1f} A{R},{R*sq:.1f} 0 0 1 {cx-R:.1f},{cy+wall:.1f} Z'
+        defs = (f'<clipPath id="dc{uid}"><ellipse cx="{cx}" cy="{cy}" rx="{R}" ry="{R*sq}"/></clipPath>'
+                f'<linearGradient id="dw{uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#242C3C"/><stop offset="1" stop-color="#090C13"/></linearGradient>')
+        edge = ''
+        if spot:
+            sx, sy, sr = spot
+            edge = f'<g clip-path="url(#dc{uid})"><ellipse cx="{sx}" cy="{sy}" rx="{sr}" ry="{sr*sq}" fill="none" stroke="{SUN}" stroke-opacity=".95" stroke-width="1.6" stroke-dasharray="6 5"/></g>'
+        body = (f'<g><path d="{wall_path}" fill="url(#dw{uid})"/>'
+                f'<image href="{href}" x="{cx-R}" y="{cy-R*sq}" width="{2*R}" height="{2*R*sq}" clip-path="url(#dc{uid})" preserveAspectRatio="none"/>'
+                f'<g clip-path="url(#dc{uid})"><path d="{grat}" fill="none" stroke="#07090D" stroke-opacity=".30" stroke-width="2.2"/>'
+                f'<path d="{grat}" fill="none" stroke="{IVORY}" stroke-opacity=".38" stroke-width=".9"/></g>{edge}'
+                f'<ellipse cx="{cx}" cy="{cy}" rx="{R-.5}" ry="{R*sq-.5}" fill="none" stroke="{rim}" stroke-opacity=".8" stroke-width="1.4"/></g>')
+        return defs, body
     land = D.land(LAND); grat = D.graticule()
     lx, ly = cx + lit[0] * R, cy + lit[1] * R * sq
     defs = f'''
