@@ -11,3 +11,6 @@
 
 /audio/*
   Cache-Control: public, max-age=86400
+
+/earth/*
+  Cache-Control: public, max-age=86400

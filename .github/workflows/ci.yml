@@ -22,10 +22,8 @@ jobs:
         run: |
           bad=$(git ls-files | grep -E '(^|/)(\.env($|\.)|\.dev\.vars)' | grep -vE '\.example$' || true)
           if [ -n "$bad" ]; then echo "Tracked secret-style files:"; echo "$bad"; exit 1; fi
-      - name: Images stay small (200 KB each, outside docs/)
-        run: |
-          big=$(git ls-files -z | xargs -0 -I{} sh -c 'f="{}"; case "$f" in docs/*) ;; *.jpg|*.jpeg|*.png|*.webp|*.avif|*.gif) [ "$(wc -c < "$f")" -gt 204800 ] && echo "$f";; esac' || true)
-          if [ -n "$big" ]; then echo "Images over 200 KB:"; echo "$big"; exit 1; fi
+      - name: Images stay small (200 KB each; public/earth/ up to 1.5 MB; docs/ unchecked)
+        run: sh scripts/check-image-sizes.sh
       - name: No source-file junk (node_modules, dist, wrangler state)
         run: |
           bad=$(git ls-files | grep -E '(^|/)(node_modules|dist|\.wrangler)/' || true)
