@@ -82,6 +82,8 @@ export class Shell {
   private screen: Screen = "title";
   private current: HTMLElement | null = null;
   private heroTimer = 0;
+  /** Title screen only: flips the globe and the flat disc. Null elsewhere. */
+  private heroToggle: (() => void) | null = null;
   private demo: { entry: ReturnType<typeof demoById>; instance: DemoInstance; scope: Scope; abort: AbortController; panel: Panel; unsub: Array<() => void> } | null = null;
   private photos: PhotoRecord[] = [];
   private photosLoaded: Promise<void> | null = null;
@@ -194,9 +196,15 @@ export class Shell {
     state.set({ view: "outside", model: "globe", time: { ...state.get().time, playing: false } });
     const caption = el("span", { class: "hero-caption" });
     const dot = el("span", { class: "tone-dot", "aria-hidden": "true" });
+    // The caption is also a switch: it (or a click on the Earth itself) morphs between the two models with the same animation as everywhere else.
+    const swap = icon("swap", 14);
+    swap.classList.add("hero-swap");
+    const heroBtn = el("button", { class: "hero-wrap hero-toggle chip", type: "button" }, dot, caption, swap);
     const paint = (): void => {
       const flat = state.get().model === "flat";
       caption.textContent = flat ? "The flat disc model" : "The globe model";
+      heroBtn.setAttribute("aria-label", flat ? "The flat disc model. Switch to the globe model." : "The globe model. Switch to the flat disc model.");
+      heroBtn.title = flat ? "Switch to the globe model" : "Switch to the flat disc model";
       dot.className = `tone-dot ${flat ? "tone-model-flat" : "tone-model-globe"}`;
       (dot.parentElement as HTMLElement | null)?.classList.toggle("tone-model-flat", flat);
       (dot.parentElement as HTMLElement | null)?.classList.toggle("tone-model-globe", !flat);
@@ -221,7 +229,7 @@ export class Shell {
       el(
         "footer",
         { class: "title-foot" },
-        el("span", { class: "hero-wrap chip" }, dot, caption),
+        heroBtn,
         creditStack(),
         el("span", { class: "foot-links" }, supportSlot(), safeLocal("privacy.html", "Privacy"), safeLocal("terms.html", "Terms")),
       ),
@@ -229,12 +237,42 @@ export class Shell {
     paint();
     this.d.state.subscribe(paint);
     this.swap(screen, "title");
-    // The hero alternates between the two models, so the opening shows both with equal time.
-    clearInterval(this.heroTimer);
-    this.heroTimer = window.setInterval(() => {
-      if (this.screen !== "title" || this.d.state.get().reducedMotion) return;
-      this.d.state.set({ model: this.d.state.get().model === "globe" ? "flat" : "globe" });
-    }, 14000);
+    // The hero alternates between the two models, so the opening shows both with equal time. A click restarts the wait, so it never flips straight back.
+    const startTimer = (): void => {
+      clearInterval(this.heroTimer);
+      this.heroTimer = window.setInterval(() => {
+        if (this.screen !== "title" || this.d.state.get().reducedMotion) return;
+        this.d.state.set({ model: this.d.state.get().model === "globe" ? "flat" : "globe" });
+      }, 14000);
+    };
+    startTimer();
+    let fading = false;
+    this.heroToggle = () => {
+      if (fading) return;
+      this.d.audio.sfx("tick");
+      startTimer();
+      const flip = (): void => this.d.state.set({ model: this.d.state.get().model === "globe" ? "flat" : "globe" });
+      if (!this.d.state.get().reducedMotion) {
+        flip(); // rapid clicks just retarget: the morph moves from wherever it is toward the new model
+        return;
+      }
+      // reduced motion: no morph, a quick cross-fade instead
+      const c = this.d.stage.canvas;
+      fading = true;
+      c.style.transition = "opacity 120ms linear";
+      c.style.opacity = "0";
+      window.setTimeout(() => {
+        flip();
+        requestAnimationFrame(() => {
+          c.style.opacity = "";
+          window.setTimeout(() => {
+            c.style.transition = "";
+            fading = false;
+          }, 130);
+        });
+      }, 130);
+    };
+    heroBtn.addEventListener("click", () => this.heroToggle?.());
     this.d.audio.playScene("title");
   }
 
@@ -443,6 +481,11 @@ export class Shell {
   }
 
   private onStageClick(x: number, y: number): void {
+    // on the title screen, a click on the Earth itself flips it between the globe and the flat disc
+    if (this.screen === "title") {
+      if (this.d.stage.pick(x, y)) this.heroToggle?.();
+      return;
+    }
     const s = this.d.state.get();
     if (this.screen !== "demo" || !s.pickMode) return;
     const p = this.d.stage.pick(x, y);

@@ -292,6 +292,12 @@ html.reduced-motion .title-block { transform: none; }
 .chip-btn { min-height: 36px; padding: 0 var(--s-3); border-radius: var(--r-full); background: var(--bead-fill); border: var(--bead-rim); font: var(--t-label); font-family: var(--font-ui); font-size: 13px; color: var(--ivory-100); transition: background var(--d-fast) var(--ease-out); }
 .chip-btn:hover { background: rgba(243, 238, 226, 0.2); }
 .hero-wrap { pointer-events: none; }
+/* the caption on the title screen is a switch (globe or disc): quiet, secondary to Begin, with a small swap icon and a hover state */
+.hero-toggle { pointer-events: auto; cursor: pointer; transition: background-color 120ms, border-color 120ms, color 120ms; }
+.hero-toggle .hero-swap { color: var(--ivory-300); flex: none; transition: color 120ms, transform 200ms var(--ease-out, ease-out); }
+.hero-toggle:hover { background: rgba(24, 29, 40, 0.86); border-color: var(--line-3); }
+.hero-toggle:hover .hero-swap, .hero-toggle:focus-visible .hero-swap { color: var(--ivory-100); transform: rotate(180deg); }
+.reduced-motion .hero-toggle .hero-swap, .reduced-motion .hero-toggle:hover .hero-swap { transform: none; }
 .foot-links { display: inline-flex; gap: var(--s-4); }
 .chip-text { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .compass-rotor { position: absolute; inset: 0; transition: none; }
