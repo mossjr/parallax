@@ -143,10 +143,10 @@ function create(ctx: DemoContext): DemoInstance {
           {
             type: "custom",
             id: "name-these",
-            label: "Name these",
+            label: "Labels",
             mount(host) {
-              host.append(el("p", { class: "chips-title", text: "Name these" }));
-              const row = el("div", { class: "chips", role: "group", "aria-label": "Name these stars" });
+              host.append(el("p", { class: "chips-title", text: "Labels" }));
+              const row = el("div", { class: "chips", role: "group", "aria-label": "Labels" });
               for (const g of GROUPS) {
                 const b = el("button", { class: "chip-toggle", type: "button", "aria-pressed": String(shown[g.id]) }, el("span", { class: "chip-check", "aria-hidden": "true" }, icon("check", 14)), g.chip);
                 b.title = g.hint;

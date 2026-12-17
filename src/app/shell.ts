@@ -340,11 +340,23 @@ export class Shell {
       mapStyle: {
         get: () => stage.earth.mapStyle,
         set: async (style) => {
-          const ok = await stage.earth.setMapStyle(style);
-          if (ok) this.d.saveSettings({ mapStyle: style });
-          else {
-            this.toast("The satellite map could not be loaded, so the line map stays.");
-            panel.update("map-style", { value: stage.earth.mapStyle });
+          const lines = "Line art is a drawn outline. Satellite is NASA's Blue Marble photograph, the same on both models.";
+          const credit = "Imagery: NASA Blue Marble, public domain.";
+          const fade = state.get().reducedMotion ? 120 : 400;
+          const loadingSat = style === "satellite" && !stage.earth.satelliteReady;
+          if (loadingSat) panel.update("map-style", { busy: true, action: null });
+          const ok = await stage.earth.setMapStyle(style, fade);
+          panel.update("map-style", { busy: false });
+          if (ok) {
+            this.d.saveSettings({ mapStyle: style });
+            panel.update("map-style", { hint: style === "satellite" ? credit : lines, action: null });
+          } else {
+            // the line map stays; say so where the control is, and offer another go
+            panel.update("map-style", {
+              value: stage.earth.mapStyle,
+              hint: "The satellite map could not be loaded, so the line map stays.",
+              action: { label: "Try again", onClick: () => void shared.mapStyle.set("satellite").then((r) => r && panel.update("map-style", { value: "satellite" })) },
+            });
           }
           return ok;
         },
@@ -352,8 +364,8 @@ export class Shell {
     };
     panel.mount(buildSections(shared, entry, instance.sections(), this.photos, () => instance.photoQuery?.().facingAzDeg));
     panel.setTitle(entry.meta.title);
-
-    // HUD
+    panel.update("map-style", { hidden: state.get().view === "observer" });
+    if (stage.earth.mapStyle === "satellite") panel.update("map-style", { hint: "Imagery: NASA Blue Marble, public domain." });
     const hud = buildHud({ title: entry.meta.title, stage, state, core, onBack: () => this.go("menu") });
     const screen = el("section", { class: "screen demo-screen", "aria-label": entry.meta.title }, hud.top, hud.observer, panel.root);
     panel.setBack(() => this.go("menu"));
@@ -366,7 +378,10 @@ export class Shell {
     unsub.push(
       state.subscribe((next, prev) => {
         if (next.model !== prev.model) panel.update("model", { value: next.model });
-        if (next.view !== prev.view) panel.update("view", { value: next.view });
+        if (next.view !== prev.view) {
+          panel.update("view", { value: next.view });
+          panel.update("map-style", { hidden: next.view === "observer" }); // the map is only seen from outside
+        }
         if (next.place !== prev.place) {
           panel.update("place-readout", { value: next.place.name });
           panel.update("place-coords", { value: `${fmtDeg(next.place.lat, "N", "S")}, ${fmtDeg(next.place.lon, "E", "W")}` });
