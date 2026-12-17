@@ -62,6 +62,26 @@ describe("the Units setting reaches the readouts", () => {
     expect(km.controls.filter((c) => c.type === "slider").map(slider).every((c) => / km$/.test(c.format?.(c.value) ?? ""))).toBe(true);
   });
 
+  it("PX-17: at the cited defaults the readout and the hint agree (4,828 km, 51.5 km, 14,153 km), also after the browser snaps the thumb to its step grid", () => {
+    resetSettings();
+    const store = createStore({ flat: { ...core.DEFAULT_FLAT_PARAMS } } as unknown as SharedState);
+    const sec = flatParametersSection(store, core, ["sunHeightKm", "sunDiameterKm", "lightRadiusKm"]);
+    const sl = sec.controls.filter((c) => c.type === "slider").map(slider);
+    const snap = (c: ReturnType<typeof slider>, v: number): number => Math.min(c.max, Math.max(c.min, c.min + Math.round((v - c.min) / c.step) * c.step));
+    const want: Record<string, string> = { "p-sun-h": "4,828 km", "p-sun-d": "51.5 km", "p-light-r": "14,153 km" };
+    for (const c of sl) {
+      expect(c.hint).toContain(`Default ${want[c.id]}.`);
+      expect(c.format?.(c.value)).toBe(want[c.id]);
+      const thumb = snap(c, c.value); // what an <input type="range"> actually holds
+      expect(c.format?.(thumb)).toBe(want[c.id]);
+      c.onChange(thumb); // dragging to the notch stores the exact default, not the grid value
+      const key = c.id === "p-sun-h" ? "sunHeightKm" : c.id === "p-sun-d" ? "sunDiameterKm" : "lightRadiusKm";
+      expect(store.get().flat[key]).toBe(core.DEFAULT_FLAT_PARAMS[key]);
+    }
+    const one = sl.find((c) => c.id === "p-sun-d")!;
+    expect(one.format?.(54)).toBe("54 km"); // one step away reads as itself
+  });
+
   it("moving a slider in miles writes km to the shared state", () => {
     updateSettings({ units: "mi" });
     const store = createStore({ flat: { ...core.DEFAULT_FLAT_PARAMS } } as unknown as SharedState);
