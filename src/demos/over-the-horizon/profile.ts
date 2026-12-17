@@ -186,8 +186,14 @@ export function drawProfile(ctx: CanvasRenderingContext2D, wPx: number, hPx: num
   ctx.fillText("along the water", x0 + S.plotW / 2, hPx - 4);
   ctx.textAlign = "left";
   ctx.fillStyle = pal.text;
-  const scaleText = n === 1 ? `${exaggerationLabel(n)}: heights and distances drawn alike` : `Vertical scale ×${n.toLocaleString("en-US")}: heights are stretched, distances are not`;
-  ctx.fillText(scaleText, x0 + 2, y0 + 10);
+  const narrowStrip = wPx < 420 || S.plotH < 90;
+  const scaleText = n === 1 ? (narrowStrip ? exaggerationLabel(n) : `${exaggerationLabel(n)}: heights and distances drawn alike`) : narrowStrip ? `Vertical scale ×${n.toLocaleString("en-US")}: heights stretched, distances not` : `Vertical scale ×${n.toLocaleString("en-US")}: heights are stretched, distances are not`;
+  // a dark plate under the sentence so it stays readable when the plot is short and the water line runs behind it
+  const tw = ctx.measureText(scaleText).width;
+  ctx.fillStyle = "rgba(7, 9, 13, 0.78)";
+  ctx.fillRect(x0, y0 - 2, tw + 8, 16);
+  ctx.fillStyle = pal.text;
+  ctx.fillText(scaleText, x0 + 4, y0 + 10);
   if (notToScale && S.plotH >= 90) {
     ctx.fillStyle = pal.faint;
     ctx.fillText("Target drawn 3 px tall so it can be found: not to scale", x0 + 2, y0 + 24);

@@ -428,7 +428,8 @@ export class HorizonScene {
     const panelEl = document.querySelector(".panel");
     const pr = panelEl ? panelEl.getBoundingClientRect() : null;
     let right = W - M;
-    let bottom = H - M;
+    // The mute bead sits bottom-left on desktop and tablet (44 px + 16 px margin), so the views and strips stop above it. On a phone the bead is top-right.
+    let bottom = W >= 600 ? H - 64 : H - M;
     if (pr && pr.width > 0) {
       if (pr.left > W * 0.35) right = pr.left - M; // the usual right-hand panel
       else bottom = Math.min(bottom, pr.top - M); // a bottom sheet on a phone
