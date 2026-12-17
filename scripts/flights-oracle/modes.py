@@ -2,7 +2,8 @@
 Data: public/data/routes.json and airports.json of the checkout (or --data DIR). Sphere R = 6371.0088 km; flat model: azimuthal equidistant about the north pole,
 disc radius k R colatitude, matching circle at colatitude c0 with k = sin(c0)/c0 (the matching latitude is 90 - c0, so 90 S is c0 = 180).
 
-  python3 modes.py table  [--match-lat 0] [--time block|typical] [--cruise FILE.json | --cruise-kmh N]
+  python3 modes.py table  [--match-lat 0] [--time block|typical] [--cruise FILE.json | --cruise-kmh N] [--offset-min M] [--both 1]
+        (--offset-min is D45 "time not spent at cruise", subtracted from the airline time; --both 1 is D46 "both directions averaged", the mean of the two published times)
         one row per route: globe and flat distance, hemisphere group derived from the endpoint latitudes, mid-latitude by two definitions, and, when
         a cruise speed is given, both modes for both models.
           Mode A (airline time -> speed): v = distance / airline time; deviation = v - cruise (km/h) and (v - cruise) / cruise (%).
@@ -54,10 +55,22 @@ def rows(a):
     cruise = None
     if a["cruise"]: cruise = json.load(open(a["cruise"]))
     out = []
+    pair = {(r["airline"], r["from"], r["to"]): r for r in routes}
+    byap = {}
+    for r in routes: byap.setdefault((r["from"], r["to"]), []).append(r)
+    off = float(a.get("offset-min", 0)); both = str(a.get("both", "0")) not in ("0", "false", "no")
     for r in routes:
         p, q = A[r["from"]], A[r["to"]]; P, Q = (p["lat"], p["lon"]), (q["lat"], q["lon"])
         g = O.haversine(P, Q); f = O.flat_dist(P, Q, k)
         t = r.get(a["time"] + "Min")
+        if both:
+            # return flight: the same airline's flight on the reversed pair if there is one, else the only flight on the reversed pair (a pairing rule I assume; Q6)
+            rev = pair.get((r["airline"], r["to"], r["from"]))
+            if rev is None:
+                c = byap.get((r["to"], r["from"]), []); rev = c[0] if len(c) == 1 else None
+            tr = rev.get(a["time"] + "Min") if rev else None
+            t = (t + tr) / 2 if (t and tr) else None   # D46: the mean of the two published times; none where there is no return flight with a time
+        if t: t = t - off                                # D45: time not spent at cruise, subtracted from the airline time
         cr = (cruise or {}).get(r["id"]) if cruise else (float(a["cruise-kmh"]) if a["cruise-kmh"] else None)
         row = {"id": r["id"], "flightNumber": r["flightNumber"], "globeKm": g, "flatKm": f, "k": k, "group": group_of(P[0], Q[0]), "storedGroup": r["group"],
                "midLatMean": (P[0] + Q[0]) / 2, "midLatGC": gc_midlat(P, Q), "airlineMin": t, "cruiseKmh": cr}
