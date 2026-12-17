@@ -495,6 +495,14 @@ function create(ctx: DemoContext): DemoInstance {
       ctx.panel.update("a-flat", { value: `${flatSun.angularDiameterDeg.toFixed(2)}°` });
       ctx.panel.update("a-flat-range", { value: Number.isNaN(range.min) ? "no light today" : `${range.min.toFixed(2)}° to ${range.max.toFixed(2)}°` });
     },
+    // Round 3 item 1: the Sun is a body the Observer view can lock on to (the look bar's "Sun" chip). Flat model: the local sun's computed
+    // direction (straight line to the Sun at its stated height), the same numbers the readouts show. Below the horizon it keeps tracking
+    // and asks the shell to ghost the ground.
+    lockTarget(f: FrameInfo) {
+      const p = f.state.place;
+      const a = f.morph >= 0.5 ? core.flatSunView(p, f.epochMs, f.state.flat) : core.sunAltAz(p, f.epochMs);
+      return { label: "Sun", azDeg: a.azDeg, altDeg: a.altDeg, ghostGround: true };
+    },
     onShared(next, prev) {
       if (next.place !== prev.place) {
         evKey = "";

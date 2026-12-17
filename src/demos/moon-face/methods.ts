@@ -23,11 +23,11 @@ export const methods: MethodsBlock = {
   ],
   flat: [
     {
-      text: "The Moon is a body about 32 miles (about 51 km) across, circling above the disc at roughly the same height as the Sun, about 3,000 miles (about 4,800 km).",
+      text: "The Moon is a body about 32 miles (about 51.5 km) across, circling above the disc. The wiki's Moon page gives its height only as \"several thousand miles\".",
       sources: ["fes-wiki-moon"],
     },
     {
-      text: "Some writers give the Moon a lower height than the Sun, about 2,550 miles (about 4,100 km).",
+      text: "Samuel Shenton, who founded the Flat Earth Society in 1956, put the Moon at 2,550 miles (about 4,104 km), lower than the Sun.",
       sources: ["shenton-moon"],
     },
   ],
@@ -39,9 +39,9 @@ export const methods: MethodsBlock = {
       default: DEFAULT_MOON_PARAMS.moonHeightKm,
       min: MOON_PARAM_RANGES.moonHeightKm.min,
       max: MOON_PARAM_RANGES.moonHeightKm.max,
-      basis: "commonly-cited",
-      why: "About 3,000 miles, rounded, the same as the Sun. A lower Moon looks larger and its tilt changes more as you move.",
-      sources: ["fes-wiki-moon"],
+      basis: "ours",
+      why: "The wiki's Moon page gives no number, so we use the same 3,000 miles as its straight-line estimate for the Sun. A lower Moon looks larger and its tilt changes more as you move.",
+      sources: ["fes-wiki-moon", "fes-wiki-sun-distance"],
     },
     {
       label: "Moon diameter",
@@ -50,8 +50,8 @@ export const methods: MethodsBlock = {
       default: DEFAULT_MOON_PARAMS.moonDiameterKm,
       min: MOON_PARAM_RANGES.moonDiameterKm.min,
       max: MOON_PARAM_RANGES.moonDiameterKm.max,
-      basis: "commonly-cited",
-      why: "About 32 miles, rounded. With the height, it sets how big the Moon looks from each place.",
+      basis: "stated-by-model",
+      why: "The diameter the Flat Earth Wiki gives, 32 miles. With the height, it sets how big the Moon looks from each place.",
       sources: ["fes-wiki-moon"],
     },
     {
@@ -110,11 +110,11 @@ export const methods: MethodsBlock = {
     {
       what: "Height of the Moon above the flat Earth",
       values: [
-        { value: "about 3,000 miles (about 4,800 km)", source: "fes-wiki-moon" },
-        { value: "about 2,550 miles (about 4,100 km)", source: "shenton-moon" },
+        { value: "3,000 miles (4,828 km), the wiki's straight-line estimate for the Sun", source: "fes-wiki-sun-distance" },
+        { value: "2,550 miles (4,104 km), Shenton", source: "shenton-moon" },
       ],
-      chosen: "5,000 km (the 3,000 miles figure, rounded)",
-      why: "It is the same height as the Sun, which is the most commonly cited. The height slider covers both.",
+      chosen: "4,828 km (3,000 miles)",
+      why: "The wiki gives no Moon height, so we use the Sun's. The height slider covers both.",
     },
   ],
 };

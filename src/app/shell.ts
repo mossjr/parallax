@@ -14,6 +14,7 @@ import { resetSettings, type Settings } from "./settings";
 import { kmToControl } from "./units";
 import { openSettingsSheet } from "../ui/settingsSheet";
 import * as THREE from "three";
+import { LookLock } from "./lookLock";
 
 type Screen = "title" | "menu" | "demo";
 
@@ -441,7 +442,9 @@ export class Shell {
     panel.setTitle(entry.meta.title);
     panel.update("map-style", { hidden: state.get().view === "observer" });
     if (stage.earth.mapStyle === "satellite") panel.update("map-style", { hint: "Imagery: NASA Blue Marble, public domain." });
-    const hud = buildHud({ title: entry.meta.title, stage, state, core, onBack: () => this.go("menu") });
+    const lock = new LookLock();
+    const hud = buildHud({ title: entry.meta.title, stage, state, core, lock, onBack: () => this.go("menu") });
+    let ghosted = 0;
     const screen = el("section", { class: "screen demo-screen", "aria-label": entry.meta.title }, hud.top, hud.observer, overlayRoot, panel.root);
     panel.setBack(() => this.go("menu"));
     panel.onCollapseChange = (c) => screen.classList.toggle("rail", c);
@@ -475,6 +478,19 @@ export class Shell {
       }),
       stage.onFrame((f: FrameInfo) => {
         instance.update(f);
+        // look lock-on (round 3 item 1): the demo says where its body is, the lock decides what to write
+        if (instance.lockTarget) {
+          const target = instance.lockTarget(f);
+          const observer = f.mode === "observer";
+          const look = state.get().look;
+          const w = lock.update(target, look, observer);
+          if (w) state.set({ look: { ...look, azDeg: w.azDeg, altDeg: w.altDeg } });
+          const g = lock.groundGhost(target, observer);
+          if (Math.abs(g - ghosted) > 0.002) {
+            ghosted = g;
+            stage.setEarthOpacity(1 - 0.78 * g);
+          }
+        }
         hud.update(f);
       }),
     );
