@@ -46,7 +46,8 @@ export const RECTILINEAR_MAX_DEG: number = markByKey("wide").hFovDeg;
 /** Fully equidistant from here. */
 export const FISHEYE_FULL_DEG = 130;
 
-export const clampHFov = (hDeg: number): number => (Number.isFinite(hDeg) ? Math.min(LENS_MAX_DEG, Math.max(LENS_MIN_DEG, hDeg)) : LENS_DEFAULT_DEG);
+/** `minDeg` lets a demo go below the global 10 degrees (Over the horizon uses 0.6875, the 3000 mm mark); everything else keeps the default. */
+export const clampHFov = (hDeg: number, minDeg: number = LENS_MIN_DEG): number => (Number.isFinite(hDeg) ? Math.min(LENS_MAX_DEG, Math.max(minDeg, hDeg)) : LENS_DEFAULT_DEG);
 
 /** 0 up to RECTILINEAR_MAX_DEG, 1 from FISHEYE_FULL_DEG, smoothstep between. */
 export function fisheyeBlend(hDeg: number): number {

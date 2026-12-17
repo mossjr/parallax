@@ -181,3 +181,14 @@ describe("human vision figures and the 50 mm note", () => {
     for (const s of LENS_NOTES.sources) expect(s.url).toMatch(/^https:\/\/en\.wikipedia\.org\/wiki\//);
   });
 });
+
+describe("clampHFov with a lower limit (Over the horizon, 3000 mm)", () => {
+  it("defaults to 10 degrees and takes an optional minimum", async () => {
+    const { clampHFov, hFovFromFocalMm } = await import("./lens");
+    expect(clampHFov(0.5)).toBe(10);
+    expect(clampHFov(0.5, 0.6875)).toBe(0.6875);
+    expect(clampHFov(hFovFromFocalMm(3000), 0.6875)).toBeCloseTo(0.6875, 4);
+    expect(clampHFov(500, 0.6875)).toBe(180);
+    expect(clampHFov(Number.NaN, 0.6875)).toBeCloseTo(39.6, 1);
+  });
+});

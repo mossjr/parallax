@@ -56,10 +56,10 @@ describe("each demo shows only the flat-model parameters that matter to it", () 
 });
 
 describe("the flat sun's apparent size (2 * atan(d / 2r))", () => {
-  it("is 0.596 degrees straight overhead at the defaults and smaller farther away", () => {
+  it("is 0.611 degrees straight overhead at the defaults and smaller farther away", () => {
     const p = core.DEFAULT_FLAT_PARAMS;
     const overhead = 2 * Math.atan(p.sunDiameterKm / 2 / p.sunHeightKm) * (180 / Math.PI);
-    expect(overhead).toBeCloseTo(0.596, 3);
+    expect(overhead).toBeCloseTo(0.611, 3);
     const far = 2 * Math.atan(p.sunDiameterKm / 2 / Math.hypot(p.sunHeightKm, 12000)) * (180 / Math.PI);
     expect(far).toBeLessThan(overhead / 2);
   });

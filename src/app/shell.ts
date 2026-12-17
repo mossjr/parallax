@@ -10,8 +10,10 @@ import { buildSections, fmtDeg, lensStateText, mountPlaceSearch, pickedPlace, ty
 import { buildHud } from "./hud";
 import { PROJECT_CREDIT, STUDIO_CREDIT, creditStack, supportSlot } from "./credits";
 import { SOUNDTRACK_LABEL, SOUNDTRACK_MB, downloadSoundtrack } from "./soundtrack";
-import type { Settings } from "./settings";
+import { resetSettings, type Settings } from "./settings";
+import { openSettingsSheet } from "../ui/settingsSheet";
 import * as THREE from "three";
+import { LookLock } from "./lookLock";
 
 type Screen = "title" | "menu" | "demo";
 
@@ -213,8 +215,8 @@ export class Shell {
     begin.addEventListener("click", () => {
       this.go("menu"); // Begin does nothing to sound: the mute bead is the only control for it
     });
-    const about = el("button", { class: "btn btn-ghost btn-lg", type: "button", text: "Settings and credits" });
-    about.addEventListener("click", () => this.openSheet());
+    const about = el("button", { class: "btn btn-ghost btn-lg", type: "button", text: "Settings" });
+    about.addEventListener("click", () => this.openSettings());
     const screen = el(
       "section",
       { class: "screen title-screen", "aria-labelledby": "title-h" },
@@ -231,7 +233,7 @@ export class Shell {
         { class: "title-foot" },
         heroBtn,
         creditStack(),
-        el("span", { class: "foot-links" }, supportSlot(), safeLocal("privacy.html", "Privacy"), safeLocal("terms.html", "Terms")),
+        el("span", { class: "foot-links" }, supportSlot(), creditsLink(() => this.openSheet()), safeLocal("privacy.html", "Privacy"), safeLocal("terms.html", "Terms")),
       ),
     );
     paint();
@@ -288,8 +290,8 @@ export class Shell {
     state.set({ view: "outside", model: "globe", time: { ...state.get().time, playing: false } });
     const back = el("button", { class: "btn btn-ghost", type: "button" }, icon("back", 18), "Title");
     back.addEventListener("click", () => this.go("title"));
-    const settings = el("button", { class: "btn btn-ghost", type: "button" }, icon("settings", 18), "Settings and credits");
-    settings.addEventListener("click", () => this.openSheet());
+    const settings = el("button", { class: "btn btn-ghost", type: "button" }, icon("settings", 18), "Settings");
+    settings.addEventListener("click", () => this.openSettings());
     const list = el("div", { class: "demo-list", role: "list" });
     const entries = [...demos].sort((a, b) => a.meta.order - b.meta.order);
     entries.forEach((e, i) => {
@@ -439,7 +441,9 @@ export class Shell {
     panel.setTitle(entry.meta.title);
     panel.update("map-style", { hidden: state.get().view === "observer" });
     if (stage.earth.mapStyle === "satellite") panel.update("map-style", { hint: "Imagery: NASA Blue Marble, public domain." });
-    const hud = buildHud({ title: entry.meta.title, stage, state, core, onBack: () => this.go("menu") });
+    const lock = new LookLock();
+    const hud = buildHud({ title: entry.meta.title, stage, state, core, lock, onBack: () => this.go("menu") });
+    let ghosted = 0;
     const screen = el("section", { class: "screen demo-screen", "aria-label": entry.meta.title }, hud.top, hud.observer, overlayRoot, panel.root);
     panel.setBack(() => this.go("menu"));
     panel.onCollapseChange = (c) => screen.classList.toggle("rail", c);
@@ -473,6 +477,19 @@ export class Shell {
       }),
       stage.onFrame((f: FrameInfo) => {
         instance.update(f);
+        // look lock-on (round 3 item 1): the demo says where its body is, the lock decides what to write
+        if (instance.lockTarget) {
+          const target = instance.lockTarget(f);
+          const observer = f.mode === "observer";
+          const look = state.get().look;
+          const w = lock.update(target, look, observer);
+          if (w) state.set({ look: { ...look, azDeg: w.azDeg, altDeg: w.altDeg } });
+          const g = lock.groundGhost(target, observer);
+          if (Math.abs(g - ghosted) > 0.002) {
+            ghosted = g;
+            stage.setEarthOpacity(1 - 0.78 * g);
+          }
+        }
         hud.update(f);
       }),
     );
@@ -495,10 +512,31 @@ export class Shell {
     }
   }
 
-  // ---------------------------------------------------------------- settings and credits sheet
+  // ---------------------------------------------------------------- settings sheet (round 3) and credits sheet
 
+  private settingsSheet: { close(): void } | null = null;
+
+  /** The global Settings sheet (design docs/design/settings.html). Same shared settings the demo panels use. */
+  openSettings(): void {
+    if (this.settingsSheet || this.sheet) return;
+    this.settingsSheet = openSettingsSheet({
+      root: this.d.root,
+      settings: this.d.settings,
+      save: this.d.saveSettings,
+      reset: () => resetSettings(),
+      state: this.d.state,
+      audio: this.d.audio,
+      stage: this.d.stage,
+      applyMotion: () => applyMotion(this.d.state, this.d.settings().motion),
+      onClose: () => {
+        this.settingsSheet = null;
+      },
+    });
+  }
+
+  /** Credits: what the site is, its sources, photographs, music and software. (Motion and quality moved to Settings.) */
   private openSheet(): void {
-    if (this.sheet) return;
+    if (this.sheet || this.settingsSheet) return;
     const opener = document.activeElement as HTMLElement | null;
     const close = (): void => {
       this.sheet?.remove();
@@ -524,20 +562,6 @@ export class Shell {
         }
       }
     };
-    const radios = <T extends string>(label: string, options: Array<[T, string]>, value: T, onPick: (v: T) => void): HTMLElement => {
-      const g = el("div", { class: "seg seg-sheet", role: "radiogroup", "aria-label": label });
-      for (const [v, text] of options) {
-        const b = el("button", { class: "seg-opt", type: "button", role: "radio", "aria-checked": String(v === value), text });
-        b.addEventListener("click", () => {
-          g.querySelectorAll(".seg-opt").forEach((n) => n.setAttribute("aria-checked", "false"));
-          b.setAttribute("aria-checked", "true");
-          onPick(v);
-        });
-        g.append(b);
-      }
-      return g;
-    };
-    const s = this.d.settings();
     const list = (items: string[]): HTMLElement => {
       const ul = el("ul");
       for (const t of items) ul.append(el("li", { text: t }));
@@ -572,17 +596,7 @@ export class Shell {
     const sheet = el(
       "div",
       { class: "sheet", role: "dialog", "aria-modal": "true", "aria-labelledby": "sheet-h" },
-      el("h2", { id: "sheet-h", text: "Settings and credits" }),
-      el("h3", { text: "Motion" }),
-      radios("Motion", [["auto", "Follow my system"], ["reduced", "Calm"], ["full", "Full"]], s.motion, (v) => {
-        this.d.saveSettings({ motion: v });
-        applyMotion(this.d.state, this.d.settings().motion);
-      }),
-      el("h3", { text: "Picture quality" }),
-      radios("Picture quality", [["low", "Low"], ["balanced", "Balanced"], ["high", "High"]], s.quality, (v) => {
-        this.d.saveSettings({ quality: v });
-        this.d.state.set({ quality: v });
-      }),
+      el("h2", { id: "sheet-h", text: "Credits" }),
       el("h3", { text: "About this site" }),
       el("p", { text: "Parallax sets what cameras record beside what each model of the Earth predicts. It shows the geometry of each model and the photographs, and leaves the conclusion to you." }),
       el("p", { class: "studio-line" }, `${PROJECT_CREDIT}.`),
@@ -654,6 +668,13 @@ const shiftFor = (f: number): number => (window.innerWidth < 760 ? 0 : f);
 
 function safeLocal(href: string, text: string): HTMLElement {
   return el("a", { class: "link-quiet", href, text });
+}
+
+/** A quiet text button in the footer links that opens the Credits sheet. */
+function creditsLink(open: () => void): HTMLElement {
+  const b = el("button", { class: "link-quiet link-button", type: "button", text: "Credits" });
+  b.addEventListener("click", open);
+  return b;
 }
 
 export function applyMotion(state: Store<SharedState>, motion: Settings["motion"]): void {

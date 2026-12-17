@@ -1,0 +1,458 @@
+[
+  {
+    "id": "la810-syd-scl",
+    "group": "southern",
+    "from": "SYD",
+    "to": "SCL",
+    "flightNumber": "LA810",
+    "airline": "LATAM Airlines",
+    "blockMin": 770,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/la810/sydney/santiago/",
+      "retrieved": "2026-12-17",
+      "note": "LA810 SYD-SCL: Scheduled Duration 12:50 (the timetable allows 12 h 50 min)"
+    },
+    "typicalMin": 730,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/la810/sydney/santiago/",
+      "retrieved": "2026-12-17",
+      "note": "Typical Duration 12:10: median flight time of recent flights that landed (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season"
+  },
+  {
+    "id": "qf27-syd-scl",
+    "group": "southern",
+    "from": "SYD",
+    "to": "SCL",
+    "flightNumber": "QF27",
+    "airline": "Qantas",
+    "blockMin": 750,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/qf27/sydney/santiago/",
+      "retrieved": "2026-12-17",
+      "note": "QF27 SYD-SCL: Scheduled Duration 12:30 (the timetable allows 12 h 30 min)"
+    },
+    "typicalMin": 720,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/qf27/sydney/santiago/",
+      "retrieved": "2026-12-17",
+      "note": "Typical Duration 12:00 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "airlineCheck": {
+      "minutes": 740,
+      "differenceMin": 10,
+      "source": {
+        "url": "https://www.qantas.com/en-au/fragments/flight-offers/unique/cl/scl/from-au/sydscl",
+        "retrieved": "2026-12-17",
+        "note": "Qantas: \"The time for direct Qantas flights from Sydney to Santiago is approximately 12 hours and 20 minutes\". A general figure for the route on the airline's own page, not a dated timetable."
+      }
+    }
+  },
+  {
+    "id": "la809-scl-syd",
+    "group": "southern",
+    "from": "SCL",
+    "to": "SYD",
+    "flightNumber": "LA809",
+    "airline": "LATAM Airlines",
+    "blockMin": 900,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/la809/santiago/sydney/",
+      "retrieved": "2026-12-17",
+      "note": "LA809 SCL-SYD: Scheduled Duration 15:00 (the timetable allows 15 hours)"
+    },
+    "typicalMin": 830,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/la809/santiago/sydney/",
+      "retrieved": "2026-12-17",
+      "note": "Typical Duration 13:50 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season"
+  },
+  {
+    "id": "qf28-scl-syd",
+    "group": "southern",
+    "from": "SCL",
+    "to": "SYD",
+    "flightNumber": "QF28",
+    "airline": "Qantas",
+    "blockMin": 850,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/qf28/santiago/sydney/",
+      "retrieved": "2026-12-17",
+      "note": "QF28 SCL-SYD: Scheduled Duration 14:10 (the timetable allows 14 h 10 min); the page gives no typical time"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season"
+  },
+  {
+    "id": "la804-mel-scl",
+    "group": "southern",
+    "from": "MEL",
+    "to": "SCL",
+    "flightNumber": "LA804",
+    "airline": "LATAM Airlines",
+    "blockMin": 775,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/la804/melbourne/santiago/",
+      "retrieved": "2026-12-17",
+      "note": "LA804 MEL-SCL: Scheduled Duration 12:55 (the timetable allows 12 h 55 min)"
+    },
+    "typicalMin": 735,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/la804/melbourne/santiago/",
+      "retrieved": "2026-12-17",
+      "note": "Typical Duration 12:15 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "airlineCheck": {
+      "minutes": 765,
+      "differenceMin": 10,
+      "source": {
+        "url": "https://www.latamairlines.com/au/en/destinations/chile/flights-from-melbourne-to-santiago",
+        "retrieved": "2026-12-17",
+        "note": "LATAM: \"Flight duration MEL - SCL: 12 hours and 45 minutes\". A general figure for the route on the airline's own page, not a dated timetable."
+      }
+    }
+  },
+  {
+    "id": "la805-scl-mel",
+    "group": "southern",
+    "from": "SCL",
+    "to": "MEL",
+    "flightNumber": "LA805",
+    "airline": "LATAM Airlines",
+    "blockMin": 860,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/la805/santiago/melbourne/",
+      "retrieved": "2026-12-17",
+      "note": "LA805 SCL-MEL: Scheduled Duration 14:20 (the timetable allows 14 h 20 min)"
+    },
+    "typicalMin": 795,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/la805/santiago/melbourne/",
+      "retrieved": "2026-12-17",
+      "note": "Typical flight time 13 h 15 min (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season"
+  },
+  {
+    "id": "la800-akl-scl",
+    "group": "southern",
+    "from": "AKL",
+    "to": "SCL",
+    "flightNumber": "LA800",
+    "airline": "LATAM Airlines",
+    "blockMin": 665,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/la800/auckland/santiago/",
+      "retrieved": "2026-12-17",
+      "note": "LA800 AKL-SCL leg only (LA800 from Sydney stops in Auckland): Scheduled Duration 11:05 (the timetable allows 11 h 5 min)"
+    },
+    "typicalMin": 630,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/la800/auckland/santiago/",
+      "retrieved": "2026-12-17",
+      "note": "the flight usually takes about 10 h 30 min (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "airlineCheck": {
+      "minutes": 660,
+      "differenceMin": 5,
+      "source": {
+        "url": "https://www.latamairlines.com/nz/en/destinations/chile/flights-from-auckland-to-santiago",
+        "retrieved": "2026-12-17",
+        "note": "LATAM: \"Flight duration AKL - SCL: 11 hours\". A general figure for the route on the airline's own page, not a dated timetable."
+      }
+    }
+  },
+  {
+    "id": "qf63-syd-jnb",
+    "group": "southern",
+    "from": "SYD",
+    "to": "JNB",
+    "flightNumber": "QF63",
+    "airline": "Qantas",
+    "blockMin": 870,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/qf63/sydney/johannesburg/",
+      "retrieved": "2026-12-17",
+      "note": "QF63 SYD-JNB: Scheduled Duration 14:30 (the timetable allows 14 h 30 min)"
+    },
+    "typicalMin": 810,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/qf63/sydney/johannesburg/",
+      "retrieved": "2026-12-17",
+      "note": "Typical Duration 13:30 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "airlineCheck": {
+      "minutes": 880,
+      "differenceMin": -10,
+      "source": {
+        "url": "https://www.qantas.com/en-au/fragments/flight-offers/unique/za/jnb/from-au/sydjnb",
+        "retrieved": "2026-12-17",
+        "note": "Qantas: \"The approximate time for a direct flight from Sydney to Johannesburg is 14 hours and 40 minutes\". A general figure for the route on the airline's own page, not a dated timetable."
+      }
+    }
+  },
+  {
+    "id": "qf64-jnb-syd",
+    "group": "southern",
+    "from": "JNB",
+    "to": "SYD",
+    "flightNumber": "QF64",
+    "airline": "Qantas",
+    "blockMin": 715,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/qf64/johannesburg/sydney/",
+      "retrieved": "2026-12-17",
+      "note": "QF64 JNB-SYD: Scheduled Duration 11:55 (the timetable allows 11 h 55 min)"
+    },
+    "typicalMin": 675,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/qf64/johannesburg/sydney/",
+      "retrieved": "2026-12-17",
+      "note": "Typical Duration 11:15 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season"
+  },
+  {
+    "id": "sa281-per-jnb",
+    "group": "southern",
+    "from": "PER",
+    "to": "JNB",
+    "flightNumber": "SA281",
+    "airline": "South African Airways",
+    "blockMin": 675,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/sa281/perth/johannesburg/",
+      "retrieved": "2026-12-17",
+      "note": "SA281 PER-JNB: Scheduled Duration 11:15 (the timetable allows 11 h 15 min)"
+    },
+    "typicalMin": 640,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/sa281/perth/johannesburg/",
+      "retrieved": "2026-12-17",
+      "note": "Typical Duration 10:40 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season"
+  },
+  {
+    "id": "qf66-jnb-per",
+    "group": "southern",
+    "from": "JNB",
+    "to": "PER",
+    "flightNumber": "QF66",
+    "airline": "Qantas",
+    "blockMin": 580,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/qf66/johannesburg/perth/",
+      "retrieved": "2026-12-17",
+      "note": "QF66 JNB-PER: Scheduled Duration 09:40 (the timetable allows 9 h 40 min)"
+    },
+    "typicalMin": 535,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/qf66/johannesburg/perth/",
+      "retrieved": "2026-12-17",
+      "note": "Typical flight time 8 h 55 min (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season"
+  },
+  {
+    "id": "jj8059-jnb-gru",
+    "group": "southern",
+    "from": "JNB",
+    "to": "GRU",
+    "flightNumber": "JJ8059",
+    "airline": "LATAM Airlines Brasil",
+    "blockMin": 590,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/jj8059/johannesburg/sao-paulo/",
+      "retrieved": "2026-12-17",
+      "note": "JJ8059 JNB-GRU: Scheduled Duration 09:50 (the timetable allows 9 h 50 min)"
+    },
+    "typicalMin": 565,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/jj8059/johannesburg/sao-paulo/",
+      "retrieved": "2026-12-17",
+      "note": "Typical flight time 9 h 25 min (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season"
+  },
+  {
+    "id": "jj8058-gru-jnb",
+    "group": "southern",
+    "from": "GRU",
+    "to": "JNB",
+    "flightNumber": "JJ8058",
+    "airline": "LATAM Airlines Brasil",
+    "blockMin": 535,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/jj8058/sao-paulo/johannesburg/",
+      "retrieved": "2026-12-17",
+      "note": "JJ8058 GRU-JNB: Scheduled Duration 08:55 (the timetable allows 8 h 55 min)"
+    },
+    "typicalMin": 495,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/jj8058/sao-paulo/johannesburg/",
+      "retrieved": "2026-12-17",
+      "note": "Typical flight time 8 h 15 min (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season"
+  },
+  {
+    "id": "ba175-lhr-jfk",
+    "group": "northern",
+    "from": "LHR",
+    "to": "JFK",
+    "flightNumber": "BA175",
+    "airline": "British Airways",
+    "blockMin": 480,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/ba175/london/new-york/",
+      "retrieved": "2026-12-17",
+      "note": "BA175 LHR-JFK: Scheduled Duration 08:00 (the timetable allows 8 hours)"
+    },
+    "typicalMin": 445,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/ba175/london/new-york/",
+      "retrieved": "2026-12-17",
+      "note": "the flight usually takes about 7 h 25 min (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "airlineCheck": {
+      "minutes": 480,
+      "differenceMin": 0,
+      "source": {
+        "url": "https://www.britishairways.com/content/flights/usa/new-york",
+        "retrieved": "2026-12-17",
+        "note": "British Airways: \"A flight from London to New York takes around 8 hours\" (rounded to the hour; the page does not say which airport pair). A general figure for the route on the airline's own page, not a dated timetable."
+      }
+    }
+  },
+  {
+    "id": "ba182-jfk-lhr",
+    "group": "northern",
+    "from": "JFK",
+    "to": "LHR",
+    "flightNumber": "BA182",
+    "airline": "British Airways",
+    "blockMin": 410,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/ba182/new-york/london/",
+      "retrieved": "2026-12-17",
+      "note": "BA182 JFK-LHR: Scheduled Duration 06:50 (the timetable allows 6 h 50 min)"
+    },
+    "typicalMin": 365,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/ba182/new-york/london/",
+      "retrieved": "2026-12-17",
+      "note": "Typical Duration 06:05 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season"
+  },
+  {
+    "id": "jl15-lax-hnd",
+    "group": "northern",
+    "from": "LAX",
+    "to": "HND",
+    "flightNumber": "JL15",
+    "airline": "Japan Airlines",
+    "blockMin": 725,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/jl15/los-angeles/tokyo/",
+      "retrieved": "2026-12-17",
+      "note": "JL15 LAX-HND: Scheduled Duration 12:05 (the timetable allows 12 h 5 min)"
+    },
+    "typicalMin": 690,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/jl15/los-angeles/tokyo/",
+      "retrieved": "2026-12-17",
+      "note": "Typical Duration 11:30 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season"
+  },
+  {
+    "id": "jl16-hnd-lax",
+    "group": "northern",
+    "from": "HND",
+    "to": "LAX",
+    "flightNumber": "JL16",
+    "airline": "Japan Airlines",
+    "blockMin": 595,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/jl16/tokyo/los-angeles/",
+      "retrieved": "2026-12-17",
+      "note": "JL16 HND-LAX: Scheduled Duration 09:55 (the timetable allows 9 h 55 min)"
+    },
+    "typicalMin": 530,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/jl16/tokyo/los-angeles/",
+      "retrieved": "2026-12-17",
+      "note": "Typical Duration 08:50 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season"
+  },
+  {
+    "id": "qf11-syd-lax",
+    "group": "northern",
+    "from": "SYD",
+    "to": "LAX",
+    "flightNumber": "QF11",
+    "airline": "Qantas",
+    "blockMin": 825,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/qf11/sydney/los-angeles/",
+      "retrieved": "2026-12-17",
+      "note": "QF11 SYD-LAX: Scheduled Duration 13:45 (the timetable allows 13 h 45 min)"
+    },
+    "typicalMin": 770,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/qf11/sydney/los-angeles/",
+      "retrieved": "2026-12-17",
+      "note": "Typical Duration 12:50 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "airlineCheck": {
+      "minutes": 825,
+      "differenceMin": 0,
+      "source": {
+        "url": "https://www.qantas.com/en-au/fragments/flight-offers/unique/us/lax/from-au/sydlax",
+        "retrieved": "2026-12-17",
+        "note": "Qantas: \"The time for direct Qantas flights from Sydney to Los Angeles is around 13 hours and 45 minutes\". A general figure for the route on the airline's own page, not a dated timetable."
+      }
+    }
+  },
+  {
+    "id": "qf12-lax-syd",
+    "group": "northern",
+    "from": "LAX",
+    "to": "SYD",
+    "flightNumber": "QF12",
+    "airline": "Qantas",
+    "blockMin": 900,
+    "blockSource": {
+      "url": "https://www.airportia.com/flights/qf12/los-angeles/sydney/",
+      "retrieved": "2026-12-17",
+      "note": "QF12 LAX-SYD: Scheduled Duration 15:00 (the timetable allows 15 hours)"
+    },
+    "typicalMin": 855,
+    "typicalSource": {
+      "url": "https://www.airportia.com/flights/qf12/los-angeles/sydney/",
+      "retrieved": "2026-12-17",
+      "note": "Typical Duration 14:15 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
+    },
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "airlineCheck": {
+      "minutes": 925,
+      "differenceMin": -25,
+      "source": {
+        "url": "https://www.qantas.com/en-au/fragments/flight-offers/unique/au/syd/from-us/laxsyd",
+        "retrieved": "2026-12-17",
+        "note": "Qantas: \"The approximate time for a direct flight from Los Angeles to Sydney is 15 hours and 25 minutes\". A general figure for the route on the airline's own page, not a dated timetable."
+      }
+    }
+  }
+]
