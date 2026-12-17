@@ -217,6 +217,8 @@ export class Stage implements StageApi {
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias, powerPreference: "high-performance", alpha: false });
     this.renderer.setClearColor(0x07090d, 1);
+    // clip planes on a material (Demo 5 cuts a target at the horizon's sight line) only work when this is on; materials without planes are unaffected
+    this.renderer.localClippingEnabled = true;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.cam = new CameraController();
     const s = state.get();
@@ -306,6 +308,19 @@ export class Stage implements StageApi {
   /** Demo 4 and 5 have no observer place: hide the pin. */
   setPinVisible(on: boolean): void {
     this.pinHidden = !on;
+  }
+  private mainPass = true;
+  /**
+   * Demo 5. false: the stage skips its own pass (Earth, sky, observer ground, labels) and only clears the canvas to the page colour and
+   * draws the insets, so a demo that owns its picture renders through addInset rectangles. The title screen and the menu are not affected
+   * (the module sets it back to true on dispose, and the shell never leaves it off outside a demo).
+   */
+  setMainPassEnabled(on: boolean): void {
+    this.mainPass = on;
+    this.requestRender();
+  }
+  get mainPassEnabled(): boolean {
+    return this.mainPass;
   }
   private insets = new Set<InsetSpec>();
 
@@ -608,13 +623,18 @@ export class Stage implements StageApi {
       this.applyViewShift(dt, observer, reduced);
       for (const cb of this.frameCbs) cb(info);
       const cam = this.camera;
-      if (this.fisheyeActive) this.renderFisheye();
+      if (!this.mainPass) {
+        // the demo owns the picture: give back the fisheye cube faces, clear to the page colour, and let the insets draw
+        if (this.fish || this.fisheyeDpr) this.releaseFisheye();
+        this.renderer.clear();
+      } else if (this.fisheyeActive) this.renderFisheye();
       else {
         if (this.fish || this.fisheyeDpr) this.releaseFisheye();
         this.renderer.render(this.scene, cam);
       }
       this.renderInsets();
-      this.labels.update((p, out) => this.projectToNdc(p, out), info, this.width, this.height, (p) => this.behindEarth(p));
+      // with the main pass off there is no Earth to label, so every place label stays hidden
+      this.labels.update((p, out) => this.projectToNdc(p, out), info, this.width, this.height, (p) => !this.mainPass || this.behindEarth(p));
     } else if (this.fish || this.fisheyeDpr) this.releaseFisheye(); // left the scene: give the cube faces back
   }
 

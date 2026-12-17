@@ -183,6 +183,7 @@ export class Shell {
     this.d.stage.layers.earth.userData["noBackdrop"] = false;
     this.d.stage.setEarthOpacity(1);
     this.d.stage.releaseFraming();
+    this.d.stage.setMainPassEnabled(true); // a demo that owns its picture (Over the horizon) may not have put it back
     if (this.d.state.get().placeMotion) this.d.state.set({ placeMotion: "fly" });
     dm.panel.clearAll();
     this.d.state.set({ time: { ...this.d.state.get().time, playing: false } });
