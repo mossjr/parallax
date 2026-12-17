@@ -51,16 +51,22 @@ h1, h2, h3, p { margin: 0; }
 .btn-lg { min-height: 52px; padding: 0 var(--s-5); font-size: 16px; }
 
 /* ---------------------------------------------------------------- menu */
-.menu-screen { padding: var(--s-6) var(--s-7); display: flex; flex-direction: column; }
-/* The menu is taller than a phone, so it scrolls (html and body do not). The screen takes the pointer itself so a swipe anywhere moves it. */
-.menu-screen { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.menu-screen { padding: var(--s-6) var(--s-7); display: flex; flex-direction: column; overflow: hidden; }
+/* The page never scrolls. The heading, intro and footer stay put; only the list of demos scrolls, inside .demo-scroll, taking the height that is left.
+   The screen takes the pointer itself, so nothing on it reaches the 3D canvas behind. */
 #ui > .menu-screen { pointer-events: auto; }
 .menu-screen > * { flex: none; }
+.menu-screen > .demo-scroll { flex: 1 1 auto; min-height: 0; }
+.demo-scroll { --fade-t: 0px; --fade-b: 0px; margin-top: var(--s-6); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; max-width: 880px; width: 100%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%); }
+.demo-scroll.can-up { --fade-t: 28px; }
+.demo-scroll.can-down { --fade-b: 28px; }
+.demo-scroll:focus { outline: none; }
 .menu-top { display: flex; justify-content: space-between; align-items: center; }
 .menu-head { margin-top: var(--s-7); max-width: 720px; }
 .menu-head h1 { font: var(--t-h1); letter-spacing: -0.02em; }
 .menu-head p { margin-top: var(--s-3); color: var(--ivory-300); max-width: 56ch; }
-.demo-list { margin-top: var(--s-6); display: grid; gap: 0; max-width: 880px; list-style: none; padding: 0; border-top: 1px solid var(--line-1); }
+.demo-list { display: grid; gap: 0; max-width: 880px; list-style: none; padding: 0; border-top: 1px solid var(--line-1); }
 .demo-row { display: grid; grid-template-columns: 56px 1fr auto; gap: var(--s-4); align-items: center; width: 100%; text-align: left; padding: var(--s-4) var(--s-3); background: none; border: 0; border-bottom: 1px solid var(--line-1); border-radius: 0; transition: background var(--d-base) ease-out; }
 .demo-row:hover:not(:disabled), .demo-row:focus-visible { background: rgba(243, 238, 226, 0.045); }
 .demo-row .demo-ico { width: 48px; height: 48px; border-radius: var(--r-full); border: var(--bead-rim); background: var(--bead-fill); display: grid; place-items: center; color: var(--ivory-100); }
@@ -263,7 +269,7 @@ h1, h2, h3, p { margin: 0; }
   .title-screen, .menu-screen { padding: var(--s-4); }
   .demo-row { grid-template-columns: 48px 1fr; }
   /* the menu scrolls above the mute bead, not underneath it */
-  #ui > .menu-screen { bottom: calc(var(--panel-margin) + var(--bead) + var(--s-3)); padding-bottom: var(--s-4); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); }
+  #ui > .menu-screen { bottom: calc(var(--panel-margin) + var(--bead) + var(--s-3)); padding-bottom: var(--s-3); }
   .demo-row .demo-go { display: none; }
 }
 
@@ -415,3 +421,16 @@ html.reduced-motion .title-block { transform: none; }
 .custom:has(.place-chip) .chips-title:first-child { margin-top: 0; }
 .custom:has(.place-chip) .chips { margin-top: 0; }
 .place-note { margin-top: var(--s-2); }
+
+/* Coming soon cards: shown so people can see what is next, quiet and not clickable. */
+.demo-row.is-soon { cursor: default; opacity: 0.62; }
+.demo-row.is-soon:hover { background: none; }
+.demo-row.is-soon .demo-ico { border-style: dashed; }
+.demo-soon { display: inline-flex; align-items: center; min-height: 28px; padding: 0 var(--s-3); border: 1px solid var(--line-2); border-radius: var(--r-full); font: 500 12px/1 var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ivory-300); white-space: nowrap; }
+@media (max-width: 640px) { .demo-row .demo-go.demo-soon { display: inline-flex; grid-column: 2; justify-self: start; margin-top: var(--s-1, 4px); } .demo-row.is-soon { grid-template-columns: 48px 1fr; } }
+/* A short landscape screen (a phone on its side) has no room for the intro and the footer; the list gets the height. */
+@media (max-height: 520px) { .menu-head { margin-top: var(--s-3); } .menu-head .eyebrow, .menu-head p, .menu-foot { display: none; } .menu-head h1 { font-size: 22px; line-height: 1.2; } .demo-scroll { margin-top: var(--s-3); } }
+/* On a phone the heading takes less room, so the list gets a useful share of the height. */
+@media (max-width: 640px) { .menu-head { margin-top: var(--s-4); } .menu-head h1 { font-size: 28px; line-height: 1.15; } .menu-head p { font-size: 14px; } .demo-scroll { margin-top: var(--s-4); } }
+/* inside the scroll area an outside focus ring would be cut off at its edges, so the ring sits just inside the card */
+.demo-scroll .demo-row:focus-visible { outline-offset: -3px; }
