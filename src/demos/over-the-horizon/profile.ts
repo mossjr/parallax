@@ -44,7 +44,9 @@ export function fitExaggeration(view: HorizonView, wPx: number, hPx: number): nu
   const clamped = Math.min(MAX_FIT, raw);
   const pow = Math.pow(10, Math.floor(Math.log10(clamped)));
   const m = clamped / pow;
-  const snapped = m >= 5 ? 5 : m >= 2 ? 2 : 1;
+  // the nearest of 1, 2, 5 and 10 on a log scale, so the sag lands near a quarter of the strip rather than always under it
+  let snapped = 1;
+  for (const c of [1, 2, 5, 10]) if (Math.abs(Math.log(m / c)) < Math.abs(Math.log(m / snapped))) snapped = c;
   return snapped * pow;
 }
 
@@ -165,6 +167,9 @@ export function drawProfile(ctx: CanvasRenderingContext2D, wPx: number, hPx: num
       ctx.strokeStyle = pal.faint;
       ctx.lineWidth = 1;
       ctx.strokeRect(x0 + S.plotW - side - 4, y0 + S.plotH - side - 2, side, side);
+      ctx.fillStyle = pal.faint;
+      ctx.textAlign = "right";
+      ctx.fillText("1 km square, true shape", x0 + S.plotW - side - 10, y0 + S.plotH - 6);
     }
   }
   ctx.restore();
@@ -181,11 +186,15 @@ export function drawProfile(ctx: CanvasRenderingContext2D, wPx: number, hPx: num
   ctx.fillText("along the water", x0 + S.plotW / 2, hPx - 4);
   ctx.textAlign = "left";
   ctx.fillStyle = pal.text;
-  const note = notToScale ? " · target drawn 3 px tall, not to scale" : "";
-  ctx.fillText(`${exaggerationLabel(n)}${n === 1 ? ": heights and distances drawn alike" : ": heights are stretched, distances are not"}${note}`, x0 + 2, y0 + 10);
+  const scaleText = n === 1 ? `${exaggerationLabel(n)}: heights and distances drawn alike` : `Vertical scale ×${n.toLocaleString("en-US")}: heights are stretched, distances are not`;
+  ctx.fillText(scaleText, x0 + 2, y0 + 10);
+  if (notToScale) {
+    ctx.fillStyle = pal.faint;
+    ctx.fillText("Target drawn 3 px tall so it can be found: not to scale", x0 + 2, y0 + 24);
+  }
   if (prof.hidden) {
     ctx.fillStyle = pal.hidden;
     ctx.textAlign = tx > wPx * 0.6 ? "right" : "left";
-    ctx.fillText(`hidden ${fmtM(view.globe.hiddenM)}`, tx + (tx > wPx * 0.6 ? -8 : 8), Math.min(y0 + S.plotH - 4, tyFoot - 4));
+    ctx.fillText(`hidden ${fmtM(view.globe.hiddenM)}`, tx + (tx > wPx * 0.6 ? -8 : 8), Math.min(y0 + S.plotH - 4, tyFoot + 14));
   }
 }
