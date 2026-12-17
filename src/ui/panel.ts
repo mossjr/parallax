@@ -53,7 +53,8 @@ export class Panel implements PanelHandle {
   private disposables: Disposable[] = [];
   onCollapseChange: ((collapsed: boolean) => void) | null = null;
 
-  constructor(title = "Controls") {
+  /** `footerExtra` sits under the studio line (the shell passes the Support link; the panel itself knows nothing about it). */
+  constructor(title = "Controls", footerExtra?: HTMLElement) {
     this.titleEl = el("h2", { class: "panel-title", text: title });
     this.backBtn = el("button", { class: "bead bead-small panel-back", type: "button", "aria-label": "Back to the menu" }, icon("back", 18));
     this.backBtn.hidden = true;
@@ -79,7 +80,7 @@ export class Panel implements PanelHandle {
       el("header", { class: "panel-head" }, this.backBtn, this.titleEl, this.toggleBtn),
       this.rail,
       this.bodyEl,
-      el("footer", { class: "panel-foot", text: "A Serious Goose Media app" }),
+      el("footer", { class: "panel-foot" }, el("span", { text: "A Serious Goose Media app" }), footerExtra),
     );
   }
 

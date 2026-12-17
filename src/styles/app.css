@@ -334,17 +334,21 @@ html.reduced-motion .title-block { transform: none; }
 /* two credit lines, the project first (Kyle's name), then the studio; and the hidden slot for a future "Support the project" link */
 .credit-stack { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .credit-stack .studio-credit { flex: none; margin: 0; }
-.support-link { display: inline-flex; align-items: center; min-height: 44px; font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); text-decoration: none; white-space: nowrap; }
-.support-link:hover, .support-link:focus-visible { color: var(--ivory-100); text-decoration: underline; text-underline-offset: 3px; }
+.support-link { position: relative; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 36px; padding: 0 var(--s-3); border-radius: var(--r-full); border: 1px solid var(--line-1); background: rgba(243, 238, 226, 0.04); font: 500 12px/1 var(--font-ui); letter-spacing: 0.04em; color: var(--ivory-300); text-decoration: none; white-space: nowrap; transition: color 120ms, border-color 120ms, background-color 120ms; }
+.support-link::after { content: ""; position: absolute; inset: -4px -2px; } /* a 44 px target around the 36 px pill */
+.support-link svg { flex: none; }
+.support-link:hover { color: var(--ivory-100); border-color: var(--line-2); background: rgba(243, 238, 226, 0.08); }
+.support-link:focus-visible { color: var(--ivory-100); outline: 2px solid var(--ivory-100); outline-offset: 2px; }
 .support-link[hidden] { display: none; }
-.support-row { margin: 0; }
+.support-row { margin: var(--s-2) 0 0; }
+.panel-foot .support-link { text-transform: none; }
 .support-row:has(> [hidden]) { display: none; }
 .foot-links { align-items: center; }
 /* the credits stay centred whatever is at either side (the support link will appear on the right one day) */
 .title-foot { display: grid; grid-template-columns: 1fr auto 1fr; }
 .title-foot .hero-wrap { justify-self: start; }
 .title-foot .foot-links { justify-self: end; }
-.panel-foot { flex: none; padding: var(--s-2) var(--s-4) var(--s-3); text-align: center; font: 500 11px/1.2 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ivory-300); border-top: 1px solid var(--line-1, rgba(243, 238, 226, 0.08)); }
+.panel-foot { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-4) var(--s-3); text-align: center; font: 500 11px/1.2 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ivory-300); border-top: 1px solid var(--line-1, rgba(243, 238, 226, 0.08)); }
 .panel.is-collapsed .panel-foot { display: none; }
 @media (max-width: 760px) { .studio-credit { order: 3; flex-basis: 100%; text-align: left; } .credit-stack { order: 3; flex-basis: 100%; align-items: flex-start; } .credit-stack .studio-credit { order: 0; flex-basis: auto; } .title-foot { display: flex; flex-wrap: wrap; } .title-foot .foot-links, .title-foot .hero-wrap { justify-self: auto; } }
 /* The mute bead sits bottom left on these screens, so their last line rides above it. */

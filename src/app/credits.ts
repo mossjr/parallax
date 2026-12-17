@@ -1,4 +1,5 @@
 import { el } from "../ui/dom";
+import { icon } from "../ui/icons";
 
 // Who made this, and the place for a "Support the project" link. One home for the words, so the title screen and the credits cannot drift.
 
@@ -6,10 +7,11 @@ export const PROJECT_CREDIT = "A project by Kyle Davis";
 export const STUDIO_CREDIT = "A Serious Goose Media app";
 
 /**
- * Kyle's "Support the project" link. Null until he confirms a platform: the link then stays out of sight and the footer looks exactly as
- * it does without it. To switch it on, put the address here (https only; anything else is ignored).
+ * Kyle's "Support the project" link (his Ko-fi page). A plain link: Ko-fi's own widget script is not used, because it loads third-party
+ * code and fonts and writes into the page, which our CSP and the no-third-party-on-load rule forbid. Nothing from Ko-fi loads until it is clicked.
+ * Set to null to hide the link everywhere (https only; anything else is ignored).
  */
-export const SUPPORT_URL: string | null = null;
+export const SUPPORT_URL: string | null = "https://ko-fi.com/P7N42CKKVI";
 export const SUPPORT_LABEL = "Support the project";
 
 /** The address if it can be used as a link (https), otherwise null. */
@@ -22,10 +24,10 @@ export function supportHref(url: string | null): string | null {
   }
 }
 
-/** The "Support the project" slot: always in the page, hidden (and with no address) until SUPPORT_URL is set. */
+/** The "Support the project" link: a small quiet pill with our own heart icon. Hidden, with no address, if SUPPORT_URL is not set. */
 export function supportSlot(url: string | null = SUPPORT_URL): HTMLAnchorElement {
   const href = supportHref(url);
-  const a = el("a", { class: "support-link link-quiet", id: "support-link", text: SUPPORT_LABEL });
+  const a = el("a", { class: "support-link", "aria-label": `${SUPPORT_LABEL} (opens Ko-fi in a new tab)` }, icon("heart", 16), el("span", { text: SUPPORT_LABEL }));
   if (href) {
     a.href = href;
     a.target = "_blank";

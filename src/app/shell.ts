@@ -313,7 +313,7 @@ export class Shell {
       return;
     }
 
-    const panel = new Panel(entry.meta.title);
+    const panel = new Panel(entry.meta.title, supportSlot());
     panel.mountPlaceSearch = (host, o) => mountPlaceSearch(host, core, audio, o);
     const scope = new Scope();
     const abort = new AbortController();
