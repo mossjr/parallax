@@ -37,8 +37,8 @@ export const methods: MethodsBlock = {
       sources: ["nasa-le-appearance"],
     },
     {
-      text: "A selenelion is an eclipsed Moon and the Sun both above the horizon at once. Atmospheric refraction lifts each by about half a degree at the horizon, and the Moon's parallax of about 57 arc-minutes lowers it. We compute the places where both upper limbs are above the horizon during the umbral phase.",
-      sources: ["meeus-aa", "noaa-solar-calc", "nasa-moon-fact"],
+      text: "A selenelion is an eclipsed Moon and the Sun both above the horizon at once. Atmospheric refraction lifts each by about 34 arc-minutes (0.57 degrees) at the horizon, and the Moon's parallax of about 57 arc-minutes lowers it. This is ordinary refraction of a ray from the sky, not the low-over-water coefficient k of the Over the horizon demo. We compute the places where both upper limbs are above the horizon during the umbral phase.",
+      sources: ["meeus-aa", "usno-rst-defs", "nasa-moon-fact"],
     },
   ],
   flat: [
@@ -179,7 +179,16 @@ export const methods: MethodsBlock = {
         { value: "2% (Chauvenet), the older convention, still described on NASA's 1999 chart-key page", source: "nasa-le-key" },
       ],
       chosen: "1%",
-      why: "NASA's catalogue states Danjon's rule for the published contact times, and the printed shadow radii on all eleven charts we used follow it. The slider covers 0% to 2%.",
+      why: "NASA's catalogue states Danjon's rule for the published contact times, and our times match its printed ones to a minute with it. The slider covers 0% to 2%.",
+    },
+    {
+      what: "The umbral magnitude of the 3 March 2026 eclipse",
+      values: [
+        { value: "1.1507 (the Five Millennium Catalog and the 2026 chart; 1.151 on NASA's Lunar Eclipses 2021-2030 page)", source: "nasa-le-decade" },
+        { value: "1.156 (NASA's 'Local Circumstances for Lunar Eclipses 2026-2050' spreadsheet, a file dated 2004)", source: "nasa-le-local" },
+      ],
+      chosen: "1.1507",
+      why: "It is the figure NASA prints on the eclipse's own chart and in the catalogue, and it agrees with the decade page. We do not know why the spreadsheet differs: our model gives 1.1498 at 1% and 1.1682 at 2%, so a different enlargement does not account for 1.156.",
     },
   ],
 };
