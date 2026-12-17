@@ -5,6 +5,9 @@ import { LENS_DEFAULT_DEG, LENS_MAX_DEG, LENS_MIN_DEG } from "../core/lens";
 
 export type MapStyle = "lines" | "satellite";
 
+/** How distances and speeds are written: kilometres or miles. The store keeps the choice; the unit helpers (Karan) read it. */
+export type Units = "km" | "mi";
+
 /** Which names are drawn in the sky. */
 export interface LabelPrefs {
   moon: boolean;
@@ -30,10 +33,12 @@ export interface Settings {
   /** The map drawn on the globe and the disc. */
   mapStyle: MapStyle;
   labels: LabelPrefs;
+  /** Kilometres or miles, for every readout, the flat-model parameters and Flights distances and speeds. Default kilometres. */
+  units: Units;
 }
 
 export const DEFAULT_LABELS: Readonly<LabelPrefs> = { moon: true, cities: true, place: true, terminator: true, sun: true, polaris: true, sigma: true, cross: true };
-export const DEFAULT_SETTINGS: Readonly<Settings> = { music: 0.5, sfx: 0.6, muted: true, lensFovDeg: LENS_DEFAULT_DEG, motion: "auto", quality: "balanced", mapStyle: "lines", labels: { ...DEFAULT_LABELS } };
+export const DEFAULT_SETTINGS: Readonly<Settings> = { music: 0.5, sfx: 0.6, muted: true, lensFovDeg: LENS_DEFAULT_DEG, motion: "auto", quality: "balanced", mapStyle: "lines", labels: { ...DEFAULT_LABELS }, units: "km" };
 const KEY = "parallax:settings:v1";
 
 const num01 = (v: unknown, d: number): number => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
@@ -59,6 +64,7 @@ export function parseSettings(raw: string | null): Settings {
     motion: r["motion"] === "reduced" || r["motion"] === "full" || r["motion"] === "auto" ? r["motion"] : "auto",
     quality: r["quality"] === "low" || r["quality"] === "high" || r["quality"] === "balanced" ? r["quality"] : "balanced",
     mapStyle: r["mapStyle"] === "satellite" ? "satellite" : "lines",
+    units: r["units"] === "mi" ? "mi" : "km",
     labels: {
       moon: bool(l["moon"], DEFAULT_LABELS.moon),
       cities: bool(l["cities"], DEFAULT_LABELS.cities),
@@ -107,4 +113,23 @@ export function updateSettings(patch: Partial<Settings>): Settings {
 }
 export function setLabelPref(key: keyof LabelPrefs, value: boolean): void {
   updateSettings({ labels: { ...currentSettings().labels, [key]: value } });
+}
+
+/** The Settings sheet's Labels switch: every label on or off at once. The per-demo chips still work and are seeded from this. */
+export function allLabels(on: boolean): LabelPrefs {
+  return Object.fromEntries(Object.keys(DEFAULT_LABELS).map((k) => [k, on])) as unknown as LabelPrefs;
+}
+
+/** "all" when every label is on, "none" when every label is off, "mixed" otherwise (some switched off in a demo). */
+export function labelsState(l: LabelPrefs): "all" | "none" | "mixed" {
+  const v = Object.values(l);
+  return v.every(Boolean) ? "all" : v.some(Boolean) ? "mixed" : "none";
+}
+
+/** Reset all settings to their defaults. The sound choice (muted or not) is left alone: Reset never switches the music on. */
+export function resetSettings(): Settings {
+  const keepMuted = currentSettings().muted;
+  current = { ...DEFAULT_SETTINGS, labels: { ...DEFAULT_LABELS }, muted: keepMuted };
+  saveSettings(current);
+  return current;
 }
