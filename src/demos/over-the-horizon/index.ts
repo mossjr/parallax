@@ -45,7 +45,7 @@ function create(ctx: DemoContext): DemoInstance {
     panel.update("ho-eye-val", { value: `${formatNumber(v.params.eyeHeightM, v.params.eyeHeightM < 10 ? 2 : 1)} m` });
     panel.update("ho-dist-val", { value: unitsText(v.params.distanceKm) });
     panel.update("ho-k-val", { value: `k = ${formatNumber(v.params.k, 3)}; effective radius ${formatDistance(effectiveRadiusKm(v.params.k, v.params.radiusKm), currentUnits(), 0)}` });
-    panel.update("ho-sail-eq", { value: `a ship at 20 km/h takes ${formatNumber(shipMinutesPerSecond(sail.speed), 1)} min to cover that` });
+    panel.update("ho-sail-eq", { value: `${formatNumber(shipMinutesPerSecond(sail.speed), 1)} min per second` });
     if (opts.fromSail) panel.update("ho-distance", { value: toLog(c.distanceKm) });
     photosCard.refresh();
   }
@@ -147,7 +147,7 @@ function create(ctx: DemoContext): DemoInstance {
             hint: "Both panels use the same lens. 3,000 mm is a current superzoom camera.",
             min: LENS_RANGE.min, max: LENS_RANGE.max, step: 0.01, value: c.lensHFovDeg,
             marksEvenly: true, snapWithin: 0.2,
-            marks: EXTENDED_LENS_MARKS.map((m) => ({ value: m.hFovDeg, label: m.focalMm === null ? "Fisheye" : String(m.focalMm), detail: `${m.label} \u00b7 ${formatNumber(m.hFovDeg, m.hFovDeg < 10 ? 2 : 1)}\u00b0`, emphasis: m.key === "tele400" })),
+            marks: EXTENDED_LENS_MARKS.map((m) => ({ value: m.hFovDeg, label: m.focalMm === null ? "Fish" : m.focalMm >= 1000 ? `${m.focalMm / 1000}k` : String(m.focalMm), detail: `${m.label} \u00b7 ${formatNumber(m.hFovDeg, m.hFovDeg < 10 ? 2 : 1)}\u00b0`, emphasis: m.key === "tele400" })),
             format: (v) => lensLabel(v),
             shortFormat: (v) => `${formatNumber(v, v < 10 ? 2 : 0)}\u00b0`,
             onChange: (v) => { c = { ...c, lensHFovDeg: v }; zoomNote.textContent = ""; apply(); },
@@ -184,7 +184,7 @@ function create(ctx: DemoContext): DemoInstance {
             shortFormat: (v) => `${formatDistance(fromLog(v, [0.1, 1, 10]), u, 2)}/s`,
             onChange: (v) => { sail = { ...sail, speed: fromLog(v, [0.1, 1, 10]) }; apply(); },
           },
-          { type: "readout", id: "ho-sail-eq", label: "In ship time", value: "" },
+          { type: "readout", id: "ho-sail-eq", label: "A 20 km/h ship takes", value: "" },
           { type: "button", id: "ho-replay", label: "Back to the start", variant: "ghost", onClick: () => { audio.sfx("tick"); setDistance(DISTANCE_RANGE_KM.default); apply({ fromSail: true }); } },
         ],
       },
