@@ -146,3 +146,19 @@ html.reduced-motion .fl-bead, html.reduced-motion .fl-bead.is-shown { transition
 @media (max-width: 760px) {
   .fl-compare, .screen.rail .fl-compare { left: var(--s-2); right: var(--s-2); top: calc(var(--panel-margin) + var(--bead) + 12px); bottom: var(--s-2); padding: var(--s-3); z-index: 80; }
 }
+
+/* the card that follows the pointer over a flight path (it never takes the pointer, except the touch card's button) */
+.fl-hover { position: fixed; z-index: 40; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: var(--s-3); border-radius: var(--r-control); display: grid; gap: var(--s-2); pointer-events: none; }
+.fl-hover[hidden] { display: none; }
+.fl-hover.is-touch { pointer-events: auto; }
+.fl-hover-title { display: grid; gap: 1px; }
+.fl-hover-title strong { font: 500 15px/1.2 var(--font-ui); letter-spacing: 0.03em; }
+.fl-hover-title span { font: 400 11px/1.3 var(--font-ui); color: var(--ivory-300); }
+.fl-hover-grid { margin: 0; display: grid; grid-template-columns: auto auto auto; gap: 3px var(--s-3); font: 400 12px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; }
+.fl-hover-grid dt { color: var(--ivory-300); }
+.fl-hover-grid dd { margin: 0; text-align: right; }
+.fl-hover-grid dd.fl-tone-globe { color: var(--model-globe); font-weight: 500; }
+.fl-hover-grid dd.fl-tone-flat { color: var(--model-flat); font-weight: 500; }
+.fl-hover-select { width: 100%; min-height: 44px; }
+/* on a phone the sheet takes the whole screen, so the panel steps aside while it is open (it keeps its place) */
+@media (max-width: 760px) { .screen:has(.fl-compare:not([hidden])) .panel { visibility: hidden; } }
