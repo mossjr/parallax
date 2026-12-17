@@ -291,6 +291,8 @@ export interface AudioApi {
   onMute(cb: (muted: boolean) => void): () => void;
   /** Cross-fades to the scene's track (or the generated ambience when the manifest has none). */
   playScene(scene: 'title' | 'demo'): void;
+  /** The mini player's shuffle (the Settings reset puts it back to on). Optional so test doubles need not provide it. */
+  setShuffle?(on: boolean): void;
 }
 
 /* ------------------------------------------------------------------ demo module */

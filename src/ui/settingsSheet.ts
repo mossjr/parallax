@@ -302,6 +302,7 @@ export function openSettingsSheet(d: SettingsSheetDeps): { close(): void } {
         const s = d.reset();
         d.audio.setVolume("music", s.music);
         d.audio.setVolume("sfx", s.sfx);
+        d.audio.setShuffle?.(s.shuffle);
         d.applyMotion();
         d.state.set({ quality: s.quality, look: { ...d.state.get().look, fovDeg: LENS_DEFAULT_DEG } });
         if (d.stage.earth.mapStyle !== s.mapStyle) void d.stage.earth.setMapStyle(s.mapStyle, d.state.get().reducedMotion ? 120 : 400);
