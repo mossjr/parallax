@@ -62,8 +62,7 @@ function boot(): void {
   audio.setVolume("sfx", settings.sfx);
   audio.setMuted(settings.muted); // a first visit, or one left muted, is silent; the bead (or M) is how it is turned on
   audio.setShuffle(settings.shuffle);
-  // The mute bead, grown into a mini player (chevron, hover or focus opens it). One click on the bead still just mutes.
-  let showCredits = (): void => undefined; // wired once the shell exists
+  // The mute bead, grown into a mini player (a long press opens it). A short press on the bead still just mutes.
   const player = mountPlayer(document.body, audio, {
     saveMuted: (muted) => {
       settings = updateSettings({ muted });
@@ -74,7 +73,6 @@ function boot(): void {
     saveShuffle: (shuffle) => {
       settings = updateSettings({ shuffle });
     },
-    openCredits: () => showCredits(),
   });
   bindMediaSession(audio, { play: () => void player.play(), pause: () => player.pause(), next: () => void player.next(), prev: () => void player.prev() });
   // A visit that left sound on: the bead shows "on", and the music begins at the first click or key press anywhere (Begin counts).
@@ -106,7 +104,6 @@ function boot(): void {
     },
   });
   shell.start();
-  showCredits = () => shell.showCredits();
   // a handle for the console and the test harness
   (window as unknown as { __parallax?: unknown }).__parallax = { state, stage, audio };
 }

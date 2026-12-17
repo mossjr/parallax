@@ -14,8 +14,13 @@
   opacity: 0; visibility: hidden; transform: translateY(10px) scale(0.96); transition: opacity var(--d-base) var(--ease-out), transform var(--d-panel) var(--ease-out), visibility 0s linear var(--d-panel); }
 .player.is-open .player-panel { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 @media (max-width: 640px) {
-  body:has(.demo-screen) .player-panel { bottom: auto; top: calc(100% + 12px); transform-origin: 0 0; transform: translateY(-10px) scale(0.96); }
+  /* in a demo on a phone the bead is at the top and the demo's own controls fill the rest of the screen (the sheet below, and in Over the horizon a Globe|Flat switch at the top right),
+     so the player does not open next to the bead: it opens as a compact sheet along the bottom edge, over a dimmed, inert screen, and nothing is half covered. Tap the dim area, Esc or the bead to close. */
+  body:has(.demo-screen) .player-panel { position: fixed; left: var(--panel-margin); right: var(--panel-margin); bottom: var(--panel-margin); top: auto; width: auto; max-height: min(300px, calc(100dvh - 2 * var(--panel-margin) - var(--bead) - 12px)); transform-origin: 50% 100%; transform: translateY(14px) scale(0.98); }
   body:has(.demo-screen) .player.is-open .player-panel { transform: none; }
+  body:has(.demo-screen) .player::before { content: ""; position: fixed; inset: 0; background: rgba(5, 7, 10, 0.6); opacity: 0; visibility: hidden; transition: opacity var(--d-base) var(--ease-out), visibility 0s linear var(--d-base); }
+  body:has(.demo-screen) .player.is-open::before { opacity: 1; visibility: visible; transition-delay: 0s; }
+  body:has(.demo-screen) .player.is-open .mute-bead { position: relative; z-index: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .player-panel, .player.is-open .player-panel { transform: none; transition: opacity var(--d-reduced) linear, visibility 0s linear var(--d-reduced); }
@@ -27,8 +32,9 @@
 .pl-title { font: var(--t-h3); font-family: var(--font-ui); letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-subline { display: flex; align-items: center; flex-wrap: wrap; column-gap: var(--s-2); min-width: 0; }
 .pl-sub { font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
-.pl-lic { min-height: 24px; padding: 0 var(--s-1); border: 0; background: none; color: var(--ivory-300); font: var(--t-caption); font-family: var(--font-ui); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
+.pl-lic { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--s-1); color: var(--ivory-300); font: var(--t-caption); font-family: var(--font-ui); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
 .pl-lic:hover { color: var(--ivory-100); text-decoration-color: var(--ivory-300); }
+.pl-lic[hidden] { display: none; }
 
 .pl-progress { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: var(--s-2); }
 .pl-time { font: var(--t-caption); font-family: var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ivory-300); min-width: 34px; }
@@ -64,7 +70,4 @@
   .pl-play { width: 48px; height: 48px; }
   .pl-list { max-height: 160px; }
 }
-/* a phone demo has its sheet under the player: sit closer to the bead and keep to 190 px so a 667 px phone's sheet and its two beads stay clear */
-@media (max-width: 640px) {
-  body:has(.demo-screen) .player-panel { top: calc(100% + 8px); }
-}
+

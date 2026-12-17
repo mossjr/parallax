@@ -10,7 +10,7 @@ import { FakeAudio, FakeContext, TRACKS, elements } from "./fake-audio";
 
 let audio: AudioManager;
 let player: Player;
-let opts: { saveMuted: ReturnType<typeof vi.fn>; saveMusic: ReturnType<typeof vi.fn>; saveShuffle: ReturnType<typeof vi.fn>; openCredits: ReturnType<typeof vi.fn> };
+let opts: { saveMuted: ReturnType<typeof vi.fn>; saveMusic: ReturnType<typeof vi.fn>; saveShuffle: ReturnType<typeof vi.fn> };
 
 const flush = async (): Promise<void> => {
   await vi.advanceTimersByTimeAsync(20);
@@ -34,7 +34,7 @@ function mount(over: Partial<PlayerOptions> = {}): void {
   document.body.innerHTML = "";
   audio = new AudioManager();
   audio.setMuted(true); // a first visit
-  opts = { saveMuted: vi.fn(), saveMusic: vi.fn(), saveShuffle: vi.fn(), openCredits: vi.fn() };
+  opts = { saveMuted: vi.fn(), saveMusic: vi.fn(), saveShuffle: vi.fn() };
   player = mountPlayer(document.body, audio, { ...opts, hoverOpens: false, ...over } as PlayerOptions);
 }
 
@@ -258,6 +258,11 @@ describe("the keyboard and the context menu", () => {
     pointer("pointerdown", document.body);
     expect(player.isOpen()).toBe(false);
   });
+  it("a press on the player's own wrapper (the dim area behind the phone sheet) closes it", () => {
+    longPress();
+    pointer("pointerdown", q(".player"));
+    expect(player.isOpen()).toBe(false);
+  });
 });
 
 describe("hover and focus peek (desktop)", () => {
@@ -303,7 +308,8 @@ describe("playing, with no autoplay", () => {
     expect(audio.state).toBe("locked");
     expect(elements).toHaveLength(0);
     expect(q(".pl-play").getAttribute("aria-label")).toBe("Play");
-    expect(q(".pl-sub").textContent).toBe("Press play to listen");
+    expect(q(".pl-sub").textContent).toBe("Music by Kyle Davis. Press play");
+    expect(q<HTMLElement>("a.pl-lic").hidden).toBe(false); // the licence link is there before anything has played
   });
   it("Play from a first visit (muted, never started) unmutes, saves it, starts the sound and the title's track, and the button becomes Pause", async () => {
     audio.playScene("title");
@@ -337,16 +343,19 @@ describe("playing, with no autoplay", () => {
     expect(audio.isMuted).toBe(true);
     expect(opts.saveMuted).toHaveBeenLastCalledWith(true);
   });
-  it("the credit link names the licence and opens the Credits (and closes the player)", async () => {
+  it("the licence is a real link to the CC BY 4.0 text, opening in a new tab (and the player closes)", async () => {
     audio.playScene("title");
     longPress();
     click(q(".pl-play"));
     await flush();
-    const lic = q<HTMLButtonElement>(".pl-lic");
+    const lic = q<HTMLAnchorElement>("a.pl-lic");
     expect(lic.hidden).toBe(false);
     expect(lic.textContent).toBe("CC BY 4.0");
+    expect(lic.getAttribute("href")).toBe("https://creativecommons.org/licenses/by/4.0/");
+    expect(lic.target).toBe("_blank");
+    expect(lic.rel).toContain("noopener");
+    lic.addEventListener("click", (e) => e.preventDefault()); // jsdom: do not navigate
     click(lic);
-    expect(opts.openCredits).toHaveBeenCalledTimes(1);
     expect(player.isOpen()).toBe(false);
   });
 });
