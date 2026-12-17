@@ -7,8 +7,9 @@
 //   - the radius of the Earth's shadow where the Moon crosses it, as an angle seen from the Earth's centre:
 //         penumbra  rho_p = 1.01 * pi_moon + pi_sun + s_sun
 //         umbra     rho_u = 1.01 * pi_moon + pi_sun - s_sun
-//     pi = horizontal parallax, s = semi-diameter; the 1.01 enlarges the Earth's radius by 1% for its atmosphere. We did not choose 1%: it is the factor that reproduces
-//     the radii NASA prints on all eleven charts in eclipses.ts to 0.0006 degrees (eclipses.test.ts checks this), whatever the name of the rule NASA's chart gives ("CdT (Danjon)").
+//     pi = horizontal parallax, s = semi-diameter. The 1.01 is Danjon's enlargement of the Earth's radius by about 1/85 for its atmosphere, which NASA uses for the published
+//     times (https://eclipse.gsfc.nasa.gov/LEcat5/shadow.html, equations 1-5 and 1-6; the older 2% Chauvenet rule is not what the charts use). eclipses.test.ts checks that the
+//     printed shadow radii on all eleven charts in eclipses.ts equal this rule to 0.0006 degrees.
 //   - contacts: P1/P4 psi = rho_p + s_moon; U1/U4 psi = rho_u + s_moon; U2/U3 psi = rho_u - s_moon.
 //   - magnitude = (rho + s_moon - psi) / (2 s_moon), for the umbra and the penumbra.
 // This is the geocentric picture, the one in the catalogue. An observer's own picture (Moon's altitude, tilt, local time) is `observerView` below.

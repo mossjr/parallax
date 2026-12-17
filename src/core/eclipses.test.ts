@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ECLIPSE_SOURCE, LUNAR_ECLIPSES, contactMs, eclipseById, greatestMs, type ContactName, type LunarEclipse } from "./eclipses";
 
@@ -84,12 +85,39 @@ describe("the eclipse catalogue subset (copied from NASA's charts, checked four 
   });
   it("every record names NASA's chart on an https page and the credit is on the source object", () => {
     for (const e of LUNAR_ECLIPSES) expect(e.plotUrl).toMatch(/^https:\/\/eclipse\.gsfc\.nasa\.gov\/LEplot\/LEplot2001\/LE\d{4}[A-Z][a-z]{2}\d{2}[TPN]\.pdf$/);
-    expect(ECLIPSE_SOURCE.credit).toContain("Espenak");
+    expect(ECLIPSE_SOURCE.credit).toBe("Eclipse Predictions by Fred Espenak, NASA's GSFC");
     expect(ECLIPSE_SOURCE.decadeTable).toMatch(/^https:/);
   });
   it("no record has a field the chart does not print: partial eclipses carry no total duration", () => {
     const partials: LunarEclipse[] = LUNAR_ECLIPSES.filter((e) => e.type === "partial");
     expect(partials.length).toBeGreaterThan(0);
     for (const e of partials) expect(e.durationsSeconds.total).toBeNull();
+  });
+});
+
+describe("the eclipse photographs", () => {
+  const file = JSON.parse(readFileSync("public/photos/photos.json", "utf8")) as unknown;
+  const all = (Array.isArray(file) ? file : (file as { photos: unknown[] }).photos) as Array<Record<string, unknown>>;
+  const photos = all.filter((p) => p["demo"] === "lunar-eclipse");
+  it("there are five, each of a catalogued eclipse, with the place and coordinates, an open licence and a Commons file page", () => {
+    expect(photos).toHaveLength(5);
+    for (const p of photos) {
+      expect(p["kind"]).toBe("eclipse-sequence");
+      expect(eclipseById(String(p["eclipseId"])), String(p["id"])).toBeDefined();
+      expect(typeof p["lat"]).toBe("number");
+      expect(typeof p["lon"]).toBe("number");
+      expect(Math.abs(p["lat"] as number)).toBeLessThanOrEqual(90);
+      expect(String(p["licence"])).toMatch(/^CC BY(-SA)? 4\.0$|^CC0$|^Public domain$/);
+      expect(String(p["sourceUrl"])).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+      expect(String(p["caption"])).toMatch(/file page/);
+    }
+  });
+  it("the same eclipse is shown from two places for the two 2025 eclipses: the same stage, different skies", () => {
+    for (const id of ["2025-03-14", "2025-09-07"]) expect(photos.filter((p) => p["eclipseId"] === id).length).toBeGreaterThanOrEqual(2);
+  });
+  it("the NASA photograph carries NASA's credit line and the media-guidelines page as its licence page", () => {
+    const k = photos.find((p) => p["id"] === "eclipse-2022-ksc-composite")!;
+    expect(String(k["modifications"])).toContain("NASA/Joel Kowsky");
+    expect(k["licenceUrl"]).toBe("https://www.nasa.gov/nasa-brand-center/images-and-media/");
   });
 });

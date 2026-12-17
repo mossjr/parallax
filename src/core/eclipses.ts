@@ -31,7 +31,7 @@ export interface LunarEclipse {
   penumbralMagnitude: number;
   umbralMagnitude: number;
   gamma: number;
-  /** Radii of the penumbra and the umbra at the Moon's distance at greatest eclipse, degrees (NASA's rule: Earth's radius enlarged by 1%, see lunar-eclipse.ts). */
+  /** Radii of the penumbra and the umbra at the Moon's distance at greatest eclipse, degrees (Danjon's rule as NASA applies it, see lunar-eclipse.ts). */
   penumbraRadiusDeg: number;
   umbraRadiusDeg: number;
   /** Distance of the Moon's centre from the shadow axis at greatest eclipse, degrees. */
@@ -49,7 +49,10 @@ export interface LunarEclipse {
 export const ECLIPSE_SOURCE = Object.freeze({
   catalogue: "https://eclipse.gsfc.nasa.gov/LEcat5/LE2001-2100.html",
   decadeTable: "https://eclipse.gsfc.nasa.gov/LEdecade/LEdecade2021.html",
-  credit: "Fred Espenak, NASA's GSFC (eclipse.gsfc.nasa.gov); the Five Millennium Catalog of Lunar Eclipses is by Espenak and Meeus",
+  /** NASA's required acknowledgment: "Permission is freely granted to reproduce this data when accompanied by an acknowledgment: 'Eclipse Predictions by Fred Espenak, NASA's GSFC'". */
+  credit: "Eclipse Predictions by Fred Espenak, NASA's GSFC",
+  /** The catalogue the figures come from. */
+  catalogueTitle: "Five Millennium Catalog of Lunar Eclipses: -1999 to +3000, F. Espenak and J. Meeus, NASA TP-2009-214173",
   readOn: "2026-12-17",
 });
 

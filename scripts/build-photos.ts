@@ -27,8 +27,10 @@ const strip = (s: unknown) =>
 interface Entry {
   id: string;
   title: string;
-  demo: "star-trails" | "sunrise-sunset" | "moon-face" | "over-the-horizon";
-  kind: "trails-north" | "trails-south" | "trails-equator" | "sunset" | "sunrise" | "moon-north" | "moon-south" | "moon-equator" | "hull-down" | "skyline-across-water" | "sail-away-series";
+  demo: "star-trails" | "sunrise-sunset" | "moon-face" | "over-the-horizon" | "lunar-eclipse";
+  kind: "trails-north" | "trails-south" | "trails-equator" | "sunset" | "sunrise" | "moon-north" | "moon-south" | "moon-equator" | "hull-down" | "skyline-across-water" | "sail-away-series" | "eclipse-sequence";
+  /** Lunar eclipse photos: the catalogue id of the eclipse (src/core/eclipses.ts). */
+  eclipseId?: string;
   /** Over the horizon: the setup, only the fields the file page or the photographer states. */
   horizon?: { eyeHeightM?: number; distanceKm?: number; targetLabel?: string; targetHeightM?: number; lensFocalMm?: number };
   caption: string;
@@ -79,7 +81,9 @@ for (const e of entries) {
     if (e.pageTime && !val("DateTimeOriginal").includes(e.pageTime)) throw new Error(`${e.id}: page time is "${val("DateTimeOriginal")}", expected to contain "${e.pageTime}"`);
   }
   const licence = val("LicenseShortName");
-  const licenceUrl: string = m.LicenseUrl?.value ?? "";
+  // A NASA photograph on Commons is marked "Public domain" with no licence URL: the page that states NASA's terms for its images and the credit wording is NASA's media guidelines.
+  const NASA_MEDIA_URL = "https://www.nasa.gov/nasa-brand-center/images-and-media/";
+  const licenceUrl: string = m.LicenseUrl?.value || (/^Public domain/i.test(licence) && /PD NASA/.test(val("Categories")) ? NASA_MEDIA_URL : "");
   // The rules in ARCHITECTURE 8: no NC, no ND, nothing unclear.
   if (!licence || /NC|ND|non-?commercial|no ?deriv|all rights|fair use/i.test(licence + " " + val("UsageTerms")) || val("NonFree") === "true") throw new Error(`${e.id}: licence not acceptable: "${licence}"`);
   if (!/^CC BY(-SA)? [0-9.]+$|^CC0|^Public domain/i.test(licence)) throw new Error(`${e.id}: unexpected licence wording "${licence}", check by hand`);
@@ -124,6 +128,7 @@ for (const e of entries) {
     ...(e.lat !== undefined ? { lat: e.lat, lon: e.lon } : {}),
     ...(e.facingAzDeg !== undefined ? { facingAzDeg: e.facingAzDeg } : {}),
     ...(e.horizon ? { horizon: e.horizon } : {}),
+    ...(e.eclipseId ? { eclipseId: e.eclipseId } : {}),
     ...(e.takenAtLocal !== undefined && e.utcOffsetHours !== undefined ? { takenAtUtc: new Date(Date.parse(`${e.takenAtLocal}Z`) - e.utcOffsetHours * 3_600_000).toISOString().replace(".000Z", "Z") } : {}),
     author,
     licence,

@@ -3,6 +3,7 @@
 //   node scripts/check-credits.ts
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { metadataSegments } from "./strip-jpeg-metadata.ts";
+import { LUNAR_ECLIPSES } from "../src/core/eclipses.ts";
 
 const dir = new URL("../public/photos/", import.meta.url).pathname;
 const manifest = JSON.parse(readFileSync(`${dir}photos.json`, "utf8")) as Record<string, unknown>[];
@@ -23,8 +24,8 @@ const problems: string[] = [];
 const bad = (id: string, msg: string) => problems.push(`${id}: ${msg}`);
 
 const REQUIRED = ["id", "demo", "kind", "file", "width", "height", "caption", "author", "licence", "licenceUrl", "sourceUrl", "verifiedOn", "modifications"];
-const DEMOS = new Set(["star-trails", "sunrise-sunset", "moon-face", "over-the-horizon"]);
-const KINDS = new Set(["trails-north", "trails-south", "trails-equator", "sunset", "sunrise", "moon-north", "moon-south", "moon-equator", "hull-down", "skyline-across-water", "sail-away-series"]);
+const DEMOS = new Set(["star-trails", "sunrise-sunset", "moon-face", "over-the-horizon", "lunar-eclipse"]);
+const KINDS = new Set(["trails-north", "trails-south", "trails-equator", "sunset", "sunrise", "moon-north", "moon-south", "moon-equator", "hull-down", "skyline-across-water", "sail-away-series", "eclipse-sequence"]);
 const ALLOWED_LICENCE = /^(CC BY(-SA)? [0-9.]+|CC0( 1\.0)?|Public domain( \(NASA\))?)$/;
 const SOURCE_HOSTS = ["commons.wikimedia.org", "www.nasa.gov", "images.nasa.gov", "www.eso.org"];
 
@@ -72,6 +73,12 @@ for (const r of manifest) {
     }
     if (hz && !/file page|photographer/i.test(String(r.caption))) bad(id, "a photo with a horizon setup must say in its caption that the file page or photographer states it");
   } else if (r.horizon !== undefined) bad(id, "horizon setups are for over-the-horizon photos only");
+  if (String(r.demo) === "lunar-eclipse") {
+    if (String(r.kind) !== "eclipse-sequence") bad(id, "a lunar-eclipse photo needs the eclipse-sequence kind");
+    if (!LUNAR_ECLIPSES.some((e) => e.id === r.eclipseId)) bad(id, `eclipseId ${String(r.eclipseId)} is not an eclipse in src/core/eclipses.ts`);
+    if (typeof r.lat !== "number" || typeof r.lon !== "number" || !r.place) bad(id, "a lunar-eclipse photo needs place, lat and lon (where the photographer stood)");
+    if (!/file page|photographer/i.test(String(r.caption))) bad(id, "the caption must say that the file page or photographer states the eclipse, place and sequence");
+  } else if (r.eclipseId !== undefined) bad(id, "eclipseId is for lunar-eclipse photos only");
   if (/\b(flat earth|globe earth|hoax|proves?|debunk|fake)\b/i.test(String(r.caption))) bad(id, "caption is not neutral");
   const file = String(r.file);
   if (!/^[a-z0-9-]+\.(jpg|webp)$/.test(file)) {
