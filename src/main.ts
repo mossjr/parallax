@@ -1,0 +1,80 @@
+import { createStore } from "./app/store";
+import { AudioManager } from "./app/audio";
+import { applyMotion, Shell } from "./app/shell";
+import { HERVEY_BAY } from "./app/shared";
+import { currentSettings, updateSettings, type Settings } from "./app/settings";
+import type { SharedState } from "./contracts/app";
+import * as core from "./core";
+import { Stage } from "./engine/stage";
+import { el } from "./ui/dom";
+import "./styles/app.css";
+
+function fatal(root: HTMLElement, text: string): void {
+  root.append(el("div", { class: "fatal", role: "alert" }, el("div", {}, el("h1", { text: "Parallax can't start" }), el("p", { text }))));
+}
+
+function webglOk(): boolean {
+  try {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") ?? c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+function boot(): void {
+  const ui = document.getElementById("ui") as HTMLElement;
+  const canvas = document.getElementById("stage") as HTMLCanvasElement;
+  if (!webglOk()) {
+    fatal(ui, "This page draws with WebGL, and your browser or device has it turned off or doesn't support it. Try a current version of Chrome, Edge, Firefox or Safari.");
+    return;
+  }
+  let settings: Settings = currentSettings();
+  const state = createStore<SharedState>({
+    place: HERVEY_BAY,
+    model: "globe",
+    view: "outside",
+    look: { azDeg: 180, altDeg: 25, fovDeg: 70 },
+    time: { epochMs: Date.now(), rateSecPerSec: 1800, playing: false },
+    flat: { ...core.DEFAULT_FLAT_PARAMS },
+    quality: settings.quality,
+    reducedMotion: false,
+    pickMode: false,
+  });
+  applyMotion(state, settings.motion);
+  matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => applyMotion(state, settings.motion));
+
+  const audio = new AudioManager();
+  audio.setVolume("music", settings.music);
+  audio.setVolume("sfx", settings.sfx);
+  void audio.preload();
+
+  let stage: Stage;
+  try {
+    stage = new Stage(canvas, state, core, settings.quality !== "low");
+  } catch {
+    fatal(ui, "The 3D view could not be created. Your graphics driver may have refused WebGL.");
+    return;
+  }
+  stage.bindInput();
+  if (settings.mapStyle === "satellite") void stage.earth.setMapStyle("satellite");
+  stage.autoPerfOn = new URLSearchParams(location.search).get("perf") !== "off";
+  stage.start();
+
+  const shell = new Shell({
+    root: ui,
+    stage,
+    state,
+    core,
+    audio,
+    settings: () => currentSettings(),
+    saveSettings: (patch) => {
+      settings = updateSettings(patch);
+    },
+  });
+  shell.start();
+  // a handle for the console and the test harness
+  (window as unknown as { __parallax?: unknown }).__parallax = { state, stage, audio };
+}
+
+boot();

@@ -35,12 +35,18 @@ bad=$(find dist -type f \( -name '.env*' -o -name '.dev.vars*' -o -name '*.map' 
 echo "6. Deploy commit $(git rev-parse --short HEAD)"
 eval "$WRANGLER deploy"
 
-echo "7. Anonymous requests must be redirected to the Access login (302)"
+echo "7. The site is PUBLIC (Kyle's OK, logged in DECISIONS.md). Anonymous / must be 200 with the security headers, /nope must be 404"
 fail=0
-for p in / /index.html /robots.txt /assets/ /nope; do
-  c=$(curl -s -o /dev/null -w '%{http_code}' "$HOST$p")
-  echo "  $p -> $c"
-  [[ "$c" == "302" ]] || fail=1
+c=$(curl -s -o /dev/null -w '%{http_code}' "$HOST/"); echo "  / -> $c"; [[ "$c" == "200" ]] || fail=1
+c=$(curl -s -o /dev/null -w '%{http_code}' "$HOST/nope-$RANDOM"); echo "  /nope -> $c (want 404)"; [[ "$c" == "404" ]] || fail=1
+hdrs=$(curl -sI "$HOST/" | tr -d '\r' | tr 'A-Z' 'a-z')
+for h in content-security-policy x-content-type-options referrer-policy permissions-policy cross-origin-opener-policy; do
+  if echo "$hdrs" | grep -q "^$h:"; then echo "  header $h: present"; else echo "  header $h: MISSING"; fail=1; fi
 done
-[[ $fail == 0 ]] || { echo "STOP: something is reachable without a login. Turn workers_dev off in wrangler.jsonc and redeploy NOW."; exit 1; }
-echo "Deployed behind Access. Not public."
+echo "$hdrs" | grep "^x-robots-tag:" || echo "  x-robots-tag: absent (indexing allowed)"
+for p in /privacy /terms /audio/soundtrack.json; do
+  c=$(curl -s -o /dev/null -w '%{http_code}' "$HOST$p"); echo "  $p -> $c"; [[ "$c" == "200" ]] || fail=1
+done
+c=$(curl -s -r 0-99 -o /dev/null -w '%{http_code} %{size_download}' "$HOST/audio/main-title.mp3"); echo "  mp3 Range 0-99 -> $c (want 206 100)"; [[ "$c" == "206 100" ]] || fail=1
+[[ $fail == 0 ]] || { echo "STOP: live check failed. Roll back: npx wrangler rollback"; exit 1; }
+echo "Deployed and verified. The site is public."

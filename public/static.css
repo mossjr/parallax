@@ -1,0 +1,16 @@
+:root { color-scheme: dark; --ink: #07090D; --panel: #0C0F16; --ivory: #F3EEE2; --ivory-2: #C4BFB2; --line: rgba(243, 238, 226, 0.18); }
+* { box-sizing: border-box; }
+html { background: var(--ink); }
+body { margin: 0; min-height: 100vh; background: var(--ink); color: var(--ivory); font: 400 18px/1.6 "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 680px; margin: 0 auto; padding: 64px 24px 96px; }
+h1 { margin: 0 0 8px; font: 400 clamp(44px, 8vw, 72px) / 1 "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif; letter-spacing: -0.02em; }
+h2 { margin: 40px 0 8px; font: 600 18px / 1.3 inherit; letter-spacing: -0.005em; }
+p, li { color: var(--ivory-2); max-width: 62ch; }
+ul { padding-left: 22px; }
+a { color: var(--ivory); text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 4px; }
+.eyebrow { margin: 0 0 16px; font: 500 13px / 1.2 inherit; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ivory-2); }
+.lede { font-size: 20px; color: var(--ivory); }
+.back { display: inline-block; margin-top: 40px; }
+.note { margin-top: 40px; padding: 16px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+.studio { max-width: 680px; margin: 0 auto; padding: 0 24px 48px; font: 500 13px / 1.2 inherit; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ivory-2); }

@@ -1,0 +1,481 @@
+"""Build the Parallax design mock-ups into docs/design/ (HTML). Illustrative mock-ups: see README for what is real and what is placeholder."""
+import os, math
+import art, sky, sunmath, scenes2 as sc
+from ui_parts import *
+
+OUT = './'
+LAT, LON = -25.29, 152.85
+PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('demo-sun.html', 'Sunrise and sunset'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
+
+SCRIPT = '<script>document.querySelectorAll("[data-scroll]").forEach(function(e){e.scrollTop=e.scrollHeight})</script>'
+
+def page(title, active, intro, body):
+    nav = '<nav class="pagenav">' + ''.join(f'<a href="{h}"{" class=on" if h == active else ""}>{n}</a>' for h, n in PAGES) + '</nav>'
+    return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=1520"><title>{title} · Parallax design</title>'
+            f'<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="ui.css"></head><body><div class="sheetpage"><h1 class="pg">{title}</h1>{nav}<p>{intro}</p>{body}</div>{SCRIPT}</body></html>')
+
+def stage(scene, inner='', cls='', label=''):
+    return f'<div class="row-item"><div class="stage {cls}" role="group" aria-label="{label}">{scene}{inner}</div></div>'
+
+def cap(t, sub=''):
+    return f'<div class="cap">{t}<small>{sub}</small></div>'
+
+def spec(title, rows):
+    tr = ''.join(f'<tr><td>{a}</td><td>{b}</td></tr>' for a, b in rows)
+    return f'<section class="spec"><h3>{title}</h3><table><tr><th>Item</th><th>Decision</th></tr>{tr}</table></section>'
+
+def lab(t, frame): return f'<div class="dev"><div class="caption" style="margin-bottom:8px;color:var(--ivory-100);font-weight:600">{t}</div>{frame}</div>'
+
+# ---------------------------------------------------------------- shared: photos
+GEMINI = dict(src='assets/photo-gemini-north.jpg', kind='Observed', title='Maunakea, Hawaii (19.8° N), looking north',
+              credit='Gemini Observatory / NOIRLab / NSF / AURA / T. Matsopoulos · CC BY 4.0 · <a href="https://commons.wikimedia.org/wiki/File:Star_Trails_Above_Gemini_North_(iotw2506a).jpg">Source</a>',
+              alt='Long-exposure photograph of circular star trails above an observatory dome, centred near the north celestial pole')
+ESO = dict(src='assets/photo-eso-sunset.jpg', kind='Observed', title='La Silla, Chile (29.3° S), sunset over the Pacific',
+           credit='P. Horálek / ESO · CC BY 4.0 · <a href="https://commons.wikimedia.org/wiki/File:Curious_distortion_of_the_Sun_light_over_the_Pacific_Ocean_(sunset_3-cc).jpg">Source</a>',
+           alt='The last slice of the setting sun on the sea horizon, flattened by the atmosphere, under red and orange bands of sky')
+
+def photo(p, n='1 of 6'):
+    return photo_card(p['src'], p['kind'], p['title'], p['credit'], n, p['alt'])
+
+# ---------------------------------------------------------------- star trails panel
+def stars_panel(model='globe', view='outside', running=False, search_val='', results_=None, three=False, photo_open=True, look='S', exposure='1 h 40 m'):
+    s = search(search_val or 'Hervey Bay, Australia', focus=bool(results_)) if (search_val or not results_) else ''
+    s = search(search_val, focus=True) if results_ else search('Hervey Bay, Australia')
+    s += results(results_) if results_ else ''
+    start = (f'<button class="btn ghost wide" style="height:48px">{ico("square")}Stop trails<span class="num" style="margin-left:auto;font-weight:500;color:var(--ivory-300)">{exposure}</span></button>' if running
+             else f'<button class="btn ghost wide" style="height:48px">{ico("play")}Start trails</button>')
+    speed = f'<div>{field_label("Speed", "1 hour per second")}{slider(46, ticks=(0,25,50,75,100))}</div>'
+    stars = f'<div>{field_label("Stars shown", "about 1,400")}{slider(62)}</div>'
+    marks = f'<div>{field_label("Name these")}' + chips([('Polaris', True), ('Sigma Octantis', True), ('Southern Cross', True)]) + '</div>'
+    demo = f'<div class="section">{start}{speed}{stars}{marks}</div>'
+    ph = accordion('What cameras record', photo(GEMINI), open_=photo_open, right='<span class="caption">1 of 6</span>')
+    body = f'<div>{s}</div>{model_view(model, view, three)}{demo}{ph}'
+    return f'<aside class="panel" aria-label="Controls">{head("Star trails")}<div class="panel-body">{body}</div><div class="panel-foot">{sound_card()}</div></aside>'
+
+def model_chip(model, text, top=24, left=24):
+    name = 'Globe model' if model == 'globe' else 'Flat model'
+    return f'<div class="chip-glass" style="top:{top}px;left:{left}px"><span class="key {model}"></span>{name}<small>· {text}</small></div>'
+
+def vtag(x, y, title, sub='', ring=True, side='r'):
+    r = '<span class="ring"></span>' if ring else ''
+    lbl = f'<span class="lbl">{title}{f"<small>{sub}</small>" if sub else ""}</span>'
+    # position so the ring is centred on (x, y)
+    return f'<div class="vtag" style="left:{x-14:.0f}px;top:{y-14:.0f}px">{r}{lbl}</div>'
+
+def overlay_cross(anc):
+    names = ['Gacrux', 'Acrux', 'Mimosa', 'Delta Crucis']
+    if not all(n in anc for n in names): return ''
+    p = {n: anc[n][0] for n in names}
+    lines = (f'<path d="M{p["Gacrux"][0]:.0f},{p["Gacrux"][1]:.0f}L{p["Acrux"][0]:.0f},{p["Acrux"][1]:.0f}M{p["Mimosa"][0]:.0f},{p["Mimosa"][1]:.0f}L{p["Delta Crucis"][0]:.0f},{p["Delta Crucis"][1]:.0f}" stroke="rgba(243,238,226,.55)" stroke-width="1" stroke-dasharray="3 4" fill="none"/>')
+    rings = ''.join(f'<circle cx="{q[0]:.0f}" cy="{q[1]:.0f}" r="9" fill="none" stroke="rgba(243,238,226,.8)" stroke-width="1.2"/>' for q in p.values())
+    return f'<svg style="position:absolute;inset:0;z-index:3;pointer-events:none" width="1440" height="900" viewBox="0 0 1440 900" aria-hidden="true">{lines}{rings}</svg>'
+
+def alt_ruler(cam, az0, items, flat=False, y0=None):
+    """vertical altitude ruler; items = [(alt_deg, label)] markers."""
+    pts = {a: cam.proj(a * math.pi / 180, az0 * math.pi / 180) for a in range(10, 61, 10)}
+    ys = {a: p[1] for a, p in pts.items() if p}
+    top, bottom = min(ys.values()), max(ys.values())
+    t = ''.join(f'<span class="t" style="top:{y-top:.0f}px"></span><span class="l" style="top:{y-top:.0f}px">{a}°</span>' for a, y in ys.items())
+    mk = ''
+    for a, label in items:
+        p = cam.proj(a * math.pi / 180, az0 * math.pi / 180)
+        if p: mk += f'<span class="pole" style="top:{p[1]-top:.0f}px"></span><span class="pl" style="top:{p[1]-top:.0f}px">{label}</span>'
+    return f'<div class="ruler{" flatm" if flat else ""}" style="top:{top:.0f}px;height:{bottom-top:.0f}px" aria-hidden="true"><span class="line"></span>{t}{mk}</div>'
+
+def compass_az(az): return hud_compass(az, f'{az:.0f}°')
+
+def observer_stars(model='globe', az0=180, pitch=22, running=True, look='S', results_=None, search_val='', photo_open=True, three=False):
+    sv, cam, anc = sky.observer_svg(model, LAT, LON, az0, pitch, f'ob{model[0]}{int(az0)}')
+    ov = ''
+    if az0 == 180 and model == 'globe':
+        so = anc['Sigma Octantis']
+        ov += overlay_cross(anc)
+        ov += f'<div class="vtag" style="left:{so[0][0]-14:.0f}px;top:{so[0][1]-14:.0f}px"><span class="ring" style="border-color:var(--model-globe)"></span><span class="lbl">Sigma Octantis, the South Star<small>{so[1]:.1f}° above the horizon · about 1° from the pole</small></span></div>'
+        cx = overlay_cross(anc)
+        ac = anc['Acrux']
+        ov += f'<div class="vtag" style="left:{ac[0][0]+64:.0f}px;top:{ac[0][1]-10:.0f}px"><span class="lbl">Southern Cross<small>points toward the pole</small></span></div>'
+        ov += alt_ruler(cam, az0, [(25.3, 'Pole = your latitude, 25.3°')])
+        facing = '180° S'; chip = 'looking south'
+        rd = [('Place', 'Hervey Bay <small>25.3° S</small>'), ('Facing', '181° <small>S</small>'), ('Altitude', '28°'), ('Exposure', '1 h 40 m')]
+    else:
+        po = anc.get('Polaris')
+        if po:
+            ov += f'<div class="vtag" style="left:{po[0][0]-14:.0f}px;top:{po[0][1]-14:.0f}px"><span class="ring" style="border-color:var(--model-flat)"></span><span class="lbl">Polaris<small>{po[1]:.1f}° above the horizon (this model)</small></span></div>'
+            ov += alt_ruler(cam, az0, [(po[1], f'Polaris {po[1]:.0f}°')], flat=True)
+        else:
+            ov += alt_ruler(cam, az0, [])
+            ov += '<div class="hud-card" style="left:96px;top:96px;width:300px"><h3>Polaris</h3><div style="font-size:15px;line-height:1.45">Below the horizon from here: <b class="num">26° under it</b>. Polaris is not visible from Hervey Bay.</div></div>'
+        facing = '0° N'; chip = 'looking north'
+        rd = [('Place', 'Hervey Bay <small>25.3° S</small>'), ('Facing', '0° <small>N</small>'), ('Altitude', '18°'), ('Exposure', '1 h 40 m')]
+    hud = f'<div class="hud-card" style="left:24px;bottom:64px;width:292px">{readout(rd)}</div>'
+    hint = f'<div class="hint">{ico("crosshair","sm")}Drag to look around · Scroll to zoom</div>'
+    inner = ov + model_chip(model, chip) + hud_compass(az0, facing) + hud + look_bar(look) + hint + stars_panel(model, 'observer', running, search_val, results_, three, photo_open, look)
+    return stage(sv, inner, label=f'Star trails, observer view, {model} model')
+
+def outside_stars(model='globe', results_=None, search_val='', collapsed=False, running=False):
+    sv, pin = (sc.outside_globe_stars() if model == 'globe' else sc.outside_flat_stars())
+    hint = f'<div class="hint">{ico("orbit","sm")}Drag to orbit · Scroll to zoom · Click the model to move the observer</div>'
+    chipx = model_chip(model, 'what it predicts')
+    panel = rail() if collapsed else stars_panel(model, 'outside', running, search_val, results_)
+    return stage(sv, chipx + hint + panel, label=f'Star trails, outside view, {model} model')
+
+def build_stars():
+    b = cap('1 · Outside view', 'The default when a demo opens. Observer pin at Hervey Bay. Same layout in both models.') + '<div class="row-of">'
+    b += outside_stars('globe') + outside_stars('flat') + '</div>'
+    b += cap('2 · Observer view with the HUD', 'Looking south (Globe) and looking north (Flat). Star positions are computed from each model\'s geometry with the parameters on the Components page.') + '<div class="row-of">'
+    b += observer_stars('globe', 180, 28, True, 'S') + observer_stars('flat', 0, 18, True, 'N') + '</div>'
+    b += cap('3 · Place search', 'Type, pick, and the camera eases out, flies, and eases in. Results appear under the field and show the place and its latitude.') + '<div class="row-of">'
+    res = [('Hervey Bay', 'Queensland, Australia', '25.3° S'), ('Hervey Bay', 'Fraser Coast, Queensland', '25.3° S'), ('Hervey', 'Victoria, Australia', '37.6° S'), ('Hervey', 'Ontario, Canada', '45.1° N')]
+    b += outside_stars('globe', results_=res, search_val='Hervey') + outside_stars('globe', collapsed=True) + '</div>'
+    b += cap('4 · Compare: Globe and Flat side by side', 'The model switch has a third option, Both. Two views, one camera direction, the photo in the panel.') + '<div class="row-of">'
+    b += compare_frame() + '</div>'
+    b += cap('5 · Enlarged photo') + '<div class="row-of">' + photo_lightbox() + '</div>'
+    return b
+
+def compare_frame():
+    c1, s1, a1 = sky.observer_scene('globe', LAT, LON, 0, 18, uid='cg', W=542, H=900, f=420, cx=271, cy=430)
+    c2, s2, a2 = sky.observer_scene('flat', LAT, LON, 0, 18, uid='cf', W=542, H=900, f=420, cx=271, cy=430)
+    L = art.svg(542, 900, s1 + art.grain_rect(542, 900, .04), '', 'scene', 'Globe model, looking north')
+    R = art.svg(542, 900, s2 + art.grain_rect(542, 900, .04), '', 'scene', 'Flat model, looking north')
+    po = a2.get('Polaris')
+    halves = (f'<div style="position:absolute;left:0;top:0;width:542px;height:900px;overflow:hidden">{L}</div><div style="position:absolute;left:542px;top:0;width:542px;height:900px;overflow:hidden">{R}</div>'
+              f'<div style="position:absolute;left:542px;top:0;bottom:0;width:1px;background:var(--line-3);z-index:3"></div>')
+    chips = (f'<div class="chip-glass" style="top:24px;left:24px"><span class="key globe"></span>Globe model<small>· looking north</small></div>'
+             f'<div class="chip-glass" style="top:24px;left:566px"><span class="key flat"></span>Flat model<small>· looking north</small></div>')
+    note_l = '<div class="hud-card" style="left:24px;top:80px;width:260px"><h3>Polaris</h3><div style="font-size:14px;line-height:1.45">26° below the horizon from Hervey Bay. Not visible.</div></div>'
+    note_r = (f'<div class="hud-card" style="left:566px;top:80px;width:260px"><h3>Polaris</h3><div style="font-size:14px;line-height:1.45"><span class="num">{po[1]:.0f}°</span> above the horizon in this model.</div></div>' if po else '')
+    hint = f'<div class="hint" style="left:24px">{ico("crosshair","sm")}Both views share one camera. Drag either to look around.</div>'
+    return stage(halves, chips + note_l + note_r + hint + stars_panel('both', 'observer', True, '', None, True, False, 'N') + look_bar('N'), label='Compare view')
+
+def photo_lightbox():
+    sv, pin = sc.outside_globe_stars()
+    box = (f'<div style="position:absolute;z-index:6;inset:0;background:rgba(7,9,13,.55)"></div>'
+           f'<figure class="card" style="position:absolute;z-index:7;left:96px;top:96px;width:900px;margin:0;background:var(--glass-fill);border:var(--glass-rim);box-shadow:var(--glass-shadow);backdrop-filter:var(--glass-blur);padding:16px;display:flex;flex-direction:column;gap:12px">'
+           f'<div style="position:relative"><img src="{GEMINI["src"]}" alt="{GEMINI["alt"]}" style="width:100%;height:auto;display:block;border-radius:12px"><button class="bead" style="position:absolute;right:12px;top:12px;background:rgba(12,15,22,.85)" aria-label="Close">{ico("x")}</button></div>'
+           f'<figcaption style="display:flex;align-items:flex-end;justify-content:space-between;gap:24px"><div><b style="font:600 18px/1.3 var(--font-ui)">{GEMINI["title"]}</b><div class="caption" style="margin-top:4px;max-width:64ch">{GEMINI["credit"]}</div></div>'
+           f'<div style="display:flex;gap:8px;align-items:center"><button class="bead" aria-label="Previous">{ico("chevron-left")}</button><span class="num caption">1 of 6</span><button class="bead" aria-label="Next">{ico("chevron-right")}</button></div></figcaption></figure>')
+    return stage(sv, box, label='Enlarged photo')
+
+# ---------------------------------------------------------------- sun panel
+def sun_times_card():
+    rows = [('Sunrise', '4:52 am', '7:12 am'), ('Sunset', '6:34 pm', '4:14 pm')]
+    tr = ''.join(f'<div class="row" style="min-height:36px"><span class="k">{a}</span><span class="v" style="display:grid;grid-template-columns:84px 84px;gap:8px;text-align:right"><span>{b}</span><span>{c}</span></span></div>' for a, b, c in rows)
+    head_ = ('<div class="row" style="min-height:28px;border-bottom:0"><span class="k"></span><span style="display:grid;grid-template-columns:84px 84px;gap:8px;text-align:right;font-size:13px;font-weight:600">'
+             '<span style="display:inline-flex;gap:6px;align-items:center;justify-content:flex-end"><i class="key globe" style="width:8px;height:8px;border-radius:50%;background:var(--model-globe);display:inline-block"></i>Globe</span>'
+             '<span style="display:inline-flex;gap:6px;align-items:center;justify-content:flex-end"><i style="width:8px;height:8px;border-radius:50%;background:var(--model-flat);display:inline-block"></i>Flat</span></span></div>')
+    return f'<div class="hud-card" style="left:24px;top:80px;width:320px"><h3>What each model predicts, Hervey Bay, 14 Dec</h3><div class="rows">{head_}{tr}</div><div class="caption" style="margin-top:6px">Flat uses the assumed parameters in the panel.</div></div>'
+
+def sun_facts(model):
+    if model == 'globe':
+        rows = [('Sun elevation', '3.2°'), ('Sun direction', '246° <small>WSW</small>'), ('Sun looks', '0.53° <small>wide</small>')]
+        title = 'The sun now, globe model'
+    else:
+        f = sunmath.flat_sun(LAT, LON, -23.2, 55.05)
+        rows = [('Sun elevation', f'{f["alt"]:.1f}°'), ('Sun direction', f'{f["az"]:.0f}° <small>NW</small>'), ('Sun looks', f'{f["size_deg"]:.2f}° <small>wide</small>'), ('Distance to the sun', f'{f["slant"]:,.0f} <small>km</small>'), ('Inside the lit circle', 'Yes' if f['lit'] else 'No <small>· night here</small>')]
+        title = 'The sun now, flat model'
+    return sun_times_card() + f'<div class="hud-card" style="left:24px;bottom:56px;width:320px">{readout(rows, title)}</div>'
+
+def sun_panel(model='globe', view='outside', open_params=False, photo_open=True, hl_time='6:21 pm', playing=False, scrolled=False):
+    s = search('Hervey Bay, Australia')
+    date = (f'<div>{field_label("Date")}<div style="display:flex;gap:8px;align-items:center"><button class="bead" style="width:40px;height:40px" aria-label="Previous day">{ico("chevron-left")}</button>'
+            f'<div class="field" style="flex:1;height:44px;font-size:15px"><span style="display:flex;gap:8px;align-items:center">{ico("calendar","sm")}Mon 14 Dec 2026</span></div><button class="bead" style="width:40px;height:40px" aria-label="Next day">{ico("chevron-right")}</button></div></div>')
+    sr, ss = (20.3, 77.4) if model == 'globe' else (30.0, 67.6)
+    time_ = (f'<div>{field_label("Time of day", hl_time)}<div style="position:relative;padding-top:16px">'
+             f'<div class="slider day" style="--v:76.5%;--sr:{sr}%;--ss:{ss}%"><span class="track"></span><span class="knob"></span></div>'
+             f'<span class="mark" style="left:{sr}%;top:-2px">{ico("sunrise","sm")}</span><span class="mark" style="left:{ss}%;top:-2px">{ico("sunset","sm")}</span></div>'
+             f'<div style="display:flex;justify-content:space-between;margin-top:2px" class="caption"><span>12 am</span><span>6 am</span><span>12 pm</span><span>6 pm</span><span>12 am</span></div></div>')
+    play = (f'<div style="display:flex;gap:8px"><button class="btn ghost" style="flex:1;height:48px">{ico("pause" if playing else "play")}{"Pause" if playing else "Play the day"}</button><button class="btn quiet" style="height:48px">Now</button></div>')
+    if model == 'globe':
+        params = [('Earth radius', '6,371', 'km'), ('Axial tilt', '23.44', '°'), ('Sun distance', '149.6 M', 'km')]
+        pnote = 'Fixed in this model. Shown so you can see what it assumes.'
+    else:
+        params = [('Sun height', '5,000', 'km'), ('Sun diameter', '52', 'km'), ('Lit circle radius', '14,153', 'km'), ('Star dome apex', '5,000', 'km')]
+        pnote = 'Assumed values, not a published standard. The lit radius is our calibration: it gives the equator a 12-hour day at the equinox. Change any of them and the scene updates.'
+    prow = ''.join(f'<div class="row" style="min-height:40px"><span class="k">{k}</span><span class="field">{v}<small>{u}</small></span></div>' for k, v, u in params)
+    pbody = f'<div class="rows">{prow}</div><div class="note">{pnote}</div>' + (f'<button class="btn quiet sm" style="align-self:flex-start">{ico("rotate-ccw","sm")}Reset to defaults</button>' if model == 'flat' else '')
+    par = accordion('Model parameters', pbody, open_=open_params, right='<span class="caption">Assumed</span>')
+    ph = accordion('What cameras record', photo(ESO, '1 of 4'), open_=photo_open, right='<span class="caption">1 of 4</span>')
+    body = f'<div>{s}</div>{model_view(model, view)}{date}{time_}{play}{par}{ph}'
+    return f'<aside class="panel" aria-label="Controls">{head("Sunrise and sunset")}<div class="panel-body"{" data-scroll" if scrolled else ""}>{body}</div><div class="panel-foot">{sound_card()}</div></aside>'
+
+def build_sun():
+    b = cap('1 · Outside view', 'Globe: terminator and sun direction. Flat: the sun circling above the disc and its lit circle. Both at 6:21 pm on 14 Dec 2026.') + '<div class="row-of">'
+    sg, pg = sc.outside_globe_sun(); sf, pf = sc.outside_flat_sun()
+    day = (f'<div class="chip-glass" style="top:24px;left:24px"><span class="key globe"></span>Globe model<small>· what it predicts</small></div>')
+    nightday = f'<div class="chip-glass" style="top:24px;left:24px"><span class="key flat"></span>Flat model<small>· what it predicts</small></div>'
+    hint = f'<div class="hint">{ico("orbit","sm")}Drag to orbit · Scroll to zoom</div>'
+    b += stage(sg, day + sun_facts('globe') + hint + sun_panel('globe', 'outside', False, True), label='Sunrise and sunset, outside, globe')
+    b += stage(sf, nightday + sun_facts('flat') + hint + sun_panel('flat', 'outside', False, False), label='Sunrise and sunset, outside, flat') + '</div>'
+    # observer: sunset art, HUD
+    ss, sp, hy = sc.sunset_scene()
+    cardinal = hud_compass(246, '246° WSW')
+    hud = sun_facts('globe') + f'<div class="hint" style="left:24px">{ico("info","sm")}A fingernail at arm\'s length is about 1° wide. The sun is about half that.</div>'
+    sunmk = f'<div class="vtag" style="left:{sp[0]-14:.0f}px;top:{sp[1]-14:.0f}px"><span class="ring"></span><span class="lbl">Sun<small>3.2° above the horizon</small></span></div>'
+    ruler = alt_ruler(sky.Cam(246, 6.0, 1500, 542, 430), 246, [], False)
+    obs = stage(ss, sunmk + model_chip('globe', 'looking west-south-west') + cardinal + hud + sun_panel('globe', 'observer', False, True, '6:21 pm'), label='Sunrise and sunset, observer, globe')
+    b += cap('2 · Observer view', 'Standing at the pin and looking at the sun. The clock matches the outside view.') + '<div class="row-of">' + obs + '</div>'
+    b += cap('3 · Model parameters open', 'The flat model\'s numbers are stated as parameters, never hidden. Editing one updates the scene live.') + '<div class="row-of">'
+    b += stage(sf, nightday + sun_facts('flat') + hint + sun_panel('flat', 'outside', True, False, scrolled=True), label='Parameters open') + '</div>'
+    return b
+
+# ---------------------------------------------------------------- title, settings
+def title_block(alt):
+    return (f'<div class="title-block"><span class="eyebrow fade-in" style="animation-delay:600ms">Two models · One sky</span>'
+            f'<h1 class="fade-in" style="animation-delay:0ms">Parallax</h1>'
+            f'<p class="fade-in" style="animation-delay:900ms">See what the stars and the sun do from anywhere on Earth, and what each model of the Earth predicts you would see.</p>'
+            f'<div class="menu-list fade-in" style="animation-delay:1200ms"><button class="btn primary">Explore the demos</button><button class="btn ghost">Settings</button><button class="btn quiet">Sources and credits</button></div></div>')
+
+def title_frame(which='globe', settings=False):
+    sv = art.title_globe() if which == 'globe' else art.title_disc()
+    nm = ('Globe model', 'globe') if which == 'globe' else ('Flat model', 'flat')
+    snd = f'<button class="bead" style="position:absolute;z-index:4;right:40px;top:40px" aria-label="Music on">{ico("volume-2")}</button>'
+    cap_ = f'<div class="alt-dots"><span class="key" style="width:10px;height:10px;border-radius:50%;background:var(--model-{nm[1]})"></span>Showing the {nm[0].lower()}. The view alternates.</div>'
+    dlg = settings_dialog() if settings else ''
+    credit = '<p class="studio-credit title fade-in" style="animation-delay:1800ms"><i>A</i><b>Serious Goose Media</b><i>app</i></p>'
+    return stage(sv, title_block(which) + snd + cap_ + credit + dlg, label=f'Title screen, {nm[0]}')
+
+def settings_dialog():
+    def row(icon, label, v, val):
+        return f'<div><div class="field-label"><span class="eyebrow" style="display:flex;gap:8px;align-items:center">{ico(icon,"sm")}{label}</span><span class="num">{val}</span></div>{slider(v)}</div>'
+    body = (row('music', 'Music', 40, '40') + row('volume-2', 'Effects', 65, '65') +
+            f'<div>{field_label("Motion")}{seg([("full","Full",None,""),("red","Reduced",None,"")], "full", "Motion")}<div class="note" style="margin-top:6px">Reduced replaces camera flights and morphs with short fades. It follows your system setting by default.</div></div>'
+            f'<div>{field_label("Quality")}{seg([("auto","Auto",None,""),("hi","High",None,""),("bal","Balanced",None,""),("lo","Low",None,"")], "auto", "Quality")}<div class="note" style="margin-top:6px">Auto lowers the star count and detail if the view gets choppy.</div></div>')
+    return (f'<div style="position:absolute;z-index:6;inset:0;background:rgba(7,9,13,.5)"></div><section class="panel" style="position:absolute;z-index:7;left:50%;top:50%;transform:translate(-50%,-50%);right:auto;bottom:auto;width:480px;height:auto" aria-label="Settings">'
+            f'<div class="panel-head"><h1 style="font-size:32px">Settings</h1><button class="bead" aria-label="Close">{ico("x")}</button></div><div class="panel-body" style="gap:24px;padding-bottom:16px">{body}</div>'
+            f'<div class="panel-foot" style="display:flex;justify-content:space-between;align-items:center"><button class="btn quiet">Reset</button><button class="btn primary">Done</button></div></section>')
+
+def build_title():
+    b = cap('1 · Title screen, Globe hero', 'A slow orbit. Wordmark first, then the line, then the menu (staggered fade-in below).') + '<div class="row-of">' + title_frame('globe') + '</div>'
+    b += cap('2 · Title screen, Flat hero', 'The hero alternates between the two models, with a plain caption naming which one is showing. Same layout.') + '<div class="row-of">' + title_frame('disc') + '</div>'
+    b += cap('3 · Settings', 'Music, effects, motion, quality. Opens over any screen.') + '<div class="row-of">' + title_frame('globe', settings=True) + '</div>'
+    tl = [('0 ms', 'Hero already orbiting (camera drifts 4° per second, never stops)'), ('0 ms', 'Wordmark fades up (900 ms, ease-out)'), ('600 ms', 'Eyebrow line'), ('900 ms', 'Supporting line'), ('1,200 ms', 'Menu buttons (primary, then ghost, then quiet, 90 ms apart)'), ('4,000 ms', 'Hero swaps to the other model: 1.2 s cross-fade, then continues orbiting (first load picks at random)')]
+    b += spec('Title screen: build notes', [(t, d) for t, d in tl] + [
+        ('One primary action', '"Explore the demos". Settings is ghost, "Sources and credits" is quiet. No other filled button on this screen.'),
+        ('Why a serif wordmark', 'Instrument Serif at 144 px, tracking -0.03em, line-height 0.92. The only place the display size is used.'),
+        ('Reduced motion', 'No orbit drift (static hero), no fade-up translation: all items fade in over 120 ms, no stagger.'),
+        ('Score', 'A low ambient bed (placeholder generated in the browser until Kyle\'s music arrives). Starts on the first click (browsers block autoplay), so the title is silent until then and the speaker bead shows the state.'),
+        ('Hero caption', 'Bottom right: "Showing the globe model. The view alternates." It names the model without picking one.'),
+        ('Safe area', 'Text block sits on a 96 px margin and a left-to-right dark wash (78% to 0%) so ivory text stays above 10:1 against the globe.')])
+    return b
+
+def build_menu():
+    def frame(hover=None):
+        sv, cam, anc = sky.observer_svg('globe', LAT, LON, 180, 22, 'mn')
+        ss, sp, hy = sc.sunset_scene(uid='mn2')
+        wl, wr = (720, 720) if not hover else (576, 864) if hover == 'r' else (864, 576)
+        L = f'<div class="half" style="left:0;width:{wl}px">{sv}<div class="shade"></div><div class="copy"><span class="eyebrow">Demo 1</span><h2>Star trails</h2><p>Watch the sky turn above any place on Earth. Compare what each model predicts with what cameras record.</p><button class="btn {"primary" if hover != "r" else "ghost"}">Open star trails</button></div></div>'
+        R = f'<div class="half" style="left:{wl}px;width:{wr}px">{ss}<div class="shade"></div><div class="copy"><span class="eyebrow">Demo 2</span><h2>Sunrise and sunset</h2><p>Scrub through the day. See the sun\'s height, direction and size from where you stand.</p><button class="btn {"primary" if hover == "r" else "ghost"}">Open sunrise and sunset</button></div></div>'
+        top = (f'<div class="upnext"><button class="btn quiet over-art">{ico("arrow-left")}Title</button><ul class="later" aria-label="Planned demos"><li>Polaris and latitude</li><li>Midnight sun</li><li>Horizon drop</li><li>Moon phases</li></ul></div>')
+        return stage(L + R + f'<div class="divider-v" style="left:{wl}px"></div>' + top, label='Demo menu')
+    b = cap('1 · Demo menu', 'Two full-height halves instead of a card grid. The one primary button sits on the demo the cursor is over (or the first one by default).') + '<div class="row-of">' + frame() + '</div>'
+    b += cap('2 · Hover on the second demo', 'The hovered half widens to 60% over 320 ms; its button becomes primary and the other goes ghost.') + '<div class="row-of">' + frame('r') + '</div>'
+    b += spec('Demo menu: build notes', [
+        ('Registry', 'Halves are generated from the module registry (title, one-line description, preview scene). Adding a demo adds a half; three or more demos switch to a horizontal strip of tall panels with the same hover widening.'),
+        ('"Planned demos"', 'A quiet text list top right: sets expectation without fake cards. Remove when the registry has more entries.'),
+        ('Preview art', 'In the app each half shows that demo\'s own live scene (low-res, paused) behind the shade. The mock-ups use the same frames as the demos.'),
+        ('Copy', 'Plain verbs, no hype. Each description says what you can do, in one sentence of 12 words or fewer plus one more.'),
+        ('Keyboard', 'Tab moves between the two buttons and the back button; Enter opens. Visible solid focus ring.')])
+    return b
+
+# ---------------------------------------------------------------- components page
+def swatch(name, var, note, dark=False):
+    return f'<div style="width:150px"><div style="height:64px;border-radius:12px;background:var({var});border:1px solid var(--line-2)"></div><div style="font-weight:600;font-size:14px;margin-top:6px">{name}</div><div class="caption">{note}</div></div>'
+
+def build_components():
+    sw = ''.join([swatch('Ink 950', '--ink-950', '#07090D · space'), swatch('Ink 900', '--ink-900', '#0C0F16 · panel base'), swatch('Ink 800', '--ink-800', '#131824'), swatch('Ivory 100', '--ivory-100', '#F3EEE2 · text, primary'),
+                  swatch('Ivory 300', '--ivory-300', '#C4BFB2 · secondary text'), swatch('Ivory 500', '--ivory-500', '#9A9689 · decorative only'), swatch('Steel', '--model-globe', '#8DB6DD · Globe'), swatch('Clay', '--model-flat', '#E39A68 · Flat'), swatch('Sun', '--sun', '#F2C56E · the sun')])
+    b = cap('Colour: ivory on ink, colour only for meaning') + f'<div class="row-of">{sw}</div>'
+    contrast = [('Ivory 100 on the glass panel', 'space 16.7 · noon sky 10.5 · pure white 8.4'), ('Ivory 300 on the glass panel', 'space 10.5 · noon sky 6.6 · pure white 5.3'), ('Steel on the glass panel (markers, never body text)', 'space 9.1 · pure white 4.6'), ('Clay on the glass panel (markers, never body text)', 'space 8.4 · pure white 4.2'), ('Sun on the glass panel', 'space 12.0 · pure white 6.0'), ('Ink on ivory (primary button)', '16.6'), ('Ivory 100 on title screen', '17.2'), ('Ivory 300 on title screen', '10.9'), ('Ivory 500 on the glass panel (decorative only)', 'space 6.5 · noon sky 4.1 · pure white 3.3')]
+    b += cap('Contrast, measured', 'Panel fill is rgba(12,15,22,0.78). "Pure white" is the worst case: a plain white scene behind the glass, which no scene actually produces.')
+    b += '<div class="spec" style="margin-top:0"><table><tr><th>Pair</th><th>Ratio (WCAG, need 4.5 for text, 3 for controls)</th></tr>' + ''.join(f'<tr><td style="width:340px">{a}</td><td>{c}</td></tr>' for a, c in contrast) + '</table></div>'
+    typ = ''.join(f'<div style="display:flex;align-items:baseline;gap:24px;padding:12px 0;border-top:1px solid var(--line-1)"><div style="width:260px" class="caption">{n}</div><div style="{s}">{t}</div></div>' for n, s, t in [
+        ('Display · Instrument Serif 144/0.92, -0.03em', 'font:400 96px/0.95 var(--font-display);letter-spacing:-0.03em', 'Parallax'), ('H1 · 56/1.05', 'font:400 56px/1.05 var(--font-display);letter-spacing:-0.02em', 'Sunrise and sunset'),
+        ('H2 · 32/1.15 (panel titles use 26)', 'font:var(--t-h2)', 'What cameras record'), ('H3 · Geist 600 18/1.3', 'font:var(--t-h3)', 'Model parameters'),
+        ('Body · Geist 400 16/1.55', 'font:var(--t-body);max-width:60ch', 'Stars appear to circle a point in the sky. Where that point sits depends on where you stand.'), ('Label · Geist 500 14', 'font:var(--t-label)', 'Start trails'),
+        ('Eyebrow · 13, +0.12em, caps', 'font:var(--t-eyebrow);letter-spacing:.12em;text-transform:uppercase;color:var(--ivory-300)', 'Model'), ('Readout · Geist 600 20, tabular', 'font:600 20px/1.15 var(--font-ui);font-variant-numeric:tabular-nums', '24.5° · 181° S · 1 h 40 m'), ('Caption · 13/1.45', 'font:var(--t-caption);color:var(--ivory-300)', 'Gemini Observatory / NOIRLab · CC BY 4.0')])
+    b += cap('Type', 'Two families only: Instrument Serif for display and titles, Geist for everything else (tabular numbers for every readout).') + f'<div class="spec" style="margin-top:0;padding-top:8px">{typ}</div>'
+    # component states on a plausible backdrop
+    sv = f'<svg class="scene" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice"><rect width="1440" height="900" fill="#0B1626"/><circle cx="260" cy="260" r="300" fill="#1F3A63"/><circle cx="900" cy="560" r="360" fill="#5E7694"/></svg>'
+    def st(inner, w=340): return f'<div style="width:{w}px;padding:16px;border-radius:24px;background:var(--glass-fill);border:var(--glass-rim);box-shadow:var(--glass-shadow);display:flex;flex-direction:column;gap:16px">{inner}</div>'
+    comp = ''
+    comp += lab('Buttons', st('<button class="btn primary wide">Explore the demos</button><button class="btn ghost wide">Start trails</button><button class="btn quiet">Reset</button><div style="display:flex;gap:8px;align-items:center"><button class="bead">' + ico('search') + '</button><button class="bead on">' + ico('eye') + '</button><button class="bead">' + ico('volume-2') + '</button></div>'))
+    comp += lab('Segmented, sliding pill', st(f'{field_label("Model")}{seg([("globe","Globe",None,"globe"),("flat","Flat",None,"flat")],"globe","m")}{seg([("globe","Globe",None,"globe"),("flat","Flat",None,"flat")],"flat","m")}{field_label("View")}{seg([("o","Outside","orbit",""),("b","Observer","eye","")],"b","v")}{field_label("Model, compare")}{seg([("globe","Globe",None,"globe"),("flat","Flat",None,"flat"),("both","Both","columns-2","")],"both","m")}'))
+    comp += lab('Sliders and chips', st(f'{field_label("Speed","1 hour per second")}{slider(46,ticks=(0,25,50,75,100))}{field_label("Stars shown","about 1,400")}{slider(62)}{chips([("Polaris",True),("Sigma Octantis",False),("Southern Cross",True)])}'))
+    comp += lab('Search states', st(f'{search()}{search("Hervey", focus=True)}{results([("Hervey Bay","Queensland, Australia","25.3° S"),("Hervey","Victoria, Australia","37.6° S")])}'))
+    comp += lab('Look bar (observer view, bottom centre of the scene)', '<div style="position:relative;height:72px;width:420px">' + look_bar('S').replace('left:542px', 'left:50%') + '</div>')
+    comp += lab('Readout card', f'<div class="hud-card" style="position:static;width:300px">{readout([("Facing", "181° <small>S</small>"), ("Altitude", "22°"), ("Exposure", "1 h 40 m")])}</div>')
+    b += cap('Components', 'On a deliberately bright backdrop to show the glass holds contrast.') + f'<div class="stage" style="height:auto;width:1440px;padding:32px;background:#0B1626">{sv}<div class="row-of" style="position:relative;z-index:2;gap:32px">{comp}</div></div>'
+    # fallbacks
+    fb = f'<div class="stage" style="height:auto;padding:32px;background:#E6EBF2;width:1440px"><div class="row-of" style="gap:32px">'
+    fb += lab('Glass over a white scene (worst case)', f'<div style="width:340px;padding:16px;border-radius:24px;background:var(--glass-fill);backdrop-filter:var(--glass-blur);border:var(--glass-rim);box-shadow:var(--glass-shadow);display:flex;flex-direction:column;gap:12px"><div class="eyebrow">Model</div>{seg([("globe","Globe",None,"globe"),("flat","Flat",None,"flat")],"globe","m")}<div class="note">Secondary text stays above 5:1 even here.</div></div>').replace('color:var(--ivory-100);font-weight:600','color:#1d1b1c;font-weight:600')
+    fb += lab('Reduced transparency / no backdrop-filter', f'<div style="width:340px;padding:16px;border-radius:24px;background:var(--glass-fill-solid);border:var(--glass-rim);display:flex;flex-direction:column;gap:12px"><div class="eyebrow">Model</div>{seg([("globe","Globe",None,"globe"),("flat","Flat",None,"flat")],"globe","m")}<div class="note">94% opaque, no blur. Same layout.</div></div>').replace('color:var(--ivory-100);font-weight:600','color:#1d1b1c;font-weight:600')
+    fb += lab('Keyboard focus ring', f'<div style="width:340px;padding:16px;border-radius:24px;background:var(--glass-fill-solid);display:flex;gap:12px"><button class="btn ghost" style="outline:2px solid #fff;outline-offset:2px">Start trails</button><button class="bead" style="outline:2px solid #fff;outline-offset:2px">{ico("eye")}</button></div>').replace('color:var(--ivory-100);font-weight:600','color:#1d1b1c;font-weight:600')
+    fb += '</div></div>'
+    b += cap('Fallbacks', 'Reduced transparency, no backdrop-filter, worst-case bright scene, and the focus ring.') + fb
+    b += spec('Panel: anatomy and rules', [
+        ('Zones', 'Header (back, demo title, collapse) · search · model and view · demo controls · "What cameras record" · sound. Header and sound are pinned; the middle scrolls (thin scrollbar) when it has to. At 1440×900 both demo panels fit with the photo open. Readouts and the look-direction bar live in the scene (HUD), not the panel, to keep the panel short.'),
+        ('Width', '340 px expanded (the design doc suggests 260-280, but the labels, readouts and photo card need the room); 72 px collapsed as a rail of 44 px beads. 16 px margin from the window edge. Mirrored to the right.'),
+        ('Collapse', 'Width morph 320 ms, cubic-bezier(0.22, 1, 0.36, 1). Labels fade out first (100 ms) and in after the width settles (60 ms delay). Clicking a bead expands the panel and scrolls to that section.'),
+        ('Sliding pill', 'One absolutely positioned pill per segmented control, <code>transform: translateX(i × 100%)</code>, 320 ms ease-out. Active text is ink on ivory.'),
+        ('Why ink-heavy glass', 'The design doc\'s 8% white fill fails 4.5:1 over bright scenes (sunset sky, day side of the globe). Fill is rgba(12,15,22,0.78) with a 28 px blur, the specular sheen and rim kept. The doc\'s own §5 scrim rule, applied inside the fill.'),
+        ('Model colours', 'Steel (Globe) and clay (Flat) appear as a 9 px dot beside the model name, on the HUD chip, on observer-pole markers, and as the hairline on each model\'s outer rim. Never as large fills; never red/green; the two have matched luminance (0.44 and 0.40) so neither looks like the "good" one.'),
+        ('Icons', 'Lucide (ISC licence), 24 px grid, 1.75 stroke, rounded caps, used at 20 px. No emoji anywhere.'),
+        ('Targets', '44 px minimum (beads 44, controls 44, chips 34 with 8 px gaps).'),
+        ('Tools', 'No Hallmark, Astryx, 21st.dev, Hairline or Unslop connection exists on this team, so none was used. I followed their written rules: the slop blacklist, 8pt grid, 60-30-10, one primary action, and the nine Unslop passes by hand (see README).')])
+    return b
+
+# ---------------------------------------------------------------- motion page
+def morph_svg():
+    frames = []
+    for k, lab_ in ((1.0, 'Globe'), (0.6, ''), (0.25, ''), (0.0, 'Flat')):
+        pts_r = []
+        s = 44.0
+        for i in range(0, 61):
+            t = math.pi * i / 60
+            if k == 0: x, y = t, 0
+            else: x, y = math.sin(k * t) / k, (1 - math.cos(k * t)) / k
+            pts_r.append((x * s, y * s))
+        w = 340; ox = w / 2; oy = 80
+        path_r = 'M' + 'L'.join(f'{ox+x:.1f},{oy+y:.1f}' for x, y in pts_r)
+        path_l = 'M' + 'L'.join(f'{ox-x:.1f},{oy+y:.1f}' for x, y in pts_r)
+        end = pts_r[-1]
+        col = 'var(--model-globe)' if k == 1 else ('var(--model-flat)' if k == 0 else 'var(--ivory-100)')
+        frames.append(f'<svg viewBox="0 0 {w} 230" width="{w}" height="230" style="background:rgba(243,238,226,.04);border-radius:16px"><path d="{path_l}" fill="none" stroke="{col}" stroke-width="2"/><path d="{path_r}" fill="none" stroke="{col}" stroke-width="2"/>'
+                      f'<circle cx="{ox}" cy="{oy}" r="5" fill="#F3EEE2"/><circle cx="{ox+end[0]:.1f}" cy="{oy+end[1]:.1f}" r="4" fill="#F3EEE2" opacity=".7"/><circle cx="{ox-end[0]:.1f}" cy="{oy+end[1]:.1f}" r="4" fill="#F3EEE2" opacity=".7"/>'
+                      f'<text x="{ox+8}" y="{oy-10}" fill="#C4BFB2" font-size="13" font-family="Geist,sans-serif">north pole</text><text x="170" y="214" text-anchor="middle" fill="#C4BFB2" font-size="13" font-family="Geist,sans-serif">{"curvature " + format(k, ".2f") + (" · " + lab_ if lab_ else "")}</text>'
+                      f'<text x="{ox+end[0]+ (-4 if 0<k<0.99 else 0):.1f}" y="{oy+end[1]+22:.1f}" fill="#C4BFB2" font-size="12" font-family="Geist,sans-serif" text-anchor="{"end" if 0<k<0.99 else "middle"}">{"rim = south pole" if k > 0.99 else ("rim" if k > 0 else "rim (Antarctica)")}</text></svg>')
+    return frames
+
+def flyto_svg():
+    w, h = 520, 200
+    pts = []
+    for i in range(0, 101):
+        t = i / 100
+        e = 0.5 - 0.5 * math.cos(math.pi * t)       # ease in-out
+        alt = 1 - (1 - 4 * (e - 0.5) ** 2) * 0.0     # placeholder
+        # camera distance: rises (ease-out) then falls (ease-in): sin bump on top of base lerp
+        base = 1.0 + (0.45 - 1.0) * e
+        bump = 1.1 * math.sin(math.pi * e) ** 1.2
+        pts.append((40 + t * 440, 170 - (base + bump) * 60))
+    path = 'M' + 'L'.join(f'{x:.1f},{y:.1f}' for x, y in pts)
+    return (f'<svg viewBox="0 0 {w} {h}" width="{w}" height="{h}" style="background:rgba(243,238,226,.04);border-radius:16px"><path d="M40,20L40,170L480,170" stroke="rgba(243,238,226,.4)" fill="none"/><path d="{path}" stroke="#F3EEE2" stroke-width="2" fill="none"/>'
+            f'<circle cx="{pts[0][0]}" cy="{pts[0][1]:.0f}" r="4" fill="#F3EEE2"/><circle cx="{pts[-1][0]}" cy="{pts[-1][1]:.0f}" r="4" fill="#F3EEE2"/>'
+            f'<text x="44" y="16" fill="#C4BFB2" font-size="12" font-family="Geist,sans-serif">camera distance</text><text x="480" y="188" text-anchor="end" fill="#C4BFB2" font-size="12" font-family="Geist,sans-serif">time</text>'
+            f'<text x="{pts[0][0]+8}" y="{pts[0][1]-8:.0f}" fill="#C4BFB2" font-size="12" font-family="Geist,sans-serif">start</text><text x="{pts[-1][0]-8}" y="{pts[-1][1]-10:.0f}" text-anchor="end" fill="#C4BFB2" font-size="12" font-family="Geist,sans-serif">arrive</text><text x="260" y="40" text-anchor="middle" fill="#C4BFB2" font-size="12" font-family="Geist,sans-serif">pull out · glide · settle in</text></svg>')
+
+def build_motion():
+    fr = ''.join(f'<div>{f}</div>' for f in morph_svg())
+    b = cap('Globe to Flat: the morph', 'One meridian, drawn as the model opens like an umbrella. Arc length from the north pole to the rim is constant (azimuthal equidistant), so every point keeps its latitude and longitude and only the curvature changes.') + f'<div class="row-of">{fr}</div>'
+    b += cap('Fly-to to a new place', 'Pull out, glide, settle in. One ease-in-out per leg.') + f'<div class="row-of">{flyto_svg()}</div>'
+    b += spec('Motion spec', [
+        ('Morph', '1,400 ms, cubic-bezier(0.65, 0, 0.35, 1). The camera pulls back 15% during the morph so the shape change stays in frame. Observer pin, labels and sight lines ride the surface. The model chip cross-fades its dot (steel to clay) over 300 ms at the midpoint.'),
+        ('Fly-to', 'Duration = 1.6 s + 0.5 s per 1,000 km of surface distance, capped at 3.4 s. Phases: pull out (first 30%), glide (middle 40%, great-circle on the globe, straight line on the disc), settle in (last 30%). Orbit camera keeps the pin framed in the area left of the panel, not the window centre.'),
+        ('Outside to Observer', '900 ms. Camera descends to the pin, the horizon tilts into place, the sky shell fades in. Reverse on the way out.'),
+        ('Panel', 'Width 320 ms ease-out spring-like curve; pill slide 320 ms; label reveal 60 ms delay, translateX(-6px to 0).'),
+        ('Hover and press', '150 to 250 ms ease-out. Primary button lifts 1 px on hover.'),
+        ('Trails', 'Trails draw as the sky turns; speed slider sets hours per second (0.1 to 6). Stop freezes; Start continues, never restarts. Trails fade out over 400 ms on reset.'),
+        ('Reduced motion', 'No camera flights or morphs: 120 ms cross-fades between states. Trails jump to the exposure length chosen with a "Show full exposure" action instead of animating. No auto-orbit on the title.'),
+        ('Budget', 'Nothing animates layout properties; only transform and opacity. Backdrop blur is capped at 28 px and the panel is one element (never stacked blurs).')])
+    return b
+
+# ---------------------------------------------------------------- responsive
+def build_responsive():
+    # tablet: panel 300 wide, observer HUD smaller; phone: bottom sheet
+    sv = art.title_globe(820, 1100, 330, 410, 700, 'rt')
+    # tablet outside scene reuse globe stars scene cropped
+    gs, _ = sc.outside_globe_stars(R=200, cx=270, cy=500, W_=820, H_=900, uid='tab', compact=True)
+    gs_phone = gs
+    tab_panel = stars_panel('globe', 'outside', False).replace('width:var(--panel-w-expanded)', 'x').replace('<aside class="panel"', '<aside class="panel" style="width:300px"')
+    tablet = stage(gs.replace('xMidYMid slice','xMinYMid slice'), tab_panel + model_chip('globe', 'what it predicts'), 'tablet', 'Tablet')
+    tablet = tablet.replace('class="stage tablet"', 'class="stage tablet" style="height:900px"')
+    # phone: sheet
+    ph_scene = art.title_globe(390, 844, 150, 195, 330, 'pp') if False else gs
+    sheet_peek = (f'<div class="panel" style="left:8px;right:8px;top:auto;bottom:8px;width:auto;height:120px;border-radius:24px 24px 20px 20px"><div style="height:20px;display:flex;justify-content:center;padding-top:8px"><span style="width:36px;height:4px;border-radius:2px;background:var(--line-3)"></span></div>'
+                  f'<div style="padding:8px 16px 16px;display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:8px"><div style="flex:1">{seg([("globe","Globe",None,"globe"),("flat","Flat",None,"flat")],"globe","Model")}</div></div><div style="display:flex;gap:8px"><div style="flex:1">{seg([("o","Outside","orbit",""),("b","Observer","eye","")],"o","View")}</div></div></div></div>')
+    phone1 = f'<div class="stage phone"><div style="position:absolute;inset:0;overflow:hidden">{art.svg(390, 844, sc.space_bg(5) if False else "", "", "scene", "")}</div>' 
+    # simple phone scene: globe centred high
+    view_ = __import__('geo').Ortho(148, -12, 150, 195, 300, roll=-8)
+    gd, gb = art.globe_group(view_, 'ph', None, lit=(-0.55, -0.6))
+    pscene = art.svg(390, 844, f'<rect width="390" height="844" fill="#07090D"/>{art.starfield(390, 844, 120, 3)}{gb}', gd, 'scene', 'Globe')
+    topbar = f'<div class="chip-glass" style="top:16px;left:16px"><span class="key globe"></span>Globe model</div><button class="bead" style="position:absolute;z-index:4;right:16px;top:12px" aria-label="Back to demos">{ico("arrow-left")}</button>'
+    p_peek = stage(pscene, topbar + sheet_peek, 'phone', 'Phone, sheet peeking')
+    full_sheet = (f'<div class="panel" style="left:0;right:0;top:140px;bottom:0;width:auto;border-radius:28px 28px 0 0"><div style="height:20px;display:flex;justify-content:center;padding-top:8px;flex:none"><span style="width:36px;height:4px;border-radius:2px;background:var(--line-3)"></span></div>'
+                  f'<div class="panel-head" style="padding-top:4px"><h1>Star trails</h1><button class="bead" aria-label="Collapse">{ico("chevron-down")}</button></div><div class="panel-body">'
+                  f'<div>{search()}</div>{model_view("globe","outside")}<div class="section"><button class="btn ghost wide">{ico("play")}Start trails</button><div>{field_label("Speed","1 hour per second")}{slider(46)}</div><div>{field_label("Stars shown","about 1,400")}{slider(62)}</div></div>{accordion("What cameras record", photo(GEMINI), open_=False)}</div></div>')
+    p_open = stage(pscene, topbar + full_sheet, 'phone', 'Phone, sheet open')
+    b = cap('Tablet (820 px)', 'Same panel, 300 px wide. HUD cards shrink; the compass tape narrows to 420 px.') + f'<div class="row-of">{tablet}</div>'
+    b += cap('Phone (390 px)', 'Simplified: the panel becomes a bottom sheet with three snap heights (peek, half, full). Model and View stay in the peek. Observer view hides the altitude ruler.') + f'<div class="row-of">{p_peek}{p_open}</div>'
+    b += spec('Responsive rules', [
+        ('Breakpoints', '≥1200 desktop (340 px panel). 700-1199 tablet (300 px panel, collapsible). <700 phone (bottom sheet).'),
+        ('Phone sheet', 'Peek 120 px: Model and View. Half: place search + demo controls. Full: everything. Drag the handle or tap it; the 3D view stays interactive above the sheet.'),
+        ('Phone simplifications', 'Look presets become a single "Look" button that cycles N, E, S, W, Up. The compass tape is 280 px. Readouts collapse to one line. Photos open full screen.'),
+        ('Touch', 'Same targets (44 px). Drag to look, pinch to zoom, two-finger drag disabled.')])
+    return b
+
+# ---------------------------------------------------------------- 404, legal
+def build_pages():
+    gv = art.title_globe(1440, 900, 420, 1100, 760, 'p4')
+    nf = (f'<div class="title-block" style="width:520px"><span class="eyebrow">Error 404</span><h1 style="font:400 88px/0.95 var(--font-display);letter-spacing:-0.03em;margin:0 0 24px">We can\'t find that page</h1><p style="margin:0 0 32px;max-width:40ch;font-size:18px;color:var(--ivory-300)">The link may be old, or the page may have moved.</p><button class="btn primary">Back to the title screen</button></div>')
+    foot = ('<footer class="page-foot"><p class="studio-credit"><i>A</i><b>Serious Goose Media</b><i>app</i></p><nav><a href="#">Privacy</a><a href="#">Terms</a><a href="#">Sources and credits</a></nav></footer>')
+    foot_fx = foot.replace('class="page-foot"', 'class="page-foot fixed"')
+    b = cap('404', 'Same cinematic ground as the title, one primary action, the studio credit in the footer.') + '<div class="row-of">' + stage(gv, nf + foot_fx, label='404 page') + '</div>'
+    legal = (f'<div class="stage" style="background:#0C0F16;display:flex;justify-content:center;padding:64px 0"><article style="width:680px"><button class="btn quiet" style="margin-left:-12px">{ico("arrow-left")}Back</button>'
+             f'<h1 style="font:var(--t-h1);margin:24px 0 8px">Privacy</h1><p class="caption" style="margin:0 0 32px">Operator: Serious Goose Media. Last updated: [date to confirm]</p>'
+             f'<h2 style="font:var(--t-h2);margin:0 0 8px">What this site collects</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Nothing about you. Parallax sets no cookies and loads no analytics. When you search for a place, the words you type are sent to Open-Meteo (open-meteo.com) so it can return matching places. Your settings (volume, motion, quality) are stored only in your browser.</p>'
+             f'<h2 style="font:var(--t-h2);margin:32px 0 8px">Contact</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300)">[contact address to be supplied by Kyle]</p>{foot}</article></div>')
+    credits = (f'<div class="stage" style="background:#0C0F16;display:flex;justify-content:center;padding:64px 0"><article style="width:680px"><button class="btn quiet" style="margin-left:-12px">{ico("arrow-left")}Back</button>'
+               f'<h1 style="font:var(--t-h1);margin:24px 0 16px">Sources and credits</h1><p class="studio-credit" style="margin:0 0 32px"><i>A</i><b>Serious Goose Media</b><i>app</i></p>'
+               f'<h2 style="font:var(--t-h2);margin:0 0 8px">Photographs</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Each photo is shown with its photographer, licence and a link to the original file page. Full list: one line per photo, same wording as the photo card.</p>'
+               f'<h2 style="font:var(--t-h2);margin:32px 0 8px">Data and tools</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Place search: Open-Meteo. Star positions: Yale Bright Star Catalogue. Land outlines: Natural Earth. Type: Instrument Serif and Geist (SIL OFL). Icons: Lucide (ISC). Music: [to come].</p>{foot}</article></div>')
+    b += cap('Privacy (Terms is the same layout)', 'Operator named Serious Goose Media. The contact address stays a placeholder until Kyle supplies one; nothing is invented.') + '<div class="row-of">' + legal + '</div>'
+    b += cap('Sources and credits', 'The studio line sits directly under the page title, then the photo, data and type credits.') + '<div class="row-of">' + credits + '</div>'
+    b += spec('Studio credit: "A Serious Goose Media app"', [
+        ('Reads as', 'The studio card at the start of a game, not a brand block. Three parts on one baseline: "A" and "app" in Instrument Serif italic 17 px (ivory-300), "SERIOUS GOOSE MEDIA" in Geist 500, 13 px, uppercase, tracking 0.16em (ivory-100). 8 px between parts. Source text is mixed case ("Serious Goose Media"); the caps are CSS only, so screen readers and copy/paste get normal words.'),
+        ('Title screen', 'Bottom-left, left edge on the same 96 px line as the wordmark, 40 px from the bottom (the same 40 px as the speaker bead and hero caption). It fades in last, at 1,800 ms, after the menu. It sits on the dark wash, 10:1 or better. No link, no hover, no logo, no goose.'),
+        ('Panel footer', 'Centred under the Music/Effects card, one line, scaled down: serif 15 px, caps 12 px, tracking 0.14em. It adds about 30 px, so the panel body scrolls slightly sooner; nothing else moves. Purely a label, not a link.'),
+        ('Page footers (Privacy, Terms, Credits, 404)', 'On the text pages: a hairline rule, then the credit on the left and "Privacy · Terms · Sources and credits" on the right, 14 px ivory-300. On the 404 and the demo menu the same row sits 32 px from the bottom edge, 96 px in from the sides, with no rule.'),
+        ('Credits page', 'Directly under the page title, before the photo credits.'),
+        ('Do not', 'Do not put it inside a button or give it a filled background; do not make it bigger than the wordmark\'s eyebrow line; do not repeat it in the demo HUD.'),
+        ('Reduced motion', 'The 1,800 ms delay is dropped and it fades with everything else over 120 ms.'),
+        ('Meta', '<code>&lt;meta name="author" content="Serious Goose Media"&gt;</code>.')])
+    b += spec('Footer and checklist', [
+        ('Footer', 'A quiet single line at the bottom of the title screen and the menu: Privacy · Terms · Sources and credits. Not shown in demos (the panel has no room, and "Sources and credits" is reachable from the menu).'),
+        ('Cookie banner', 'Not needed in v1: no cookies, no analytics. If analytics is added later, the banner is designed then.'),
+        ('Open Graph image', 'A 1200×630 still of the title hero (Globe) with the wordmark and the studio line. I will export it once the hero is final.')])
+    return b
+
+def build_index():
+    cards = [('title.html', 'Title screen and settings', 'Cinematic hero that alternates between the Globe and the Flat disc, staggered menu fade-in, settings dialog.'),
+             ('menu.html', 'Demo menu', 'Two full-height halves, hover widening, one primary button.'),
+             ('demo-stars.html', 'Star trails', 'Outside and observer views in both models, HUD, search, compare, enlarged photo.'),
+             ('demo-sun.html', 'Sunrise and sunset', 'Terminator and spotlight sun, time scrubber, model parameters.'),
+             ('components.html', 'Components', 'Colour, contrast, type, glass panel anatomy, states and fallbacks.'),
+             ('motion.html', 'Motion and morph', 'Morph diagram, fly-to curve, durations, reduced motion.'),
+             ('responsive.html', 'Tablet and phone', 'Panel becomes a bottom sheet.'),
+             ('pages.html', '404 and legal', 'Launch-checklist pages.')]
+    rows = ''.join(f'<tr><td><a href="{h}" style="color:var(--ivory-100)">{n}</a></td><td>{d}</td></tr>' for h, n, d in cards)
+    b = f'<section class="spec"><h3>What is here</h3><table><tr><th>Page</th><th>Covers</th></tr>{rows}</table></section>'
+    b += spec('How to read these', [
+        ('Mock-ups, not screenshots', 'The 3D views are drawn as SVG from real map data (Natural Earth, public domain) and a short list of real bright stars. Layout, colour, type, copy and the panel are the real design; the scenes show what the three.js scenes should look like.'),
+        ('Numbers', 'Star and sun positions in the mock-ups come from simple geometry with the team\'s default flat-model parameters (sun height 5,000 km, sun diameter 52 km, lit circle 14,153 km, star dome a half-ellipsoid with a 5,000 km apex). All are labelled "assumed" because no source gives a complete set. Karan\'s core replaces my numbers; do not quote them.'),
+        ('Photos', 'Two real photos with verified credit: Gemini North star trails (NOIRLab, CC BY 4.0) and an ESO sunset (CC BY 4.0). They illustrate the card; Karan\'s manifest decides the final set.'),
+        ('Tokens', '<code>tokens.css</code> then <code>ui.css</code>. Both are plain CSS and can be lifted as they are.')])
+    return b
+
+def build_all():
+    pages = {
+        'index.html': page('Parallax: visual direction', 'index.html', 'Restrained, cinematic, matte. Ivory on ink, with colour reserved for meaning: steel for the Globe, clay for the Flat disc, amber for the sun.', build_index()),
+        'title.html': page('Title screen and settings', 'title.html', 'Halo-style, but quiet: a slow orbit, a serif wordmark, a menu that fades in.', build_title()),
+        'menu.html': page('Demo menu', 'menu.html', 'Choose a demo.', build_menu()),
+        'demo-stars.html': page('Demo: Star trails', 'demo-stars.html', 'The panel layout here is the standard for every demo.', build_stars()),
+        'demo-sun.html': page('Demo: Sunrise and sunset', 'demo-sun.html', 'Same panel, different middle section.', build_sun()),
+        'components.html': page('Components and tokens', 'components.html', 'Everything the build needs, with the contrast measured.', build_components()),
+        'motion.html': page('Motion and the morph', 'motion.html', 'Fast, physical, purposeful; nothing decorative.', build_motion()),
+        'responsive.html': page('Tablet and phone', 'responsive.html', 'Desktop first, usable on tablet, simplified on phone.', build_responsive()),
+        'pages.html': page('404, privacy and terms', 'pages.html', 'Launch checklist pages.', build_pages()),
+    }
+    for n, h in pages.items(): open(OUT + n, 'w').write(h)
+    print('wrote', sorted(pages))
+
+if __name__ == '__main__':
+    build_all()

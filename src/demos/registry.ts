@@ -4,10 +4,12 @@
  * The template is deliberately not registered.
  */
 import type { DemoEntry } from '../contracts/app';
+import { meta as starTrailsMeta } from './star-trails/meta';
+import { meta as sunriseMeta } from './sunrise-sunset/meta';
 
 export const demos: DemoEntry[] = [
-  // { meta: starTrailsMeta, load: () => import('./star-trails') },
-  // { meta: sunriseSunsetMeta, load: () => import('./sunrise-sunset') },
+  { meta: starTrailsMeta, load: () => import('./star-trails') },
+  { meta: sunriseMeta, load: () => import('./sunrise-sunset') },
 ];
 
 export const demoById = (id: string): DemoEntry | undefined => demos.find((d) => d.meta.id === id);

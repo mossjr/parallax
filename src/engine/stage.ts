@@ -1,0 +1,551 @@
+import * as THREE from "three";
+import type { FrameInfo, QualityTier, SharedState, SkyUniforms, StageApi, Store } from "../contracts/app";
+import type { LatLon, SkyCoreApi } from "../contracts/core";
+import { CameraController } from "./camera";
+import { EarthMesh } from "./earth";
+import { easeInOutCubic, smoothstep } from "./flight";
+import { LabelLayer } from "./labels";
+import { morphFrame } from "./morph";
+import { ObserverGround, observerFromFlatSky, observerFromGlobeSky } from "./observer";
+import { pickSurface } from "./picking";
+import { Backdrop } from "./backdrop";
+
+const R_KM = 6371.0088;
+const DEG = Math.PI / 180;
+/** Radius of the camera-centred star sphere, outside (inside the camera far plane) and in observer space. */
+const SKY_OUT = 9;
+const SKY_OBS = 50;
+const MORPH_SECONDS = 1.4;
+const MORPH_SECONDS_OBSERVER = 0.5;
+
+export const PIXEL_RATIO_CAP: Record<QualityTier, number> = { high: 2, balanced: 1.5, low: 1 };
+
+/** The stage: renderer, layers, shared uniforms, the sim clock, the morph and the camera. Implements the StageApi contract. */
+export class Stage implements StageApi {
+  readonly layers = { earth: new THREE.Group(), skyGlobe: new THREE.Group(), skyFlat: new THREE.Group(), overlay: new THREE.Group() };
+  readonly uniforms: SkyUniforms = {
+    uGmst: { value: 0 },
+    uMorph: { value: 0 },
+    uSunDir: { value: new THREE.Vector3(0, 0, 1) },
+    uSunPos: { value: new THREE.Vector3() },
+    uFlat: { value: new THREE.Vector4(0.78, 2.22, 0.78, 1) },
+    uAlphaGlobe: { value: 1 },
+    uAlphaFlat: { value: 0 },
+    uTime: { value: 0 },
+  };
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly labels = new LabelLayer();
+  readonly cam: CameraController;
+  readonly earth: EarthMesh;
+  private obsCamera = new THREE.PerspectiveCamera(70, 1, 0.02, 200);
+  private ground = new ObserverGround();
+  private backdrop = new Backdrop();
+  private pin = new THREE.Group();
+  private pinHalo!: THREE.Mesh;
+
+  private morphRaw = 0;
+  private _morph = 0;
+  private epoch = Date.now();
+  private lastWritten = -1;
+  private lastWriteAt = 0;
+  private width = 1;
+  private height = 1;
+  private pixelRatio = 1;
+  private lastPlace: { lat: number; lon: number } | null = null;
+  private lastView: SharedState["view"] = "outside";
+  private queue: Promise<void> = Promise.resolve();
+  private running = false;
+  private raf = 0;
+  private lastT = 0;
+  private frameCbs = new Set<(f: FrameInfo) => void>();
+  private info: FrameInfo;
+  private slow = 0;
+  private fastFrames = 0;
+  private autoScale = 1;
+  private unsub: () => void;
+  /** Called after a click that was not a drag, with normalised device coordinates. */
+  onClick: ((ndcX: number, ndcY: number) => void) | null = null;
+  /** Set by the shell: true while a screen with a 3D scene is showing. */
+  active = true;
+  private tmpV = new THREE.Vector3();
+  private tmpM = new THREE.Matrix4();
+  private tmpM2 = new THREE.Matrix4();
+  private tmpDir = new THREE.Vector3();
+  private lookT = { az: 0, alt: 0, fov: 70 };
+  private pointers = new Map<number, { x: number; y: number }>();
+  private downAt = { x: 0, y: 0, t: 0 };
+  private moved = 0;
+  private pinchStart = 0;
+
+  /** Mouse, touch and keyboard. Drag orbits (outside) or looks around (observer); wheel and pinch zoom; arrows and +/- do the same. */
+  bindInput(): void {
+    const c = this.canvas;
+    c.tabIndex = 0;
+    c.setAttribute("role", "application");
+    c.setAttribute("aria-label", "3D view. Drag to look around, scroll to zoom, arrow keys also work.");
+    c.addEventListener("pointerdown", (e) => {
+      c.setPointerCapture(e.pointerId);
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pointers.size === 1) {
+        this.downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
+        this.moved = 0;
+      }
+      if (this.pointers.size === 2) this.pinchStart = this.pinchDistance();
+      c.classList.add("is-dragging");
+    });
+    c.addEventListener("pointermove", (e) => {
+      const p = this.pointers.get(e.pointerId);
+      if (!p) return;
+      const dx = e.clientX - p.x;
+      const dy = e.clientY - p.y;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (this.pointers.size >= 2) {
+        const d = this.pinchDistance();
+        if (this.pinchStart > 0 && d > 0) this.zoom((this.pinchStart / d - 1) * 400);
+        this.pinchStart = d;
+        this.moved += 10;
+        return;
+      }
+      this.moved += Math.abs(dx) + Math.abs(dy);
+      this.look(dx, dy);
+    });
+    const up = (e: PointerEvent): void => {
+      const had = this.pointers.delete(e.pointerId);
+      if (this.pointers.size === 0) c.classList.remove("is-dragging");
+      if (had && e.type === "pointerup" && this.pointers.size === 0 && this.moved < 6 && performance.now() - this.downAt.t < 500) {
+        const r = c.getBoundingClientRect();
+        this.onClick?.(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1));
+      }
+    };
+    c.addEventListener("pointerup", up);
+    c.addEventListener("pointercancel", up);
+    c.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        this.zoom(e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY);
+      },
+      { passive: false },
+    );
+    c.addEventListener("keydown", (e) => {
+      const k = e.key;
+      const step = e.shiftKey ? 40 : 14;
+      if (k === "ArrowLeft") this.look(step, 0);
+      else if (k === "ArrowRight") this.look(-step, 0);
+      else if (k === "ArrowUp") this.look(0, step);
+      else if (k === "ArrowDown") this.look(0, -step);
+      else if (k === "+" || k === "=") this.zoom(-120);
+      else if (k === "-" || k === "_") this.zoom(120);
+      else return;
+      e.preventDefault();
+    });
+  }
+
+  private pinchDistance(): number {
+    const [a, b] = [...this.pointers.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  }
+
+  private look(dx: number, dy: number): void {
+    const s = this.state.get();
+    this.lookT.az = s.look.azDeg;
+    this.lookT.alt = s.look.altDeg;
+    this.lookT.fov = s.look.fovDeg;
+    const r = this.cam.drag(dx, dy, this.lookT);
+    if (r) this.state.set({ look: { ...s.look, azDeg: r.az, altDeg: r.alt } });
+  }
+
+  private zoom(delta: number): void {
+    const s = this.state.get();
+    this.lookT.fov = s.look.fovDeg;
+    const f = this.cam.wheel(delta, this.lookT);
+    if (f !== null) this.state.set({ look: { ...s.look, fovDeg: f } });
+  }
+
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    readonly state: Store<SharedState>,
+    readonly core: SkyCoreApi,
+    antialias: boolean,
+  ) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias, powerPreference: "high-performance", alpha: false });
+    this.renderer.setClearColor(0x07090d, 1);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.cam = new CameraController();
+    const s = state.get();
+    this.earth = new EarthMesh(this.uniforms, s.quality);
+    this.layers.earth.add(this.earth.group);
+
+    for (const g of [this.layers.earth, this.layers.skyGlobe, this.layers.skyFlat, this.layers.overlay]) g.frustumCulled = false;
+    this.scene.add(this.backdrop.group, this.layers.earth, this.layers.skyGlobe, this.layers.skyFlat, this.layers.overlay, this.pin, this.ground.group);
+    this.buildPin();
+    this.info = { dt: 0, simDt: 0, epochMs: this.epoch, morph: 0, mode: "title", state: s };
+
+    this.epoch = s.time.epochMs;
+    this.cam.motion = s.reducedMotion ? "reduced" : "full";
+    this.cam.focus = { lat: s.place.lat, lon: s.place.lon };
+    this.lastPlace = { lat: s.place.lat, lon: s.place.lon };
+    this.lastView = s.view;
+    this.morphRaw = s.model === "flat" ? 1 : 0;
+    this._morph = this.morphRaw;
+    this.setQuality(s.quality);
+    this.resize();
+
+    this.unsub = state.subscribe((next, prev) => this.onState(next, prev));
+    addEventListener("resize", this.resize);
+    document.addEventListener("visibilitychange", this.onVisibility);
+    canvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      this.running = false;
+      cancelAnimationFrame(this.raf);
+    });
+    canvas.addEventListener("webglcontextrestored", () => this.start());
+  }
+
+  // ---- StageApi
+
+  get camera(): THREE.PerspectiveCamera {
+    return this.cam.mode === "observer" ? this.obsCamera : this.cam.camera;
+  }
+  get morph(): number {
+    return this._morph;
+  }
+  pick(ndcX: number, ndcY: number): LatLon | null {
+    if (this.cam.mode !== "outside") return null;
+    const cam = this.cam.camera;
+    this.tmpV.set(ndcX, ndcY, 0.5).unproject(cam).sub(cam.position).normalize();
+    return pickSurface({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph);
+  }
+  requestRender(): void {
+    /* the loop renders every frame while a scene is on screen */
+  }
+
+  // ---- lifecycle
+
+  start(): void {
+    if (this.running) return;
+    this.running = true;
+    this.lastT = performance.now();
+    const loop = (t: number): void => {
+      if (!this.running) return;
+      this.raf = requestAnimationFrame(loop);
+      this.tick(t);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  stop(): void {
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+  }
+
+  onFrame(cb: (f: FrameInfo) => void): () => void {
+    this.frameCbs.add(cb);
+    return () => this.frameCbs.delete(cb);
+  }
+
+  dispose(): void {
+    this.stop();
+    this.unsub();
+    removeEventListener("resize", this.resize);
+    document.removeEventListener("visibilitychange", this.onVisibility);
+    this.earth.dispose();
+    this.ground.dispose();
+    this.backdrop.dispose();
+    this.renderer.dispose();
+  }
+
+  private onVisibility = (): void => {
+    if (document.hidden) this.stop();
+    else this.start();
+  };
+
+  resize = (): void => {
+    this.width = Math.max(1, window.innerWidth);
+    this.height = Math.max(1, window.innerHeight);
+    this.applyPixelRatio();
+    this.cam.camera.aspect = this.width / this.height;
+    this.obsCamera.aspect = this.width / this.height;
+    this.cam.camera.updateProjectionMatrix();
+    this.obsCamera.updateProjectionMatrix();
+  };
+
+  private applyPixelRatio(): void {
+    const cap = PIXEL_RATIO_CAP[this.state.get().quality];
+    this.pixelRatio = Math.max(0.5, Math.min(window.devicePixelRatio || 1, cap) * this.autoScale);
+    this.renderer.setPixelRatio(this.pixelRatio);
+    this.renderer.setSize(this.width, this.height, false);
+  }
+
+  setQuality(tier: QualityTier): void {
+    this.autoScale = 1;
+    this.earth.setQuality(tier);
+    this.applyPixelRatio();
+    this.backdrop.setQuality(tier);
+  }
+
+  // ---- state reactions
+
+  private onState(next: Readonly<SharedState>, prev: Readonly<SharedState>): void {
+    if (next.quality !== prev.quality) this.setQuality(next.quality);
+    if (next.reducedMotion !== prev.reducedMotion) this.cam.motion = next.reducedMotion ? "reduced" : "full";
+    if (next.model !== prev.model && this.cam.mode === "outside") this.cam.reframe(next.model === "flat" ? 1 : 0);
+    const placeChanged = !this.lastPlace || next.place.lat !== this.lastPlace.lat || next.place.lon !== this.lastPlace.lon;
+    if (placeChanged) {
+      this.lastPlace = { lat: next.place.lat, lon: next.place.lon };
+      if (this.active && this.cam.mode !== "title") {
+        if (this.cam.mode === "observer") {
+          // Standing on the ground there is nowhere to fly over, so lift off, fly, and land at the new place.
+          const look = next.look;
+          this.enqueue(async () => {
+            await this.cam.diveOut();
+            await this.cam.flyTo(next.place);
+            const s = this.state.get();
+            if (s.view === "observer") await this.cam.diveIn(s.look.azDeg || look.azDeg, s.look.fovDeg);
+          });
+        } else this.enqueue(() => this.cam.flyTo(next.place));
+      } else this.cam.focus = { lat: next.place.lat, lon: next.place.lon };
+    }
+    if (next.view !== this.lastView) {
+      const v = next.view;
+      this.lastView = v;
+      if (this.cam.mode === "title") return;
+      this.enqueue(() => (v === "observer" ? this.cam.diveIn(next.look.azDeg, next.look.fovDeg) : this.cam.diveOut()));
+    }
+  }
+
+  /** Camera moves run one after the other (fly there, then dive in), whatever order the user clicks in. */
+  private enqueue(job: () => Promise<void>): void {
+    this.queue = this.queue.then(job).catch(() => undefined);
+  }
+
+  /** Put the camera where the state says it should be, with no animation (entering a demo). */
+  syncCameraToState(animate: boolean): void {
+    const s = this.state.get();
+    this.lastPlace = { lat: s.place.lat, lon: s.place.lon };
+    this.lastView = s.view;
+    if (!animate) {
+      this.cam.mode = s.view === "observer" ? "observer" : "outside";
+      this.cam.jumpTo(s.place);
+      return;
+    }
+    this.cam.setOutside();
+    this.enqueue(async () => {
+      await this.cam.flyTo(s.place);
+      if (this.state.get().view === "observer") await this.cam.diveIn(this.state.get().look.azDeg, this.state.get().look.fovDeg);
+    });
+  }
+
+  setTitleMode(hero: "globe" | "disc"): void {
+    this.queue = Promise.resolve();
+    this.cam.setTitle(hero);
+  }
+
+  // ---- pin
+
+  private buildPin(): void {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xf3eee2, transparent: true, opacity: 0.95, depthTest: false });
+    const needle = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 0.07, 8), mat);
+    needle.position.y = 0.035;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 16, 12), mat);
+    head.position.y = 0.075;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.014, 0.0165, 48), new THREE.MeshBasicMaterial({ color: 0xf3eee2, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthTest: false }));
+    ring.rotation.x = -Math.PI / 2;
+    this.pinHalo = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.0315, 64), new THREE.MeshBasicMaterial({ color: 0xf3eee2, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthTest: false }));
+    this.pinHalo.rotation.x = -Math.PI / 2;
+    for (const o of [needle, head, ring, this.pinHalo]) o.renderOrder = 50;
+    this.pin.add(needle, head, ring, this.pinHalo);
+    this.pin.matrixAutoUpdate = false;
+    this.pin.frustumCulled = false;
+  }
+
+  private placePin(s: Readonly<SharedState>): void {
+    const mode = this.cam.mode;
+    this.pin.visible = mode !== "observer" && mode !== "title";
+    if (!this.pin.visible) return;
+    const f = morphFrame(s.place.lat, s.place.lon, this._morph);
+    const k = Math.max(0.2, Math.min(2.4, this.cam.D * 0.4)); // keeps the pin readable from far and not huge up close
+    const e = this.tmpV.set(f.east.x, f.east.y, f.east.z);
+    const m = this.tmpM.makeBasis(e, this.tmpDir.set(f.up.x, f.up.y, f.up.z), new THREE.Vector3(-f.north.x, -f.north.y, -f.north.z));
+    m.scale(this.tmpDir.set(k, k, k));
+    m.setPosition(f.position.x, f.position.y, f.position.z);
+    this.pin.matrix.copy(m);
+    this.pin.matrixWorldNeedsUpdate = true;
+    const pulse = 1 + 0.25 * Math.sin(performance.now() / 600);
+    this.pinHalo.scale.setScalar(this.cam.motion === "reduced" ? 1 : pulse);
+  }
+
+  // ---- the frame
+
+  private tick(t: number): void {
+    const dt = Math.min(0.1, Math.max(0, (t - this.lastT) / 1000));
+    this.lastT = t;
+    const s = this.state.get();
+    const reduced = s.reducedMotion;
+    this.autoPerf(dt);
+
+    // morph
+    const target = s.model === "flat" ? 1 : 0;
+    const dur = this.cam.mode === "observer" ? MORPH_SECONDS_OBSERVER : MORPH_SECONDS;
+    if (reduced) this.morphRaw = target;
+    else if (this.morphRaw !== target) {
+      const step = dt / dur;
+      this.morphRaw = target > this.morphRaw ? Math.min(target, this.morphRaw + step) : Math.max(target, this.morphRaw - step);
+    }
+    this._morph = easeInOutCubic(this.morphRaw);
+    const m = this._morph;
+
+    // simulated clock
+    if (s.time.epochMs !== this.lastWritten) this.epoch = s.time.epochMs;
+    const simDt = s.time.playing && this.active ? dt * s.time.rateSecPerSec : 0;
+    this.epoch += simDt * 1000;
+    if (simDt > 0 && t - this.lastWriteAt > 120) {
+      this.lastWriteAt = t;
+      this.lastWritten = Math.round(this.epoch);
+      this.state.set({ time: { ...s.time, epochMs: this.lastWritten } });
+    }
+
+    // shared uniforms
+    const u = this.uniforms;
+    u.uMorph.value = m;
+    u.uGmst.value = this.core.gmstDeg(this.epoch) * DEG;
+    const sub = this.core.subsolarPoint(this.epoch);
+    const sd = this.core.globePoint(sub.lat, sub.lon);
+    u.uSunDir.value.set(sd[0], sd[1], sd[2]);
+    const sp = this.core.flatSunPosition(this.epoch, s.flat);
+    u.uSunPos.value.set(sp[0], sp[1], sp[2]);
+    u.uFlat.value.set(s.flat.sunHeightKm / R_KM, s.flat.lightRadiusKm / R_KM, s.flat.starApexHeightKm / R_KM, s.flat.starSurface === "dome" ? 1 : 0);
+    u.uAlphaGlobe.value = 1 - smoothstep(0.35, 0.65, m);
+    u.uAlphaFlat.value = smoothstep(0.35, 0.65, m);
+    u.uTime.value = t / 1000;
+
+    // camera
+    this.lookT.az = s.look.azDeg;
+    this.lookT.alt = s.look.altDeg;
+    this.lookT.fov = s.look.fovDeg;
+    this.cam.pullback = this.cam.mode === "observer" || reduced ? 1 : 1 + 0.15 * Math.sin(Math.PI * this.morphRaw);
+    this.cam.update(dt, m, this.lookT);
+    const mode = this.cam.mode;
+    const observer = mode === "observer";
+    this.earth.setMorph(m);
+    this.earth.setDayNight(!!this.layers.earth.userData["dayNight"]);
+    this.earth.material.uniforms.uLimb!.value = observer ? 0 : 1;
+
+    const info = this.info;
+    info.dt = dt;
+    info.simDt = simDt;
+    info.epochMs = this.epoch;
+    info.morph = m;
+    info.mode = mode;
+    info.state = s;
+
+    this.layout(observer);
+    this.placePin(s);
+
+    if (this.active) {
+      this.applyViewShift(dt, observer, reduced);
+      for (const cb of this.frameCbs) cb(info);
+      const cam = this.camera;
+      this.renderer.render(this.scene, cam);
+      this.labels.update(cam, info, this.width, this.height);
+    }
+  }
+
+  private layout(observer: boolean): void {
+    const L = this.layers;
+    const s = this.state.get();
+    const g = this.uniforms.uGmst.value;
+    const m = this._morph;
+    L.earth.visible = !observer;
+    L.overlay.visible = !observer;
+    this.backdrop.group.visible = !observer && this.backdrop.ready;
+    L.skyGlobe.visible = this.uniforms.uAlphaGlobe.value > 0.002;
+    L.skyFlat.visible = this.uniforms.uAlphaFlat.value > 0.002;
+    if (!observer) {
+      this.backdrop.follow(this.cam.camera.position, SKY_OUT);
+      for (const sky of [L.skyGlobe, L.skyFlat]) sky.matrixAutoUpdate = true;
+      L.skyGlobe.position.copy(this.cam.camera.position);
+      L.skyGlobe.rotation.set(0, -g, 0);
+      L.skyGlobe.scale.setScalar(SKY_OUT);
+      L.skyFlat.position.set(0, 0, 0);
+      L.skyFlat.rotation.set(0, -g, 0);
+      L.skyFlat.scale.setScalar(1);
+      this.ground.setFade(0);
+      return;
+    }
+    const lat = s.place.lat;
+    const lon = s.place.lon;
+    // Observer view shows one model at a time: whichever the morph is nearer to.
+    const flat = m >= 0.5 ? 1 : 0;
+    L.skyGlobe.matrixAutoUpdate = false;
+    L.skyFlat.matrixAutoUpdate = false;
+    observerFromGlobeSky(lat, lon, g, SKY_OBS, this.tmpM);
+    L.skyGlobe.matrix.copy(this.tmpM);
+    L.skyGlobe.matrixWorldNeedsUpdate = true;
+    observerFromFlatSky(lat, lon, g, this.tmpM2);
+    L.skyFlat.matrix.copy(this.tmpM2);
+    L.skyFlat.matrixWorldNeedsUpdate = true;
+    void flat;
+    this.ground.setFade(this.cam.groundFade);
+    const os = this.layers.earth.userData["observerSky"] as { sun: number[]; day: number; glow: number } | null | undefined;
+    this.ground.setSky(os ?? null);
+    const cam = this.obsCamera;
+    const alt = Math.max(-5, Math.min(89, this.cam.look.alt)) * DEG;
+    const az = this.cam.look.az * DEG;
+    cam.position.set(0, 0, 0);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(this.tmpDir.set(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)));
+    if (Math.abs(cam.fov - this.cam.look.fov) > 0.01) {
+      cam.fov = this.cam.look.fov;
+      cam.updateProjectionMatrix();
+    }
+  }
+
+  /** Sideways framing: the share of the width the scene's centre moves to the right (negative: left). The shell sets it per screen. */
+  shiftTarget = 0;
+  private shift = 0;
+  /** Dynamic resolution. Off with ?perf=off, which the automated browser needs because its frame rate is throttled. */
+  autoPerfOn = true;
+  private shifted = false;
+
+  private applyViewShift(dt: number, observer: boolean, reduced: boolean): void {
+    const goal = observer ? 0 : this.shiftTarget;
+    this.shift = reduced ? goal : this.shift + (goal - this.shift) * (1 - Math.exp(-4 * dt));
+    const px = this.shift * this.width;
+    const cam = this.cam.camera;
+    if (Math.abs(px) > 0.5) {
+      cam.setViewOffset(this.width, this.height, -px, 0, this.width, this.height);
+      this.shifted = true;
+    } else if (this.shifted) {
+      cam.clearViewOffset();
+      this.shifted = false;
+    }
+  }
+
+  /** If frames stay slow, drop the render resolution a step at a time (never below 0.6). Recovers slowly. */
+  private autoPerf(dt: number): void {
+    if (dt <= 0 || !this.autoPerfOn) return;
+    if (dt > 1 / 42) {
+      this.slow += dt;
+      this.fastFrames = 0;
+    } else if (dt < 1 / 55) {
+      this.fastFrames++;
+      this.slow = Math.max(0, this.slow - dt * 0.5);
+    }
+    if (this.slow > 2.5 && this.autoScale > 0.6) {
+      this.autoScale = Math.max(0.6, this.autoScale * 0.85);
+      this.slow = 0;
+      this.applyPixelRatio();
+    } else if (this.fastFrames > 600 && this.autoScale < 1) {
+      this.autoScale = Math.min(1, this.autoScale / 0.9);
+      this.fastFrames = 0;
+      this.applyPixelRatio();
+    }
+  }
+
+  get renderScale(): number {
+    return this.pixelRatio;
+  }
+}

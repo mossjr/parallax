@@ -1,0 +1,512 @@
+import type { AudioApi, DemoContext, DemoInstance, DemoModule, DisposableScope, FrameInfo, SharedState, Store } from "../contracts/app";
+import type { PhotoRecord, SkyCoreApi } from "../contracts/core";
+import { CATALOGUE_CREDIT, OPEN_METEO_CREDIT } from "../core";
+import type { Stage } from "../engine/stage";
+import { Panel } from "../ui/panel";
+import { el, safeLink } from "../ui/dom";
+import { icon } from "../ui/icons";
+import { demoById, demos } from "../demos/registry";
+import { buildSections, fmtDeg, pickedPlace, type SharedDeps } from "./shared";
+import { buildHud } from "./hud";
+import type { Settings } from "./settings";
+import * as THREE from "three";
+
+type Screen = "title" | "menu" | "demo";
+
+const PHOTO_FIELDS = ["id", "demo", "kind", "file", "caption", "author", "licence", "licenceUrl", "sourceUrl", "verifiedOn"] as const;
+
+/** Accepts either an array or { photos: [...] }. Drops anything that is not a complete record, so a bad manifest cannot break the page. */
+export function parsePhotos(json: unknown): PhotoRecord[] {
+  const arr = Array.isArray(json) ? json : Array.isArray((json as { photos?: unknown })?.photos) ? (json as { photos: unknown[] }).photos : [];
+  const out: PhotoRecord[] = [];
+  for (const r of arr) {
+    if (typeof r !== "object" || r === null) continue;
+    const o = r as Record<string, unknown>;
+    if (!PHOTO_FIELDS.every((k) => typeof o[k] === "string" && (o[k] as string).length > 0)) continue;
+    if (o["demo"] !== "star-trails" && o["demo"] !== "sunrise-sunset") continue;
+    if (typeof o["file"] === "string" && /(^|\/)\.\.(\/|$)|^[a-z]+:|^\//i.test(o["file"] as string)) continue;
+    out.push(o as unknown as PhotoRecord);
+  }
+  return out;
+}
+
+class Scope implements DisposableScope {
+  private items: Array<{ layer: THREE.Group; obj: THREE.Object3D }> = [];
+  private fns: Array<() => void> = [];
+  add<T extends THREE.Object3D>(layer: THREE.Group, object: T): T {
+    layer.add(object);
+    this.items.push({ layer, obj: object });
+    return object;
+  }
+  onDispose(fn: () => void): void {
+    this.fns.push(fn);
+  }
+  dispose(): void {
+    for (const { layer, obj } of this.items.reverse()) {
+      layer.remove(obj);
+      obj.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose?.();
+        const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+        for (const mat of mats) {
+          for (const v of Object.values(mat as unknown as Record<string, unknown>)) if (v instanceof THREE.Texture) v.dispose();
+          mat.dispose();
+        }
+      });
+    }
+    this.items = [];
+    for (const f of this.fns.reverse()) {
+      try {
+        f();
+      } catch {
+        /* keep disposing */
+      }
+    }
+    this.fns = [];
+  }
+}
+
+export interface ShellDeps {
+  root: HTMLElement;
+  stage: Stage;
+  state: Store<SharedState>;
+  core: SkyCoreApi;
+  audio: AudioApi & { tracks?: readonly { title: string; artist: string; licence: string }[] };
+  settings: () => Settings;
+  saveSettings: (patch: Partial<Settings>) => void;
+}
+
+export class Shell {
+  private screen: Screen = "title";
+  private current: HTMLElement | null = null;
+  private heroTimer = 0;
+  private demo: { entry: ReturnType<typeof demoById>; instance: DemoInstance; scope: Scope; abort: AbortController; panel: Panel; unsub: Array<() => void> } | null = null;
+  private photos: PhotoRecord[] = [];
+  private photosLoaded: Promise<void> | null = null;
+  private routeSeq = 0;
+  private sheet: HTMLElement | null = null;
+
+  constructor(private d: ShellDeps) {
+    d.root.append(d.stage.labels.root);
+    d.stage.onClick = (x, y) => this.onStageClick(x, y);
+    addEventListener("hashchange", () => void this.route());
+    addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && this.screen === "demo" && !this.sheet && (e.target === document.body || e.target === d.stage.canvas)) this.go("menu");
+    });
+    d.root.addEventListener("pointerover", (e) => {
+      const t = (e.target as HTMLElement).closest?.(".btn, .demo-row, .chip-btn, .bead, .seg-opt");
+      if (t && !(e.relatedTarget && t.contains(e.relatedTarget as Node))) d.audio.sfx("hover");
+    });
+    d.root.addEventListener("click", (e) => {
+      const t = (e.target as HTMLElement).closest?.(".btn-primary, .demo-row");
+      if (t) d.audio.sfx("select");
+    });
+  }
+
+  start(): void {
+    void this.loadPhotos(); // so the credits list is complete even if the sheet is opened before any demo
+    void this.route();
+  }
+
+  // ---------------------------------------------------------------- routing
+
+  go(screen: Screen, demoId?: string): void {
+    const hash = screen === "title" ? "#/" : screen === "menu" ? "#/menu" : `#/demo/${demoId}`;
+    if (location.hash === hash) void this.route();
+    else location.hash = hash;
+  }
+
+  private async route(): Promise<void> {
+    const my = ++this.routeSeq;
+    const h = location.hash.replace(/^#\/?/, "");
+    const [a, b] = h.split("/");
+    if (a === "demo" && b && demoById(b)) await this.showDemo(b, my);
+    else if (a === "menu") this.showMenu();
+    else this.showTitle();
+  }
+
+  private swap(next: HTMLElement, screen: Screen): void {
+    const prev = this.current;
+    this.screen = screen;
+    this.current = next;
+    this.d.root.append(next);
+    requestAnimationFrame(() => requestAnimationFrame(() => next.classList.add("is-in")));
+    if (prev) {
+      prev.classList.remove("is-in");
+      prev.setAttribute("inert", "");
+      setTimeout(() => prev.remove(), 400);
+    }
+  }
+
+  private leaveDemo(): void {
+    const dm = this.demo;
+    if (!dm) return;
+    this.demo = null;
+    try {
+      dm.instance.exit();
+      dm.instance.dispose();
+    } catch {
+      /* a broken demo must not trap the shell */
+    }
+    dm.abort.abort();
+    dm.unsub.forEach((f) => f());
+    dm.scope.dispose();
+    this.d.stage.labels.clear();
+    this.d.stage.layers.earth.userData["dayNight"] = false;
+    this.d.stage.layers.earth.userData["observerSky"] = null;
+    dm.panel.clearAll();
+    this.d.state.set({ time: { ...this.d.state.get().time, playing: false } });
+  }
+
+  // ---------------------------------------------------------------- title
+
+  private showTitle(): void {
+    this.leaveDemo();
+    const { stage, state } = this.d;
+    stage.setTitleMode("globe");
+    stage.cam.titleRate = 2.2;
+    stage.shiftTarget = shiftFor(0.2);
+    state.set({ view: "outside", model: "globe", time: { ...state.get().time, playing: false } });
+    const caption = el("span", { class: "hero-caption" });
+    const dot = el("span", { class: "tone-dot", "aria-hidden": "true" });
+    const paint = (): void => {
+      const flat = state.get().model === "flat";
+      caption.textContent = flat ? "The flat disc model" : "The globe model";
+      dot.className = `tone-dot ${flat ? "tone-model-flat" : "tone-model-globe"}`;
+      (dot.parentElement as HTMLElement | null)?.classList.toggle("tone-model-flat", flat);
+      (dot.parentElement as HTMLElement | null)?.classList.toggle("tone-model-globe", !flat);
+    };
+    const begin = el("button", { class: "btn btn-primary btn-lg", type: "button", text: "Begin" });
+    begin.addEventListener("click", () => {
+      void this.d.audio.unlock().then(() => this.d.audio.playScene("title"));
+      this.go("menu");
+    });
+    const about = el("button", { class: "btn btn-ghost btn-lg", type: "button", text: "Settings and credits" });
+    about.addEventListener("click", () => this.openSheet());
+    const screen = el(
+      "section",
+      { class: "screen title-screen", "aria-labelledby": "title-h" },
+      el(
+        "div",
+        { class: "title-block" },
+        el("p", { class: "eyebrow", text: "A sky observation lab" }),
+        el("h1", { class: "title-display", id: "title-h", text: "Parallax" }),
+        el("p", { class: "title-sub", text: "Stand anywhere on Earth and look up. See what we observe, and what the globe and the flat disc each predict." }),
+        el("div", { class: "title-menu" }, begin, about),
+      ),
+      el(
+        "footer",
+        { class: "title-foot" },
+        el("span", { class: "hero-wrap chip" }, dot, caption),
+        el("span", { class: "studio-credit", text: "A Serious Goose Media app" }),
+        el("span", { class: "foot-links" }, safeLocal("privacy.html", "Privacy"), safeLocal("terms.html", "Terms")),
+      ),
+    );
+    paint();
+    this.d.state.subscribe(paint);
+    this.swap(screen, "title");
+    // The hero alternates between the two models, so the opening shows both with equal time.
+    clearInterval(this.heroTimer);
+    this.heroTimer = window.setInterval(() => {
+      if (this.screen !== "title" || this.d.state.get().reducedMotion) return;
+      this.d.state.set({ model: this.d.state.get().model === "globe" ? "flat" : "globe" });
+    }, 14000);
+    this.d.audio.playScene("title");
+  }
+
+  // ---------------------------------------------------------------- menu
+
+  private showMenu(): void {
+    this.leaveDemo();
+    clearInterval(this.heroTimer);
+    const { stage, state } = this.d;
+    stage.setTitleMode("globe");
+    stage.cam.titleRate = 1.2;
+    stage.shiftTarget = shiftFor(0.22);
+    state.set({ view: "outside", model: "globe", time: { ...state.get().time, playing: false } });
+    const back = el("button", { class: "btn btn-ghost", type: "button" }, icon("back", 18), "Title");
+    back.addEventListener("click", () => this.go("title"));
+    const settings = el("button", { class: "btn btn-ghost", type: "button" }, icon("settings", 18), "Settings and credits");
+    settings.addEventListener("click", () => this.openSheet());
+    const list = el("div", { class: "demo-list", role: "list" });
+    const entries = [...demos].sort((a, b) => a.meta.order - b.meta.order);
+    entries.forEach((e, i) => {
+      const row = el("button", { class: "demo-row", type: "button", role: "listitem", disabled: e.meta.status !== "ready" });
+      row.style.setProperty("--i", String(i));
+      row.append(
+        el("span", { class: "demo-ico", "aria-hidden": "true" }, icon(e.meta.icon, 22)),
+        el("span", {}, el("h3", { text: e.meta.title }), el("p", { text: e.meta.status === "ready" ? e.meta.blurb : `${e.meta.blurb} (coming soon)` })),
+        el("span", { class: "demo-go", "aria-hidden": "true" }, "Open", icon("chevronRight", 18)),
+      );
+      row.addEventListener("click", () => this.go("demo", e.meta.id));
+      list.append(row);
+    });
+    const screen = el(
+      "section",
+      { class: "screen menu-screen", "aria-labelledby": "menu-h" },
+      el("div", { class: "menu-top" }, back, settings),
+      el("div", { class: "menu-head" }, el("p", { class: "eyebrow", text: "Choose an observation" }), el("h1", { id: "menu-h", text: "What would you like to look at?" }), el("p", { text: "Each one sets what we observe beside what the globe model and the flat model each predict. Photographs sit next to the geometry, with their credits." })),
+      list,
+      el("p", { class: "menu-foot", text: "Drag to look around. Scroll to zoom. Every control lives in the panel on the right." }),
+    );
+    this.swap(screen, "menu");
+    this.d.audio.playScene("title");
+    (list.querySelector<HTMLButtonElement>(".demo-row:not(:disabled)") ?? back).focus({ preventScroll: true });
+  }
+
+  // ---------------------------------------------------------------- demo
+
+  private loadPhotos(): Promise<void> {
+    this.photosLoaded ??= fetch("/photos/photos.json", { cache: "no-cache" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((j: unknown) => {
+        this.photos = parsePhotos(j);
+      })
+      .catch(() => {
+        this.photos = [];
+      });
+    return this.photosLoaded;
+  }
+
+  private async showDemo(id: string, seq: number): Promise<void> {
+    const entry = demoById(id)!;
+    this.leaveDemo();
+    clearInterval(this.heroTimer);
+    const { stage, state, core, audio } = this.d;
+    const loading = el("div", { class: "loading", role: "status", text: `Loading ${entry.meta.title}…` });
+    this.d.root.append(loading);
+    let mod: DemoModule;
+    try {
+      const [m] = await Promise.all([entry.load(), this.loadPhotos()]);
+      mod = m.default;
+    } catch {
+      loading.remove();
+      this.toast("That demo could not be loaded.");
+      this.go("menu");
+      return;
+    }
+    if (seq !== this.routeSeq) {
+      loading.remove();
+      return;
+    }
+
+    const panel = new Panel(entry.meta.title);
+    const scope = new Scope();
+    const abort = new AbortController();
+    const unsub: Array<() => void> = [];
+    const ctx: DemoContext = { state, core, stage, panel, labels: stage.labels, audio, scope, photos: this.photos, signal: abort.signal };
+    const instance = mod.create(ctx);
+    this.demo = { entry, instance, scope, abort, panel, unsub };
+
+    state.set({ model: "globe", pickMode: false, time: { ...state.get().time, playing: false } });
+    try {
+      await instance.enter();
+    } catch (e) {
+      if (!abort.signal.aborted) {
+        loading.remove();
+        this.toast("That demo hit a problem and was closed.");
+        this.go("menu");
+      }
+      return;
+    }
+    if (seq !== this.routeSeq || this.demo?.instance !== instance) {
+      loading.remove();
+      return;
+    }
+
+    const shared: SharedDeps = {
+      state,
+      core,
+      audio,
+      settings: this.d.settings,
+      saveSettings: this.d.saveSettings,
+      openCredits: () => this.openSheet(),
+      mapStyle: {
+        get: () => stage.earth.mapStyle,
+        set: async (style) => {
+          const ok = await stage.earth.setMapStyle(style);
+          if (ok) this.d.saveSettings({ mapStyle: style });
+          else {
+            this.toast("The satellite map could not be loaded, so the line map stays.");
+            panel.update("map-style", { value: stage.earth.mapStyle });
+          }
+          return ok;
+        },
+      },
+    };
+    panel.mount(buildSections(shared, entry, instance.sections(), this.photos, () => instance.photoQuery?.().facingAzDeg));
+    panel.setTitle(entry.meta.title);
+
+    // HUD
+    const hud = buildHud({ title: entry.meta.title, stage, state, core, onBack: () => this.go("menu") });
+    const screen = el("section", { class: "screen demo-screen", "aria-label": entry.meta.title }, hud.top, hud.observer, panel.root);
+    panel.setBack(() => this.go("menu"));
+    panel.onCollapseChange = (c) => screen.classList.toggle("rail", c);
+    loading.remove();
+    this.swap(screen, "demo");
+    this.d.audio.playScene("demo");
+
+    // Wire it up: shared state to panel controls and the demo, the frame loop to the demo and the HUD.
+    unsub.push(
+      state.subscribe((next, prev) => {
+        if (next.model !== prev.model) panel.update("model", { value: next.model });
+        if (next.view !== prev.view) panel.update("view", { value: next.view });
+        if (next.place !== prev.place) {
+          panel.update("place-readout", { value: next.place.name });
+          panel.update("place-coords", { value: `${fmtDeg(next.place.lat, "N", "S")}, ${fmtDeg(next.place.lon, "E", "W")}` });
+        }
+        if (next.pickMode !== prev.pickMode) panel.update("pick-mode", { value: next.pickMode });
+        if (next.flat !== prev.flat) {
+          panel.update("p-sun-h", { value: next.flat.sunHeightKm });
+          panel.update("p-sun-d", { value: next.flat.sunDiameterKm });
+          panel.update("p-light-r", { value: next.flat.lightRadiusKm });
+          panel.update("p-star-h", { value: next.flat.starApexHeightKm });
+          panel.update("p-dome", { value: next.flat.starSurface === "dome" });
+        }
+        instance.onShared?.(next, prev);
+      }),
+      stage.onFrame((f: FrameInfo) => {
+        instance.update(f);
+        hud.update(f);
+      }),
+    );
+    stage.shiftTarget = shiftFor(-0.12);
+    stage.syncCameraToState(true);
+  }
+
+  private onStageClick(x: number, y: number): void {
+    const s = this.d.state.get();
+    if (this.screen !== "demo" || !s.pickMode) return;
+    const p = this.d.stage.pick(x, y);
+    if (p) {
+      this.d.audio.sfx("select");
+      this.d.state.set({ place: pickedPlace(p.lat, p.lon) });
+    }
+  }
+
+  // ---------------------------------------------------------------- settings and credits sheet
+
+  private openSheet(): void {
+    if (this.sheet) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const close = (): void => {
+      this.sheet?.remove();
+      this.sheet = null;
+      document.removeEventListener("keydown", onKey, true);
+      opener?.focus?.({ preventScroll: true });
+    };
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        close();
+      } else if (e.key === "Tab" && this.sheet) {
+        const f = [...this.sheet.querySelectorAll<HTMLElement>("a[href], button:not(:disabled)")];
+        if (!f.length) return;
+        const first = f[0]!;
+        const last = f[f.length - 1]!;
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    const radios = <T extends string>(label: string, options: Array<[T, string]>, value: T, onPick: (v: T) => void): HTMLElement => {
+      const g = el("div", { class: "seg seg-sheet", role: "radiogroup", "aria-label": label });
+      for (const [v, text] of options) {
+        const b = el("button", { class: "seg-opt", type: "button", role: "radio", "aria-checked": String(v === value), text });
+        b.addEventListener("click", () => {
+          g.querySelectorAll(".seg-opt").forEach((n) => n.setAttribute("aria-checked", "false"));
+          b.setAttribute("aria-checked", "true");
+          onPick(v);
+        });
+        g.append(b);
+      }
+      return g;
+    };
+    const s = this.d.settings();
+    const list = (items: string[]): HTMLElement => {
+      const ul = el("ul");
+      for (const t of items) ul.append(el("li", { text: t }));
+      return ul;
+    };
+    const photoCredits = el("ul");
+    for (const p of this.photos) {
+      const li = el("li");
+      li.append(`${p.caption}: ${p.author}, `, safeLink(p.licenceUrl, p.licence), " · ", safeLink(p.sourceUrl, "source"));
+      photoCredits.append(li);
+    }
+    const tracks = this.d.audio.tracks ?? [];
+    const closeBtn = el("button", { class: "btn btn-primary", type: "button", text: "Done" });
+    closeBtn.addEventListener("click", close);
+    const sheet = el(
+      "div",
+      { class: "sheet", role: "dialog", "aria-modal": "true", "aria-labelledby": "sheet-h" },
+      el("h2", { id: "sheet-h", text: "Settings and credits" }),
+      el("h3", { text: "Motion" }),
+      radios("Motion", [["auto", "Follow my system"], ["reduced", "Calm"], ["full", "Full"]], s.motion, (v) => {
+        this.d.saveSettings({ motion: v });
+        applyMotion(this.d.state, this.d.settings().motion);
+      }),
+      el("h3", { text: "Picture quality" }),
+      radios("Picture quality", [["low", "Low"], ["balanced", "Balanced"], ["high", "High"]], s.quality, (v) => {
+        this.d.saveSettings({ quality: v });
+        this.d.state.set({ quality: v });
+      }),
+      el("h3", { text: "About this site" }),
+      el("p", { text: "Parallax sets what cameras record beside what each model of the Earth predicts. It shows the geometry of each model and the photographs, and leaves the conclusion to you." }),
+      el("p", { class: "studio-line", text: "A Serious Goose Media app." }),
+      el("p", {}, "Contact: ", el("a", { class: "link-quiet", href: "mailto:info@seriousgoosemedia.com", text: "info@seriousgoosemedia.com" })),
+      el("h3", { text: "Sources" }),
+      list([CATALOGUE_CREDIT, OPEN_METEO_CREDIT, "Coastlines: Natural Earth (public domain), via the world-atlas package.", "Sky positions are computed in the page from standard formulas (sidereal time, precession, solar position)."]),
+      (() => {
+        const ul = el("ul");
+        const bm = el("li");
+        bm.append("Satellite map: ", safeLink("https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/", "Blue Marble: Next Generation with Topography and Bathymetry, July 2004"), ", NASA Earth Observatory. NASA content is generally not subject to copyright in the United States (", safeLink("https://www.nasa.gov/nasa-brand-center/images-and-media/", "NASA Images and Media Usage Guidelines"), "). Resampled to 4096 × 2048 and recompressed; colours unchanged. NASA does not endorse this site.");
+        const sun = el("li");
+        sun.append("Observed size of the sun: ", safeLink("https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html", "NASA Sun Fact Sheet"), " (NSSDCA), apparent diameter from Earth.");
+        ul.append(bm, sun);
+        return ul;
+      })(),
+      this.photos.length ? el("h3", { text: "Photographs" }) : null,
+      this.photos.length ? photoCredits : null,
+      tracks.length ? el("h3", { text: "Music" }) : null,
+      tracks.length ? list(tracks.map((t) => `${t.title}, ${t.artist} (${t.licence})`)) : null,
+      el("h3", { text: "Software and type" }),
+      list(["three.js (MIT), Vite (MIT).", "Fonts: Instrument Serif and Geist, SIL Open Font License 1.1, self-hosted."]),
+      el("p", {}, safeLocal("privacy.html", "Privacy"), " · ", safeLocal("terms.html", "Terms")),
+      el("div", { class: "sheet-actions" }, closeBtn),
+    );
+    const backdrop = el("div", { class: "sheet-backdrop", role: "presentation" }, sheet);
+    backdrop.addEventListener("pointerdown", (e) => {
+      if (e.target === backdrop) close();
+    });
+    this.sheet = backdrop;
+    this.d.root.append(backdrop);
+    document.addEventListener("keydown", onKey, true);
+    closeBtn.focus();
+  }
+
+  toast(text: string): void {
+    const t = el("div", { class: "toast", role: "status", text });
+    this.d.root.append(t);
+    setTimeout(() => t.remove(), 4200);
+  }
+}
+
+/** Centre-of-scene shift as a share of the width: none on phones, where the panel is a bottom sheet. */
+const shiftFor = (f: number): number => (window.innerWidth < 760 ? 0 : f);
+
+function safeLocal(href: string, text: string): HTMLElement {
+  return el("a", { class: "link-quiet", href, text });
+}
+
+export function applyMotion(state: Store<SharedState>, motion: Settings["motion"]): void {
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = motion === "reduced" || (motion === "auto" && mq);
+  document.documentElement.classList.toggle("reduced-motion", reduced);
+  state.set({ reducedMotion: reduced });
+}
+
