@@ -50,9 +50,3 @@ body.is-split-dragging .hz-view { cursor: row-resize; }
 @media (max-width: 599px) { .hz-split-grip { width: 64px; height: 6px; } }
 @media (prefers-reduced-motion: reduce) { .hz-split::before, .hz-split-grip { transition: none; } }
 @media (prefers-reduced-transparency: reduce) { .hz-split-grip { box-shadow: 0 0 0 4px var(--ink-950, #07090d); } }
-/* Draggable divider between the views and the profile strips (the grip's look is Aditya's) */
-.hz-split { position: absolute; z-index: 3; box-sizing: border-box; display: flex; align-items: center; justify-content: center; cursor: row-resize; touch-action: none; pointer-events: auto; outline-offset: -2px; }
-.hz-split-grip { width: 56px; height: 5px; border-radius: 999px; background: rgba(243, 238, 226, 0.55); box-shadow: 0 0 0 1px rgba(20, 24, 30, 0.5); transition: background 120ms ease, width 120ms ease; }
-.hz-split:hover .hz-split-grip, .hz-split-active .hz-split-grip { background: rgba(243, 238, 226, 0.95); width: 72px; }
-.hz-split:focus-visible { outline: 2px solid var(--ivory-100, #f3eee2); border-radius: 10px; }
-@media (prefers-reduced-motion: reduce) { .hz-split-grip { transition: none; } }

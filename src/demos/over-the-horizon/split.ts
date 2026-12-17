@@ -6,8 +6,8 @@
 export const SPLIT_KEY = "parallax:over-the-horizon:split:v1";
 /** Gap between the views and the strips, CSS px. */
 export const SPLIT_GAP_PX = 12;
-/** Height of the grab target, CSS px (the design asks for at least 32 on phones). */
-export const SPLIT_HANDLE_PX = 36;
+/** Height of the grab target, CSS px, used only until the element is measured (scene.css makes it 32, or 40 on a coarse pointer). */
+export const SPLIT_HANDLE_PX = 32;
 /** Arrow-key step, as a share of the free height. */
 export const SPLIT_STEP = 0.05;
 

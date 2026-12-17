@@ -489,8 +489,8 @@ export class HorizonScene {
   private buildSplitHandle(): void {
     if (!this.root) return;
     const grip = el("span", { class: "hz-split-grip", "aria-hidden": "true" });
-    const h = el("div", { class: "hz-split", role: "separator", tabindex: "0", "aria-orientation": "horizontal", "aria-label": "Divider between the views and the side profiles. Up and Down arrows move it, Home and End go to the limits, double-click resets." }, grip);
-    h.style.height = `${SPLIT_HANDLE_PX}px`;
+    const h = el("div", { class: "hz-split", role: "separator", tabindex: "0", "aria-orientation": "horizontal", "aria-label": "Height of the views and the profiles" }, grip);
+    h.title = "Drag to resize. Up and Down arrows move it, Home and End go to the limits, double-click resets.";
     h.addEventListener("pointerdown", (e) => {
       if (e.button !== undefined && e.button !== 0) return;
       e.preventDefault();
@@ -502,7 +502,8 @@ export class HorizonScene {
       } catch {
         /* a synthetic pointer: the move listeners on the handle still work */
       }
-      h.classList.add("hz-split-active");
+      h.classList.add("is-dragging");
+      document.body.classList.add("is-split-dragging");
     });
     // Moves and the release are listened for on the window for the length of a drag, so they arrive even where pointer capture is not available.
     const move = (e: PointerEvent): void => {
@@ -514,7 +515,8 @@ export class HorizonScene {
       const d = this.splitDrag;
       if (!d || e.pointerId !== d.id) return;
       this.splitDrag = null;
-      h.classList.remove("hz-split-active");
+      h.classList.remove("is-dragging");
+      document.body.classList.remove("is-split-dragging");
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", end);
@@ -522,6 +524,8 @@ export class HorizonScene {
     };
     this.splitCleanup = () => {
       this.splitDrag = null;
+      h.classList.remove("is-dragging");
+      document.body.classList.remove("is-split-dragging");
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", end);
@@ -575,7 +579,8 @@ export class HorizonScene {
     const s = h.style;
     s.left = `${left}px`;
     s.width = `${availW}px`;
-    s.top = `${Math.round(top + viewH + SPLIT_GAP_PX / 2 - SPLIT_HANDLE_PX / 2)}px`;
+    const hh = h.offsetHeight || SPLIT_HANDLE_PX; // 32 px, or 40 on a coarse pointer (scene.css)
+    s.top = `${Math.round(top + viewH + SPLIT_GAP_PX / 2 - hh / 2)}px`;
     const lim = shareLimits(availH);
     const now = String(Math.round(shareFor(availH, this.split) * 100));
     if (h.getAttribute("aria-valuenow") !== now) h.setAttribute("aria-valuenow", now);
