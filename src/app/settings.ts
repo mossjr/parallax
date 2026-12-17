@@ -1,4 +1,5 @@
 import type { QualityTier } from "../contracts/app";
+import { LENS_DEFAULT_DEG, LENS_MAX_DEG, LENS_MIN_DEG } from "../core/lens";
 
 // Settings live in localStorage under one versioned key. Nothing personal. A poisoned or old value falls back to defaults field by field.
 
@@ -21,6 +22,8 @@ export interface Settings {
   sfx: number;
   /** Master mute, remembered. Silences everything without moving the sliders. */
   muted: boolean;
+  /** The lens: horizontal field of view in degrees (10 to 180), shared by every demo. Default is the 50 mm "natural view". */
+  lensFovDeg: number;
   /** "auto" follows the operating system; "reduced" forces calm motion; "full" forces full motion. */
   motion: "auto" | "reduced" | "full";
   quality: QualityTier;
@@ -30,7 +33,7 @@ export interface Settings {
 }
 
 export const DEFAULT_LABELS: Readonly<LabelPrefs> = { moon: true, cities: true, place: true, terminator: true, sun: true, polaris: true, sigma: true, cross: true };
-export const DEFAULT_SETTINGS: Readonly<Settings> = { music: 0.5, sfx: 0.6, muted: false, motion: "auto", quality: "balanced", mapStyle: "lines", labels: { ...DEFAULT_LABELS } };
+export const DEFAULT_SETTINGS: Readonly<Settings> = { music: 0.5, sfx: 0.6, muted: false, lensFovDeg: LENS_DEFAULT_DEG, motion: "auto", quality: "balanced", mapStyle: "lines", labels: { ...DEFAULT_LABELS } };
 const KEY = "parallax:settings:v1";
 
 const num01 = (v: unknown, d: number): number => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
@@ -52,6 +55,7 @@ export function parseSettings(raw: string | null): Settings {
     music: num01(r["music"], DEFAULT_SETTINGS.music),
     sfx: num01(r["sfx"], DEFAULT_SETTINGS.sfx),
     muted: bool(r["muted"], false),
+    lensFovDeg: typeof r["lensFovDeg"] === "number" && Number.isFinite(r["lensFovDeg"]) && r["lensFovDeg"] >= LENS_MIN_DEG && r["lensFovDeg"] <= LENS_MAX_DEG ? r["lensFovDeg"] : LENS_DEFAULT_DEG,
     motion: r["motion"] === "reduced" || r["motion"] === "full" || r["motion"] === "auto" ? r["motion"] : "auto",
     quality: r["quality"] === "low" || r["quality"] === "high" || r["quality"] === "balanced" ? r["quality"] : "balanced",
     mapStyle: r["mapStyle"] === "satellite" ? "satellite" : "lines",
@@ -66,6 +70,15 @@ export function parseSettings(raw: string | null): Settings {
       cross: bool(l["cross"], DEFAULT_LABELS.cross),
     },
   };
+}
+
+/** `fov=` in the link (query or hash query): a lens value for this visit only. Anything outside 10 to 180 degrees, or not a number, is ignored. */
+export function lensFromLink(search: string, hash: string): number | null {
+  const q = hash.includes("?") ? hash.slice(hash.indexOf("?") + 1) : "";
+  const raw = new URLSearchParams(search).get("fov") ?? new URLSearchParams(q).get("fov");
+  if (raw === null || !/^\d{1,3}(\.\d+)?$/.test(raw.trim())) return null;
+  const v = Number(raw);
+  return v >= LENS_MIN_DEG && v <= LENS_MAX_DEG ? v : null;
 }
 
 export function loadSettings(): Settings {

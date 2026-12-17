@@ -197,8 +197,15 @@ export class StarSky {
     this.flatHeads.renderOrder = 5;
     this.flatTrails.renderOrder = 4;
     const sync = (renderer: THREE.WebGLRenderer): void => {
-      renderer.getDrawingBufferSize(this.shared.uRes.value);
-      this.shared.uPx.value = renderer.getPixelRatio();
+      const rt = renderer.getRenderTarget();
+      if (rt) {
+        // a cube face of the fisheye path: its own size, and no device pixel ratio
+        this.shared.uRes.value.set(rt.width, rt.height);
+        this.shared.uPx.value = 1;
+      } else {
+        renderer.getDrawingBufferSize(this.shared.uRes.value);
+        this.shared.uPx.value = renderer.getPixelRatio();
+      }
     };
     for (const o of this.all) o.onBeforeRender = sync;
     this.setCount(n);

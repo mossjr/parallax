@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { clamp01, damp, discLinePoint, easeInOutCubic, flightDistance, greatCirclePoint, lerp, normaliseLon, arcRadians, planFlight, routeProgress, shortestDelta, smoothstep, type LatLon } from "./flight";
 import { morphFrame, morphRadius, type MorphFrame } from "./morph";
+import { LENS_DEFAULT_DEG, RECTILINEAR_MAX_DEG, centrePxPerDeg, clampHFov, vFovFromHFov } from "../core/lens";
 
 // The camera (ARCHITECTURE 5.2 to 5.5). Outside: a place-centred orbit that works for every morph value. Observer: handled by the stage's
 // own render path; this class only eases the look direction. Flights and the dive are tweens of the same few numbers, never snaps.
@@ -11,7 +12,7 @@ export const ARRIVAL_DISTANCE = 0.55;
 export const ARRIVAL_PITCH = 38 * DEG;
 export const OBSERVER_DISTANCE = 0.02;
 const D_MIN = 0.12;
-const OUTSIDE_FOV = 40;
+const OUTSIDE_FOV = 40; // the title screen's own lens; the Outside view uses the viewer's lens (look.fov, horizontal), capped at the widest flat-perspective value
 
 interface Pose {
   D: number;
@@ -87,7 +88,11 @@ export class CameraController {
   fov = OUTSIDE_FOV;
 
   /** Observer look, eased toward the store's target. */
-  look = { az: 0, alt: 25, fov: 70 };
+  /** fov here is the HORIZONTAL field of view of the lens (round 2, item 14), eased toward the store's value. */
+  look = { az: 0, alt: 25, fov: LENS_DEFAULT_DEG };
+  /** Canvas size in CSS pixels, set by the stage (drag speed and the aspect-dependent lens maths need it). */
+  viewWidth = 1440;
+  private lastFrameFov = 0;
   /** 0 to 1 over the last 150 ms of arriving in observer view: the stage fades the local ground in with it. */
   groundFade = 0;
 
@@ -119,8 +124,21 @@ export class CameraController {
     return { D: this.D, q: this.q.clone(), fov: this.fov };
   }
 
-  /** Largest sensible distance for a morph value: the whole model fits the 40 degree lens. */
-  farDistance(morph: number, fov = OUTSIDE_FOV): number {
+  /** The camera's vertical angle for a horizontal lens value, at the picture's shape now. Flat perspective only, so capped at 104.25 degrees. */
+  private vOf(hDeg: number): number {
+    return vFovFromHFov(Math.min(clampHFov(hDeg), RECTILINEAR_MAX_DEG), this.camera.aspect);
+  }
+  /** The vertical field of view the Outside camera uses now: the viewer's lens. */
+  outsideVFov(): number {
+    return this.vOf(this.look.fov);
+  }
+  /** The angle the whole model has to fit inside: the smaller of the picture's two angles (so a tall phone screen frames by width). */
+  private frameFov(): number {
+    return Math.min(this.outsideVFov(), Math.min(clampHFov(this.look.fov), RECTILINEAR_MAX_DEG));
+  }
+
+  /** Largest sensible distance for a morph value: the whole model fits the lens. */
+  farDistance(morph: number, fov = this.frameFov()): number {
     return (morphRadius(morph) / Math.tan((fov * DEG) / 2)) * 1.12;
   }
 
@@ -141,16 +159,20 @@ export class CameraController {
    */
   frameDistance(reach: number): void {
     if (reach <= 0) {
-      this.framed = 0;
+      this.framedReach = 0;
       return;
     }
-    this.framed = (reach / Math.tan((OUTSIDE_FOV * DEG) / 2)) * 1.12;
+    this.framedReach = reach;
     if (this.mode === "outside") {
       this.logDT = Math.log(this.framed);
       if (this.motion === "reduced") this.D = this.framed;
     }
   }
-  private framed = 0;
+  private framedReach = 0;
+  /** Distance that keeps `framedReach` in frame with the lens as it is now (0 when no demo asked). */
+  private get framed(): number {
+    return this.framedReach > 0 ? (this.framedReach / Math.tan((this.frameFov() * DEG) / 2)) * 1.12 : 0;
+  }
 
   /** Default tilt for a zoom level and morph: head-on when close, an overview angle when far. */
   overviewPitch(morph: number): number {
@@ -208,7 +230,7 @@ export class CameraController {
   /** Drop to the pin (outside to observer). */
   diveIn(lookAz: number, lookFov: number): Promise<void> {
     return new Promise((resolve) => {
-      const to: Pose = { D: OBSERVER_DISTANCE, q: quatFromYawPitch(lookAz + 180, Math.PI / 2 - 0.02), fov: lookFov };
+      const to: Pose = { D: OBSERVER_DISTANCE, q: quatFromYawPitch(lookAz + 180, Math.PI / 2 - 0.02), fov: this.vOf(lookFov) };
       if (this.motion === "reduced") {
         this.enterObserver();
         resolve();
@@ -223,10 +245,9 @@ export class CameraController {
   /** Back up from the pin (observer to outside). Always arrives at the default overview, never at an angle left over from before. */
   diveOut(): Promise<void> {
     return new Promise((resolve) => {
-      const to: Pose = { D: this.outsideArrival(), q: quatFromYawPitch(180, this.overviewPitch(this.lastMorph)), fov: OUTSIDE_FOV };
+      const to: Pose = { D: this.outsideArrival(), q: quatFromYawPitch(180, this.overviewPitch(this.lastMorph)), fov: this.outsideVFov() };
       this.groundFade = 0;
-      this.look.fov = this.look.fov;
-      const from: Pose = { D: OBSERVER_DISTANCE, q: quatFromYawPitch(this.look.az + 180, Math.PI / 2 - 0.02), fov: this.look.fov };
+      const from: Pose = { D: OBSERVER_DISTANCE, q: quatFromYawPitch(this.look.az + 180, Math.PI / 2 - 0.02), fov: this.vOf(this.look.fov) };
       if (this.motion === "reduced") {
         this.applyPose(to);
         this.mode = "outside";
@@ -264,7 +285,7 @@ export class CameraController {
   setOutside(): void {
     if (this.mode === "title") {
       this.mode = "outside";
-      this.fov = OUTSIDE_FOV;
+      this.fov = this.outsideVFov();
     }
   }
 
@@ -272,7 +293,7 @@ export class CameraController {
 
   drag(dx: number, dy: number, lookTarget: { az: number; alt: number; fov: number }, roll = false): { az: number; alt: number } | null {
     if (this.mode === "observer") {
-      const k = lookTarget.fov / 900; // degrees per pixel scales with the lens, so the sky follows the cursor
+      const k = 1 / centrePxPerDeg(lookTarget.fov, this.viewWidth); // degrees per pixel at the centre of the picture, so the sky follows the cursor on every lens
       return { az: (((lookTarget.az - dx * k) % 360) + 360) % 360, alt: Math.max(-10, Math.min(90, lookTarget.alt + dy * k)) };
     }
     if (this.mode !== "outside") return null;
@@ -285,7 +306,7 @@ export class CameraController {
   }
 
   wheel(delta: number, lookTarget: { fov: number }): number | null {
-    if (this.mode === "observer") return Math.max(20, Math.min(100, lookTarget.fov * Math.exp(delta * 0.0012)));
+    if (this.mode === "observer") return clampHFov(lookTarget.fov * Math.exp(delta * 0.0012));
     if (this.mode !== "outside") return null;
     this.logDT += delta * 0.0013;
     return null;
@@ -298,6 +319,15 @@ export class CameraController {
     const reduced = this.motion === "reduced";
     const far = this.farDistance(morph);
     this.lastMorph = morph;
+
+    // a change of lens (or of the picture's shape) keeps the model the same size on screen: the camera moves in or out to match
+    const ff = this.frameFov();
+    if (this.lastFrameFov > 0 && Math.abs(ff - this.lastFrameFov) > 1e-6 && this.mode === "outside" && !this.flight && !this.dive) {
+      const k = Math.tan((this.lastFrameFov * DEG) / 2) / Math.tan((ff * DEG) / 2);
+      this.D *= k;
+      this.logDT += Math.log(k);
+    }
+    this.lastFrameFov = ff;
 
     if (this.mode === "title") {
       const hero = this.titleHero === "disc";
@@ -325,7 +355,7 @@ export class CameraController {
       this.D = reduced ? Math.exp(this.logDT) : Math.exp(damp(Math.log(this.D), this.logDT, 10, dt));
       if (reduced) this.q.copy(this.qT);
       else this.q.slerp(this.qT, 1 - Math.exp(-11 * dt)).normalize();
-      this.fov = damp(this.fov, OUTSIDE_FOV, 8, dt);
+      this.fov = this.outsideVFov(); // set, not eased: the distance moves with it, so the model keeps its size
     }
 
     // observer look eases toward the store, shortest way round
@@ -349,7 +379,7 @@ export class CameraController {
     this.logDT = Math.log(Math.max(D_MIN, this.D));
     this.q.copy(f.fromPose.q).slerp(f.toQ, e).normalize();
     this.qT.copy(this.q);
-    this.fov = lerp(f.fromPose.fov, OUTSIDE_FOV, e);
+    this.fov = lerp(f.fromPose.fov, this.outsideVFov(), e);
     if (u >= 1) {
       this.focus = { ...f.to };
       this.flight = null;

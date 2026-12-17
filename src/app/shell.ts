@@ -6,7 +6,7 @@ import { Panel } from "../ui/panel";
 import { el, safeLink } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { demoById, demos } from "../demos/registry";
-import { buildSections, fmtDeg, mountPlaceSearch, pickedPlace, type SharedDeps } from "./shared";
+import { buildSections, fmtDeg, lensStateText, mountPlaceSearch, pickedPlace, type SharedDeps } from "./shared";
 import { buildHud } from "./hud";
 import type { Settings } from "./settings";
 import * as THREE from "three";
@@ -85,13 +85,14 @@ export class Shell {
   private photosLoaded: Promise<void> | null = null;
   private routeSeq = 0;
   private sheet: HTMLElement | null = null;
-  private defaultLook = { azDeg: 180, altDeg: 28, fovDeg: 75 };
+  private defaultLook = { azDeg: 180, altDeg: 20, fovDeg: 39.6 };
 
   /** Reset view: Outside goes back to the pin head-on with the whole model in frame; Observer to a level horizon, facing the demo's starting direction. */
   private resetView(): void {
     const d = this.d;
     d.audio.sfx("select");
-    if (d.state.get().view === "observer") d.state.set({ look: { ...this.defaultLook } });
+    // the direction goes back to the demo's start; the lens is the viewer's own setting and stays where they put it
+    if (d.state.get().view === "observer") d.state.set({ look: { ...this.defaultLook, fovDeg: d.state.get().look.fovDeg } });
     else d.stage.resetOutside();
   }
 
@@ -395,6 +396,8 @@ export class Shell {
           panel.update("place-readout", { value: next.place.name });
           panel.update("place-coords", { value: `${fmtDeg(next.place.lat, "N", "S")}, ${fmtDeg(next.place.lon, "E", "W")}` });
         }
+        if (next.look.fovDeg !== prev.look.fovDeg) panel.update("lens", { value: next.look.fovDeg }); // the wheel moves it too
+        if (next.look.fovDeg !== prev.look.fovDeg || next.view !== prev.view) panel.update("lens", { hint: lensStateText(next.look.fovDeg, next.view) });
         if (next.pickMode !== prev.pickMode) panel.update("pick-mode", { value: next.pickMode });
         if (next.flat !== prev.flat) {
           panel.update("p-sun-h", { value: next.flat.sunHeightKm });

@@ -139,6 +139,21 @@ h1, h2, h3, p { margin: 0; }
 .slider::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: var(--ivory-100); border: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
 .slider::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--ivory-100); border: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
 .slider-out { font: var(--t-readout); font-family: var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ivory-100); }
+/* the lens slider: labelled marks under the track, then the live readout */
+.slider-marked { display: grid; }
+.slider-ticks { position: relative; height: 38px; margin-top: -2px; }
+.slider-tick { position: absolute; top: 0; left: calc(10px + (100% - 20px) * var(--p)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 2px; min-height: 36px; background: none; border: 0; color: var(--ivory-300); font: var(--t-caption); font-family: var(--font-ui); font-size: 12px; white-space: nowrap; cursor: pointer; }
+.slider-tick::before { content: ""; width: 1px; height: 7px; background: var(--line-3); }
+.slider-tick.is-first { transform: translateX(-10px); align-items: flex-start; padding-left: 0; }
+.slider-tick.is-first::before { margin-left: 9px; }
+.slider-tick.is-last { transform: translateX(calc(-100% + 10px)); align-items: flex-end; padding-right: 0; }
+.slider-tick.is-last::before { margin-right: 9px; }
+.slider-tick:hover { color: var(--ivory-100); }
+.slider-tick.is-emph { color: var(--ivory-100); font-weight: 600; }
+.slider-tick.is-emph::before { width: 2px; height: 10px; background: var(--ivory-100); }
+.slider-tick.is-on { color: var(--ivory-100); }
+.slider-readout { margin: 0; font: var(--t-readout); font-family: var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ivory-100); }
+.hint:empty { display: none; }
 
 .toggle-label { font: var(--t-label); font-family: var(--font-ui); color: var(--ivory-100); }
 .switch { position: relative; width: 44px; height: 26px; border-radius: var(--r-full); background: var(--inset-fill); border: 1px solid var(--line-3); padding: 0; transition: background var(--d-fast) ease-out; }

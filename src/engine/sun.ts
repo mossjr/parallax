@@ -73,7 +73,9 @@ export class SunSprite {
     this.object.frustumCulled = false;
     this.object.renderOrder = mode === "far" ? -4 : 6;
     this.object.onBeforeRender = (r) => {
-      this.mat.uniforms.uHeight!.value = r.getDrawingBufferSize(tmp).y;
+      // drawing into a cube face (fisheye path): the face's own height, not the canvas's
+      const rt = r.getRenderTarget();
+      this.mat.uniforms.uHeight!.value = rt ? rt.height : r.getDrawingBufferSize(tmp).y;
     };
   }
 

@@ -97,7 +97,7 @@ export type Control =
       format?: (v: number) => string;
       onChange(v: number): void;
       /** Labelled ticks on the track (the lens slider). */
-      marks?: { value: number; label: string; detail?: string }[];
+      marks?: { value: number; label: string; detail?: string; /** Drawn bolder (the default mark). */ emphasis?: boolean }[];
       /** true: the marks are equally spaced along the track and the value is piecewise-linear between them. false/absent: positions follow min..max. */
       marksEvenly?: boolean;
       /** Magnetic snap to a mark when the thumb is within this many value units. Holding Alt bypasses it. */

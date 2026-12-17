@@ -366,7 +366,7 @@ function create(ctx: DemoContext): DemoInstance {
       const s = state.get();
       const tz = s.place.timezone ?? "UTC";
       const base = startOfLocalDay(Date.now(), tz) + 21 * 3_600_000;
-      state.set({ view: "observer", look: { azDeg: 180, altDeg: 28, fovDeg: 75 }, time: { epochMs: base, rateSecPerSec: 1800, playing: !s.reducedMotion } });
+      state.set({ view: "observer", look: { azDeg: 180, altDeg: 20, fovDeg: s.look.fovDeg }, time: { epochMs: base, rateSecPerSec: 1800, playing: !s.reducedMotion } });
       precessAt = NaN;
     },
     update(f: FrameInfo) {
