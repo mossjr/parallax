@@ -4,6 +4,8 @@ import type { PhotoRecord, Place, PlaceSearch, SkyCoreApi } from "../contracts/c
 import { clear, el, nextId } from "../ui/dom";
 import { icon } from "../ui/icons";
 import type { Settings } from "./settings";
+import { fmtKm, kmSlider } from "./units";
+import { FLAT_PARAM_RANGES } from "../core/ranges";
 import { photoControl } from "./photo";
 import { quickPlaceAt, quickPlaceGroups } from "./places";
 
@@ -394,23 +396,19 @@ export type FlatParamKey = "sunHeightKm" | "sunDiameterKm" | "lightRadiusKm" | "
 export function flatParametersSection(state: Store<SharedState>, core: SkyCoreApi, keys: readonly FlatParamKey[], title = "Flat model parameters"): PanelSection {
   const f = state.get().flat;
   const def = core.DEFAULT_FLAT_PARAMS;
-  const slider = (id: string, label: string, hint: string, key: "sunHeightKm" | "sunDiameterKm" | "lightRadiusKm" | "starApexHeightKm", min: number, max: number, step: number): Control => ({
+  const slider = (id: string, label: string, hint: string, key: "sunHeightKm" | "sunDiameterKm" | "lightRadiusKm" | "starApexHeightKm"): Control => ({
     type: "slider",
     id,
     label,
-    hint: `${hint} Default ${def[key].toLocaleString("en-AU")} km.`,
-    min,
-    max,
-    step,
-    value: f[key],
-    format: (v) => `${Math.round(v).toLocaleString("en-AU")} km`,
-    onChange: (v) => state.set({ flat: { ...state.get().flat, [key]: v } }),
+    hint: `${hint} Default ${fmtKm(def[key])}.`,
+    // stored in km; shown in the chosen unit (Settings > Units). The limits are the ones the Methods page prints (core/ranges).
+    ...kmSlider({ ...FLAT_PARAM_RANGES[key], default: def[key] }, f[key], (km) => state.set({ flat: { ...state.get().flat, [key]: km } })),
   });
   const all: Record<FlatParamKey, Control> = {
-    sunHeightKm: slider("p-sun-h", "Sun height", "How high above the disc the sun circles.", "sunHeightKm", 1000, 12000, 100),
-    sunDiameterKm: slider("p-sun-d", "Sun diameter", "Physical size of the sun.", "sunDiameterKm", 10, 600, 2),
-    lightRadiusKm: slider("p-light-r", "Light radius", "How far from the point under the sun the ground is lit. The default gives the equator a 12-hour day at the equinox.", "lightRadiusKm", 6000, 20000, 100),
-    starApexHeightKm: slider("p-star-h", "Star dome height", "Height of the stars above the centre of the disc.", "starApexHeightKm", 1000, 12000, 100),
+    sunHeightKm: slider("p-sun-h", "Sun height", "How high above the disc the sun circles.", "sunHeightKm"),
+    sunDiameterKm: slider("p-sun-d", "Sun diameter", "Physical size of the sun.", "sunDiameterKm"),
+    lightRadiusKm: slider("p-light-r", "Light radius", "How far from the point under the sun the ground is lit. The default gives the equator a 12-hour day at the equinox.", "lightRadiusKm"),
+    starApexHeightKm: slider("p-star-h", "Star dome height", "Height of the stars above the centre of the disc.", "starApexHeightKm"),
     starSurface: {
       type: "toggle",
       id: "p-dome",

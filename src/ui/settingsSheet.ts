@@ -32,6 +32,12 @@ const SAT_FAIL = "The satellite map could not be loaded, so the line map stays."
 const lensMap = trackMap(LENS_MARKS.map((m) => ({ value: m.hFovDeg })), LENS_MIN_DEG, LENS_MAX_DEG, true);
 const LENS_STEPS = 1000;
 
+/**
+ * SET-1: the Units row stays hidden until the Units wiring (branch `units`) has been tested and merged. Every demo reads settings().units through
+ * app/units.ts already; flipping this to true is the whole change. The stored value defaults to km either way.
+ */
+export const UNITS_ROW = false;
+
 export function lensReadout(deg: number): string {
   const near = LENS_MARKS.find((m) => Math.abs(m.hFovDeg - deg) < 0.25);
   const mm = deg >= 104.3 ? null : focalMmFromHFov(deg);
@@ -60,14 +66,20 @@ export function openSettingsSheet(d: SettingsSheetDeps): { close(): void } {
         render("st-reset");
       } else close();
     } else if (e.key === "Tab") {
-      const f = [...sheet.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), input:not(:disabled)")];
+      // While the reset question is open, Tab cycles only through its own two buttons (SET-2); the settings behind it are inert.
+      const scope: ParentNode = confirming ? (sheet.querySelector(".st-foot") ?? sheet) : sheet;
+      const f = [...scope.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), input:not(:disabled)")];
       if (!f.length) return;
       const first = f[0]!;
       const last = f[f.length - 1]!;
-      if (e.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      if (!scope.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && active === first) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
+      } else if (!e.shiftKey && active === last) {
         e.preventDefault();
         first.focus();
       }
@@ -81,7 +93,9 @@ export function openSettingsSheet(d: SettingsSheetDeps): { close(): void } {
   const row = (name: string, hint: string, control: HTMLElement, stacked = false): HTMLElement => {
     const id = nextId("st-r");
     const label = el("div", { class: "st-label" }, el("span", { class: "st-name", id, text: name }), el("span", { class: "st-hint", text: hint }));
-    control.setAttribute("aria-labelledby", id);
+    // The name goes on the radiogroup itself (SET-3), not on the wrapper that also holds the status note. Sliders carry their own aria-label.
+    const group = control.matches('[role="radiogroup"]') ? control : control.querySelector<HTMLElement>('[role="radiogroup"]');
+    group?.setAttribute("aria-labelledby", id);
     return el("div", { class: stacked ? "st-row is-stacked" : "st-row" }, label, control);
   };
 
@@ -212,7 +226,7 @@ export function openSettingsSheet(d: SettingsSheetDeps): { close(): void } {
       group("View", [
         row("Map style", "Line art is a drawn outline. Satellite is a NASA photograph, the same on both models.", el("div", { class: "st-ctl" }, map, mapNote)),
         row("Labels", "Names for stars, the Sun, the Moon and the poles. Each demo's own switches still work.", el("div", { class: "st-ctl" }, labels, labelsNote)),
-        row("Units", "Distances and speeds in every demo, and the flat-model parameters.", units),
+        UNITS_ROW ? row("Units", "Distances and speeds in every demo, and the flat-model parameters.", units) : null,
         lensRow,
       ]),
     );
@@ -258,6 +272,10 @@ export function openSettingsSheet(d: SettingsSheetDeps): { close(): void } {
   const render = (focusId?: string): void => {
     sheet.replaceChildren();
     const body = el("div", { class: "st-body", tabindex: "-1" }, ...build());
+    if (confirming) {
+      body.setAttribute("inert", "");
+      body.setAttribute("aria-hidden", "true");
+    }
     const fades = (): void => {
       body.classList.toggle("can-up", body.scrollTop > 2);
       body.classList.toggle("can-down", body.scrollTop + body.clientHeight < body.scrollHeight - 2);

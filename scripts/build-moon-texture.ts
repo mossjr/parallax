@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { stripJpegMetadata } from "./strip-jpeg-metadata.ts";
 
 const FILE_URL = "https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/lroc_color_poles_1k.jpg";
-const PAGE = "https://svs.gsfc.nasa.gov/4720/";
+const PAGE = "https://science.nasa.gov/svs/cgi-moon-kit/";
 const GUIDELINES = "https://www.nasa.gov/nasa-brand-center/images-and-media/";
 const OUT = new URL("../public/moon/", import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
