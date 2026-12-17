@@ -13,7 +13,11 @@ describe("the menu scrolls on small screens", () => {
     expect(css).toMatch(/#ui > \.menu-screen \{ pointer-events: auto; \}/);
   });
   it("on phones the scroll area ends above the mute bead, so no row slides under it", () => {
-    const phone = /@media \(max-width: 640px\) \{[\s\S]*?\n\}/.exec(css)?.[0] ?? "";
-    expect(phone).toMatch(/#ui > \.menu-screen \{ bottom: calc\(var\(--panel-margin\) \+ var\(--bead\)/);
+    const at = css.indexOf("the menu scrolls above the mute bead");
+    expect(at).toBeGreaterThan(0);
+    const rule = css.slice(at, css.indexOf("\n", css.indexOf("#ui > .menu-screen", at)));
+    expect(rule).toMatch(/bottom: calc\(var\(--panel-margin\) \+ var\(--bead\)/);
+    // and that comment sits inside the phone block, before its closing brace
+    expect(css.lastIndexOf("@media (max-width: 640px) {", at)).toBeGreaterThan(css.lastIndexOf("\n}", at));
   });
 });
