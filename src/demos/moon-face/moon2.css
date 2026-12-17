@@ -1,0 +1,18 @@
+/* Demo 3 round 4: "Show true scale" (shield, veil, readout card). The face lock needs no CSS of its own (panel controls and labels only). */
+
+/* takes the clicks and gestures meant for the picture while the animation runs: a click cancels it, a drag or the wheel does nothing. Under the panel (z-index) so the panel stays usable. */
+.overlay-root > .ts-shield { position: fixed; inset: 0; z-index: 0; cursor: pointer; background: transparent; touch-action: none; }
+
+/* reduced motion: the picture fades to the page's own background, swaps under it, and fades back */
+.overlay-root > .ts-veil { position: fixed; inset: 0; z-index: 1; background: #07090d; opacity: 0; pointer-events: none; }
+.overlay-root > .ts-veil[hidden] { display: none; }
+
+/* the readout card, bottom centre: clear of the observer's inset (bottom left) and the panel (right) */
+.overlay-root > .ts-readout {
+  position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%); z-index: 2; margin: 0; max-width: min(640px, calc(100vw - 480px)); padding: 10px 16px; border-radius: 14px;
+  background: rgba(20, 24, 30, 0.74); border: 1px solid var(--line-3, rgba(243, 238, 226, 0.4)); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  color: var(--ivory-100, #f3eee2); font: 500 14px/1.35 var(--font-ui, system-ui, sans-serif); text-align: center; pointer-events: none; opacity: 0;
+}
+.overlay-root > .ts-readout[hidden] { display: none; }
+@media (max-width: 899px) { .overlay-root > .ts-readout { bottom: 150px; max-width: calc(100vw - 32px); } }
+@media (prefers-reduced-transparency: reduce) { .overlay-root > .ts-readout { background: #14181e; backdrop-filter: none; -webkit-backdrop-filter: none; } }

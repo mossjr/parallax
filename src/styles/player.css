@@ -1,0 +1,70 @@
+/* The mini player: the mute bead's popover. Glass from the tokens, the side panel's ease and duration, the 44 px touch rule. */
+
+/* the hold ring: a thin ring around the bead that fills over the 500 ms of a long press (it is progress feedback, so it keeps running under reduced motion).
+   It appears a moment after the press starts, so a quick tap to mute never flashes it. */
+.player-ring { position: absolute; inset: -4px; pointer-events: none; z-index: 2; opacity: 0; }
+.player-ring svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.player-ring circle { fill: none; stroke: var(--ivory-100); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 157.08; stroke-dashoffset: 157.08; }
+.player.is-holding .player-ring { opacity: 1; transition: opacity 90ms linear 110ms; }
+.player.is-holding .player-ring circle { stroke-dashoffset: 0; transition: stroke-dashoffset 500ms linear; }
+/* the bead must not select, show a callout or zoom on a long press */
+.player .mute-bead { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+.player-panel { position: absolute; left: 0; bottom: calc(100% + 12px); width: min(344px, calc(100vw - 2 * var(--panel-margin))); border-radius: var(--r-panel); overflow: hidden; transform-origin: 0 100%;
+  opacity: 0; visibility: hidden; transform: translateY(10px) scale(0.96); transition: opacity var(--d-base) var(--ease-out), transform var(--d-panel) var(--ease-out), visibility 0s linear var(--d-panel); }
+.player.is-open .player-panel { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+@media (max-width: 640px) {
+  body:has(.demo-screen) .player-panel { bottom: auto; top: calc(100% + 12px); transform-origin: 0 0; transform: translateY(-10px) scale(0.96); }
+  body:has(.demo-screen) .player.is-open .player-panel { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .player-panel, .player.is-open .player-panel { transform: none; transition: opacity var(--d-reduced) linear, visibility 0s linear var(--d-reduced); }
+  .player.is-open .player-panel { transition-delay: 0s; }
+}
+
+.pl-body { position: relative; display: grid; gap: var(--s-3); padding: var(--s-3) var(--s-3) var(--s-3); }
+.pl-head { display: grid; gap: 2px; min-width: 0; }
+.pl-title { font: var(--t-h3); font-family: var(--font-ui); letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-subline { display: flex; align-items: center; flex-wrap: wrap; column-gap: var(--s-2); min-width: 0; }
+.pl-sub { font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
+.pl-lic { min-height: 24px; padding: 0 var(--s-1); border: 0; background: none; color: var(--ivory-300); font: var(--t-caption); font-family: var(--font-ui); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
+.pl-lic:hover { color: var(--ivory-100); text-decoration-color: var(--ivory-300); }
+
+.pl-progress { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: var(--s-2); }
+.pl-time { font: var(--t-caption); font-family: var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ivory-300); min-width: 34px; }
+.pl-time:last-child { text-align: right; }
+.pl-seek:disabled { opacity: 0.4; }
+
+.pl-transport { display: flex; align-items: center; justify-content: space-between; gap: var(--s-1); }
+.pl-btn { width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--r-full); display: grid; place-items: center; background: transparent; color: var(--ivory-100); transition: background var(--d-fast) ease-out, color var(--d-fast) ease-out; }
+.pl-btn:hover:not(:disabled) { background: var(--bead-fill); }
+.pl-btn:disabled { opacity: 0.35; }
+.pl-play { width: 56px; height: 56px; background: var(--pill-active-fill); color: var(--pill-active-ink); box-shadow: var(--pill-active-shadow); }
+.pl-play:hover:not(:disabled) { background: #fff; }
+.pl-shuffle, .pl-listbtn { color: var(--ivory-300); }
+.pl-shuffle.is-on, .pl-listbtn.is-on { color: var(--ivory-100); background: var(--bead-fill); box-shadow: inset 0 0 0 1px var(--line-3); }
+.pl-mute.is-muted { color: var(--ivory-300); }
+
+.pl-volume { display: grid; grid-template-columns: auto 1fr 28px; align-items: center; column-gap: var(--s-2); }
+.pl-volout { text-align: right; }
+
+.pl-listwrap { display: grid; gap: var(--s-2); }
+.pl-list { display: grid; max-height: 220px; overflow-y: auto; overscroll-behavior: contain; border-radius: var(--r-control); background: var(--inset-fill); border: 1px solid var(--line-2); scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.pl-track { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: 0 var(--s-3); border: 0; border-bottom: 1px solid var(--line-1); background: transparent; color: var(--ivory-100); font: var(--t-label); font-family: var(--font-ui); text-align: left; }
+.pl-track:last-child { border-bottom: 0; }
+.pl-track:hover { background: var(--bead-fill); }
+.pl-track.is-current { color: var(--ivory-100); box-shadow: inset 3px 0 0 var(--ivory-100); background: var(--card-fill); font-weight: 600; }
+.pl-track-state { font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
+.pl-note { font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
+
+/* never taller than the room beside the bead; a phone gets the compact spacing so the sheet under it (and its own beads) stay as clear as they can */
+.player-panel { max-height: calc(100dvh - 2 * var(--panel-margin) - var(--bead) - 12px); overflow-y: auto; }
+@media (max-width: 640px) {
+  .pl-body { gap: 6px; padding: 10px 14px; }
+  .pl-play { width: 48px; height: 48px; }
+  .pl-list { max-height: 160px; }
+}
+/* a phone demo has its sheet under the player: sit closer to the bead and keep to 190 px so a 667 px phone's sheet and its two beads stay clear */
+@media (max-width: 640px) {
+  body:has(.demo-screen) .player-panel { top: calc(100% + 8px); }
+}

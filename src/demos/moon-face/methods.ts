@@ -20,8 +20,16 @@ export const methods: MethodsBlock = {
       text: "The Moon's spin axis is tilted about 1.5° from the perpendicular to the plane of the Earth's orbit. Lunar north therefore points almost the same way for everyone on Earth, while each observer's own \"up\" depends on where they stand.",
       sources: ["meeus-aa", "iau-wgccre"],
     },
+    {
+      text: "\"Show true scale\" draws the Moon at its real size (radius 1,737.4 km, 0.2727 of the Earth's) and at its real distance at that moment from the ephemeris, which stays between about 357,000 and 407,000 km (the average is 384,400 km). The rest of the time the Moon is drawn nearer and larger, and labelled so.",
+      sources: ["nasa-moon-fact"],
+    },
   ],
   flat: [
+    {
+      text: "The wiki says observers everywhere see the nearside of the Moon, the face that points straight down, because light bends upwards. It gives no size, distance or rule for turning the Moon toward a particular place.",
+      sources: ["fes-wiki-nearside"],
+    },
     {
       text: "The Moon is a body about 32 miles (about 51.5 km) across, circling above the disc. The wiki's Moon page gives its height only as \"several thousand miles\".",
       sources: ["fes-wiki-moon"],
@@ -70,8 +78,20 @@ export const methods: MethodsBlock = {
       label: "Moon texture",
       default: "NASA CGI Moon Kit colour map",
       basis: "measured",
-      why: "A map of the Moon's surface built from the Lunar Reconnaissance Orbiter's images, so the pictures show the real markings.",
+      why: "A map of the whole Moon built from the Lunar Reconnaissance Orbiter's images, near side and far side, so the pictures show the real markings wherever the sphere is turned.",
       sources: ["nasa-svs-4720"],
+    },
+    {
+      label: "Lock the Moon's face to a place",
+      default: "Off",
+      basis: "ours",
+      why: "A what-if, not something the model states. The wiki says everyone sees the face that points straight down; with straight lines, no source gives a rule for that. Turned on, the Moon's face is aimed from the Moon at one chosen place, and every other place sees the same sphere from where it stands: the face is turned away or foreshortened and the limb and far side show. Off is the face rule above.",
+    },
+    {
+      label: "Lock place",
+      default: "London",
+      basis: "ours",
+      why: "The place the face is aimed at. It is separate from the observer's place, and either can be changed on its own. The tilt an observer at the lock place sees is the one the flat model's own face rule gives them there.",
     },
     {
       label: "Magnify Moon (drawing only)",
@@ -99,6 +119,7 @@ export const methods: MethodsBlock = {
     photoDemo: "moon-face",
   },
   limits: [
+    "The face lock turns the whole Moon sphere; libration is still not modelled. \"Far side visible\" is the share of the Moon's disc, as the observer sees it, that is far side: 0% looking straight at the face, 50% edge-on, 100% looking at the back. It is our arithmetic on the angle between the face and the line of sight. That angle is measured at the Moon between the locked place and the observer, so the far-side share rises with it, not with the distance on the ground: with the lock on London, Quito (10,083 km away) sees 20.8° and Calgary (7,220 km away) 30.5°, because the Moon is not over the lock place.",
     "Libration, the Moon's slow rocking of up to about 7°, is not modelled. We treat the middle of the Moon's face as the point directly facing you.",
     "No atmospheric refraction, so a low Moon is drawn where geometry puts it, not where it is seen.",
     "The flat model gives no rule for when the Moon drops out of view, so we apply none. The flat Moon is drawn above the disc whenever the clock puts it there.",
