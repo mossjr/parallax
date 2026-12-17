@@ -15,8 +15,8 @@ const OUTSIDE_FOV = 40;
 
 interface Pose {
   D: number;
-  yaw: number;
-  pitch: number;
+  /** Orientation of the camera in the pin's own frame (x east, y up, z north): its +z axis points from the target to the camera, +y is screen up. */
+  q: THREE.Quaternion;
   fov: number;
 }
 
@@ -24,8 +24,7 @@ interface Flight {
   from: LatLon;
   to: LatLon;
   fromPose: Pose;
-  toYaw: number;
-  toPitch: number;
+  toQ: THREE.Quaternion;
   plan: ReturnType<typeof planFlight>;
   t: number;
   done?: () => void;
@@ -40,6 +39,38 @@ interface Dive {
   done?: () => void;
 }
 
+const _x = new THREE.Vector3();
+const _y = new THREE.Vector3();
+const _z = new THREE.Vector3();
+const _m = new THREE.Matrix4();
+const _r = new THREE.Quaternion();
+const AX = new THREE.Vector3(1, 0, 0);
+const AY = new THREE.Vector3(0, 1, 0);
+const AZ = new THREE.Vector3(0, 0, 1);
+
+/**
+ * The camera's orientation for "sit this far round from north, this far down from straight above the pin" in the pin's frame.
+ * yaw 180 puts the camera south of the pin looking north; pitch 0 looks straight down at it, PI/2 is level with it.
+ */
+export function quatFromYawPitch(yawDeg: number, pitch: number, out = new THREE.Quaternion()): THREE.Quaternion {
+  const y = yawDeg * DEG;
+  const sp = Math.sin(pitch);
+  const cp = Math.cos(pitch);
+  _z.set(sp * Math.sin(y), cp, sp * Math.cos(y)); // camera direction
+  _y.set(-cp * Math.sin(y), sp, -cp * Math.cos(y)); // screen up
+  _x.crossVectors(_y, _z);
+  _m.makeBasis(_x, _y, _z);
+  return out.setFromRotationMatrix(_m).normalize();
+}
+
+/** Turns the camera about its own axes (a trackball): there is no up to lose, so it cannot flip or lock at a pole. */
+export function orbitQuat(q: THREE.Quaternion, aroundUp: number, aroundRight: number, roll: number): THREE.Quaternion {
+  if (aroundUp !== 0) q.multiply(_r.setFromAxisAngle(AY, aroundUp));
+  if (aroundRight !== 0) q.multiply(_r.setFromAxisAngle(AX, aroundRight));
+  if (roll !== 0) q.multiply(_r.setFromAxisAngle(AZ, roll));
+  return q.normalize();
+}
+
 export class CameraController {
   readonly camera = new THREE.PerspectiveCamera(OUTSIDE_FOV, 1, 0.001, 60);
   mode: CamMode = "outside";
@@ -47,8 +78,12 @@ export class CameraController {
 
   focus: LatLon = { lat: -25.2882, lon: 152.8531 };
   D = 3;
-  yaw = 180; // degrees. Which side of the place the camera sits on: 180 = south of it, looking north.
-  pitch = ARRIVAL_PITCH; // radians from vertical: 0 looks straight down at the place, PI/2 is level with it.
+  /** Title orbit only: degrees round the pin, and the tilt. Outside view uses the quaternion. */
+  yaw = 180;
+  pitch = ARRIVAL_PITCH;
+  /** The outside orientation now, and the one it is easing toward. */
+  readonly q = quatFromYawPitch(180, ARRIVAL_PITCH);
+  private qT = quatFromYawPitch(180, ARRIVAL_PITCH);
   fov = OUTSIDE_FOV;
 
   /** Observer look, eased toward the store's target. */
@@ -62,8 +97,6 @@ export class CameraController {
   /** Multiplies the camera distance while the model morphs (the shape change stays in frame). Set by the stage. */
   pullback = 1;
 
-  private yawT = 180;
-  private pitchT = ARRIVAL_PITCH;
   private lastMorph = 0;
   /** While the model changes shape from outside, the distance follows the shape's size so the whole of it stays in frame. */
   private reframeTo: number | null = null;
@@ -74,7 +107,6 @@ export class CameraController {
   private up = new THREE.Vector3();
   private north = new THREE.Vector3();
   private east = new THREE.Vector3();
-  private h = new THREE.Vector3();
   private dir = new THREE.Vector3();
   private sUp = new THREE.Vector3();
   private target = new THREE.Vector3();
@@ -84,7 +116,7 @@ export class CameraController {
     return this.flight !== null || this.dive !== null;
   }
   get pose(): Pose {
-    return { D: this.D, yaw: this.yaw, pitch: this.pitch, fov: this.fov };
+    return { D: this.D, q: this.q.clone(), fov: this.fov };
   }
 
   /** Largest sensible distance for a morph value: the whole model fits the 40 degree lens. */
@@ -95,7 +127,7 @@ export class CameraController {
   /** The model is switching while the viewer looks at it from outside: ease to the framing that shows the whole of the new shape. */
   reframe(targetMorph: number): void {
     this.reframeTo = targetMorph;
-    this.pitchT = this.overviewPitch(targetMorph);
+    quatFromYawPitch(180, this.overviewPitch(targetMorph), this.qT);
   }
 
   /** Where an outside fly-to settles: nearly the whole model in frame with the pin on it, so the viewer sees where they are before they zoom in. */
@@ -108,6 +140,18 @@ export class CameraController {
     return lerp(0.3, 1.0, morph);
   }
 
+  /** The default Outside framing: the pin head-on, south of it looking north, the whole model in frame. Eases there from any angle. */
+  resetOutside(): void {
+    if (this.mode !== "outside") return;
+    this.reframeTo = null;
+    quatFromYawPitch(180, this.overviewPitch(this.lastMorph), this.qT);
+    this.logDT = Math.log(this.outsideArrival());
+    if (this.motion === "reduced") {
+      this.q.copy(this.qT);
+      this.D = this.outsideArrival();
+    }
+  }
+
   // ---- commands
 
   jumpTo(place: LatLon, D = ARRIVAL_DISTANCE, pitch = ARRIVAL_PITCH): void {
@@ -115,8 +159,10 @@ export class CameraController {
     this.focus = { lat: place.lat, lon: normaliseLon(place.lon) };
     this.D = D;
     this.logDT = Math.log(D);
-    this.yaw = this.yawT = 180;
-    this.pitch = this.pitchT = pitch;
+    this.yaw = 180;
+    this.pitch = pitch;
+    quatFromYawPitch(180, pitch, this.q);
+    this.qT.copy(this.q);
   }
 
   /** Ease out, travel the great circle, ease in. Starts from wherever the camera is now, even mid-flight. */
@@ -137,7 +183,7 @@ export class CameraController {
       }
       const arc = arcRadians(this.focus, to);
       const plan = planFlight(arc, this.D, this.outsideArrival());
-      this.flight = { from: { ...this.focus }, to, fromPose: this.pose, toYaw: 180, toPitch: this.overviewPitch(this.lastMorph), plan, t: 0, done: resolve };
+      this.flight = { from: { ...this.focus }, to, fromPose: this.pose, toQ: quatFromYawPitch(180, this.overviewPitch(this.lastMorph)), plan, t: 0, done: resolve };
       this.mode = this.mode === "title" ? "title" : "transition";
     });
   }
@@ -145,7 +191,7 @@ export class CameraController {
   /** Drop to the pin (outside to observer). */
   diveIn(lookAz: number, lookFov: number): Promise<void> {
     return new Promise((resolve) => {
-      const to: Pose = { D: OBSERVER_DISTANCE, yaw: lookAz + 180, pitch: Math.PI / 2 - 0.02, fov: lookFov };
+      const to: Pose = { D: OBSERVER_DISTANCE, q: quatFromYawPitch(lookAz + 180, Math.PI / 2 - 0.02), fov: lookFov };
       if (this.motion === "reduced") {
         this.enterObserver();
         resolve();
@@ -157,14 +203,13 @@ export class CameraController {
     });
   }
 
-  /** Back up from the pin (observer to outside). */
+  /** Back up from the pin (observer to outside). Always arrives at the default overview, never at an angle left over from before. */
   diveOut(): Promise<void> {
     return new Promise((resolve) => {
-      // back to the whole-model view (the same framing a fly-to settles in), not to wherever the camera happened to be before the dive in
-      const to: Pose = { D: this.outsideArrival(), yaw: 180, pitch: this.overviewPitch(this.lastMorph), fov: OUTSIDE_FOV };
+      const to: Pose = { D: this.outsideArrival(), q: quatFromYawPitch(180, this.overviewPitch(this.lastMorph)), fov: OUTSIDE_FOV };
       this.groundFade = 0;
       this.look.fov = this.look.fov;
-      const from: Pose = { D: OBSERVER_DISTANCE, yaw: this.look.az + 180, pitch: Math.PI / 2 - 0.02, fov: this.look.fov };
+      const from: Pose = { D: OBSERVER_DISTANCE, q: quatFromYawPitch(this.look.az + 180, Math.PI / 2 - 0.02), fov: this.look.fov };
       if (this.motion === "reduced") {
         this.applyPose(to);
         this.mode = "outside";
@@ -185,8 +230,8 @@ export class CameraController {
 
   private applyPose(p: Pose): void {
     this.D = p.D;
-    this.yaw = this.yawT = p.yaw;
-    this.pitch = this.pitchT = p.pitch;
+    this.q.copy(p.q);
+    this.qT.copy(p.q);
     this.fov = p.fov;
     this.logDT = Math.log(Math.max(p.D, D_MIN));
   }
@@ -208,15 +253,17 @@ export class CameraController {
 
   // ---- input
 
-  drag(dx: number, dy: number, lookTarget: { az: number; alt: number; fov: number }): { az: number; alt: number } | null {
+  drag(dx: number, dy: number, lookTarget: { az: number; alt: number; fov: number }, roll = false): { az: number; alt: number } | null {
     if (this.mode === "observer") {
       const k = lookTarget.fov / 900; // degrees per pixel scales with the lens, so the sky follows the cursor
       return { az: (((lookTarget.az - dx * k) % 360) + 360) % 360, alt: Math.max(-10, Math.min(90, lookTarget.alt + dy * k)) };
     }
     if (this.mode !== "outside") return null;
-    const s = 0.2 + Math.min(1, this.D / 3) * 0.3;
-    this.yawT -= dx * s;
-    this.pitchT = Math.max(0.05, Math.min(1.5, this.pitchT - dy * 0.004));
+    // a trackball: the surface follows the cursor, with no limit on tilt and no flip at the poles
+    const k = (0.2 + Math.min(1, this.D / 3) * 0.3) * DEG;
+    if (roll) orbitQuat(this.qT, 0, 0, dx * 0.01);
+    else orbitQuat(this.qT, -dx * k, -dy * k, 0);
+    this.reframeTo = null;
     return null;
   }
 
@@ -245,21 +292,22 @@ export class CameraController {
       this.fov = 35;
       this.D = this.farDistance(morph, 35) * (1.0 + 0.2 * morph);
       this.logDT = Math.log(this.D);
-      this.yawT = this.yaw;
+      quatFromYawPitch(this.yaw, this.pitch, this.q);
+      this.qT.copy(this.q);
     } else if (this.flight) {
       this.stepFlight(dt, morph);
     } else if (this.dive) {
       this.stepDive(dt);
     } else if (this.mode === "outside") {
-      const maxD = far * 1.1;
+      const maxD = far * 2.6; // room to back right out and see the whole model small, with the sky around it
       if (this.reframeTo !== null) {
         this.logDT = Math.log(Math.max(D_MIN, this.farDistance(morph) * 0.9));
         if (Math.abs(morph - this.reframeTo) < 1e-3) this.reframeTo = null;
       }
       this.logDT = Math.max(Math.log(D_MIN), Math.min(Math.log(maxD), this.logDT));
       this.D = reduced ? Math.exp(this.logDT) : Math.exp(damp(Math.log(this.D), this.logDT, 10, dt));
-      this.yaw = reduced ? this.yawT : damp(this.yaw, this.yawT, 11, dt);
-      this.pitch = reduced ? this.pitchT : damp(this.pitch, this.pitchT, 11, dt);
+      if (reduced) this.q.copy(this.qT);
+      else this.q.slerp(this.qT, 1 - Math.exp(-11 * dt)).normalize();
       this.fov = damp(this.fov, OUTSIDE_FOV, 8, dt);
     }
 
@@ -282,8 +330,8 @@ export class CameraController {
     const e = easeInOutCubic(clamp01((u - 0.2) / 0.8));
     this.D = flightDistance(f.plan, u);
     this.logDT = Math.log(Math.max(D_MIN, this.D));
-    this.yaw = this.yawT = f.fromPose.yaw + shortestDelta(f.fromPose.yaw, f.toYaw) * e;
-    this.pitch = this.pitchT = lerp(f.fromPose.pitch, f.toPitch, e);
+    this.q.copy(f.fromPose.q).slerp(f.toQ, e).normalize();
+    this.qT.copy(this.q);
     this.fov = lerp(f.fromPose.fov, OUTSIDE_FOV, e);
     if (u >= 1) {
       this.focus = { ...f.to };
@@ -299,8 +347,8 @@ export class CameraController {
     const e = easeInOutCubic(d.t);
     // the distance falls geometrically (a straight lerp would spend all its time far away)
     this.D = Math.exp(lerp(Math.log(d.from.D), Math.log(d.to.D), e));
-    this.yaw = this.yawT = d.from.yaw + shortestDelta(d.from.yaw, d.to.yaw) * e;
-    this.pitch = this.pitchT = lerp(d.from.pitch, d.to.pitch, e);
+    this.q.copy(d.from.q).slerp(d.to.q, e).normalize();
+    this.qT.copy(this.q);
     this.fov = lerp(d.from.fov, d.to.fov, e);
     if (d.t >= 1) {
       this.dive = null;
@@ -318,11 +366,11 @@ export class CameraController {
     const up = this.up.set(f.up.x, f.up.y, f.up.z);
     const north = this.north.set(f.north.x, f.north.y, f.north.z);
     const east = this.east.set(f.east.x, f.east.y, f.east.z);
-    const yaw = this.yaw * DEG;
-    const p = Math.max(0, Math.min(1.55, this.pitch));
-    const h = this.h.copy(north).multiplyScalar(Math.cos(yaw)).addScaledVector(east, Math.sin(yaw));
-    const dir = this.dir.copy(up).multiplyScalar(Math.cos(p)).addScaledVector(h, Math.sin(p)).normalize();
-    const sUp = this.sUp.copy(up).multiplyScalar(Math.sin(p)).addScaledVector(h, -Math.cos(p)).normalize();
+    // the orientation is stored in the pin's frame (x east, y up, z north); turn its two axes into scene directions
+    const zl = _z.copy(AZ).applyQuaternion(this.q);
+    const yl = _y.copy(AY).applyQuaternion(this.q);
+    const dir = this.dir.set(0, 0, 0).addScaledVector(east, zl.x).addScaledVector(up, zl.y).addScaledVector(north, zl.z).normalize();
+    const sUp = this.sUp.set(0, 0, 0).addScaledVector(east, yl.x).addScaledVector(up, yl.y).addScaledVector(north, yl.z).normalize();
     // close: look at the pin. far: look at the middle of the model (ARCHITECTURE 5.2)
     const w = 1 - smoothstep(0.8, 2.5, this.D);
     const target = this.target.set(f.position.x * w, f.position.y * w, f.position.z * w);

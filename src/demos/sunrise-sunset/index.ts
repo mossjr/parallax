@@ -1,9 +1,11 @@
 import * as THREE from "three";
-import type { DemoContext, DemoInstance, DemoModule, FrameInfo, PanelSection } from "../../contracts/app";
+import type { DemoContext, DemoInstance, DemoModule, FrameInfo, LabelSpec, PanelSection } from "../../contracts/app";
 import type { FlatParams, LatLon, StarCatalogue } from "../../contracts/core";
 import { formatClock, startOfLocalDay, sunDay, flatLightDay, dayLengthHours, subsolarPoint, sunAngularDiameterDeg, flatSunSizeRange, OBSERVED_SUN_DIAMETER, type SunDay, type FlatLightDay } from "../../core";
 import { currentSettings, setLabelPref } from "../../app/settings";
 import { flatParametersSection } from "../../app/shared";
+import { el } from "../../ui/dom";
+import { icon } from "../../ui/icons";
 import { smoothstep } from "../../engine/flight";
 import { morphFrame } from "../../engine/morph";
 import { StarSky } from "../../engine/starfield";
@@ -141,7 +143,7 @@ function create(ctx: DemoContext): DemoInstance {
             label: "Magnify sun",
             hint: "Draws the sun this many times larger so changes are easier to see. The numbers above are always the true size.",
             min: 1,
-            max: 10,
+            max: 20,
             step: 1,
             value: magnify,
             format: (v) => (v <= 1 ? "×1, true size" : `×${Math.round(v)}, enlarged`),
@@ -149,18 +151,9 @@ function create(ctx: DemoContext): DemoInstance {
               magnify = Math.max(1, Math.round(v));
             },
           },
-          {
-            type: "toggle",
-            id: "label-sun",
-            label: "Label the sun",
-            hint: "Shows the word Sun beside it in the sky.",
-            value: currentSettings().labels.sun,
-            onChange: (v) => {
-              setLabelPref("sun", v);
-            },
-          },
         ],
       },
+      labelsSection(),
       flatParametersSection(state, core, ["sunHeightKm", "sunDiameterKm", "lightRadiusKm"], "Flat model: the sun"),
     ];
   };
@@ -238,6 +231,158 @@ function create(ctx: DemoContext): DemoInstance {
     (stem.material as THREE.LineBasicMaterial).opacity = smoothstep(0.55, 0.9, f.morph) * 0.55;
   };
 
+  // ---- Outside view names (Labels chips): Sun, Place, and the Terminator (globe) or the light radius (flat).
+  const labelsSection = (): PanelSection => ({
+    id: "labels",
+    title: "Labels",
+    icon: "pin",
+    collapsible: true,
+    defaultOpen: false,
+    controls: [
+      {
+        type: "custom",
+        id: "label-chips",
+        label: "Labels",
+        mount(host) {
+          const row = el("div", { class: "chips", role: "group", "aria-label": "Labels" });
+          const defs: { key: "sun" | "place" | "terminator"; text: () => string; hint: string }[] = [
+            { key: "sun", text: () => "Sun", hint: "Names the sun, in the sky and from outside." },
+            { key: "place", text: () => "Place", hint: "Names the observer's place." },
+            { key: "terminator", text: () => (state.get().model === "flat" ? "Light radius" : "Terminator"), hint: "Globe: the line where day meets night. Flat: the edge of the circle of light." },
+          ];
+          const btns = defs.map((d) => {
+            const label = el("span", { text: d.text() });
+            const b = el("button", { class: "chip-toggle", type: "button", "aria-pressed": String(currentSettings().labels[d.key]) }, el("span", { class: "chip-check", "aria-hidden": "true" }, icon("check", 14)), label);
+            b.title = d.hint;
+            b.addEventListener("click", () => {
+              const on = !currentSettings().labels[d.key];
+              setLabelPref(d.key, on);
+              b.setAttribute("aria-pressed", String(on));
+              ctx.audio.sfx("toggle");
+            });
+            row.append(b);
+            return { label, d };
+          });
+          host.append(row, el("p", { class: "hint", text: "Names on the scene. Remembered on this device." }));
+          const off = state.subscribe((n, p) => {
+            if (n.model !== p.model) for (const x of btns) x.label.textContent = x.d.text();
+          });
+          return { dispose: off };
+        },
+      },
+    ],
+  });
+
+  const nameCam = new THREE.Vector3();
+  const nameS = new THREE.Vector3();
+  let sunFlatText = "";
+  const flatSunText = (km: number): string => `Sun, ${Math.round(km).toLocaleString("en-AU")} km up (assumed) · marker not to scale`;
+
+  function setupOutsideLabels(): void {
+    const outside = (f: FrameInfo): boolean => f.mode === "outside" || f.mode === "transition";
+    const world = (obj: THREE.Object3D, out: THREE.Vector3): void => {
+      obj.updateWorldMatrix(true, false);
+      obj.getWorldPosition(out);
+    };
+    ctx.labels.set({
+      id: "sun-out-globe",
+      text: "Sun, far away",
+      detail: "Its rays arrive almost parallel",
+      kind: "sun",
+      anchor(out, f) {
+        if (!outside(f) || f.morph >= 0.5 || !currentSettings().labels.sun || !sunGlobe) return false;
+        world(sunGlobe.object, out);
+        return true;
+      },
+    });
+    sunFlatText = flatSunText(state.get().flat.sunHeightKm);
+    const setFlatSun = (): void => {
+      ctx.labels.set({
+        id: "sun-out-flat",
+        text: sunFlatText,
+        kind: "sun",
+        anchor(out, f) {
+          if (!outside(f) || f.morph < 0.5 || !currentSettings().labels.sun || !sunFlat) return false;
+          world(sunFlat.object, out);
+          return true;
+        },
+      });
+    };
+    setFlatSun();
+    refreshFlatSunText = () => {
+      const t = flatSunText(state.get().flat.sunHeightKm);
+      if (t === sunFlatText) return;
+      sunFlatText = t;
+      setFlatSun();
+    };
+    // the pin's own name
+    const placeAnchor: LabelSpec["anchor"] = (out, f) => {
+      if (!outside(f) || !currentSettings().labels.place) return false;
+      const p = f.state.place;
+      const fr = morphFrame(p.lat, p.lon, f.morph);
+      out.set(fr.position.x + fr.up.x * 0.03, fr.position.y + fr.up.y * 0.03, fr.position.z + fr.up.z * 0.03);
+      return true;
+    };
+    const setPlace = (): void => ctx.labels.set({ id: "place-out", text: state.get().place.name, kind: "place", anchor: placeAnchor });
+    setPlace();
+
+    // globe: the day/night circle, named where it is closest to the viewer
+    ctx.labels.set({
+      id: "terminator",
+      text: "Terminator",
+      detail: "Where day meets night",
+      kind: "place",
+      anchor(out, f) {
+        if (!outside(f) || f.morph >= 0.5 || !currentSettings().labels.terminator) return false;
+        const S = stage.uniforms.uSunDir.value;
+        nameS.set(S.x, S.y, S.z).normalize();
+        nameCam.copy(stage.camera.position);
+        nameCam.addScaledVector(nameS, -nameCam.dot(nameS));
+        if (nameCam.lengthSq() < 1e-6) return false;
+        out.copy(nameCam.normalize()).multiplyScalar(1.01);
+        return true;
+      },
+    });
+
+    // flat: the edge of the circle of light on the disc, named on the side nearest the viewer
+    const lightAnchor: LabelSpec["anchor"] = (out, f) => {
+      if (!outside(f) || f.morph < 0.5 || !currentSettings().labels.terminator) return false;
+      const P = stage.uniforms.uSunPos.value;
+      const r = f.state.flat.lightRadiusKm / R_KM;
+      const cam = stage.camera.position;
+      for (const sign of [1, -1]) {
+        let dx = (cam.x - P.x) * sign;
+        let dz = (cam.z - P.z) * sign;
+        const n = Math.hypot(dx, dz) || 1;
+        dx /= n;
+        dz /= n;
+        const x = P.x + dx * r;
+        const z = P.z + dz * r;
+        if (Math.hypot(x, z) < Math.PI * 0.97) {
+          out.set(x, 0.01, z);
+          return true;
+        }
+      }
+      return false; // the edge of the light is off the disc here
+    };
+    const setLight = (): void =>
+      ctx.labels.set({ id: "light-radius", text: `Light radius ${Math.round(state.get().flat.lightRadiusKm).toLocaleString("en-AU")} km (assumed)`, kind: "place", anchor: lightAnchor });
+    setLight();
+
+    scope.onDispose(
+      state.subscribe((n, p) => {
+        if (n.place !== p.place) setPlace();
+        if (n.flat.lightRadiusKm !== p.flat.lightRadiusKm) setLight();
+        if (n.flat.sunHeightKm !== p.flat.sunHeightKm) refreshFlatSunText();
+      }),
+    );
+    scope.onDispose(() => {
+      for (const id of ["sun-out-globe", "sun-out-flat", "place-out", "terminator", "light-radius"]) ctx.labels.remove(id);
+    });
+  }
+
+  let refreshFlatSunText: () => void = () => {};
+
   return {
     sections,
     async enter() {
@@ -270,6 +415,7 @@ function create(ctx: DemoContext): DemoInstance {
         },
       });
       scope.onDispose(() => ctx.labels.remove("sun"));
+      setupOutsideLabels();
 
       // Start just before today's sunrise at the observer's place, looking toward it.
       const s = state.get();

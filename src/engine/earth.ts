@@ -37,6 +37,7 @@ const VERT = /* glsl */ `
 const FRAG = /* glsl */ `
   precision highp float;
   uniform sampler2D uMap;
+  uniform sampler2D uMap2;     // the satellite map, or the line map again until it has loaded
   uniform float uMorph;
   uniform float uDayNight;     // 0 off, 1 on (the sunrise demo turns it on)
   uniform float uNight;        // how dark the unlit side gets
@@ -51,7 +52,7 @@ const FRAG = /* glsl */ `
   varying vec2 vDiscXZ;
   varying vec3 vView;
   void main() {
-    vec3 col = texture2D(uMap, vUv).rgb;
+    vec3 col = mix(texture2D(uMap, vUv).rgb, texture2D(uMap2, vUv).rgb, uSat);
     vec3 N = normalize(vN);
     vec3 V = normalize(vView);
     float lit = 0.42 + 0.78 * max(dot(N, normalize(vec3(-0.45, 0.65, 0.62))), 0.0) + 0.1 * (1.0 - uMorph);
@@ -63,7 +64,9 @@ const FRAG = /* glsl */ `
     float d = distance(vDiscXZ, uSunPos.xz);
     float dayFlat = 1.0 - smoothstep(uFlat.y * 0.98, uFlat.y * 1.02, d);
     float day = mix(dayGlobe, dayFlat, uMorph);
-    col *= mix(1.0, mix(1.0 - uNight, 1.0, day), uDayNight);
+    // Satellite: the night side is about 15% bright on the globe, and the unlit part of the disc about 22%.
+    float night = mix(uNight, mix(0.85, 0.78, uMorph), uSat);
+    col *= mix(1.0, mix(1.0 - night, 1.0, day), uDayNight);
     col += uDayNight * (1.0 - day) * vec3(0.010, 0.016, 0.034);
 
     float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * (1.0 - uMorph) * uLimb;
@@ -149,6 +152,7 @@ export class EarthMesh {
       side: THREE.DoubleSide,
       uniforms: {
         uMap: { value: this.texture },
+        uMap2: { value: this.texture },
         uMorph: uniforms.uMorph,
         uSunDir: uniforms.uSunDir,
         uSunPos: uniforms.uSunPos,
@@ -196,16 +200,19 @@ export class EarthMesh {
     return this.style;
   }
 
+  get satelliteReady(): boolean {
+    return this.satTexture !== null;
+  }
+
   /**
    * Line art (the default, drawn in the page) or Satellite (NASA Blue Marble, one file fetched the first time it is asked for).
    * Both are equirectangular, so the disc samples it exactly as the globe does. Resolves false if the image could not be loaded;
    * the map then stays as it was.
    */
-  async setMapStyle(style: MapStyle): Promise<boolean> {
+  async setMapStyle(style: MapStyle, fadeMs = 400): Promise<boolean> {
     if (style === "lines") {
       this.style = "lines";
-      this.material.uniforms.uMap!.value = this.texture;
-      this.material.uniforms.uSat!.value = 0;
+      this.fadeTo(0, fadeMs);
       return true;
     }
     this.satLoading ??= this.loadSatellite();
@@ -213,9 +220,28 @@ export class EarthMesh {
     if (!ok) this.satLoading = null; // allow another try
     if (!ok || this.disposed) return false;
     this.style = "satellite";
-    this.material.uniforms.uMap!.value = this.satTexture;
-    this.material.uniforms.uSat!.value = 1;
+    this.material.uniforms.uMap2!.value = this.satTexture;
+    this.fadeTo(1, fadeMs);
     return true;
+  }
+
+  private fadeRaf = 0;
+  /** Cross-fade between the two maps (uSat 0 is line art, 1 is satellite). A zero duration jumps. */
+  private fadeTo(target: number, ms: number): void {
+    cancelAnimationFrame(this.fadeRaf);
+    const u = this.material.uniforms.uSat!;
+    const from = u.value as number;
+    if (ms <= 0 || from === target) {
+      u.value = target;
+      return;
+    }
+    const t0 = performance.now();
+    const step = (now: number): void => {
+      const k = Math.min(1, (now - t0) / ms);
+      u.value = from + (target - from) * k;
+      if (k < 1 && !this.disposed) this.fadeRaf = requestAnimationFrame(step);
+    };
+    this.fadeRaf = requestAnimationFrame(step);
   }
 
   private loadSatellite(): Promise<boolean> {

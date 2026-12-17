@@ -291,3 +291,51 @@ export interface MoonCoreApi {
    */
   findMoonUpTime(a: LatLon, b: LatLon, fromMs: number, spanDays: number, minAltDeg?: number): number | null;
 }
+
+/* ------------------------------------------------------------------ the lens (round 2, item 14) */
+
+/** A labelled snap mark on the lens slider. Horizontal FOV, full-frame equivalent: 2 * atan(36 / (2 f)). */
+export interface LensMark {
+  key: 'telephoto' | 'portrait' | 'eye' | 'phone' | 'wide' | 'fisheye';
+  label: string;
+  /** Full-frame equivalent focal length, mm. null for the fisheye end. */
+  focalMm: number | null;
+  hFovDeg: number;
+}
+
+/**
+ * Implemented in src/core/lens.ts (Karan, L1). Pure. The shader, the HUD, the labels, picking and the tests all use these
+ * formulas, so a pixel maps to one angle everywhere. When it lands SkyCoreApi extends LensApi.
+ *
+ * Projection: r is the distance from the screen centre as a fraction of the HALF WIDTH (r = 1 at the left and right edges).
+ *   rectilinear (normal perspective): tan(theta) = r * tan(h / 2)
+ *   equidistant fisheye:              theta = r * (h / 2)
+ *   theta(r) = (1 - w) * atan(r * tan(h / 2)) + w * r * (h / 2),  w = fisheyeBlend(h)
+ * Both reach theta = h / 2 at r = 1, so the horizontal FOV label is true for every w.
+ */
+export interface LensApi {
+  readonly FULL_FRAME_WIDTH_MM: 36;
+  readonly LENS_MIN_DEG: 10;
+  readonly LENS_MAX_DEG: 180;
+  /** The 50 mm mark, 39.6 deg. */
+  readonly LENS_DEFAULT_DEG: number;
+  /** The 14 mm mark, 104.25 deg: the widest purely rectilinear value, and where the blend to fisheye starts. */
+  readonly RECTILINEAR_MAX_DEG: number;
+  /** Fully equidistant from here (130 deg). */
+  readonly FISHEYE_FULL_DEG: number;
+  readonly LENS_MARKS: readonly LensMark[];
+  hFovFromFocalMm(mm: number): number;
+  /** 18 / tan(h / 2) mm. Meaningful for rectilinear values only; the UI shows "Fisheye projection" above RECTILINEAR_MAX_DEG. */
+  focalMmFromHFov(hDeg: number): number;
+  /** three.js wants the vertical FOV: 2 * atan(tan(h / 2) / aspect). Only for the purely rectilinear range. */
+  vFovFromHFov(hDeg: number, aspect: number): number;
+  clampHFov(hDeg: number): number;
+  /** 0 up to RECTILINEAR_MAX_DEG, 1 from FISHEYE_FULL_DEG, smoothstep between. */
+  fisheyeBlend(hDeg: number): number;
+  /** Angle from the optical axis (degrees) at radius r (0..1 of half width; may exceed 1 for the corners). */
+  angleFromRadius(r: number, hDeg: number): number;
+  /** Inverse of angleFromRadius (monotonic, bisection). Used by labels, HUD and picking in fisheye. */
+  radiusFromAngle(thetaDeg: number, hDeg: number): number;
+  /** Screen pixels per degree at the centre of the image, for a canvas widthPx wide. Sets the compass tape scale. */
+  centrePxPerDeg(hDeg: number, widthPx: number): number;
+}

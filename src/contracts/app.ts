@@ -18,7 +18,11 @@ export interface SharedState {
   /** Requested model. The stage animates the morph towards it. */
   model: ModelKind;
   view: ViewMode;
-  /** Observer view look direction (target; the camera eases towards it). */
+  /**
+   * Observer view look direction (target; the camera eases towards it).
+   * fovDeg is the HORIZONTAL field of view of the lens (round 2, item 14), 10..180, default 39.6 (50 mm). It was a vertical angle
+   * before this change: the stage converts with LensApi.vFovFromHFov. Shared by every demo and saved in settings.
+   */
   look: { azDeg: number; altDeg: number; fovDeg: number };
   /** Simulated clock. Star trails drives rate; sunrise/sunset drives epochMs. */
   time: { epochMs: number; rateSecPerSec: number; playing: boolean };
@@ -84,7 +88,21 @@ export interface ControlBase {
 
 export type Control =
   | (ControlBase & { type: 'segmented'; options: { value: string; label: string; icon?: IconName }[]; value: string; onChange(v: string): void })
-  | (ControlBase & { type: 'slider'; min: number; max: number; step: number; value: number; format?: (v: number) => string; onChange(v: number): void })
+  | (ControlBase & {
+      type: 'slider';
+      min: number;
+      max: number;
+      step: number;
+      value: number;
+      format?: (v: number) => string;
+      onChange(v: number): void;
+      /** Labelled ticks on the track (the lens slider). */
+      marks?: { value: number; label: string; detail?: string }[];
+      /** true: the marks are equally spaced along the track and the value is piecewise-linear between them. false/absent: positions follow min..max. */
+      marksEvenly?: boolean;
+      /** Magnetic snap to a mark when the thumb is within this many value units. Holding Alt bypasses it. */
+      snapWithin?: number;
+    })
   | (ControlBase & { type: 'toggle'; value: boolean; onChange(v: boolean): void })
   /** Exactly one 'primary' per panel is allowed (the renderer asserts this in dev). */
   | (ControlBase & { type: 'button'; variant: 'primary' | 'secondary' | 'ghost'; icon?: IconName; onClick(): void })
@@ -114,7 +132,10 @@ export interface PanelSection {
 /** Handle returned to the demo so it can push changes without re-rendering the whole panel. */
 export interface PanelHandle {
   /** Update a readout, slider value, segmented value, toggle, or button label. Cheap; the renderer batches to one rAF. */
-  update(controlId: string, patch: { value?: string | number | boolean; label?: string; disabled?: boolean }): void;
+  update(
+    controlId: string,
+    patch: { value?: string | number | boolean; label?: string; disabled?: boolean; hidden?: boolean; hint?: string; busy?: boolean; action?: { label: string; onClick: () => void } | null },
+  ): void;
   /** Replace a whole section (e.g. when the observer moves from north to south and the hint text changes). */
   replaceSection(section: PanelSection): void;
 }

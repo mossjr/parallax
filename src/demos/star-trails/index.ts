@@ -1,6 +1,7 @@
 import type { DemoContext, DemoInstance, DemoModule, FrameInfo, PanelSection } from "../../contracts/app";
 import type { StarCatalogue } from "../../contracts/core";
-import { Matrix4, Vector3 } from "three";
+import { Matrix4, Vector3, Line, LineBasicMaterial, BufferGeometry, BufferAttribute, Sphere, Color } from "three";
+import { morphFrame, type MorphFrame } from "../../engine/morph";
 import { startOfLocalDay } from "../../core";
 import { StarSky } from "../../engine/starfield";
 import { observerFromFlatSky } from "../../engine/observer";
@@ -142,10 +143,10 @@ function create(ctx: DemoContext): DemoInstance {
           {
             type: "custom",
             id: "name-these",
-            label: "Name these",
+            label: "Labels",
             mount(host) {
-              host.append(el("p", { class: "chips-title", text: "Name these" }));
-              const row = el("div", { class: "chips", role: "group", "aria-label": "Name these stars" });
+              host.append(el("p", { class: "chips-title", text: "Labels" }));
+              const row = el("div", { class: "chips", role: "group", "aria-label": "Labels" });
               for (const g of GROUPS) {
                 const b = el("button", { class: "chip-toggle", type: "button", "aria-pressed": String(shown[g.id]) }, el("span", { class: "chip-check", "aria-hidden": "true" }, icon("check", 14)), g.chip);
                 b.title = g.hint;
@@ -222,6 +223,128 @@ function create(ctx: DemoContext): DemoInstance {
 
   const azName = (az: number): string => ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round((((az % 360) + 360) % 360) / 45) % 8]!;
 
+  // ---- sightlines to the two pole stars, from outside: a thin ray from the pin toward the star, labelled where it ends.
+  // Globe: parallel to the Earth's axis (the star is effectively at infinity). Flat: to the star's own point on the dome.
+  interface Ray {
+    key: "polaris" | "sigma";
+    starKey: string;
+    text: string;
+    detail: string;
+    solid: Line;
+    ghost: Line;
+    pos: Float32Array;
+    end: Vector3;
+    on: boolean;
+  }
+  const RAY_LEN = 2.2;
+  const STEEL = new Color(0x8db6dd);
+  const CLAY = new Color(0xe39a68);
+  const rayColour = new Color();
+  const rays: Ray[] = [];
+  let lastMorph = 0;
+  const rayFrame: MorphFrame = { position: { x: 0, y: 0, z: 0 }, east: { x: 0, y: 0, z: 0 }, north: { x: 0, y: 0, z: 0 }, up: { x: 0, y: 0, z: 0 } };
+
+  function setupRays(): void {
+    for (const [key, starKey, text, detail] of [
+      ["polaris", "polaris", "Toward Polaris", "The North Star"],
+      ["sigma", "sigma-octantis", "Toward Sigma Octantis", "The faint South Star"],
+    ] as const) {
+      const pos = new Float32Array(6);
+      const geo = new BufferGeometry();
+      geo.setAttribute("position", new BufferAttribute(pos, 3));
+      geo.boundingSphere = new Sphere(new Vector3(), 50);
+      const mk = (opacity: number, depthTest: boolean): Line => {
+        const m = new LineBasicMaterial({ color: 0xf3eee2, transparent: true, opacity, depthTest, depthWrite: false });
+        const l = new Line(geo, m);
+        l.frustumCulled = false;
+        l.renderOrder = 45;
+        l.visible = false;
+        return l;
+      };
+      const solid = mk(0.9, true);
+      const ghost = mk(0.28, false); // the part hidden behind the model, shown faintly
+      scope.add(stage.layers.overlay, solid);
+      scope.add(stage.layers.overlay, ghost);
+      scope.onDispose(() => {
+        geo.dispose();
+        (solid.material as LineBasicMaterial).dispose();
+        (ghost.material as LineBasicMaterial).dispose();
+      });
+      const ray: Ray = { key, starKey, text, detail, solid, ghost, pos, end: new Vector3(), on: false };
+      rays.push(ray);
+      ctx.labels.set({
+        id: `ray-${key}`,
+        text,
+        detail,
+        kind: "place",
+        anchor(out: Vector3): boolean {
+          if (!ray.on) return false;
+          out.copy(ray.end);
+          // on the globe, a label whose end of the ray is behind the model is not shown through it
+          if (lastMorph < 0.5) {
+            const c = stage.camera.position;
+            const dx = out.x - c.x;
+            const dy = out.y - c.y;
+            const dz = out.z - c.z;
+            const len2 = dx * dx + dy * dy + dz * dz;
+            const t = Math.max(0, Math.min(1, -(c.x * dx + c.y * dy + c.z * dz) / len2));
+            const px = c.x + dx * t;
+            const py = c.y + dy * t;
+            const pz = c.z + dz * t;
+            if (px * px + py * py + pz * pz < 0.98 * 0.98) return false;
+          }
+          return true;
+        },
+      });
+      scope.onDispose(() => ctx.labels.remove(`ray-${key}`));
+    }
+  }
+
+  function updateRays(f: FrameInfo): void {
+    if (!cat) return;
+    const outside = f.mode === "outside" || f.mode === "transition";
+    const p = f.state.place;
+    const pinF = morphFrame(p.lat, p.lon, f.morph, rayFrame).position;
+    const m = f.morph;
+    lastMorph = m;
+    const gm = core.gmstDeg(f.epochMs);
+    for (const r of rays) {
+      r.on = outside && !!shown[r.key];
+      r.solid.visible = r.ghost.visible = r.on;
+      if (!r.on) continue;
+      const n = cat.named.find((x) => x.key === r.starKey);
+      if (!n) {
+        r.on = false;
+        r.solid.visible = r.ghost.visible = false;
+        continue;
+      }
+      const ra = cat.ra[n.index]!;
+      const dec = cat.dec[n.index]!;
+      // globe: toward the point on the sky sphere that is overhead where the star is overhead
+      const pr = core.precessFromJ2000(ra, dec, f.epochMs);
+      const dG = core.globePoint(pr.decDeg, pr.raDeg - gm);
+      // flat: the star's own point above the disc
+      const w = core.flatStarPosition(ra, dec, f.epochMs, f.state.flat);
+      const gx = pinF.x + dG[0] * RAY_LEN;
+      const gy = pinF.y + dG[1] * RAY_LEN;
+      const gz = pinF.z + dG[2] * RAY_LEN;
+      const ex = gx + (w[0] - gx) * m;
+      const ey = gy + (w[1] - gy) * m;
+      const ez = gz + (w[2] - gz) * m;
+      r.pos[0] = pinF.x;
+      r.pos[1] = pinF.y;
+      r.pos[2] = pinF.z;
+      r.pos[3] = ex;
+      r.pos[4] = ey;
+      r.pos[5] = ez;
+      (r.solid.geometry.getAttribute("position") as BufferAttribute).needsUpdate = true;
+      r.end.set(ex, ey, ez);
+      rayColour.copy(STEEL).lerp(CLAY, m); // steel for the globe, clay for the flat model
+      (r.solid.material as LineBasicMaterial).color.copy(rayColour);
+      (r.ghost.material as LineBasicMaterial).color.copy(rayColour);
+    }
+  }
+
   return {
     sections,
     async enter() {
@@ -233,6 +356,9 @@ function create(ctx: DemoContext): DemoInstance {
       sky.setTrailAngle(0);
       applyCount();
       setupLabels();
+      setupRays();
+      // every star on screen here turns with the sky: the still decorative starfield is off in this demo
+      stage.layers.earth.userData["noBackdrop"] = true;
       scope.onDispose(() => {
         for (const g of GROUPS) for (const k of g.keys) ctx.labels.remove(k);
       });
@@ -253,6 +379,7 @@ function create(ctx: DemoContext): DemoInstance {
       }
       const p = f.state.place;
       observerFromFlatSky(p.lat, p.lon, 0, flatM);
+      updateRays(f);
 
       const now = performance.now();
       if (now - lastText < 250) return;
