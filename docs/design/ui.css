@@ -199,6 +199,13 @@ kbd { font: 600 12px/1 var(--font-ui); display: inline-flex; align-items: center
 .studio-credit i { font: italic 400 17px/1 var(--font-display); letter-spacing: 0; text-transform: none; }
 .studio-credit b { font: 500 13px/1 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ivory-100); }
 .studio-credit.title { position: absolute; z-index: 3; left: 96px; bottom: 40px; }
+.credit-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.title-foot { position: absolute; z-index: 3; left: 96px; bottom: 40px; display: flex; align-items: flex-end; gap: 40px; }
+.title-foot .credit-stack { flex: none; }
+.support-link { align-self: flex-end; display: inline-flex; align-items: center; min-height: 44px; margin: -14px 0 -14px; font-size: 14px; line-height: 1; color: var(--ivory-300); text-decoration: none; white-space: nowrap; }
+.support-link:hover, .support-link:focus-visible { color: var(--ivory-100); text-decoration: underline; text-underline-offset: 3px; }
+.support-link[hidden] { display: none; }
+.page-foot nav .support-link { align-self: baseline; margin: 0; min-height: 0; }
 .panel-credit { display: flex; justify-content: center; padding: 10px 0 0; }
 .panel-credit .studio-credit { gap: 6px; }
 .panel-credit .studio-credit i { font-size: 15px; } .panel-credit .studio-credit b { font-size: 12px; letter-spacing: 0.14em; }

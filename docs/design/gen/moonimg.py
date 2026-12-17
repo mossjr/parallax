@@ -1,11 +1,13 @@
+import os
+_HERE = os.path.dirname(os.path.abspath(__file__))
 """Moon rendering for the Parallax mock-ups (mock-up art only; the app samples the texture in three.js).
 Texture: NASA Scientific Visualization Studio, CGI Moon Kit, LROC colour map (lroc_color_2k.jpg, 2048x1024, centred on 0 deg longitude, public domain)."""
 import math, os
 import numpy as np
 from PIL import Image
 
-TEX_PATH = './moon2k.jpg'
-OUT_DIR = './assets/moon/'
+TEX_PATH = os.path.join(_HERE, 'moon2k.jpg')
+OUT_DIR = os.path.join(_HERE, '..', 'assets/moon/')
 _tex = None
 
 def tex():

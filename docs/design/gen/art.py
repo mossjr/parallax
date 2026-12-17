@@ -1,3 +1,5 @@
+import os
+_HERE = os.path.dirname(os.path.abspath(__file__))
 """Art for the Parallax mock-ups. Everything here is generated, illustrative geometry (Natural Earth land, public domain).
 Star positions use a short list of real bright stars plus seeded random fill: the app draws the real sky from Karan's core."""
 import math, random
@@ -5,7 +7,7 @@ import numpy as np
 import geo
 from geo import vec, fmt, D2R
 
-LAND = geo.load_land('./land110.json')
+LAND = geo.load_land(os.path.join(_HERE, 'land110.json'))
 IVORY = '#F3EEE2'; STEEL = '#8DB6DD'; CLAY = '#E39A68'; SUN = '#F2C56E'
 HB = (152.85, -25.29)     # Hervey Bay (lon, lat)
 
@@ -133,7 +135,7 @@ def title_disc():
 
 if __name__ == '__main__':
     import sys
-    out = './test/'
+    out = os.path.join(_HERE, 'test/')
     import os; os.makedirs(out, exist_ok=True)
     open(out + 'tg.svg', 'w').write(title_globe())
     open(out + 'td.svg', 'w').write(title_disc())

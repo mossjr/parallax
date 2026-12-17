@@ -66,6 +66,15 @@ Page: `mute.html` (new). Every other page now shows the bead too (it is in all 5
 3. **Muted music keeps playing at zero volume**, so unmute carries on rather than restarting.
 4. **Phone placement** is top-right, not bottom-left, for the reason above. Say if you would rather have it riding above the sheet and hiding when the sheet is full.
 
+## Round 2 (more from Kyle): project credit and support slot (item C)
+
+Page: `title.html` (frame 4) and `pages.html` (spec "Project credit and support slot").
+
+- **Credit.** "A project by Kyle Davis" sits directly above "A Serious Goose Media app", same studio-credit type, stacked 8 px apart. On the title screen (bottom-left, 96 px line) and on the Credits page under the title. The title text block moved up 32 px (bottom edge 96 to 128) to keep 46 px clear of the buttons. The demos' panel footer and the 404, Privacy and Terms footers keep the studio line only; say if Kyle wants his name there too.
+- **Support slot.** A hidden link, "Support the project", reserved in the title footer (right of the credit, same baseline) and as the last item in the page-footer navigation. Hidden with the `hidden` attribute until Kyle confirms the platform; switching it on moves nothing. Frame 4 shows it on.
+- **Credits page copy** now lists Open-Meteo as CC BY 4.0, three.js (MIT), Music: Kyle Davis [licence wording to confirm] and "Source code: MIT licence [link when public]". The two bracketed items are placeholders for Kyle and Rahul.
+- **Open-source prep.** The generators in `gen/` no longer contain absolute paths (they find their files relative to themselves) and the two source textures are included, so `cd docs/design/gen && python3 build.py` rebuilds the pages from a fresh clone. I checked it on four pages (title, pages, fov, demo-stars): the rebuilt HTML is byte-identical.
+
 ## Round 2 (more from Kyle): field of view (item 14)
 
 Page: `fov.html` (new). The slider is in every demo's panel (View section, under Outside / Observer), so every Observer and panel frame in the gallery was re-shot with it.

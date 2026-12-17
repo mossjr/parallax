@@ -1,3 +1,5 @@
+import os
+_HERE = os.path.dirname(os.path.abspath(__file__))
 """Satellite texture renders for the Parallax mock-ups (mock-up art only; the app samples the texture in three.js).
 Texture: NASA Visible Earth 'Blue Marble: Land Surface, Shallow Water and Shaded Topography' (public domain),
 equirectangular, via Wikimedia Commons 'Land shallow topo 2048.jpg' (3840 px thumbnail)."""
@@ -6,8 +8,8 @@ import numpy as np
 from PIL import Image
 
 D2R = math.pi / 180
-TEX_PATH = './bm3840.jpg'
-SAT_DIR = './assets/sat/'
+TEX_PATH = os.path.join(_HERE, 'bm3840.jpg')
+SAT_DIR = os.path.join(_HERE, '..', 'assets/sat/')
 _tex = None
 
 def tex():

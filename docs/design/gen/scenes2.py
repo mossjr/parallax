@@ -1,3 +1,5 @@
+import os
+_HERE = os.path.dirname(os.path.abspath(__file__))
 """Outside-view and sunset scenes for the Parallax mock-ups."""
 import math, random
 import numpy as np
@@ -201,6 +203,6 @@ def day_scene(alt, az, size_deg, mag=1, uid='dy', pitch=22.0, f=900, lit=True, f
     return svg(W, H, ''.join(body) + grain_rect(W, H, .04), defs, 'scene', 'Observer view of the sky over the sea with the sun at the size the selected model predicts'), sp, hy
 
 if __name__ == '__main__':
-    out = './test/'
+    out = os.path.join(_HERE, 'test/')
     for name, fn in [('o-gs', outside_globe_stars), ('o-fs', outside_flat_stars), ('o-gsun', outside_globe_sun), ('o-fsun', outside_flat_sun), ('o-sunset', sunset_scene)]:
         r = fn(); open(out + name + '.svg', 'w').write(r[0]); print(name, r[1:])

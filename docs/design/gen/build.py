@@ -1,9 +1,11 @@
+import os
+_HERE = os.path.dirname(os.path.abspath(__file__))
 """Build the Parallax design mock-ups into docs/design/ (HTML). Illustrative mock-ups: see README for what is real and what is placeholder."""
 import os, math
 import art, sky, sunmath, scenes2 as sc, moon_scene as ms, moonmath, rays as rz
 from ui_parts import *
 
-OUT = './'
+OUT = os.path.join(_HERE, '..', '')
 LAT, LON = -25.29, 152.85
 PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('outside-camera.html', 'Outside camera'), ('places.html', 'Quick picks'), ('mute.html', 'Mute'), ('fov.html', 'Field of view'), ('demo-sun.html', 'Sunrise and sunset'), ('map-style.html', 'Map style'), ('demo-moon.html', 'The Moon\'s face'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
 
@@ -317,19 +319,32 @@ def build_sun():
 
 # ---------------------------------------------------------------- title, settings
 def title_block(alt):
-    return (f'<div class="title-block"><span class="eyebrow fade-in" style="animation-delay:600ms">Two models · One sky</span>'
+    return (f'<div class="title-block" style="bottom:128px"><span class="eyebrow fade-in" style="animation-delay:600ms">Two models · One sky</span>'
             f'<h1 class="fade-in" style="animation-delay:0ms">Parallax</h1>'
             f'<p class="fade-in" style="animation-delay:900ms">See what the stars and the sun do from anywhere on Earth, and what each model of the Earth predicts you would see.</p>'
             f'<div class="menu-list fade-in" style="animation-delay:1200ms"><button class="btn primary">Explore the demos</button><button class="btn ghost">Settings</button><button class="btn quiet">Sources and credits</button></div></div>')
 
-def title_frame(which='globe', settings=False, muted=False):
+def title_frame(which='globe', settings=False, muted=False, support=False):
     sv = art.title_globe() if which == 'globe' else art.title_disc()
     nm = ('Globe model', 'globe') if which == 'globe' else ('Flat model', 'flat')
     snd = ''
     cap_ = f'<div class="alt-dots"><span class="key" style="width:10px;height:10px;border-radius:50%;background:var(--model-{nm[1]})"></span>Showing the {nm[0].lower()}. The view alternates.</div>'
     dlg = settings_dialog(muted) if settings else ''
-    credit = '<p class="studio-credit title fade-in" style="animation-delay:1800ms"><i>A</i><b>Serious Goose Media</b><i>app</i></p>'
+    credit = title_foot(support)
     return stage(sv, title_block(which) + snd + cap_ + credit + dlg, label=f'Title screen, {nm[0]}', muted=muted)
+
+def project_credit():
+    return '<p class="studio-credit project-credit"><i>A project by</i><b>Kyle Davis</b></p>'
+
+def studio_credit(extra=''):
+    return f'<p class="studio-credit{extra}"><i>A</i><b>Serious Goose Media</b><i>app</i></p>'
+
+def support_slot(on=False):
+    """Reserved link for a future 'Support the project' page. Hidden until Kyle confirms the platform; takes no space while hidden."""
+    return f'<a class="support-link" href="#"{"" if on else " hidden"}>Support the project</a>'
+
+def title_foot(support=False):
+    return (f'<div class="title-foot fade-in" style="animation-delay:1800ms"><div class="credit-stack">{project_credit()}{studio_credit()}</div>{support_slot(support)}</div>')
 
 def settings_dialog(muted=False):
     def row(icon, label, v, val):
@@ -346,6 +361,7 @@ def build_title():
     b = cap('1 · Title screen, Globe hero', 'A slow orbit. Wordmark first, then the line, then the menu (staggered fade-in below).') + '<div class="row-of">' + title_frame('globe') + '</div>'
     b += cap('2 · Title screen, Flat hero', 'The hero alternates between the two models, with a plain caption naming which one is showing. Same layout.') + '<div class="row-of">' + title_frame('disc') + '</div>'
     b += cap('3 · Settings', 'Music, effects, motion, quality. Opens over any screen.') + '<div class="row-of">' + title_frame('globe', settings=True) + '</div>'
+    b += cap('4 · The "Support the project" slot, switched on', 'Not part of the live design. This is how the title screen looks once Kyle confirms a platform and the link is switched on. Until then the link is hidden and the screen is exactly frame 1: nothing shifts when it appears.') + '<div class="row-of">' + title_frame('globe', support=True) + '</div>'
     tl = [('0 ms', 'Hero already orbiting (camera drifts 4° per second, never stops)'), ('0 ms', 'Wordmark fades up (900 ms, ease-out)'), ('600 ms', 'Eyebrow line'), ('900 ms', 'Supporting line'), ('1,200 ms', 'Menu buttons (primary, then ghost, then quiet, 90 ms apart)'), ('4,000 ms', 'Hero swaps to the other model: 1.2 s cross-fade, then continues orbiting (first load picks at random)')]
     b += spec('Title screen: build notes', [(t, d) for t, d in tl] + [
         ('One primary action', '"Explore the demos". Settings is ghost, "Sources and credits" is quiet. No other filled button on this screen.'),
@@ -353,7 +369,7 @@ def build_title():
         ('Reduced motion', 'No orbit drift (static hero), no fade-up translation: all items fade in over 120 ms, no stagger.'),
         ('Score', 'A low ambient bed (placeholder generated in the browser until Kyle\'s music arrives). Starts on the first click (browsers block autoplay), so the title is silent until then. The global mute bead (bottom left, every screen) shows whether sound is wanted; see Mute.'),
         ('Hero caption', 'Bottom right: "Showing the globe model. The view alternates." It names the model without picking one.'),
-        ('Safe area', 'Text block sits on a 96 px margin and a left-to-right dark wash (78% to 0%) so ivory text stays above 10:1 against the globe.')])
+        ('Safe area', 'Text block sits on a 96 px margin and a left-to-right dark wash (78% to 0%) so ivory text stays above 10:1 against the globe. With the two-line credit the block\'s bottom edge is 128 px from the bottom (was 96), which leaves about 46 px between the buttons and the credit.')])
     return b
 
 def build_menu():
@@ -938,7 +954,7 @@ def build_fov():
 def build_pages():
     gv = art.title_globe(1440, 900, 420, 1100, 760, 'p4')
     nf = (f'<div class="title-block" style="width:520px"><span class="eyebrow">Error 404</span><h1 style="font:400 88px/0.95 var(--font-display);letter-spacing:-0.03em;margin:0 0 24px">We can\'t find that page</h1><p style="margin:0 0 32px;max-width:40ch;font-size:18px;color:var(--ivory-300)">The link may be old, or the page may have moved.</p><button class="btn primary">Back to the title screen</button></div>')
-    foot = ('<footer class="page-foot"><p class="studio-credit"><i>A</i><b>Serious Goose Media</b><i>app</i></p><nav><a href="#">Privacy</a><a href="#">Terms</a><a href="#">Sources and credits</a></nav></footer>')
+    foot = (f'<footer class="page-foot">{studio_credit()}<nav><a href="#">Privacy</a><a href="#">Terms</a><a href="#">Sources and credits</a>{support_slot()}</nav></footer>')
     foot_fx = foot.replace('class="page-foot"', 'class="page-foot fixed"')
     b = cap('404', 'Same cinematic ground as the title, one primary action, the studio credit in the footer.') + '<div class="row-of">' + stage(gv, nf + foot_fx, label='404 page') + '</div>'
     legal = (f'<div class="stage" style="background:#0C0F16;display:flex;justify-content:center;padding:64px 0">{mute_bead()}<article style="width:680px"><button class="btn quiet" style="margin-left:-12px">{ico("arrow-left")}Back</button>'
@@ -946,20 +962,28 @@ def build_pages():
              f'<h2 style="font:var(--t-h2);margin:0 0 8px">What this site collects</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Nothing about you. Parallax sets no cookies and loads no analytics. When you search for a place, the words you type are sent to Open-Meteo (open-meteo.com) so it can return matching places. Your settings (volume, motion, quality) are stored only in your browser.</p>'
              f'<h2 style="font:var(--t-h2);margin:32px 0 8px">Contact</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300)">[contact address to be supplied by Kyle]</p>{foot}</article></div>')
     credits = (f'<div class="stage" style="background:#0C0F16;display:flex;justify-content:center;padding:64px 0">{mute_bead()}<article style="width:680px"><button class="btn quiet" style="margin-left:-12px">{ico("arrow-left")}Back</button>'
-               f'<h1 style="font:var(--t-h1);margin:24px 0 16px">Sources and credits</h1><p class="studio-credit" style="margin:0 0 32px"><i>A</i><b>Serious Goose Media</b><i>app</i></p>'
+               f'<h1 style="font:var(--t-h1);margin:24px 0 16px">Sources and credits</h1><div class="credit-stack" style="margin:0 0 32px">{project_credit()}{studio_credit()}</div>'
                f'<h2 style="font:var(--t-h2);margin:0 0 8px">Photographs</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Each photo is shown with its photographer, licence and a link to the original file page. Full list: one line per photo, same wording as the photo card.</p>'
-               f'<h2 style="font:var(--t-h2);margin:32px 0 8px">Data and tools</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Place search: Open-Meteo. Star positions: Yale Bright Star Catalogue. Land outlines: Natural Earth. Satellite imagery: NASA Visible Earth, Blue Marble (Reto Stöckli, NASA Earth Observatory), public domain. Moon map: NASA Scientific Visualization Studio, CGI Moon Kit, LROC colour map (Ernie Wright, Noah Petro; NASA/GSFC/Arizona State University), public domain. Moon photographs: Gregory H. Revera (CC BY-SA 3.0) and Fedaro (CC BY-SA 4.0). Type: Instrument Serif and Geist (SIL OFL). Icons: Lucide (ISC). Music: [to come].</p>{foot}</article></div>')
+               f'<h2 style="font:var(--t-h2);margin:32px 0 8px">Data and tools</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Place search: Open-Meteo (CC BY 4.0). Star positions: Yale Bright Star Catalogue. Land outlines: Natural Earth. 3D: three.js (MIT). Satellite imagery: NASA Visible Earth, Blue Marble (Reto Stöckli, NASA Earth Observatory), public domain. Moon map: NASA Scientific Visualization Studio, CGI Moon Kit, LROC colour map (Ernie Wright, Noah Petro; NASA/GSFC/Arizona State University), public domain. Moon photographs: Gregory H. Revera (CC BY-SA 3.0) and Fedaro (CC BY-SA 4.0). Type: Instrument Serif and Geist (SIL OFL). Icons: Lucide (ISC). Music: Kyle Davis [licence wording to confirm]. Source code: MIT licence [repository link, added when the repo is public].</p>{foot}</article></div>')
     b += cap('Privacy (Terms is the same layout)', 'Operator named Serious Goose Media. The contact address stays a placeholder until Kyle supplies one; nothing is invented.') + '<div class="row-of">' + legal + '</div>'
     b += cap('Sources and credits', 'The studio line sits directly under the page title, then the photo, data and type credits.') + '<div class="row-of">' + credits + '</div>'
+    b += spec('Project credit and support slot (round 2, Kyle\'s credit)', [
+        ('Project credit', '"A project by Kyle Davis", the same studio-credit style as the studio line, stacked directly above "A Serious Goose Media app" with 8 px between lines. Same type (serif italic 17 px for "A project by", Geist 500, 13 px, caps, tracking 0.16em for the name), same colours, so the two read as one credit block, the person first and the studio second. "Kyle Davis" is plain text, not a link. Source text is mixed case; the caps are CSS only.'),
+        ('Where', 'Title screen: the stack sits bottom-left at the 96 px line, 40 px from the bottom, fading in at 1,800 ms with the studio line. Credits page: directly under the page title, stacked. The panel footer inside the demos keeps only the studio line, so the demos do not carry a second line. The 404, Privacy and Terms footers keep the studio line only, too. Say if Kyle wants his name there as well.'),
+        ('Support the project: the slot', 'A reserved link, <code>&lt;a class="support-link" hidden&gt;Support the project&lt;/a&gt;</code>. It is hidden (the HTML <code>hidden</code> attribute, so it is gone from the layout and from screen readers) until Kyle confirms the platform. A single config flag or the presence of a URL in settings turns it on; the target and link text are data, not design.'),
+        ('Where it appears when on', 'Title screen: bottom-left, on the credit baseline, 40 px to the right of the credit stack (frame 4 above). Credits page and the other text pages: last item in the footer navigation, after "Sources and credits". It is a quiet text link (14 px, ivory-300, underline on hover and focus), not a button, so the title screen still has one primary action. It opens in a new tab with rel="noopener noreferrer", and the destination site is named in the link label if the platform needs it ("Support the project on Ko-fi").'),
+        ('Nothing shifts', 'The slot is positioned in a row at the end of the credit line, so switching it on adds no height and moves no other element. Hit area is 44 px high (min-height with a matching negative margin, so the layout height stays that of the text).'),
+        ('Why not a bead or a button', 'A filled or glass control would compete with the primary action and read as a pitch. A line of text at the foot says it is there and no more. No icon, no heart, no coin.'),
+        ('Open question', 'Wording is "Support the project" as asked. If the platform is a tip jar rather than a project fund, "Say thanks" or "Buy me a coffee" would be warmer; Kyle\'s call.')])
     b += spec('Studio credit: "A Serious Goose Media app"', [
         ('Reads as', 'The studio card at the start of a game, not a brand block. Three parts on one baseline: "A" and "app" in Instrument Serif italic 17 px (ivory-300), "SERIOUS GOOSE MEDIA" in Geist 500, 13 px, uppercase, tracking 0.16em (ivory-100). 8 px between parts. Source text is mixed case ("Serious Goose Media"); the caps are CSS only, so screen readers and copy/paste get normal words.'),
-        ('Title screen', 'Bottom-left, left edge on the same 96 px line as the wordmark, 40 px from the bottom (the same 40 px as the speaker bead and hero caption). It fades in last, at 1,800 ms, after the menu. It sits on the dark wash, 10:1 or better. No link, no hover, no logo, no goose.'),
+        ('Title screen', 'Bottom-left, on the same 96 px line as the wordmark, 40 px from the bottom. Two lines (see "Project credit and support slot" below): "A project by Kyle Davis" above "A Serious Goose Media app". It fades in last, at 1,800 ms, after the menu. It sits on the dark wash, 10:1 or better. No link, no hover, no logo, no goose.'),
         ('Panel footer', 'Centred under the Music/Effects card, one line, scaled down: serif 15 px, caps 12 px, tracking 0.14em. It adds about 30 px, so the panel body scrolls slightly sooner; nothing else moves. Purely a label, not a link.'),
         ('Page footers (Privacy, Terms, Credits, 404)', 'On the text pages: a hairline rule, then the credit on the left and "Privacy · Terms · Sources and credits" on the right, 14 px ivory-300. On the 404 and the demo menu the same row sits 32 px from the bottom edge, 96 px in from the sides, with no rule.'),
-        ('Credits page', 'Directly under the page title, before the photo credits.'),
+        ('Credits page', 'Directly under the page title, before the photo credits: "A project by Kyle Davis" then "A Serious Goose Media app", stacked.'),
         ('Do not', 'Do not put it inside a button or give it a filled background; do not make it bigger than the wordmark\'s eyebrow line; do not repeat it in the demo HUD.'),
         ('Reduced motion', 'The 1,800 ms delay is dropped and it fades with everything else over 120 ms.'),
-        ('Meta', '<code>&lt;meta name="author" content="Serious Goose Media"&gt;</code>.')])
+        ('Meta', '<code>&lt;meta name="author" content="Kyle Davis, Serious Goose Media"&gt;</code>.')])
     b += spec('Footer and checklist', [
         ('Footer', 'A quiet single line at the bottom of the title screen and the menu: Privacy · Terms · Sources and credits. Not shown in demos (the panel has no room, and "Sources and credits" is reachable from the menu).'),
         ('Cookie banner', 'Not needed in v1: no cookies, no analytics. If analytics is added later, the banner is designed then.'),
