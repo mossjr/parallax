@@ -1,0 +1,38 @@
+{
+ "formula": "horizontal FOV = 2*atan(36/(2*f)) for a 36 mm wide full-frame sensor; f = 18/tan(FOV/2)",
+ "marks": [
+  {
+   "label": "Telephoto 200 mm",
+   "focal_mm": 200,
+   "hfov_deg": 10.286
+  },
+  {
+   "label": "Portrait 85 mm",
+   "focal_mm": 85,
+   "hfov_deg": 23.913
+  },
+  {
+   "label": "Human eye / normal 50 mm",
+   "focal_mm": 50,
+   "hfov_deg": 39.598
+  },
+  {
+   "label": "Phone main camera 26 mm",
+   "focal_mm": 26,
+   "hfov_deg": 69.39
+  },
+  {
+   "label": "Wide 14 mm",
+   "focal_mm": 14,
+   "hfov_deg": 104.25
+  }
+ ],
+ "examples": {
+  "62": 29.96,
+  "75": 23.46,
+  "70": 25.71,
+  "105.68": 13.64,
+  "110": 12.6,
+  "180": null
+ }
+}
