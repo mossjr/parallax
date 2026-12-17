@@ -232,6 +232,20 @@ export function moonView(obs: LatLon, epochMs: number): MoonView {
   };
 }
 
+/**
+ * The observer's sight frame on the Moon, in the same equatorial-of-date axes as `moonEquatorial` (Demo 6, the lunar eclipse). `right`, `up` and `toward` are exactly the ones
+ * `moonView` uses to build its `north`, `sun` and `rollDeg`, so anything projected through them (the Earth's shadow, in `eclipse.ts`) is rotated the same way as the Moon's
+ * face. `moonKm` is the geocentric vector to the Moon's centre, `topoKm` the observer-to-Moon vector.
+ */
+export function moonSightAxes(obs: LatLon, epochMs: number): { right: Vec3; up: Vec3; toward: Vec3; moonKm: Vec3; topoKm: Vec3 } {
+  const geo = moonEquatorial(epochMs);
+  const o = observerEq(obs, epochMs);
+  const moonPos = scale(eqUnit(geo.raDeg, geo.decDeg), geo.distanceKm);
+  const topo = sub(moonPos, o.position);
+  const f = sightFrame(unit(topo), o.zenith, o.northHorizon);
+  return { right: f.right, up: f.up, toward: f.toward, moonKm: moonPos, topoKm: topo };
+}
+
 /** Illuminated fraction of the disc as seen from the Earth's centre (what Horizons' "Illu%" is). The observer's own value differs by under 1 percentage point. */
 export function moonIlluminatedFractionGeocentric(epochMs: number): number {
   const geo = moonEquatorial(epochMs);
