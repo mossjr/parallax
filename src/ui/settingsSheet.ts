@@ -1,6 +1,7 @@
 import type { AudioApi, SharedState, Store } from "../contracts/app";
 import type { MapStyle, Settings, Units } from "../app/settings";
 import { allLabels, labelsState } from "../app/settings";
+import { methodsLink } from "../app/credits";
 import { LENS_DEFAULT_DEG, LENS_MARKS, LENS_MAX_DEG, LENS_MIN_DEG, focalMmFromHFov } from "../core/lens";
 import { el, nextId } from "./dom";
 import { trackMap } from "./marks";
@@ -271,7 +272,7 @@ export function openSettingsSheet(d: SettingsSheetDeps): { close(): void } {
         confirming = true;
         render("st-cancel");
       });
-      foot = el("div", { class: "st-foot" }, reset, done);
+      foot = el("div", { class: "st-foot" }, reset, methodsLink({ newTab: true }), done);
     } else {
       const cancel = el("button", { class: "btn btn-ghost", type: "button", id: "st-cancel", text: "Cancel" });
       cancel.addEventListener("click", () => {

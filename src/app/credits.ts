@@ -40,3 +40,21 @@ export function supportSlot(url: string | null = SUPPORT_URL): HTMLAnchorElement
 export function creditStack(): HTMLElement {
   return el("div", { class: "credit-stack" }, el("p", { class: "studio-credit project-credit", text: PROJECT_CREDIT }), el("p", { class: "studio-credit", text: STUDIO_CREDIT }));
 }
+
+/** The Methods & sources page (public/methods.html, a static page). One home for the words and the address, so the links cannot drift. */
+export const METHODS_LABEL = "Methods & sources";
+export const METHODS_HREF = "/methods";
+
+/**
+ * A link to the Methods page. On the title screen it opens in the same tab; from inside a demo, the Settings sheet and the Credits sheet it opens in a
+ * new tab, so the view the person was looking at is not lost.
+ */
+export function methodsLink(opts: { newTab?: boolean; class?: string } = {}): HTMLAnchorElement {
+  const a = el("a", { class: opts.class ?? "link-quiet", href: METHODS_HREF, text: METHODS_LABEL });
+  if (opts.newTab) {
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.setAttribute("aria-label", `${METHODS_LABEL} (opens in a new tab)`);
+  }
+  return a;
+}
