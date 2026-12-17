@@ -169,6 +169,13 @@ function create(ctx: DemoContext): DemoInstance {
         ],
       },
       {
+        id: "ho-card",
+        title: "What each model predicts",
+        icon: "globe",
+        defaultOpen: true,
+        controls: [{ type: "custom", id: "ho-card-host", label: "Comparison", mount(host) { host.append(cardHost); return { dispose() {} }; } }],
+      },
+      {
         id: "ho-sailing",
         title: "Sail away",
         icon: "plane",
@@ -187,13 +194,6 @@ function create(ctx: DemoContext): DemoInstance {
           { type: "readout", id: "ho-sail-eq", label: "A 20 km/h ship takes", value: "" },
           { type: "button", id: "ho-replay", label: "Back to the start", variant: "ghost", onClick: () => { audio.sfx("tick"); setDistance(DISTANCE_RANGE_KM.default); apply({ fromSail: true }); } },
         ],
-      },
-      {
-        id: "ho-card",
-        title: "What each model predicts",
-        icon: "globe",
-        defaultOpen: true,
-        controls: [{ type: "custom", id: "ho-card-host", label: "Comparison", mount(host) { host.append(cardHost); return { dispose() {} }; } }],
       },
       {
         id: "ho-air",

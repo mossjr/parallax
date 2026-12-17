@@ -31,7 +31,8 @@ export interface HorizonControls {
   showOtherCut: boolean;
 }
 
-export const DEFAULT_OBJECT_ID = "person";
+// The first screen shows a part hidden and a part visible: a container ship at 20 km from 2 m (Aditya's design), not a person, who is wholly hidden.
+export const DEFAULT_OBJECT_ID = "container";
 export const SAIL_SPEED = Object.freeze({ min: 0.1, max: 10, default: 1 });
 /** The lens the demo opens at: the 400 mm mark (5.15 degrees across). */
 export const DEFAULT_LENS_DEG = TELE_MARKS[0]!.hFovDeg;

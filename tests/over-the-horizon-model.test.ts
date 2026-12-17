@@ -24,12 +24,12 @@ describe("Over the horizon: the module is registered and declared as the design 
 });
 
 describe("the controls are the cited defaults, and map to core/horizon.ts inputs", () => {
-  it("opens at eye 2 m, distance 20 km, Standard k = 1/7, a person, 400 mm", () => {
-    expect(DEFAULT_CONTROLS).toMatchObject({ eyeHeightM: 2, distanceKm: 20, objectId: "person", kChoice: "standard", waveHeightM: 0 });
+  it("opens at eye 2 m, distance 20 km, Standard k = 1/7, a container ship (61.7 m), 400 mm", () => {
+    expect(DEFAULT_CONTROLS).toMatchObject({ eyeHeightM: 2, distanceKm: 20, objectId: "container", kChoice: "standard", waveHeightM: 0 });
     expect(kOf(DEFAULT_CONTROLS)).toBeCloseTo(1 / 7, 12);
     expect(DEFAULT_LENS_DEG).toBeCloseTo(5.153, 2);
     const p = paramsOf(DEFAULT_CONTROLS);
-    expect(p).toMatchObject({ eyeHeightM: 2, distanceKm: 20, targetHeightM: 1.75, radiusKm: 6371.0088 });
+    expect(p).toMatchObject({ eyeHeightM: 2, distanceKm: 20, targetHeightM: 61.7, radiusKm: 6371.0088 });
   });
   it("each preset gives its own k; custom uses the typed number, clamped", () => {
     for (const p of K_PRESETS) expect(kOf(C({ kChoice: p.id }))).toBe(p.k);
@@ -38,7 +38,7 @@ describe("the controls are the cited defaults, and map to core/horizon.ts inputs
   });
   it("each object sets the target height from its cited figure", () => {
     for (const o of HORIZON_OBJECTS) expect(paramsOf(C({ objectId: o.id })).targetHeightM).toBe(o.heightM);
-    expect(targetOf(C({ objectId: "nonsense" })).id).toBe("person");
+    expect(targetOf(C({ objectId: "nonsense" })).id).toBe("container");
   });
   it("out-of-range inputs are clamped to the ranges the Methods page prints", () => {
     const p = paramsOf(C({ eyeHeightM: 1e6, distanceKm: -3 }));
