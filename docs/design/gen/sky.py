@@ -57,20 +57,56 @@ def altaz_flat(ra_h, dec, lat, lon, lst_h, h=H_DOME, R=R_KM):
     e = dx * east[0] + dy * east[1]; n = dx * north[0] + dy * north[1]
     return math.atan2(dz, math.hypot(dx, dy)), math.atan2(e, n)
 
+class Lens:
+    """Maps the angle from the view axis to a screen radius. hw = half the width of the view in px (542 in the mock-ups).
+    fov = horizontal field of view, degrees, measured across the view (the window minus the panel).
+    Rectilinear (r = f * tan theta) up to 110 degrees; equidistant fisheye (r = f * theta) from 125 degrees; blended between,
+    so the picture never jumps when the slider crosses 110."""
+    def __init__(self, fov, hw=542.0):
+        self.fov = float(fov); h = math.radians(self.fov) / 2
+        self.f1 = hw / math.tan(min(h, math.radians(80)))
+        self.f2 = hw / h
+        t = max(0.0, min(1.0, (self.fov - 110.0) / 15.0))
+        self.w = t * t * (3 - 2 * t)
+
+    def r(self, theta):
+        r1 = self.f1 * math.tan(min(theta, 1.50))
+        r2 = self.f2 * theta
+        return (1 - self.w) * r1 + self.w * r2
+
+    def ppd(self):
+        """pixels per degree at the centre of the view"""
+        return ((1 - self.w) * self.f1 + self.w * self.f2) * math.pi / 180
+
+
 class Cam:
-    def __init__(self, az0, pitch, f, cx, cy):
+    def __init__(self, az0, pitch, f, cx, cy, lens=None):
         a, p = az0 * D2R, pitch * D2R
         self.f_ = np.array([math.cos(p) * math.sin(a), math.cos(p) * math.cos(a), math.sin(p)])
         self.r_ = np.array([math.cos(a), -math.sin(a), 0.0])
         self.u_ = np.cross(self.r_, self.f_)
         self.f, self.cx, self.cy = f, cx, cy
         self.az0 = az0
+        self.lens = lens
+
+    @classmethod
+    def from_fov(cls, az0, pitch, fov, cx, cy, hw=542.0):
+        ln = Lens(fov, hw)
+        return cls(az0, pitch, ln.f1, cx, cy, ln)
 
     def proj(self, alt, az):
         d = np.array([math.cos(alt) * math.sin(az), math.cos(alt) * math.cos(az), math.sin(alt)])
         z = float(d @ self.f_)
-        if z <= 0.02: return None
-        return (self.cx + self.f * float(d @ self.r_) / z, self.cy - self.f * float(d @ self.u_) / z)
+        if self.lens is None:
+            if z <= 0.02: return None
+            return (self.cx + self.f * float(d @ self.r_) / z, self.cy - self.f * float(d @ self.u_) / z)
+        if self.lens.w == 0.0 and z <= 0.02: return None
+        theta = math.acos(max(-1.0, min(1.0, z)))
+        ux, uy = float(d @ self.r_), float(d @ self.u_)
+        n = math.hypot(ux, uy)
+        if n < 1e-9: return (self.cx, self.cy)
+        r = self.lens.r(theta)
+        return (self.cx + r * ux / n, self.cy - r * uy / n)
 
 def trails(model, cam, lat, lon, hours=3.0, steps=36, lst0=10.5, maxmag=5.2, W=1440, H=900):
     """polylines (screen) for stars; returns list of (mag, name, pts, first_point)."""
@@ -92,7 +128,7 @@ def trails(model, cam, lat, lon, hours=3.0, steps=36, lst0=10.5, maxmag=5.2, W=1
 
 def horizon_path(cam, W, H, seed=3, amp=0.9, az_span=(-110, 110), az0=180):
     pts = []
-    rnd = random.Random(seed); n = 160
+    rnd = random.Random(seed); n = int(160 * (az_span[1] - az_span[0]) / 220) + 1
     # smooth noise
     ph = [rnd.random() * 6.28 for _ in range(4)]
     for i in range(n + 1):
@@ -102,8 +138,8 @@ def horizon_path(cam, W, H, seed=3, amp=0.9, az_span=(-110, 110), az0=180):
         if p: pts.append(p)
     return pts
 
-def observer_scene(model, lat, lon, az0, pitch, W=1440, H=900, f=640, cx=542, cy=430, hours=3.0, maxmag=5.0, labels=True, uid='o', lst0=10.5, sky_top='#04060B', sky_bot='#0B1626', width=1.0):
-    cam = Cam(az0, pitch, f, cx, cy)
+def observer_scene(model, lat, lon, az0, pitch, W=1440, H=900, f=640, cx=542, cy=430, hours=3.0, maxmag=5.0, labels=True, uid='o', lst0=10.5, sky_top='#04060B', sky_bot='#0B1626', width=1.0, fov=None):
+    cam = Cam.from_fov(az0, pitch, fov, cx, cy, hw=cx) if fov else Cam(az0, pitch, f, cx, cy)
     tr = trails(model, cam, lat, lon, hours=hours, lst0=lst0, maxmag=maxmag)
     body = [f'<defs><linearGradient id="sk{uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{sky_top}"/><stop offset="1" stop-color="{sky_bot}"/></linearGradient>'
             f'<linearGradient id="gd{uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070A"/><stop offset="1" stop-color="#020305"/></linearGradient></defs>',
@@ -116,8 +152,13 @@ def observer_scene(model, lat, lon, az0, pitch, W=1440, H=900, f=640, cx=542, cy
             d = 'M' + 'L'.join(f'{x:.1f},{y:.1f}' for x, y in s)
             star_paths.append(f'<path d="{d}" fill="none" stroke="#F6F1E6" stroke-opacity="{op:.2f}" stroke-width="{sw:.2f}" stroke-linecap="round"/>')
     body.append(''.join(star_paths))
-    hz = horizon_path(cam, W, H, az0=cam.az0)
-    if hz:
+    wide = bool(cam.lens and cam.lens.w > 0)
+    hz = horizon_path(cam, W, H, az0=cam.az0, az_span=(-180, 180) if wide else (-110, 110))
+    if hz and wide:
+        # in a fisheye the horizon is a closed loop around the view axis: the ground is everything outside it
+        loop = 'M' + 'L'.join(f'{x:.1f},{y:.1f}' for x, y in hz) + 'Z'
+        body.append(f'<path d="M-4000,-4000H5000V5000H-4000Z{loop}" fill="url(#gd{uid})" fill-rule="evenodd"/><path d="{loop}" fill="none" stroke="#1A2638" stroke-width="1"/>')
+    elif hz:
         d = 'M' + 'L'.join(f'{x:.1f},{y:.1f}' for x, y in hz) + f'L{hz[-1][0]:.1f},{H}L{hz[0][0]:.1f},{H}Z'
         body.append(f'<path d="{d}" fill="url(#gd{uid})"/><path d="M' + 'L'.join(f'{x:.1f},{y:.1f}' for x, y in hz) + f'" fill="none" stroke="#1A2638" stroke-width="1"/>')
     anchors = {}

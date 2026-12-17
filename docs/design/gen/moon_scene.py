@@ -69,16 +69,19 @@ def feature_xy(st, lon, lat, r):
     return p[0] * r, -p[1] * r, p[2]
 
 # ------------------------------------------------------------------ inset and lock-on view
-def moon_overlay(st, labels, VW, VH, cx, cy, mr, gy, colv, below, fs=1.0, ax=None, ay_top=None):
+def moon_overlay(st, labels, VW, VH, cx, cy, mr, gy, colv, below, fs=1.0, ax=None, ay_top=None, ground=True, ay_base=None):
     """SVG overlay for the Moon view: horizon band, 'Your up' arrow, the Moon's north marker, a few named features."""
     th = math.radians(st['theta'])
     ov = []
-    ov.append(f'<rect x="0" y="{gy}" width="{VW}" height="{VH-gy}" fill="#04070C" fill-opacity="{.72 if below else .96}"/>')
-    ov.append(f'<path d="M0,{gy}L{VW},{gy}" stroke="{IVORY}" stroke-opacity=".55" stroke-width="1"/>')
-    ov.append(f'<text x="{14*fs:.0f}" y="{gy+22*fs:.0f}" font-size="{12*fs:.0f}" font-weight="600" fill="{IVORY}" fill-opacity=".85" letter-spacing=".06em">HORIZON</text>')
+    if ground:
+        gy0 = max(gy, 0)
+        ov.append(f'<rect x="0" y="{gy0:.1f}" width="{VW}" height="{max(0, VH-gy0):.1f}" fill="#04070C" fill-opacity="{.72 if below else .96}"/>')
+        if gy > 0:
+            ov.append(f'<path d="M0,{gy:.1f}L{VW},{gy:.1f}" stroke="{IVORY}" stroke-opacity=".55" stroke-width="1"/>')
+            ov.append(f'<text x="{14*fs:.0f}" y="{gy+22*fs:.0f}" font-size="{12*fs:.0f}" font-weight="600" fill="{IVORY}" fill-opacity=".85" letter-spacing=".06em">HORIZON</text>')
     if 'up' in labels:
         ax = 34 * fs if ax is None else ax
-        ay0, ay1 = gy - 22 * fs, (gy * 0.40 if ay_top is None else ay_top)
+        ay0, ay1 = (ay_base if ay_base is not None else gy - 22 * fs), (gy * 0.40 if ay_top is None else ay_top)
         ov.append(f'<path d="M{ax:.0f},{ay0:.0f}L{ax:.0f},{ay1:.0f}" stroke="{IVORY}" stroke-width="{1.8*fs:.1f}"/><path d="M{ax-6*fs:.0f},{ay1+9*fs:.0f}L{ax:.0f},{ay1:.0f}L{ax+6*fs:.0f},{ay1+9*fs:.0f}" stroke="{IVORY}" stroke-width="{1.8*fs:.1f}" fill="none"/>')
         ov.append(f'<text x="{ax+12*fs:.0f}" y="{ay0-6*fs:.0f}" font-size="{13*fs:.0f}" font-weight="600" fill="{IVORY}" stroke="#05080D" stroke-width="3" paint-order="stroke">Your up</text>')
     if 'north' in labels:
@@ -139,21 +142,27 @@ def inset(model, t, face='down', labels=('up', 'north', 'features'), left=24, bo
             f'<svg width="{VW}" height="{VH}" viewBox="0 0 {VW} {VH}" style="position:absolute;inset:0" aria-hidden="true">{ov}</svg></div>'
             f'<div class="readout" style="margin:10px 4px 0">{rows}</div>{note}</div>')
 
-def lockon_scene(model, t, face='down', labels=('up', 'north', 'features')):
-    """Observer view: camera locked on the Moon, horizon at the bottom, full bleed."""
+def lockon_scene(model, t, face='down', labels=('up', 'north', 'features'), fov=40.0, mag=30):
+    """Observer view: camera locked on the Moon. The horizon and the Moon's size follow the field of view (rectilinear, so up to 110 degrees):
+    the Moon is drawn at its true angular size times the display magnification, the horizon at f * tan(altitude) below it."""
     st = state(model, t, face)
     colv = STEEL if model == 'globe' else CLAY
     Wd, Hd = 1440, 900
-    gy = 800; mr = 235
-    cx = 690
-    cy = moon_y(st['alt'], mr, gy)
-    cy = max(cy, mr + 90) if st['alt'] >= 0 else cy
+    fv = min(fov, 110.0)
+    f = 542.0 / math.tan(math.radians(fv) / 2)
+    cx, cy = 542, 450
+    mr = max(f * math.tan(math.radians(st['size'] / 2)) * mag, 3.0)
+    alt = st['alt']
+    gy = cy + f * math.tan(math.radians(alt))
+    ground = gy < Hd - 6
+    below = alt < 0
+    labs = tuple(x for x in labels if not (x == 'features' and mr < 100))
+    ay_base = None if ground and gy < Hd - 90 else Hd - 130
     href = moon_href(model, t, face, 720)
-    below = st['alt'] < 0
-    ov = moon_overlay(st, labels, Wd, Hd, cx, cy, mr, gy, colv, below, fs=1.25, ax=372, ay_top=380)
-    defs = (f'<linearGradient id="lk{model[0]}" x1="0" y1="0" x2="0" y2="{gy}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#04070D"/><stop offset=".7" stop-color="#0B1424"/><stop offset="1" stop-color="#16243A"/></linearGradient>')
-    body = (f'<rect width="{Wd}" height="{Hd}" fill="url(#lk{model[0]})"/>' + starfield(Wd, gy, 240, 41, avoid=(cx, cy, mr + 10), maxr=1.1)
-            + f'<image href="{href}" x="{cx-mr}" y="{cy-mr:.1f}" width="{2*mr}" height="{2*mr}"/>' + ov + grain_rect(Wd, Hd, .04))
+    ov = moon_overlay(st, labs, Wd, Hd, cx, cy, mr, gy, colv, below, fs=1.25, ax=max(150, cx - mr - 44), ay_top=(Hd - 130 - 150) if ay_base else 380, ground=ground, ay_base=ay_base)
+    defs = (f'<linearGradient id="lk{model[0]}{int(fov)}" x1="0" y1="0" x2="0" y2="{max(gy, 200):.0f}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#04070D"/><stop offset=".7" stop-color="#0B1424"/><stop offset="1" stop-color="#16243A"/></linearGradient>')
+    body = (f'<rect width="{Wd}" height="{Hd}" fill="url(#lk{model[0]}{int(fov)})"/>' + starfield(Wd, int(min(max(gy, 60), Hd)), 240, 41, avoid=(cx, cy, mr + 10), maxr=1.1)
+            + f'<image href="{href}" x="{cx-mr:.1f}" y="{cy-mr:.1f}" width="{2*mr:.1f}" height="{2*mr:.1f}"/>' + ov + grain_rect(Wd, Hd, .04))
     return svg(Wd, Hd, body, defs, 'scene', f'The Moon as the observer sees it, north {abs(st["theta"]):.0f} degrees {"right" if st["theta"] >= 0 else "left"} of up'), st
 
 # ------------------------------------------------------------------ outside, globe
@@ -336,8 +345,11 @@ def moon_photos():
             + '</div><div class="caption" style="font-size:12px;display:flex;justify-content:space-between;align-items:center"><span>Different nights, same Moon.</span><span style="display:flex;gap:6px;align-items:center"><button class="bead" style="width:32px;height:32px" aria-label="Enlarge the photos">' + ico("maximize-2","sm") + '</button></span></div>')
     return accordion('What cameras record', body, open_=True, right='<span class="caption">1 of 3</span>')
 
-def moon_panel(model='globe', view='outside', t=0.5, running=False, open_params=False, photo_open=True, mapstyle='line', face='down', scrolled=False, labels=None):
-    mv = model_view(model, view, False, mapstyle)
+def moon_panel(model='globe', view='outside', t=0.5, running=False, open_params=False, photo_open=True, mapstyle='line', face='down', scrolled=False, labels=None, fov=40.0, mag=None):
+    mv = model_view(model, view, False, mapstyle, 'quiet', fov)
+    if view == 'observer' and mag:
+        mv += (f'<div>{field_label("Magnify Moon", f"×{mag}")}{slider(max(0, (mag - 1) / 59 * 100), ticks=(0,))}'
+               f'<div class="note" style="margin-top:6px">Display only. The readouts stay true to the model. At ×1 the Moon is drawn at its true angular size, about half a degree.</div></div>')
     lab = labels_chips(labels or [('Your up', True), ('Moon\'s north', True), ('Features', True)], 'Names and arrows on the Moon. Remembered on this device.')
     body = f'{mv}{journey_block(t, running)}{lab}{moon_params(model, open_params, face)}{moon_photos() if photo_open else accordion("What cameras record", "", open_=False, right="<span class=\"caption\">1 of 3</span>")}'
     return f'<aside class="panel" aria-label="Controls">{head("The Moon\'s face")}<div class="panel-body"{" data-scroll" if scrolled else ""}>{body}</div><div class="panel-foot">{sound_card()}</div></aside>'
@@ -377,10 +389,11 @@ def sc_chip(model):
     return f'<div class="chip-glass" style="top:24px;left:24px"><span class="key {model}"></span>{name}<small>· what it predicts</small></div>'
 
 # ------------------------------------------------------------------ observer (the lock-on view)
-def frame_observer(model, t, face='down', photo_open=False):
-    sv, st = lockon_scene(model, t, face)
+def frame_observer(model, t, face='down', photo_open=False, fov=40.0, mag=30):
+    sv, st = lockon_scene(model, t, face, fov=fov, mag=mag)
     chip = sc_chip(model)
-    rows = moon_rows(model, st, t, face)
-    card = f'<div class="hud-col" style="bottom:auto;top:80px">{journey_card(model, t, col=True)}<div class="hud-card" style="width:312px">{readout(rows, "The Moon now")}</div></div>'
-    hint = f'<div class="hint">{ico("info","sm")}The camera is locked on the Moon. The horizon stays at the bottom, so the Moon turns as you travel.</div>'
-    return stage(sv, chip + card + hint + moon_panel(model, 'observer', t, False, False, photo_open, 'line', face), label=f'The Moon\'s face, observer view, {model} model')
+    rows = moon_rows(model, st, t, face) + [('Angular size', f'{st["size"]:.2f}° <small>true, at any field of view</small>')]
+    card = f'<div class="hud-col" style="bottom:auto;top:72px">{journey_card(model, t, col=True)}<div class="hud-card" style="width:312px">{readout(rows, "The Moon now")}</div></div>'
+    txt = 'The camera is locked on the Moon. Your up stays up, so the Moon turns as you travel.' + (f' Moon drawn ×{mag} larger than true size. Display only.' if mag > 1 else '')
+    hint = f'<div class="hint" style="max-width:520px">{ico("info","sm")}{txt}</div>'
+    return stage(sv, chip + card + hint + hud_compass(st['az'], f'{st["az"]:.0f}° {sc_compass(st["az"])}', fov) + moon_panel(model, 'observer', t, False, False, photo_open, 'line', face, fov=fov, mag=mag), label=f"The Moon's face, observer view, {model} model, field of view {fov:.0f} degrees")

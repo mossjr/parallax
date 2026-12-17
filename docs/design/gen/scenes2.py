@@ -144,8 +144,9 @@ def outside_flat_sun(sub=(55.05, -23.2), L_KM=14153.0, rot=-120, sat=False):
     out.append(tag(cx + 18, cy + 26, 'North pole (centre)', IVORY))
     return svg(W, H, ''.join(out), d, 'scene', 'Flat disc with the sun circling above it and its lit circle'), (px, py)
 
-def sunset_scene(alt=3.2, az=245.8, uid='ss'):
+def sunset_scene(alt=3.2, az=245.8, uid='ss', fov=None):
     f, cx, cy = 1500, 542, 430
+    if fov: f = 542.0 / math.tan(math.radians(fov) / 2)
     pitch = 6.0
     cam = sky.Cam(az, pitch, f, cx, cy)
     hy = cy + f * math.tan(pitch * D2R)
@@ -159,18 +160,19 @@ def sunset_scene(alt=3.2, az=245.8, uid='ss'):
         y = hy - 40 - i * 46 - rnd.random() * 20; x = rnd.random() * 900 - 100; w = 380 + rnd.random() * 520
         body.append(f'<ellipse cx="{x+w/2:.0f}" cy="{y:.0f}" rx="{w/2:.0f}" ry="{4+rnd.random()*5:.1f}" fill="#0B1424" opacity="{0.10 + rnd.random()*0.14:.2f}"/>')
     body.append(f'<circle cx="{sp[0]:.1f}" cy="{sp[1]:.1f}" r="{f*math.tan(.265*D2R):.1f}" fill="#FFF3D6"/>')
-    body.append(f'<rect y="{hy:.0f}" width="{W}" height="{H-hy:.0f}" fill="url(#sea{uid})"/>')
+    body.append(f'<rect y="{hy:.0f}" width="{W}" height="{max(0, H-hy):.0f}" fill="url(#sea{uid})"/>')
     for i in range(90):
         y = hy + 3 + i * 3.2 + rnd.random() * 2; w = 3 + i * 0.9 + rnd.random() * 10; x = sp[0] + rnd.uniform(-1, 1) * (8 + i * 1.7)
         body.append(f'<rect x="{x-w/2:.1f}" y="{y:.1f}" width="{w:.1f}" height="1.3" fill="#F6CE8E" opacity="{max(0.05, 0.6 - i*0.007):.2f}"/>')
     body.append(f'<path d="M0,{hy:.0f}L{W},{hy:.0f}" stroke="#F0BE80" stroke-opacity=".25"/>')
     return svg(W, H, ''.join(body) + grain_rect(W, H, .04), defs, 'scene', 'Sunset over the sea, the sun just above the horizon'), sp, hy
 
-def day_scene(alt, az, size_deg, mag=1, uid='dy', pitch=22.0, f=900, lit=True):
+def day_scene(alt, az, size_deg, mag=1, uid='dy', pitch=22.0, f=900, lit=True, fov=None):
     """Observer view for the sun-size frames. The sun disc is drawn at its true angular size from the model
     (radius = f * tan(size / 2)), times the optional display magnification. Sky and sea colours are decoration, not modelled.
     lit=False: the model says the sun's light does not reach this place (outside the light radius): dark sky, sun drawn as an outline."""
     cx, cy = 542, 430
+    if fov: f = 542.0 / math.tan(math.radians(min(fov, 110)) / 2)   # rectilinear only; fisheye is not needed for the Sun frames
     cam = sky.Cam(az, pitch, f, cx, cy)
     hy = cy + f * math.tan(pitch * D2R)
     sp = cam.proj(alt * D2R, az * D2R)
@@ -191,7 +193,7 @@ def day_scene(alt, az, size_deg, mag=1, uid='dy', pitch=22.0, f=900, lit=True):
     else:
         body.append(starfield(W, int(hy), 300, 31, maxr=1.1))
         body.append(f'<circle cx="{sp[0]:.1f}" cy="{sp[1]:.1f}" r="{max(rad, 3):.2f}" fill="none" stroke="{SUN}" stroke-width="1.6" stroke-opacity=".9"/>')
-    body.append(f'<rect y="{hy:.0f}" width="{W}" height="{H-hy:.0f}" fill="url(#sea{uid})"/>')
+    body.append(f'<rect y="{hy:.0f}" width="{W}" height="{max(0, H-hy):.0f}" fill="url(#sea{uid})"/>')
     for i in range(70):
         y = hy + 4 + i * 3.6 + rnd.random() * 2; w = 8 + i * 1.4 + rnd.random() * 18; x = rnd.uniform(0, 1100)
         body.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="1.2" fill="#CFE3F0" opacity="{(max(0.04, 0.22 - i*0.003) if lit else 0.04):.2f}"/>')

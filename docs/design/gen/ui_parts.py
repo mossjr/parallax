@@ -91,14 +91,15 @@ def turned_chip(text='View is turned', left=268):
     return (f'<div class="chip-glass turned" style="top:24px;left:{left}px" role="status">{ico("orbit","sm")}{text}'
             f'<button class="btn quiet sm over-art" aria-keyshortcuts="R">Reset view<kbd>R</kbd></button></div>')
 
-def model_view(model, view, three=False, mapstyle='line', reset='quiet'):
+def model_view(model, view, three=False, mapstyle='line', reset='quiet', fov=40.0, fov_info=False, fov_focus=False):
     items = [('globe', 'Globe', None, 'globe'), ('flat', 'Flat', None, 'flat')]
     if three: items.append(('both', 'Both', 'columns-2', ''))
     m = seg(items, model, 'Model')
     v = seg([('outside', 'Outside', 'orbit', ''), ('observer', 'Observer', 'eye', '')], view, 'View')
     rs = reset_button(reset == 'turned') if reset else ''
     mp = map_row(mapstyle) if view == 'outside' else ''
-    return f'<div style="display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-direction:column;gap:8px">{m}{v}{rs}</div>{mp}</div>'
+    fv = fov_control(fov, fov_focus, fov_info) if fov else ''
+    return f'<div style="display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-direction:column;gap:8px">{m}{v}</div>{fv}{rs}{mp}</div>'
 
 def labels_chips(items, note='Remembered on this device.'):
     return f'<div>{field_label("Labels")}' + chips(items) + f'<div class="note" style="margin-top:6px">{note}</div></div>'
@@ -132,19 +133,29 @@ def rail(active='search'):
              b('Star trails settings', 'sliders-horizontal') + b('What cameras record', 'image') + b('Sound', 'volume-2') + '<span class="gap"></span>' + b('Back to demos', 'arrow-left'))
     return f'<aside class="panel collapsed" aria-label="Controls (collapsed)"><div class="rail" style="height:100%">{inner}</div></aside>'
 
-def hud_compass(az, heading_label):
-    ppd = 560 / 90.0
+def hud_compass(az, heading_label, fov=40.0):
+    """Compass tape. Tick positions use the same lens as the scene, so the tape lines up with what is below it:
+    it is a ruler of angle, not of pixels. Tick density adapts to the pixels per degree at the centre."""
+    import sky
+    ln = sky.Lens(fov, 542.0)
+    ppd = ln.ppd()
+    minor = next(s for s in (1, 5, 10, 15, 30) if ppd * s >= 7)
+    labs_step = next(s for s in (1, 2, 5, 10, 15, 30, 45) if ppd * s >= 46)
     ticks = ''; labs = ''
     names = {0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW'}
-    start = int(az - 46); 
-    for a in range(start - start % 5, int(az + 47), 5):
-        x = 280 + (a - az) * ppd
+    span = 100
+    lo = int(az - span); hi = int(az + span)
+    for a in range(lo - lo % minor, hi + 1, minor):
+        d = a - az
+        r = ln.r(abs(math.radians(d))) * (1 if d >= 0 else -1)
+        x = 280 + r
         if x < 4 or x > 556: continue
         aa = a % 360
-        h = 26 if aa % 45 == 0 else (16 if aa % 15 == 0 else 8)
+        card = aa % 45 == 0
+        h = 26 if card else (16 if aa % labs_step == 0 else 8)
         ticks += f'<span class="tick" style="left:{x:.1f}px;height:{h}px"></span>'
-        if aa % 45 == 0: labs += f'<span class="lab cardinal" style="left:{x:.1f}px">{names[aa]}</span>'
-        elif aa % 15 == 0 and abs(a - az) > 6: labs += f'<span class="lab" style="left:{x:.1f}px;font-size:12px;font-weight:500">{aa}</span>'
+        if card and 26 < x < 534: labs += f'<span class="lab cardinal" style="left:{x:.1f}px">{names[aa]}</span>'
+        elif (not card) and aa % labs_step == 0 and abs(x - 280) > 30 and 20 < x < 540: labs += f'<span class="lab" style="left:{x:.1f}px;font-size:12px;font-weight:500">{aa}</span>'
     return f'<div class="compass" role="img" aria-label="Facing {heading_label}">{ticks}{labs}<span class="centre"></span></div>'
 
 def readout(rows, title='Where you are looking'):
@@ -226,3 +237,68 @@ def look_bar_pole(sel='0°', pole='N'):
         return f'<button aria-pressed="{"true" if k == sel else "false"}" aria-label="{aria}">{ico(ic) if ic else ""}{k}</button>'
     return (f'<div class="lookbar compactlabels" role="group" aria-label="Look direction (along a meridian)" style="position:static;transform:none;white-space:nowrap;justify-content:space-between">{b("0°","Look along the 0 degree meridian (toward Greenwich)")}{b("90°E","Look along the 90 degrees east meridian")}'
             f'{b("180°","Look along the 180 degree meridian")}{b("90°W","Look along the 90 degrees west meridian")}{b("Up","Look up","chevron-up")}</div>')
+
+
+# ---------------------------------------------------------------- field of view (lens) slider, shared by every demo
+FOV_MIN, FOV_MAX, FOV_DEFAULT, FOV_FISH = 10.0, 180.0, 40.0, 110.0
+# (degrees, short name, full-frame equivalent focal length, long name). 2*atan(36/2f): 200 mm 10.3, 85 mm 23.9, 50 mm 39.6, 26 mm 69.4, 14 mm 104.3 degrees.
+FOV_MARKS = [(10, 'Telephoto', '200 mm', 'Telephoto'), (24, 'Portrait', '85 mm', 'Portrait'), (40, 'Human eye', '50 mm', 'Human eye, natural view'),
+             (69, 'Phone', '26 mm', 'Phone main camera'), (104, 'Wide', '14 mm', 'Wide angle'), (180, 'Fisheye', '', 'Fisheye')]
+
+def fov_pos(deg):
+    """slider position, 0 to 100, on a log scale (equal steps feel equal)"""
+    return (math.log(deg) - math.log(FOV_MIN)) / (math.log(FOV_MAX) - math.log(FOV_MIN)) * 100
+
+def fov_mm(deg):
+    return 18.0 / math.tan(math.radians(deg) / 2)
+
+def fov_text(deg):
+    """-> (headline, lens text, snapped mark or None, is_fisheye)"""
+    mark = next((m for m in FOV_MARKS if abs(m[0] - deg) < 0.75), None)
+    fish = deg > FOV_FISH
+    head = f'{deg:.0f}° horizontal'
+    if fish:
+        return head, 'Fisheye projection', mark, True
+    mm = mark[2] if mark and mark[2] else f'{fov_mm(deg):.0f} mm'
+    return head, f'like a {mm} lens', mark, False
+
+def fov_control(deg=FOV_DEFAULT, focus=False, info=False, tip=None):
+    head, lens, mark, fish = fov_text(deg)
+    pos = fov_pos(deg)
+    fpos = fov_pos(FOV_FISH)
+    ticks = ''.join(f'<i class="tick{" on" if (mark and mark[0] == m[0]) else ""}" style="left:{fov_pos(m[0]):.2f}%"></i>' for m in FOV_MARKS)
+    def lab(i, m, row):
+        p = fov_pos(m[0]); on = mark and mark[0] == m[0]
+        if i == 0: st = 'left:0'
+        elif i == len(FOV_MARKS) - 1: st = 'right:0'
+        else: st = f'left:{p:.2f}%;transform:translateX(-50%)'
+        return f'<span class="fl{" on" if on else ""}" style="{st}">{m[1]}</span>'
+    top = ''.join(lab(i, m, 'top') for i, m in enumerate(FOV_MARKS) if i % 2 == 0)
+    bot = ''.join(lab(i, m, 'bot') for i, m in enumerate(FOV_MARKS) if i % 2 == 1)
+    fst = ' style="outline:2px solid var(--focus);outline-offset:3px;border-radius:12px"' if focus else ''
+    tipd = ''
+    if tip is not None:
+        t = next(m for m in FOV_MARKS if m[0] == tip)
+        txt = f'{t[3]} · {t[2]} · {t[0]}°' if t[2] else f'{t[3]} · {t[0]}°'
+        tipd = f'<span class="fov-tip" style="left:{fov_pos(tip):.2f}%">{txt}</span>'
+    badge = f'<span class="fov-badge">{mark[3]}</span>' if mark else (f'<span class="fov-badge">Fisheye projection</span>' if fish else '')
+    note = ('<div class="note" style="margin-top:4px">Full human vision including peripheral vision is about 200°. It can\'t be shown flat on a screen.</div>' if deg >= 150 else '')
+    pop = ''
+    if info:
+        rows = ''.join(f'<div class="r"><span>{m[3]}</span><span class="num">{(m[2] + " · ") if m[2] else ""}{m[0]}°</span></div>' for m in FOV_MARKS)
+        pop = (f'<div class="fov-pop" role="dialog" aria-label="About field of view"><b>Lens marks</b>{rows}'
+               '<div class="note" style="margin-top:8px">Horizontal field of view, in full-frame lens terms (2·atan(36 ÷ 2f)). It is measured across the view: the window minus this panel.</div>'
+               '<div class="note" style="margin-top:6px">Full human vision including peripheral vision is about 200°. It can\'t be shown flat on a screen.</div></div>')
+    return (f'<div class="fov" role="group" aria-label="Field of view"{fst}>'
+            f'<div class="field-label"><span class="eyebrow" style="display:flex;align-items:center;gap:6px">Field of view<button class="info-dot" aria-label="About field of view" aria-expanded="{"true" if info else "false"}">{ico("info","sm")}</button></span><span class="num">{deg:.0f}°</span></div>{pop}'
+            f'<div class="fov-labs top">{top}</div>'
+            f'<div class="slider fov-slider" role="slider" aria-label="Field of view" aria-valuemin="10" aria-valuemax="180" aria-valuenow="{deg:.0f}" aria-valuetext="{head}, {lens}" style="--v:{pos:.2f}%;--fish:{fpos:.2f}%">'
+            f'<span class="track"></span><span class="hatch"></span><span class="fill"></span>{ticks}<span class="knob"></span>{tipd}</div>'
+            f'<div class="fov-labs bot">{bot}</div>'
+            f'<div class="fov-read"><b>{head}</b><span> · {lens}</span>{badge}</div>{note}</div>')
+
+
+def lens_chip(deg=FOV_DEFAULT):
+    """transient pill shown near the look bar while the mouse wheel changes the field of view"""
+    head, lens, mark, fish = fov_text(deg)
+    return f'<div class="chip-glass fov-toast" role="status"><span class="num">{head}</span><small>· {lens}</small></div>'

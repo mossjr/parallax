@@ -258,3 +258,25 @@ kbd { font: 600 12px/1 var(--font-ui); display: inline-flex; align-items: center
 @keyframes mutepulse { from { box-shadow: var(--glass-shadow), 0 0 0 0 rgba(243,238,226,.5); } to { box-shadow: var(--glass-shadow), 0 0 0 14px rgba(243,238,226,0); } }
 @media (prefers-reduced-motion: no-preference) { .mute-bead.toggled { animation: mutepulse 400ms var(--ease-out); } }
 .stage.phone .mute-bead { left: auto; right: 68px; bottom: auto; top: 12px; }
+
+/* field of view (lens) slider: log scale, six snap marks with names, hatched fisheye zone */
+.fov { position: relative; }
+.fov .info-dot { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -6px 0 -6px -2px; border-radius: 50%; color: var(--ivory-300); }
+.fov .info-dot:hover { color: var(--ivory-100); background: rgba(243, 238, 226, .10); }
+.fov-labs { position: relative; height: 16px; font-size: 12px; line-height: 16px; color: var(--ivory-300); }
+.fov-labs .fl { position: absolute; top: 0; white-space: nowrap; font-weight: 500; }
+.fov-labs .fl.on { color: var(--ivory-100); font-weight: 600; }
+.fov-slider { height: 28px; }
+.fov-slider .tick { top: 7px; width: 2px; height: 14px; margin-left: -1px; background: var(--ivory-300); border-radius: 1px; }
+.fov-slider .tick.on { background: var(--ivory-100); top: 5px; height: 18px; }
+.fov-slider .hatch { position: absolute; left: var(--fish); right: 0; height: 6px; border-radius: 0 3px 3px 0; background: repeating-linear-gradient(135deg, rgba(243, 238, 226, .38) 0 2px, transparent 2px 6px); }
+.fov-slider .knob { z-index: 2; }
+.fov-read { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 14px; color: var(--ivory-300); }
+.fov-read b { color: var(--ivory-100); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fov-badge { margin-left: auto; height: 24px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line-3); color: var(--ivory-100); font: 600 12px/22px var(--font-ui); letter-spacing: .02em; }
+.fov-tip { position: absolute; bottom: 52px; transform: translateX(-50%); white-space: nowrap; padding: 6px 10px; border-radius: 8px; background: rgba(12, 15, 22, .94); border: 1px solid var(--line-3); font: 500 13px/1 var(--font-ui); color: var(--ivory-100); z-index: 3; }
+.fov-pop { position: absolute; z-index: 6; left: 0; right: 0; top: 30px; padding: 14px; border-radius: 16px; background: rgba(12, 15, 22, .96); border: var(--glass-rim); box-shadow: var(--glass-shadow); font-size: 14px; }
+.fov-pop b { display: block; margin-bottom: 6px; font: var(--t-eyebrow); letter-spacing: .12em; text-transform: uppercase; color: var(--ivory-300); }
+.fov-pop .r { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--line-1); }
+.fov-toast { left: 50%; bottom: 84px; transform: translateX(-50%); }
+.fov-toast .num { font-weight: 600; }

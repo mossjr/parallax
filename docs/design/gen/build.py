@@ -5,7 +5,7 @@ from ui_parts import *
 
 OUT = './'
 LAT, LON = -25.29, 152.85
-PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('outside-camera.html', 'Outside camera'), ('places.html', 'Quick picks'), ('mute.html', 'Mute'), ('demo-sun.html', 'Sunrise and sunset'), ('map-style.html', 'Map style'), ('demo-moon.html', 'The Moon\'s face'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
+PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('outside-camera.html', 'Outside camera'), ('places.html', 'Quick picks'), ('mute.html', 'Mute'), ('fov.html', 'Field of view'), ('demo-sun.html', 'Sunrise and sunset'), ('map-style.html', 'Map style'), ('demo-moon.html', 'The Moon\'s face'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
 
 SCRIPT = '<script>document.querySelectorAll("[data-scroll]").forEach(function(e){e.scrollTop=e.scrollHeight});document.querySelectorAll(".panel-body").forEach(function(e){if(e.scrollHeight>e.clientHeight+4&&e.scrollTop+e.clientHeight<e.scrollHeight-4)e.setAttribute("data-more","")})</script>'
 
@@ -39,7 +39,7 @@ def photo(p, n='1 of 6'):
     return photo_card(p['src'], p['kind'], p['title'], p['credit'], n, p['alt'])
 
 # ---------------------------------------------------------------- star trails panel
-def stars_panel(model='globe', view='outside', running=False, search_val='', results_=None, three=False, photo_open=True, look='S', exposure='1 h 40 m', mapstyle='line', open_params=False, reset='quiet', place='Hervey Bay, Australia', qp='closed', qsel='Hervey Bay'):
+def stars_panel(model='globe', view='outside', running=False, search_val='', results_=None, three=False, photo_open=True, look='S', exposure='1 h 40 m', mapstyle='line', open_params=False, reset='quiet', place='Hervey Bay, Australia', qp='closed', qsel='Hervey Bay', fov=40.0, fov_info=False, fov_focus=False):
     s = search(search_val, focus=True) if results_ else search(place)
     s += results(results_) if results_ else quick_picks(qsel, qp == 'open', model)
     start = (f'<button class="btn ghost wide" style="height:48px">{ico("square")}Stop trails<span class="num" style="margin-left:auto;font-weight:500;color:var(--ivory-300)">{exposure}</span></button>' if running
@@ -50,7 +50,7 @@ def stars_panel(model='globe', view='outside', running=False, search_val='', res
     demo = f'<div class="section">{start}{speed}{stars}{marks}</div>'
     par = params_acc('stars', model, open_params)
     ph = accordion('What cameras record', photo(GEMINI), open_=photo_open, right='<span class="caption">1 of 6</span>')
-    body = f'<div>{s}</div>{model_view(model, view, three, mapstyle, reset)}{demo}{par}{ph}'
+    body = f'<div>{s}</div>{model_view(model, view, three, mapstyle, reset, fov, fov_info, fov_focus)}{demo}{par}{ph}'
     return f'<aside class="panel" aria-label="Controls">{head("Star trails")}<div class="panel-body">{body}</div><div class="panel-foot">{sound_card()}</div></aside>'
 
 def model_chip(model, text, top=24, left=24):
@@ -72,29 +72,42 @@ def overlay_cross(anc):
     return f'<svg style="position:absolute;inset:0;z-index:3;pointer-events:none" width="1440" height="900" viewBox="0 0 1440 900" aria-hidden="true">{lines}{rings}</svg>'
 
 def alt_ruler(cam, az0, items, flat=False, y0=None):
-    """vertical altitude ruler; items = [(alt_deg, label)] markers."""
-    pts = {a: cam.proj(a * math.pi / 180, az0 * math.pi / 180) for a in range(10, 61, 10)}
-    ys = {a: p[1] for a, p in pts.items() if p}
-    top, bottom = min(ys.values()), max(ys.values())
-    t = ''.join(f'<span class="t" style="top:{y-top:.0f}px"></span><span class="l" style="top:{y-top:.0f}px">{a}°</span>' for a, y in ys.items())
-    mk = ''
+    """vertical altitude ruler along the view's centre line; ticks come from the same lens as the scene (a ruler of angle, not pixels)."""
+    az = az0 * math.pi / 180
+    def y_of(a):
+        p = cam.proj(a * math.pi / 180, az)
+        return p[1] if p else None
+    y1, y2 = y_of(20.0), y_of(21.0)
+    ppd = abs(y2 - y1) if (y1 is not None and y2 is not None) else 10.0
+    step = next(s for s in (1, 2, 5, 10, 15, 30) if ppd * s >= 60)
+    ys = {}
+    for a in range(0, 91, step):
+        y = y_of(a)
+        if y is not None and 92 <= y <= 836: ys[a] = y
+    mk_items = []
     for a, label in items:
-        p = cam.proj(a * math.pi / 180, az0 * math.pi / 180)
-        if p: mk += f'<span class="pole" style="top:{p[1]-top:.0f}px"></span><span class="pl" style="top:{p[1]-top:.0f}px">{label}</span>'
+        y = y_of(a)
+        if y is not None and 92 <= y <= 836: mk_items.append((y, label))
+    allys = list(ys.values()) + [y for y, _ in mk_items]
+    if not allys: return ''
+    top, bottom = min(allys), max(allys)
+    my = [y for y, _ in mk_items]
+    t = ''.join(f'<span class="t" style="top:{y-top:.0f}px"></span>' + ('' if any(abs(y - q) < 16 for q in my) else f'<span class="l" style="top:{y-top:.0f}px">{a}°</span>') for a, y in ys.items())
+    mk = ''.join(f'<span class="pole" style="top:{y-top:.0f}px"></span><span class="pl" style="top:{y-top:.0f}px">{label}</span>' for y, label in mk_items)
     return f'<div class="ruler{" flatm" if flat else ""}" style="top:{top:.0f}px;height:{bottom-top:.0f}px" aria-hidden="true"><span class="line"></span>{t}{mk}</div>'
 
 def compass_az(az): return hud_compass(az, f'{az:.0f}°')
 
-def observer_stars(model='globe', az0=180, pitch=22, running=True, look='S', results_=None, search_val='', photo_open=True, three=False):
-    sv, cam, anc = sky.observer_svg(model, LAT, LON, az0, pitch, f'ob{model[0]}{int(az0)}')
+def observer_stars(model='globe', az0=180, pitch=22, running=True, look='S', results_=None, search_val='', photo_open=True, three=False, fov=40.0, fov_info=False, fov_focus=False, toast=False, name=None):
+    sv, cam, anc = sky.observer_svg(model, LAT, LON, az0, pitch, f'ob{model[0]}{int(az0)}{int(fov)}', fov=fov)
     ov = ''
-    if az0 == 180 and model == 'globe':
+    if az0 == 180 and model == 'globe' and 'Sigma Octantis' in anc:
         so = anc['Sigma Octantis']
         ov += overlay_cross(anc)
         ov += f'<div class="vtag" style="left:{so[0][0]-14:.0f}px;top:{so[0][1]-14:.0f}px"><span class="ring" style="border-color:var(--model-globe)"></span><span class="lbl">Sigma Octantis, the South Star<small>{so[1]:.1f}° above the horizon · about 1° from the pole</small></span></div>'
         cx = overlay_cross(anc)
-        ac = anc['Acrux']
-        ov += f'<div class="vtag" style="left:{ac[0][0]+64:.0f}px;top:{ac[0][1]-10:.0f}px"><span class="lbl">Southern Cross<small>points toward the pole</small></span></div>'
+        ac = anc.get('Acrux')
+        if ac: ov += f'<div class="vtag" style="left:{ac[0][0]+64:.0f}px;top:{ac[0][1]-10:.0f}px"><span class="lbl">Southern Cross<small>points toward the pole</small></span></div>'
         ov += alt_ruler(cam, az0, [(25.3, 'Pole = your latitude, 25.3°')])
         facing = '180° S'; chip = 'looking south'
         rd = [('Place', 'Hervey Bay <small>25.3° S</small>'), ('Facing', '181° <small>S</small>'), ('Altitude', '28°'), ('Exposure', '1 h 40 m')]
@@ -109,8 +122,9 @@ def observer_stars(model='globe', az0=180, pitch=22, running=True, look='S', res
         facing = '0° N'; chip = 'looking north'
         rd = [('Place', 'Hervey Bay <small>25.3° S</small>'), ('Facing', '0° <small>N</small>'), ('Altitude', '18°'), ('Exposure', '1 h 40 m')]
     hud = f'<div class="hud-card" style="left:24px;bottom:84px;width:292px">{readout(rd)}</div>'
-    hint = f'<div class="hint">{ico("crosshair","sm")}Drag to look around · Scroll to zoom</div>'
-    inner = ov + model_chip(model, chip) + hud_compass(az0, facing) + hud + look_bar(look) + hint + stars_panel(model, 'observer', running, search_val, results_, three, photo_open, look)
+    hint = f'<div class="hint" style="max-width:270px">{ico("crosshair","sm")}Drag to look around · Scroll to change the field of view</div>'
+    tst = lens_chip(fov) if toast else ''
+    inner = ov + model_chip(model, chip) + hud_compass(az0, facing, fov) + hud + look_bar(look) + hint + tst + stars_panel(model, 'observer', running, search_val, results_, three, photo_open, look, fov=fov, fov_info=fov_info, fov_focus=fov_focus)
     return stage(sv, inner, label=f'Star trails, observer view, {model} model')
 
 def outside_stars(model='globe', results_=None, search_val='', collapsed=False, running=False, mapstyle='line'):
@@ -135,8 +149,8 @@ def build_stars():
     return b
 
 def compare_frame():
-    c1, s1, a1 = sky.observer_scene('globe', LAT, LON, 0, 18, uid='cg', W=542, H=900, f=420, cx=271, cy=430)
-    c2, s2, a2 = sky.observer_scene('flat', LAT, LON, 0, 18, uid='cf', W=542, H=900, f=420, cx=271, cy=430)
+    c1, s1, a1 = sky.observer_scene('globe', LAT, LON, 0, 18, uid='cg', W=542, H=900, cx=271, cy=430, fov=40)
+    c2, s2, a2 = sky.observer_scene('flat', LAT, LON, 0, 18, uid='cf', W=542, H=900, cx=271, cy=430, fov=40)
     L = art.svg(542, 900, s1 + art.grain_rect(542, 900, .04), '', 'scene', 'Globe model, looking north')
     R = art.svg(542, 900, s2 + art.grain_rect(542, 900, .04), '', 'scene', 'Flat model, looking north')
     po = a2.get('Polaris')
@@ -244,7 +258,7 @@ def sun_facts(model, h=SUN_H_NOW, observer=False):
         return sun_times_card() + f'<div class="hud-card" style="left:24px;bottom:84px;width:320px">{readout(rows, title)}</div>'
     return f'<div class="hud-col">{sun_times_card()}{sun_size_card(model, h)}<div class="hud-card push" style="width:320px">{readout(rows, title)}</div></div>'
 
-def sun_panel(model='globe', view='outside', open_params=False, photo_open=True, hour=SUN_H_NOW, playing=False, scrolled=False, mapstyle='line', mag=1, labels=None, qp='closed', qsel='Hervey Bay'):
+def sun_panel(model='globe', view='outside', open_params=False, photo_open=True, hour=SUN_H_NOW, playing=False, scrolled=False, mapstyle='line', mag=1, labels=None, qp='closed', qsel='Hervey Bay', fov=40.0, fov_info=False, fov_focus=False):
     s = search('Hervey Bay, Australia') + quick_picks(qsel, qp == 'open', model)
     date = (f'<div>{field_label("Date")}<div style="display:flex;gap:8px;align-items:center"><button class="bead" style="width:40px;height:40px" aria-label="Previous day">{ico("chevron-left")}</button>'
             f'<div class="field" style="flex:1;height:44px;font-size:15px"><span style="display:flex;gap:8px;align-items:center">{ico("calendar","sm")}Mon 14 Dec 2026</span></div><button class="bead" style="width:40px;height:40px" aria-label="Next day">{ico("chevron-right")}</button></div></div>')
@@ -263,15 +277,15 @@ def sun_panel(model='globe', view='outside', open_params=False, photo_open=True,
               f'<div class="note" style="margin-top:6px">Display only. The readouts stay true to the model. At ×1 the sun is drawn at its true angular size.</div></div>')
     par = params_acc('sun', model, open_params)
     ph = accordion('What cameras record', photo(ESO, '1 of 4'), open_=photo_open, right='<span class="caption">1 of 4</span>')
-    body = f'<div>{s}</div>{model_view(model, view, False, mapstyle)}{date}{time_}{play}{lab}{mg}{par}{ph}'
+    body = f'<div>{s}</div>{model_view(model, view, False, mapstyle, 'quiet', fov, fov_info, fov_focus)}{date}{time_}{play}{lab}{mg}{par}{ph}'
     return f'<aside class="panel" aria-label="Controls">{head("Sunrise and sunset")}<div class="panel-body"{" data-scroll" if scrolled else ""}>{body}</div><div class="panel-foot">{sound_card()}</div></aside>'
 
-def sun_observer(model, h, mag=1, photo_open=False):
+def sun_observer(model, h, mag=1, photo_open=False, fov=40.0):
     st = sun_state(model, h)
     if model == 'globe' and abs(h - SUN_H_NOW) < 1e-6 and mag == 1:
-        ss, sp, hy = sc.sunset_scene()
+        ss, sp, hy = sc.sunset_scene(fov=fov)
     else:
-        ss, sp, hy = sc.day_scene(st['alt'], st['az'], st['size'], mag, uid=f'o{model[0]}{int(h*10)}', lit=st['lit'], pitch=20.0)
+        ss, sp, hy = sc.day_scene(st['alt'], st['az'], st['size'], mag, uid=f'o{model[0]}{int(h*10)}{int(fov)}', lit=st['lit'], pitch=max(6.0, min(st['alt'] - 3.0, 60.0)), fov=fov)
     sub = f'{st["alt"]:.1f}° above the horizon · {st["size"]:.2f}° wide'
     if not st['lit']:
         sub = f'{st["alt"]:.1f}° above the horizon · outside the light radius, so no daylight here (this model)'
@@ -281,8 +295,8 @@ def sun_observer(model, h, mag=1, photo_open=False):
     hud = sun_facts(model, h, observer=True)
     note = (f'<div class="hint" style="left:80px;bottom:28px;max-width:420px">{ico("info","sm")}Sun drawn ×{mag} larger than true size. Display only.</div>' if mag > 1
             else f'<div class="hint" style="left:80px;bottom:28px;max-width:420px">{ico("info","sm")}A fingernail at arm\'s length is about 1° wide. The sun is about half that.</div>')
-    compass = hud_compass(st['az'], f'{st["az"]:.0f}° {compass_name(st["az"])}')
-    inner = sunmk + model_chip(model, f'looking {compass_name(st["az"])}') + compass + hud + note + sun_panel(model, 'observer', False, photo_open, h, mag=mag)
+    compass = hud_compass(st['az'], f'{st["az"]:.0f}° {compass_name(st["az"])}', fov)
+    inner = sunmk + model_chip(model, f'looking {compass_name(st["az"])}') + compass + hud + note + sun_panel(model, 'observer', False, photo_open, h, mag=mag, fov=fov)
     return stage(ss, inner, label=f'Sunrise and sunset, observer, {model} model, {clock(h)}')
 
 def build_sun():
@@ -855,6 +869,71 @@ def build_mute():
     return b
 
 
+# ---------------------------------------------------------------- Round 2, item 14: field of view (lens) slider
+def fov_states():
+    s = ''
+    s += lab('Default: Human eye (50 mm)', st_card(fov_control(40)))
+    s += lab('Between marks (62°): the readout does the maths', st_card(fov_control(62)))
+    s += lab('Snapped to Telephoto', st_card(fov_control(10)))
+    s += lab('Snapped to Wide (14 mm)', st_card(fov_control(104)))
+    s += lab('Fisheye projection (150°) with the 200° note', st_card(fov_control(150)))
+    s += lab('Fisheye, 180°', st_card(fov_control(180)))
+    s += lab('Hovering a mark', st_card(fov_control(40, tip=69)))
+    s += lab('Keyboard focus on the slider', st_card(fov_control(40, focus=True)))
+    s += lab('Info open', f'<div style="width:340px;height:420px">' + st_card(fov_control(40, info=True)) + '</div>')
+    s += lab('Wheel zoom: a pill near the look bar', f'<div style="position:relative;width:340px;height:90px;border-radius:16px;background:var(--ink-900);border:1px solid var(--line-2)">{lens_chip(62).replace("left: 50%", "left:50%").replace("class=\"chip-glass fov-toast\"", "class=\"chip-glass fov-toast\" style=\"bottom:24px;white-space:nowrap\"")}</div>')
+    return s
+
+def tape_specimens():
+    out = ''
+    for f in (10, 40, 104, 180):
+        t = hud_compass(180, '180° S', f).replace('class="compass"', 'class="compass" style="left:0;top:4px;transform:none"')
+        out += f'<div style="display:flex;align-items:center;gap:14px;margin-bottom:10px"><span class="caption" style="width:70px;font-size:13px"><b style="color:var(--ivory-100)">{f}°</b></span><div style="position:relative;width:560px;height:60px">{t}</div></div>'
+    return f'<div class="spec" style="padding:20px 24px"><div class="caption" style="margin-bottom:12px;font-size:14px">The compass tape, centred on south, at four lenses. The same lens that draws the sky places the ticks, so they line up with what is under them. Ticks thin out or fill in with the pixels per degree.</div>{out}</div>'
+
+def blend_strip():
+    th = ''
+    for f in (108, 114, 120, 128, 140):
+        sv, cam, anc = sky.observer_svg('globe', LAT, LON, 180, 22, f'bl{f}', fov=f)
+        sv = sv.replace('<svg ', '<svg style="position:absolute;inset:0;width:100%;height:100%" ', 1)
+        h, l, mk, fish = fov_text(f)
+        cap_ = 'Fisheye projection' if fish else 'Wide, still rectilinear'
+        th += (f'<div style="width:268px"><div style="width:268px;height:167px;border-radius:12px;overflow:hidden;border:1px solid var(--line-2);position:relative;background:#04060B">{sv}</div>'
+               f'<div style="font:600 14px/1.3 var(--font-ui);margin-top:8px">{f}°</div><div class="caption" style="font-size:12px">{cap_}</div></div>')
+    return f'<div class="spec" style="padding:20px 24px"><div style="display:flex;gap:14px">{th}</div></div>'
+
+def build_fov():
+    b = cap('1 · Observer view at the default: Human eye, 50 mm, 40°', 'Looking south from Hervey Bay. The View section has a new Field of view slider under the Outside / Observer switch. It starts on the Human eye mark. The compass tape, the altitude ruler and the labels are all drawn with the same lens as the sky.') + '<div class="row-of">' + observer_stars('globe', 180, 22, True, 'S', fov=40) + '</div>'
+    b += cap('2 · Telephoto 200 mm (10°) and Wide 14 mm (104°)', 'The same moment and place, a quarter and then two and a half times the width. The tape and the ruler change their tick spacing; the labels (Sigma Octantis, the pole line) stay attached to the same stars.') + '<div class="row-of">' + observer_stars('globe', 180, 22, True, 'S', fov=10) + observer_stars('globe', 180, 22, True, 'S', fov=104) + '</div>'
+    b += cap('3 · Fisheye projection: 150° and 180°', 'Above 110° the picture is drawn with an equidistant fisheye, so the sky no longer stretches at the edges and the horizon curves. The slider says so ("Fisheye projection"). The right frame shows the pill that appears while the mouse wheel is changing the angle.') + '<div class="row-of">' + observer_stars('globe', 180, 22, True, 'S', fov=150) + observer_stars('globe', 180, 22, True, 'S', fov=180, toast=True) + '</div>'
+    b += cap('4 · The switch from normal to fisheye is a blend, not a jump', 'Rectilinear up to 110°, equidistant fisheye from 125°, a smooth blend between, so dragging the slider across 110° never pops. These are the same view at 108°, 114°, 120°, 128° and 140°.') + blend_strip()
+    b += cap('5 · Angular sizes stay true: the Sun at 40° and at 104°', 'Same moment (8:00 am, Globe model), no magnification. The Sun is drawn at 0.53° across, so it is small at the default and smaller still when the lens is wide. The readouts (0.53°, its height, the facing) do not change between the two frames; only the pixels do.') + '<div class="row-of">' + sun_observer('globe', 8.0, 1, False, fov=40) + sun_observer('globe', 8.0, 1, False, fov=104) + '</div>'
+    b += cap('6 · The Moon at 40° and at 104°', 'In the Moon demo the Moon is drawn at its true angular size times Magnify Moon (display only, default ×30), the same idea as Magnify sun. With the Moon centred at 40° the horizon is below the picture; at 104° it comes into view. "Your up" is always drawn.') + '<div class="row-of">' + ms.frame_observer('globe', 0.74, fov=40, mag=30) + ms.frame_observer('globe', 0.74, fov=104, mag=30) + '</div>'
+    b += cap('7 · The control, in its states', 'Six named marks on a log scale (equal steps feel equal), a hatched fisheye zone, and a readout that does the lens arithmetic.') + '<div class="row-of" style="align-items:flex-start;gap:24px">' + fov_states() + '</div>'
+    b += cap('8 · The compass tape follows the lens') + tape_specimens()
+    mmv = lambda f: 2 * math.degrees(math.atan(18 / f))
+    b += spec('Field of view (item 14): build notes', [
+        ('Where it sits', 'In the View section, directly under the Outside / Observer switch and above Reset view, in every demo, in both views. One value, saved in settings, shared by all demos and both models. It is a View control, so the Moon demo\'s Observer view and the Sunrise and sunset demo use the same one.'),
+        ('Label and readout', '"Field of view" with the number at the right. Under the slider one line: "62° horizontal · like a 30 mm lens" (the lens is 18 ÷ tan(FOV ÷ 2) millimetres, full frame). At a snapped mark the line shows the mark\'s nominal lens ("50 mm") and a small pill with its name ("Human eye, natural view"). Above 110° it reads "150° horizontal · Fisheye projection" with the same pill.'),
+        ('Marks (names, lens, angle)', f'Telephoto 200 mm, 10°. Portrait 85 mm, 24°. Human eye, natural view, 50 mm, 40°. Phone main camera, 26 mm, 69°. Wide, 14 mm, 104°. Fisheye, 180°. I checked the arithmetic with 2·atan(36 ÷ 2f): 200 mm gives {mmv(200):.1f}°, 85 mm {mmv(85):.1f}°, 50 mm {mmv(50):.1f}°, 26 mm {mmv(26):.1f}°, 14 mm {mmv(14):.1f}°, so the angles in the brief are the rounded values. Karan owns the numbers and the eye citation; the control just displays them.'),
+        ('Scale', 'Log, from 10° to 180°, so the marks are spaced 30%, 48%, 67%, 81% and 100% along the track. A linear scale would crowd Telephoto, Portrait and Human eye into the first 18% of the track, about 50 px.'),
+        ('Tick labels', 'Names only (12 px), staggered above and below the track so they never touch: above are Telephoto, Human eye and Wide; below are Portrait, Phone and Fisheye. The first label is left-aligned and the last right-aligned so they stay inside the panel. The mark you are on is bold and bright. Hovering or focusing a mark shows "Portrait · 85 mm · 24°". Lens sizes and the full list are in the info popover (the "i" by the label).'),
+        ('Snapping', 'The knob pulls to a mark within 1.5° of it, and a tiny detent on release. Hold Shift to drag without snapping. Keyboard: arrow keys move 1°, Page Up and Page Down jump to the next mark, Home and End go to 10° and 180°. The slider announces "62° horizontal, like a 30 mm lens".'),
+        ('Fisheye zone', 'The last part of the track (beyond 110°) is hatched. The picture is rectilinear (r = f·tan θ) up to 110°, equidistant fisheye (r = f·θ) from 125° and a blend in between so there is no jump (the blend is an interpolation of the two radii). Vikram to confirm the approach and the cost (a post-process or a cube map); the mock-ups show only the maths.'),
+        ('The 200° note', 'In the info popover, and shown under the readout from 150° upward: "Full human vision including peripheral vision is about 200°. It can\'t be shown flat on a screen." The slider stops at 180°.'),
+        ('Default', 'Human eye, 40°, for Observer view. The Outside view uses the same value; Reset view re-frames the model for the current field of view (the camera moves back as the lens gets wider or closer as it gets longer). Saved, so the next visit starts where the user left it. A "Reset" is not needed: the Human eye mark is one tap away.'),
+        ('What it measures', 'The angle across the view: the window minus the expanded panel (1,084 px in the mock-ups). That is the part the person actually sees, so the numbers on the slider describe the picture in front of them. When the panel collapses or the window is resized the app recomputes the lens to keep the same angle across the new view, with the same 320 ms ease as the panel. Vikram to confirm; the alternative is to measure across the whole window, and then 25% of a 40° view would sit under the panel.'),
+        ('Wheel', 'In the Observer view the mouse wheel changes the field of view in steps of 4% per notch (on the same log scale), so scrolling in zooms the lens. While it changes, a pill ("62° horizontal · like a 30 mm lens") shows above the look bar for 1.2 s and the slider moves with it. In the Outside view the wheel still dollies the camera as before.'),
+        ('Angles, not pixels', 'The compass tape, the altitude ruler, the labels and the Sun and Moon sizes are all computed with the same lens as the scene. The Sun and Moon readouts ("Angular size 0.53°") never change with the field of view; the disc is drawn at f·tan(size ÷ 2) pixels, so it shrinks as the lens widens. Tape and ruler ticks are placed through the lens, so at 150° they bunch toward the edges. Tick density adapts: 1° ticks when there are 7 px or more per degree, otherwise 5°, 10°, 15° or 30°.'),
+        ('Moon demo: Magnify Moon', 'At a true 0.52° the Moon is a 14 px dot in a 40° view, so its face would be invisible. The Observer view therefore gets a "Magnify Moon" slider (×1 to ×60, default ×30, display only, same wording as Magnify sun) and the HUD shows "Angular size 0.52° true, at any field of view". The inset ("The Moon as you see it") is a magnified diagram and is unchanged. Decision for Arjun: this is my addition.'),
+        ('Horizon in the Moon lock-on view', 'With the camera locked on the Moon at an altitude of 27° the horizon is 27° below the centre, so a 40° lens (33° tall) cannot show it. "Your up" is always drawn, so the orientation is never lost; the horizon appears once the lens is wide enough (about 63° for a Moon this high).'),
+        ('Outside view', 'The Outside mock-ups on the other pages are drawn without perspective, so they cannot show the field of view; I have not faked it. The control is the same and the globe or disc should simply be re-framed. At a wide lens the camera comes close and perspective is strong, at a long lens it backs off: that is what the slider is for.'),
+        ('Reduced motion', 'The slider moves the image directly; nothing animates apart from the 320 ms panel ease. No toast animation (the pill appears and disappears).'),
+        ('Touch', 'Same slider with a 44 px knob area. No pinch-to-zoom change: pinch zooms the camera as before; the slider is the only way to change the lens on a phone.'),
+        ('Tests Siddharth can run', 'The Sun and Moon readouts do not change as the slider moves; the Sun disc diameter in pixels ≈ 2·f·tan(0.26°) at every field of view; tape ticks at the centre line match star azimuths under them; ruler ticks match star altitudes; crossing 110° and 125° does not jump; 10°, 40°, 104° and 180° snap and read correctly; the value survives a demo change, a view change and a reload.'),
+    ])
+    return b
+
 # ---------------------------------------------------------------- 404, legal
 def build_pages():
     gv = art.title_globe(1440, 900, 420, 1100, 760, 'p4')
@@ -892,6 +971,7 @@ def build_index():
              ('menu.html', 'Demo menu', 'Three full-height panels, hover widening, one primary button.'),
              ('demo-stars.html', 'Star trails', 'Outside and observer views in both models, HUD, search, compare, enlarged photo.'),
              ('demo-sun.html', 'Sunrise and sunset', 'Terminator and spotlight sun, time scrubber, model parameters.'),
+             ('fov.html', 'Field of view', 'The lens slider: six named marks from telephoto to fisheye, fisheye projection above 110°, true sizes and rulers at every angle.'),
              ('mute.html', 'Mute', 'One global mute bead, bottom-left on every screen (top-right on a phone), with the M key, remembered choice and a 150 ms fade.'),
              ('places.html', 'Quick picks', 'The shared list of places: poles, equator, cities and observatories, as chips and as a list in the Moon demo.'),
              ('outside-camera.html', 'Outside camera', 'Free orbit and roll, Reset view, switch behaviour, and the Polaris and Sigma Octantis sightlines from the pin.'),
@@ -917,6 +997,7 @@ def build_all():
         'menu.html': page('Demo menu', 'menu.html', 'Choose a demo.', build_menu()),
         'demo-stars.html': page('Demo: Star trails', 'demo-stars.html', 'The panel layout here is the standard for every demo.', build_stars()),
         'demo-sun.html': page('Demo: Sunrise and sunset', 'demo-sun.html', 'Same panel, different middle section.', build_sun()),
+        'fov.html': page('Field of view (lens)', 'fov.html', 'Round 2, item 14: one field-of-view slider in the View section of every demo, with named lens marks.', build_fov()),
         'mute.html': page('Global mute', 'mute.html', 'Round 2, item 13: one mute bead on every screen, bottom-left.', build_mute()),
         'places.html': page('Quick-pick places', 'places.html', 'Round 2, item 12: one list of places shared by every demo, with a grouped layout under Place search.', build_places()),
         'outside-camera.html': page('Outside camera and pole sightlines', 'outside-camera.html', 'Round 2: free orbit, Reset view, a predictable Outside and Observer switch, and lines from the pin toward Polaris and Sigma Octantis.', build_camera()),

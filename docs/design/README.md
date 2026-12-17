@@ -66,6 +66,20 @@ Page: `mute.html` (new). Every other page now shows the bead too (it is in all 5
 3. **Muted music keeps playing at zero volume**, so unmute carries on rather than restarting.
 4. **Phone placement** is top-right, not bottom-left, for the reason above. Say if you would rather have it riding above the sheet and hiding when the sheet is full.
 
+## Round 2 (more from Kyle): field of view (item 14)
+
+Page: `fov.html` (new). The slider is in every demo's panel (View section, under Outside / Observer), so every Observer and panel frame in the gallery was re-shot with it.
+
+- **Control.** Log scale 10° to 180°, six named marks (Telephoto, Portrait, Human eye, Phone, Wide, Fisheye) staggered above and below the track, the last 70° hatched as the fisheye zone. Readout: "62° horizontal · like a 30 mm lens"; on a mark a pill gives the long name ("Human eye, natural view"); above 110° it says "Fisheye projection". An info popover holds the lens table and the 200° note. The mark angles are the brief's rounded values; the exact ones are 10.3°, 23.9°, 39.6°, 69.4° and 104.3° from 2·atan(36 ÷ 2f).
+- **Default.** Human eye, 40°. This is much tighter than the earlier mock-ups, which were about 80° wide, so the star-trail and Sun frames now show a smaller piece of sky. That is the point of the brief, but expect Kyle to notice.
+- **Picture.** Normal perspective up to 110°, equidistant fisheye from 125°, blended between so nothing jumps (`blend` frames on the page). The ground becomes a closed loop in a fisheye, which the frames show.
+- **Angles, not pixels.** The compass tape, the altitude ruler and the Sun and Moon discs all use the same lens as the scene. Tape ticks thin out or fill in by pixels per degree (1° ticks and number labels at Telephoto, 10° at 180°); the ruler skips a tick label where the pole marker sits. The Sun and Moon "Angular size" readouts are the same at every field of view; only the disc in pixels changes.
+- **Wheel.** In Observer view the wheel changes the field of view and a pill shows the new value near the look bar. The hint now says "Scroll to change the field of view".
+- **Moon demo.** At a true half a degree the Moon is a 14 px dot in a 40° view, so I added a **Magnify Moon** slider (x1 to x60, default x30, display only, same wording as Magnify sun) to the Observer view. This is my addition. The horizon only comes into view once the lens is wide enough (about 60° for a Moon 26° up); "Your up" is always drawn.
+- **Panel height.** The View section is about 90 px taller, so in Star trails (Observer) the Labels chips now sit below the fold under the existing scroll fade.
+
+Decisions for Arjun: (1) log scale rather than linear; (2) the Magnify Moon addition; (3) the 125° start of the fisheye and the blend, which Vikram should confirm along with the cost; (4) the angle measured across the view (window minus panel), not the whole window; (5) the Outside view mock-ups are drawn without perspective so they cannot show the lens, and I have not faked it.
+
 ## Round 2 (more from Kyle): quick-pick places (item 12)
 
 Page: `places.html` (new). Labels and layout only; the design takes no coordinates (Karan's verified data file supplies them).
