@@ -1,6 +1,6 @@
 # Third-party material
 
-Parallax's own code is MIT (see `LICENSE`). Everything below keeps its own licence and credit. The in-app Credits screen shows the same credits.
+Parallax's own code is MIT (see `LICENSE`, which covers the source code of this repository only). Everything below keeps its own licence and credit, and the music in `public/audio` is by Kyle Davis under CC BY 4.0 (see `public/audio/LICENSE.md`). The in-app Credits screen shows the same credits.
 
 ## Software (dependencies)
 | Package | Licence |
