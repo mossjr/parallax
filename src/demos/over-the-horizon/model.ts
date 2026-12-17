@@ -255,7 +255,8 @@ export function photoPrediction(photo: PhotoRecord, c: HorizonControls, units: U
   let targetM = h.targetHeightM;
   let label = h.targetLabel ?? "target";
   if (targetM === undefined) {
-    const ref = objectById(SKYLINE_REFERENCE_ID);
+    // the object the photo shows (its cited height from its base or the water), else the reference building
+    const ref = (photo.objectId ? objectById(photo.objectId) : undefined) ?? objectById(SKYLINE_REFERENCE_ID);
     if (!ref) return null;
     targetM = ref.heightM;
     label = `${label} (${ref.label})`;
@@ -271,6 +272,16 @@ export function photoPrediction(photo: PhotoRecord, c: HorizonControls, units: U
     targetLabel: label,
     targetHeightM: targetM,
   };
+}
+
+/**
+ * The photos for the card, the selected object's first and the rest after them, each group in the order of the manifest (a stable sort).
+ * `count` is how many are of the selected object, so the card can say so (and say plainly when there are none).
+ */
+export function photosForObject(photos: readonly PhotoRecord[], objectId: string): { ordered: PhotoRecord[]; count: number } {
+  // within the selected object's photos, the ones with a stated distance come first: those are the ones "Match this photo" can use
+  const mine = photos.filter((p) => p.objectId === objectId).sort((a, b) => Number(b.horizon?.distanceKm !== undefined) - Number(a.horizon?.distanceKm !== undefined));
+  return { ordered: [...mine, ...photos.filter((p) => p.objectId !== objectId)], count: mine.length };
 }
 
 export const horizonPhotos = (photos: readonly PhotoRecord[]): PhotoRecord[] => photos.filter((p) => p.demo === "over-the-horizon");

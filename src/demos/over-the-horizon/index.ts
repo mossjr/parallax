@@ -62,6 +62,7 @@ function create(ctx: DemoContext): DemoInstance {
       audio.sfx("select");
       c = { ...c, objectId: id };
       picker.set(id);
+      photosCard.setObject(id);
       apply();
     },
   });
@@ -72,13 +73,16 @@ function create(ctx: DemoContext): DemoInstance {
     (p: PhotoRecord) => {
       if (p.horizon?.distanceKm === undefined) return;
       audio.sfx("select");
-      c = { ...c, ...(p.horizon.eyeHeightM !== undefined ? { eyeHeightM: p.horizon.eyeHeightM } : {}), objectId: p.horizon.targetHeightM === undefined ? SKYLINE_REFERENCE_ID : c.objectId };
+      // stated values only: the distance, the eye height if the page gives one, and the object the photo shows (the Chicago skyline photos have none, so the reference building)
+      c = { ...c, ...(p.horizon.eyeHeightM !== undefined ? { eyeHeightM: p.horizon.eyeHeightM } : {}), objectId: p.objectId ?? (p.horizon.targetHeightM === undefined ? SKYLINE_REFERENCE_ID : c.objectId) };
       setDistance(p.horizon.distanceKm);
       picker.set(c.objectId);
+      photosCard.setObject(c.objectId, p.id);
       panel.update("ho-distance", { value: toLog(c.distanceKm) });
       panel.update("ho-eye", { value: toLog(c.eyeHeightM) });
       apply();
     },
+    c.objectId,
   );
 
   function startStopSail(): void {
