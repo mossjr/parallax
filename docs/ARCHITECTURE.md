@@ -798,7 +798,7 @@ Design note (Vikram, 2026-12-17). Kyle's page that shows how each simulation is 
 
 ### 6.8 The lunar eclipse (Demo 6)
 
-Design note (Vikram, 2026-12-17). A timed sky event seen by millions at once, with published times to check against. No new contract blocks: like Demos 4 and 5 the maths is a core-only extra (`src/core/eclipse.ts`, Karan) imported by the module; the module is `src/demos/lunar-eclipse/`. It reuses Demo 3 (the Moon body, the inset, the observer-frame orientation) and Demo 5 (the refraction coefficient k and `refractionDeg`).
+Design note (Vikram, 2026-12-17). A timed sky event seen by millions at once, with published times to check against. No new contract blocks: like Demos 4 and 5 the maths is a core-only extra (`src/core/eclipse.ts`, Karan) imported by the module; the module is `src/demos/lunar-eclipse/`. It reuses Demo 3 (the Moon body, the inset, the observer-frame orientation) and Demo 2 (`refractionDeg` in `astro.ts`). It does **not** reuse Demo 5's k: that is the coefficient for light travelling along the water, a different quantity from the standard refraction at the horizon (6.8.6).
 
 #### 6.8.1 Geometry (globe model; all computed, nothing drawn from memory)
 
@@ -861,7 +861,7 @@ An **eclipse picker** from a catalogue subset (Karan: NASA's catalogue, recent a
 
 #### 6.8.6 Selenelion
 
-A preset **"Selenelion: Sun and eclipsed Moon both up"**: a place and time where, with refraction, both the Sun's and the Moon's upper limbs are above the horizon during the umbral phase. Refraction (`refractionDeg`, Demo 5's k or the standard value) lifts both by about 34′ at the horizon, the Moon's parallax (about 57′) lowers it, and the Sun is nearly opposite, so the window is narrow. **Computed** (stand-alone script, sea-level horizon, no dip, 2° grid, 3-minute steps, `moonView` topocentric altitude plus `refractionDeg` plus the semi-diameters 0.25° and 0.267°): for 2025-09-07 there are 5,839 grid samples in the umbral phase with both upper limbs up; the best has both at about +0.74° at 16:27 UT near 38°S 18°E (the Cape coast, at the moment of U1, as the Moon rises), a second cluster near 8°N 150°E at U4 (19:54 UT, as the Moon sets). Karan precomputes the best preset per catalogued eclipse (so nothing is scanned at run time) and the explanation panel shows the numbers for that place: true and apparent altitudes of both limbs, the refraction in arc-minutes, and the parallax. **Unverified:** no independent source has been checked for the Cape cluster; Siddharth's oracle does that with Horizons topocentric altitudes.
+A preset **"Selenelion: Sun and eclipsed Moon both up"**: a place and time where, with refraction, both the Sun's and the Moon's upper limbs are above the horizon during the umbral phase. Refraction (`refractionDeg`: Saemundsson's formula for 1010 hPa and 10 °C, Meeus ch. 16, the same function Demo 2 uses; **not** Demo 5's k, which is the coefficient for light along the water) lifts a body whose true altitude is 0° by 29′ and one seen at the horizon (true altitude about −0.57°) by about 34′; the Moon's parallax (about 57′) lowers it, and the Sun is nearly opposite, so the window is narrow. **Computed** (stand-alone script, sea-level horizon, no dip, 2° grid, 3-minute steps, `moonView` topocentric altitude plus `refractionDeg` plus the semi-diameters 0.25° and 0.267°): for 2025-09-07 there are 5,839 grid samples in the umbral phase with both upper limbs up; the best has both at about +0.74° at 16:27 UT near 38°S 18°E (the Cape coast, at the moment of U1, as the Moon rises), a second cluster near 8°N 150°E at U4 (19:54 UT, as the Moon sets). Karan precomputes the best preset per catalogued eclipse (so nothing is scanned at run time) and the explanation panel shows the numbers for that place: true and apparent altitudes of both limbs, the refraction in arc-minutes, and the parallax. **Unverified:** no independent source has been checked for the Cape cluster; Siddharth's oracle does that with Horizons topocentric altitudes.
 
 #### 6.8.7 Flat model: only what its sources state
 
@@ -874,7 +874,7 @@ The principle of D32: **we render what the flat model states and nothing else, i
 
 #### 6.8.8 Readouts
 
-Stage (penumbral, partial, total), local time per observer, Moon altitude per observer, **shadow radius in Moon diameters (2.73 at the default)**, umbral and penumbral magnitude, duration of totality (`U3 − U2`: 1 h 22 m 06 s for 2025-09-07 per NASA, 1 h 21 m 23 s computed at k = 1.01), the computed contact times beside NASA's, and for each observer "eclipse seen from moonrise / to moonset" when the Moon is below the horizon at P1 or P4.
+Stage (penumbral, partial, total), local time per observer, Moon altitude per observer, **umbra width in Moon diameters (the umbra's diameter divided by the Moon's diameter, 2.73 at 2025-09-07; it equals the umbra radius divided by the Moon radius; 2.62 to 2.75 over the Moon's distance range)**, umbral and penumbral magnitude, duration of totality (`U3 − U2`: 1 h 22 m 06 s for 2025-09-07 per NASA, 1 h 21 m 23 s computed at k = 1.01), the computed contact times beside NASA's, and for each observer "eclipse seen from moonrise / to moonset" when the Moon is below the horizon at P1 or P4.
 
 #### 6.8.9 Tasks and acceptance
 
