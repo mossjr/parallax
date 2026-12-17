@@ -14,6 +14,7 @@
 // point, and the code says so wherever it matters.
 import type { FlatParams, LatLon, MoonFaceRule, MoonParams, MoonView, Vec3 } from "../contracts/core";
 import { sunEquatorial, subsolarPoint } from "./astro";
+import { FLAT_BODY_DIAMETER_KM, FLAT_BODY_HEIGHT_KM } from "./flat-figures";
 import { DEG, RAD, discPoint, globePoint, greatCircle, norm180, norm360 } from "./geo";
 import { TABLE_47A, TABLE_47B } from "./moon-terms";
 import { MS_PER_HOUR, centuriesSinceJ2000, gmstDeg } from "./time";
@@ -39,7 +40,8 @@ const unit = (a: V): V => {
 const eqUnit = (raDeg: number, decDeg: number): V => [Math.cos(decDeg * DEG) * Math.cos(raDeg * DEG), Math.cos(decDeg * DEG) * Math.sin(raDeg * DEG), Math.sin(decDeg * DEG)];
 
 /* ------------------------------------------------------------------ parameters */
-export const DEFAULT_MOON_PARAMS: Readonly<MoonParams> = Object.freeze({ moonHeightKm: 5000, moonDiameterKm: 52, moonFace: "down" as MoonFaceRule });
+// Same figures as the Sun (flat-figures.ts): 32 miles across, 3,000 miles up. Was 5,000 km and 52 km until round 3.
+export const DEFAULT_MOON_PARAMS: Readonly<MoonParams> = Object.freeze({ moonHeightKm: FLAT_BODY_HEIGHT_KM, moonDiameterKm: FLAT_BODY_DIAMETER_KM, moonFace: "down" as MoonFaceRule });
 
 /** Fills missing Moon fields (for example from a FlatParams held in the store) with the defaults. Junk values fall back to the default. */
 export function resolveMoonParams(p: Partial<MoonParams> = {}): MoonParams {
@@ -303,7 +305,7 @@ export function flatMoonViewFor(obs: LatLon, moonGround: LatLon, sunGround: LatL
   const g = discPoint(moonGround.lat, moonGround.lon);
   const M: V = [g[0], p.moonHeightKm / R_KM, g[2]];
   const sg = discPoint(sunGround.lat, sunGround.lon);
-  const sunH = (params.sunHeightKm ?? 5000) / R_KM;
+  const sunH = (params.sunHeightKm ?? FLAT_BODY_HEIGHT_KM) / R_KM;
   const S: V = [sg[0], sunH, sg[2]];
 
   const rel = sub(M, O);

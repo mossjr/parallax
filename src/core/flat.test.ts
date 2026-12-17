@@ -8,7 +8,9 @@ import { discPoint, EARTH_RADIUS_KM, norm180 } from "./geo";
 import { gmstDeg, MS_PER_HOUR } from "./time";
 
 const R = EARTH_RADIUS_KM;
-const P = DEFAULT_FLAT_PARAMS as FlatParams;
+// The ARCHITECTURE 4.6 and 6.3 golden tables were computed with a 5,000 km, 52 km Sun (Vikram's script), so the tests that reproduce them pass those inputs explicitly.
+// The defaults themselves (32 miles, 3,000 miles, round 3) are tested in "default parameters" below and in sources.test.ts.
+const P: FlatParams = flatParams({ sunHeightKm: 5000, sunDiameterKm: 52 });
 const HB: LatLon = { lat: -25.2876, lon: 152.7694 };
 
 describe("golden tables (ARCHITECTURE 4.6), apex and sun 5000 km", () => {
@@ -56,10 +58,17 @@ describe("golden tables (ARCHITECTURE 4.6), apex and sun 5000 km", () => {
     expect(flatSunViewFor({ lat: 0, lon: 91 }, { lat: 0, lon: 0 }, P).inLight).toBe(false);
   });
 
-  it("default parameters are the contract's", () => {
-    expect(P).toEqual({ sunHeightKm: 5000, sunDiameterKm: 52, lightRadiusKm: 14153, starApexHeightKm: 5000, starSurface: "dome" });
+  it("default parameters: the Sun is the Flat Earth Wiki's 32 miles across and 3,000 miles up (round 3; sources.ts), the lit circle and the star dome are the architecture's", () => {
+    const D = DEFAULT_FLAT_PARAMS;
+    expect(D.sunDiameterKm).toBeCloseTo(51.499008, 6); // 32 mi x 1.609344
+    expect(D.sunHeightKm).toBeCloseTo(4828.032, 6); // 3,000 mi x 1.609344
+    expect(D.sunDiameterKm / 1.609344).toBeCloseTo(32, 12);
+    expect(D.sunHeightKm / 1.609344).toBeCloseTo(3000, 9);
+    expect({ ...D, sunHeightKm: 0, sunDiameterKm: 0 }).toEqual({ sunHeightKm: 0, sunDiameterKm: 0, lightRadiusKm: 14153, starApexHeightKm: 5000, starSurface: "dome" });
     expect(Object.isFrozen(DEFAULT_FLAT_PARAMS)).toBe(true);
     expect(Math.SQRT2 * (Math.PI / 2) * R).toBeCloseTo(14153, 0);
+    // overhead at the defaults: 2 atan(25.7495 / 4828.032) = 0.6111 degrees
+    expect(flatSunViewFor({ lat: 0, lon: 0 }, { lat: 0, lon: 0 }, flatParams()).angularDiameterDeg).toBeCloseTo(0.6111, 3);
   });
 });
 
@@ -133,7 +142,7 @@ describe("flat sun in time", () => {
   it("lists its parameters with defaults for the 'Model parameters' section", () => {
     const rows = describeFlatParams(P);
     expect(rows.map((r) => r.key)).toEqual(["sunHeightKm", "sunDiameterKm", "lightRadiusKm", "starSurface", "starApexHeightKm"]);
-    expect(rows.find((r) => r.key === "sunHeightKm")).toMatchObject({ value: 5000, default: 5000, unit: "km" });
+    expect(rows.find((r) => r.key === "sunHeightKm")).toMatchObject({ value: 5000, default: DEFAULT_FLAT_PARAMS.sunHeightKm, unit: "km" });
     expect(describeFlatParams(flatParams({ starSurface: "plane" })).find((r) => r.key === "starApexHeightKm")!.label).toBe("Star height");
   });
 });
@@ -214,8 +223,8 @@ describe("sun size over a day (the flat model's own prediction) and the observed
     const r = flatSunSizeRange(HB, dayStart, P)!;
     expect(flatSunView(HB, r.minAtMs, P).angularDiameterDeg).toBeCloseTo(r.minDeg, 12);
     expect(flatSunView(HB, r.maxAtMs, P).angularDiameterDeg).toBeCloseTo(r.maxDeg, 12);
-    expect(flatSunSizeRange(HB, dayStart, flatParams({ sunHeightKm: 9000 }))!.maxDeg).toBeLessThan(r.maxDeg);
-    expect(flatSunSizeRange(HB, dayStart, flatParams({ sunDiameterKm: 104 }))!.maxDeg).toBeCloseTo(r.maxDeg * 2, 2);
+    expect(flatSunSizeRange(HB, dayStart, flatParams({ sunHeightKm: 9000, sunDiameterKm: 52 }))!.maxDeg).toBeLessThan(r.maxDeg);
+    expect(flatSunSizeRange(HB, dayStart, flatParams({ sunHeightKm: 5000, sunDiameterKm: 104 }))!.maxDeg).toBeCloseTo(r.maxDeg * 2, 2);
   });
   it("null when the observer is never inside the lit circle in the window", () => {
     expect(flatSunSizeRange(HB, dayStart, flatParams({ lightRadiusKm: 100 }))).toBeNull();
