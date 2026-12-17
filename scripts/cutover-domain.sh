@@ -17,6 +17,8 @@ COMMIT="$1"; [[ -n "$COMMIT" ]] || { echo "usage: scripts/cutover-domain.sh <liv
 APEX=https://parallaxskylab.com
 OLD=https://parallax.mossjr.workers.dev
 WRANGLER="npx --yes wrangler@4.155.0"
+# Set PARALLAX_RESOLVE to "--resolve parallaxskylab.com:443:IP --resolve www.parallaxskylab.com:443:IP" to reach Cloudflare directly while public resolvers still cache the old nameservers.
+cv() { curl ${=PARALLAX_RESOLVE} "$@"; }
 
 echo "1. guards"
 zsh scripts/zone-status.sh || { echo "STOP: zone is not active yet."; exit 1; }
