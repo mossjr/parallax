@@ -9,6 +9,7 @@ import { demoById, demos } from "../demos/registry";
 import { buildSections, fmtDeg, lensStateText, mountPlaceSearch, pickedPlace, type SharedDeps } from "./shared";
 import { buildHud } from "./hud";
 import { PROJECT_CREDIT, STUDIO_CREDIT, creditStack, supportSlot } from "./credits";
+import { SOUNDTRACK_LABEL, SOUNDTRACK_MB, downloadSoundtrack } from "./soundtrack";
 import type { Settings } from "./settings";
 import * as THREE from "three";
 
@@ -72,7 +73,7 @@ export interface ShellDeps {
   stage: Stage;
   state: Store<SharedState>;
   core: SkyCoreApi;
-  audio: AudioApi & { tracks?: readonly { title: string; artist: string; licence: string }[] };
+  audio: AudioApi & { tracks?: readonly { title: string; artist: string; licence: string; file: string }[] };
   settings: () => Settings;
   saveSettings: (patch: Partial<Settings>) => void;
 }
@@ -348,6 +349,7 @@ export class Shell {
       settings: this.d.settings,
       saveSettings: this.d.saveSettings,
       openCredits: () => this.openSheet(),
+      downloadSoundtrack: () => this.saveSoundtrack(),
       mapStyle: {
         get: () => stage.earth.mapStyle,
         set: async (style) => {
@@ -485,6 +487,23 @@ export class Shell {
     const tracks = this.d.audio.tracks ?? [];
     const closeBtn = el("button", { class: "btn btn-primary", type: "button", text: "Done" });
     closeBtn.addEventListener("click", close);
+    // "Download the soundtrack": the music is Kyle's own, free to use with credit. Progress and errors show in a line under the button.
+    const dlBtn = el("button", { class: "btn btn-ghost", type: "button", id: "download-soundtrack", text: SOUNDTRACK_LABEL });
+    const dlStatus = el("p", { class: "dl-status", role: "status", "aria-live": "polite" });
+    dlBtn.addEventListener("click", () => {
+      void this.saveSoundtrack((text, kind) => {
+        dlStatus.textContent = text;
+        dlStatus.classList.toggle("is-error", kind === "error");
+        dlBtn.disabled = kind === "progress";
+      });
+    });
+    const soundtrackBlock = el(
+      "div",
+      { class: "dl-block" },
+      el("p", { class: "dl-note" }, "All the music is by Kyle Davis and free to use under ", safeLink("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0"), ": credit \"Kyle Davis\". ", `The zip is about ${SOUNDTRACK_MB} MB: every track, tagged, with a licence file.`),
+      dlBtn,
+      dlStatus,
+    );
     const sheet = el(
       "div",
       { class: "sheet", role: "dialog", "aria-modal": "true", "aria-labelledby": "sheet-h" },
@@ -525,6 +544,7 @@ export class Shell {
       this.photos.length ? photoCredits : null,
       tracks.length ? el("h3", { text: "Music" }) : null,
       tracks.length ? list(tracks.map((t) => `${t.title}, ${t.artist} (${t.licence})`)) : null,
+      tracks.length ? soundtrackBlock : null,
       el("h3", { text: "Software and type" }),
       list(["three.js (MIT), Vite (MIT).", "Fonts: Instrument Serif and Geist, SIL Open Font License 1.1, self-hosted."]),
       el("p", {}, safeLocal("privacy.html", "Privacy"), " · ", safeLocal("terms.html", "Terms")),
@@ -538,6 +558,23 @@ export class Shell {
     this.d.root.append(backdrop);
     document.addEventListener("keydown", onKey, true);
     closeBtn.focus();
+  }
+
+  /** Builds and saves the soundtrack zip. Without a reporter it shows one toast that is updated as the tracks arrive. */
+  saveSoundtrack(report?: (text: string, kind: "progress" | "done" | "error") => void): Promise<void> {
+    let toast: HTMLElement | null = null;
+    const viaToast = (text: string, kind: "progress" | "done" | "error"): void => {
+      if (!toast) {
+        toast = el("div", { class: "toast", role: "status" });
+        this.d.root.append(toast);
+      }
+      toast.textContent = text;
+      if (kind !== "progress") {
+        const t = toast;
+        setTimeout(() => t.remove(), 4200);
+      }
+    };
+    return downloadSoundtrack(this.d.audio.tracks ?? [], report ?? viaToast);
   }
 
   toast(text: string): void {

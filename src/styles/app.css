@@ -74,6 +74,10 @@ h1, h2, h3, p { margin: 0; }
 .sheet p, .sheet li { color: var(--ivory-300); font-size: 15px; line-height: 1.55; }
 .sheet ul { padding-left: var(--s-4); margin: var(--s-2) 0; }
 .sheet a { color: var(--ivory-100); text-underline-offset: 3px; }
+.dl-block { margin: var(--s-3) 0 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); }
+.dl-note { margin: 0; color: var(--ivory-300); }
+.dl-status { margin: 0; min-height: 1.2em; font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
+.dl-status.is-error { color: var(--ivory-100); }
 .sheet-actions { display: flex; justify-content: flex-end; margin-top: var(--s-5); }
 
 /* ---------------------------------------------------------------- the liquid-glass panel (right side, mirrored from the design doc) */

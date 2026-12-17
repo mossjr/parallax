@@ -242,6 +242,8 @@ export interface SharedDeps {
   settings: () => Settings;
   saveSettings: (patch: Partial<Settings>) => void;
   openCredits: () => void;
+  /** Saves the soundtrack as a zip (builds it in the browser from the files the page already serves). */
+  downloadSoundtrack: () => void;
   /** Eases the camera back to the default framing for the current view. */
   resetView: () => void;
   /** Line art or satellite for the surface of both models. set() resolves false if the satellite image could not be loaded. */
@@ -507,6 +509,7 @@ export function soundSection(d: SharedDeps): PanelSection {
           d.saveSettings({ sfx: v });
         },
       },
+      { type: "button", id: "download-soundtrack-panel", label: "Download the soundtrack", variant: "ghost", onClick: d.downloadSoundtrack, hint: "Every track, by Kyle Davis. Free to use with credit (CC BY 4.0)." },
       { type: "button", id: "open-credits", label: "Sources and credits", variant: "ghost", icon: "info", onClick: d.openCredits },
     ],
   };
