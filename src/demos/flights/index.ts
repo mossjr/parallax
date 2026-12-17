@@ -12,6 +12,8 @@ import { greatCircle } from "../../core/geo";
 import { SPEED_LABEL, displaySpeedSlider, formatNumber, kmToUnits, sliderValueToKm } from "../../core/units";
 import { currentUnits, fmtKm, fmtKmh } from "../../app/units";
 import { el } from "../../ui/dom";
+import { isTyping } from "../../ui/muteButton";
+import { loadPrefs, savePrefs } from "./prefs";
 import { meta } from "./meta";
 import { FlightScene } from "./scene";
 import {
@@ -80,6 +82,10 @@ function create(ctx: DemoContext): DemoInstance {
     },
     onSpeed: (s) => {
       step = s;
+      audio.sfx("tick");
+    },
+    onCollapse: (c) => {
+      savePrefs({ playerCollapsed: c });
       audio.sfx("tick");
     },
   });
@@ -345,6 +351,8 @@ function create(ctx: DemoContext): DemoInstance {
     get comparison() { return cmp; },
     get scene() { return scene; },
     get playing() { return playing; },
+    get playerCollapsed() { return clock.collapsed; },
+    togglePlayer: () => clock.toggle(false),
     setRoute: (from: string, to: string): boolean => {
       const a = byIata.get(from);
       const b = byIata.get(to);
@@ -407,8 +415,20 @@ function create(ctx: DemoContext): DemoInstance {
       scope.onDispose(() => state.set({ place: before.place, view: before.view, placeMotion: before.placeMotion ?? "fly" }));
       state.set({ view: "outside", place: midPlace(), placeMotion: "fly", pickMode: false });
       reframe();
-      ctx.overlayRoot.append(clock.root);
-      scope.onDispose(() => clock.root.remove());
+      ctx.overlayRoot.append(clock.root, clock.bead);
+      scope.onDispose(() => {
+        clock.root.remove();
+        clock.bead.remove();
+      });
+      // F folds the player into its bead and back (not while typing, and not with a modifier); the choice is remembered
+      const onKey = (e: KeyboardEvent): void => {
+        if ((e.key !== "f" && e.key !== "F") || e.ctrlKey || e.metaKey || e.altKey || e.repeat || isTyping(e.target)) return;
+        e.preventDefault();
+        clock.toggle(true);
+      };
+      addEventListener("keydown", onKey);
+      scope.onDispose(() => removeEventListener("keydown", onKey));
+      if (loadPrefs().playerCollapsed) clock.setCollapsed(true);
       scope.onDispose(
         state.subscribe((n, p) => {
           if (n.model !== p.model) reframe();

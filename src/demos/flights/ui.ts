@@ -287,9 +287,17 @@ export interface ClockDeps {
   onRestart(): void;
   onScrub(hours: number): void;
   onSpeed(step: SpeedStep): void;
+  /** The player folded into, or unfolded from, its bead (the caller remembers it). */
+  onCollapse?(collapsed: boolean): void;
 }
 export interface ClockView {
   root: HTMLElement;
+  /** The plane bead that stands for the folded player. Mount it beside the mute bead. */
+  bead: HTMLButtonElement;
+  readonly collapsed: boolean;
+  /** `focus`: move keyboard focus to whichever control is now showing (a person who folded it with the keyboard stays oriented). */
+  setCollapsed(collapsed: boolean, focus?: boolean): void;
+  toggle(focus?: boolean): void;
   update(s: { clockH: number; playing: boolean; step: SpeedStep; timing: Timing; reduced: boolean; airline?: { label: string; minutes: number }; third: boolean }): void;
 }
 
@@ -312,7 +320,11 @@ export function clockBar(d: ClockDeps): ClockView {
   restart.addEventListener("click", () => d.onRestart());
   scrub.addEventListener("input", () => d.onScrub((Number(scrub.value) / 1000) * span));
   const note = el("p", { class: "fl-clock-note", hidden: true, text: "Animation is off (reduced motion). Use the slider to move the flights." });
-  const root = el("section", { class: "fl-clock glass", "aria-label": "Flight clock" }, el("div", { class: "fl-clock-row" }, play, restart, scrub), el("div", { class: "fl-clock-row fl-clock-meta" }, now, speed), times, note);
+  const clockId = nextId("fl-clock");
+  const fold = el("button", { class: "bead bead-small fl-fold", type: "button", title: "Fold the flight player (F)", "aria-label": "Fold the flight player", "aria-expanded": "true", "aria-controls": clockId, "aria-keyshortcuts": "F" }, icon("chevronDown", 18));
+  const bead = el("button", { class: "bead fl-bead", type: "button", title: "Open the flight player (F)", "aria-label": "Open the flight player", "aria-expanded": "false", "aria-controls": clockId, "aria-keyshortcuts": "F" }, icon("plane", 20));
+  let collapsed = false;
+  const root = el("section", { class: "fl-clock glass", id: clockId, "aria-label": "Flight clock" }, el("div", { class: "fl-clock-row" }, play, restart, scrub, fold), el("div", { class: "fl-clock-row fl-clock-meta" }, now, speed), times, note);
   const last: Record<string, string> = {};
   const set = (key: string, node: HTMLElement, text: string): void => {
     if (last[key] !== text) {
@@ -327,9 +339,37 @@ export function clockBar(d: ClockDeps): ClockView {
   const bChip = chip("fl-chip-block", "Airline time");
   times.append(gChip, fChip, tChip, bChip);
   const strong = (c: HTMLElement): HTMLElement => c.querySelector("strong")!;
+  const setCollapsed = (c: boolean, focus = false): void => {
+    if (c === collapsed && root.classList.contains("is-collapsed") === c) return;
+    collapsed = c;
+    root.classList.toggle("is-collapsed", c);
+    bead.classList.toggle("is-shown", c);
+    // a folded player is out of the tab order and invisible to a screen reader, but it keeps playing and keeps its place
+    if (c) root.setAttribute("inert", "");
+    else root.removeAttribute("inert");
+    fold.setAttribute("aria-expanded", String(!c));
+    bead.setAttribute("aria-expanded", String(!c));
+    bead.tabIndex = c ? 0 : -1;
+    if (c) bead.removeAttribute("aria-hidden");
+    else bead.setAttribute("aria-hidden", "true");
+    if (focus) (c ? bead : fold).focus({ preventScroll: true });
+    d.onCollapse?.(c);
+  };
+  fold.addEventListener("click", () => setCollapsed(true, true));
+  bead.addEventListener("click", () => setCollapsed(false, true));
+  bead.tabIndex = -1;
+  bead.setAttribute("aria-hidden", "true");
   return {
     root,
+    bead,
+    get collapsed() {
+      return collapsed;
+    },
+    setCollapsed,
+    toggle: (focus = true) => setCollapsed(!collapsed, focus),
     update(s) {
+      bead.classList.toggle("is-playing", s.playing);
+      bead.setAttribute("aria-label", s.playing ? "Open the flight player (flying now)" : "Open the flight player");
       span = s.timing.spanHours;
       const clock = Math.min(s.clockH, span);
       if (document.activeElement !== scrub) scrub.value = String(Math.round((clock / span) * 1000));
