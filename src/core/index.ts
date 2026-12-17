@@ -10,3 +10,6 @@ export * from "./places";
 export * from "./moon";
 export * from "./lens";
 export * from "./exposure";
+export * from "./flights";
+export * from "./airports";
+export * from "./flight-routes";
