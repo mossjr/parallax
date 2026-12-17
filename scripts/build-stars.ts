@@ -64,7 +64,7 @@ if (problems.length) throw new Error("name table mismatch:\n" + problems.join("\
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 const out = {
-  source: "Yale Bright Star Catalogue, 5th rev. ed. (Hoffleit & Warren 1991), via the NASA/CDS Astronomical Data Center. Public-domain data.",
+  source: "Yale Bright Star Catalogue, 5th rev. ed. (Hoffleit & Warren 1991), via the NASA/CDS Astronomical Data Center. Freely distributed; credit Hoffleit & Warren (1991).",
   equinox: "J2000",
   maxMagnitude: MAX_MAG,
   count: rows.length,

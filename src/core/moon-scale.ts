@@ -1,8 +1,10 @@
 // Demo 3 tuning (round 3): the Moon at true scale on the globe, the flat Moon's stated figures with their sources, and the inset's framing.
 // Pure maths and cited constants; the animation, the sliders and the inset's drawing are the app's.
 import type { FlatParams, Vec3 } from "../contracts/core";
+import { FES_DIAMETER_MILES, FES_HEIGHT_EA_MILES, FES_HEIGHT_STRAIGHT_LINE_MILES, FLAT_BODY_DIAMETER_RANGE_KM, FLAT_BODY_HEIGHT_RANGE_KM, ROWBOTHAM_1865_SUN_UNDER_MILES, ROWBOTHAM_1881_SUN_HEIGHT_MILES } from "./flat-figures";
 import { EARTH_RADIUS_KM } from "./geo";
 import { LENS_DEFAULT_DEG } from "./lens";
+import { KM_PER_MILE } from "./units";
 import { DEFAULT_MOON_PARAMS, MOON_RADIUS_KM, OBSERVED_MOON_DIAMETER, moonEquatorial, moonSceneDirection } from "./moon";
 
 const RAD = 180 / Math.PI;
@@ -72,32 +74,37 @@ export function moonTrueScale(epochMs: number): MoonTrueScale {
 /* ------------------------------------------------------------------ 2. the flat model's Moon */
 
 /**
- * Where the flat Moon's stated figures come from. Read 2026-12-17.
- *  - Diameter: The Flat Earth Wiki, "Moon" (https://wiki.tfes.org/Moon): "a diameter of 32 miles". 32 miles = 51.5 km; the default is 52 km, the same as the Sun
- *    (Wikipedia, Modern flat Earth beliefs, says the Sun and Moon are each 32 miles (51 km) in the Flat Earth Society's model).
- *  - Height: the same wiki page says "several thousand miles above the surface of the earth" and gives no number. Rowbotham (Earth Not a Globe) put the Sun and Moon
- *    3,000 miles (4,800 km) up (Wikipedia, Modern flat Earth beliefs). The default 5,000 km is THIS DEMO'S ASSUMPTION, inside "several thousand miles", and the same
- *    as the Sun and the star dome (ARCHITECTURE D3). It is not a figure the source states.
+ * Where the flat Moon's figures come from (details and exact quotes: sources.ts; read 2026-12-17).
+ *  - Diameter: The Flat Earth Wiki, "Moon" (https://wiki.tfes.org/Moon): "It has a diameter of 32 miles". The default is exactly 32 miles (51.499 km).
+ *  - Height: the same page says only "several thousand miles above the surface of the earth". The wiki's "Distance to the Sun" page gives two figures for "the Sun and
+ *    celestial bodies": about 3,000 miles (straight-line model) and about 6,000 miles (Electromagnetic Acceleration). The default is 3,000 miles (4,828 km) because this
+ *    demo draws straight sight lines. Rowbotham, Earth Not a Globe (1881) ch. V, has the Sun at 700 miles and the Moon nearer than the Sun; the 1865 edition says "less than 4,000 miles".
+ *    The Moon's height is therefore a choice among published figures, and the demo says so and lets you change it.
  */
 export const FLAT_MOON_SOURCES = Object.freeze({
-  diameter: { statedMiles: 32, statedKm: 32 * 1.609344, defaultKm: DEFAULT_MOON_PARAMS.moonDiameterKm, url: "https://wiki.tfes.org/Moon", quote: "a diameter of 32 miles", retrieved: "2026-12-17" },
+  diameter: { statedMiles: FES_DIAMETER_MILES, statedKm: FES_DIAMETER_MILES * KM_PER_MILE, defaultKm: DEFAULT_MOON_PARAMS.moonDiameterKm, url: "https://wiki.tfes.org/Moon", quote: "It has a diameter of 32 miles", retrieved: "2026-12-17" },
   height: {
+    /** The Moon page gives no number. */
     statedFigure: null,
     quote: "several thousand miles above the surface of the earth",
     url: "https://wiki.tfes.org/Moon",
-    rowbothamMiles: 3000,
-    rowbothamKm: 3000 * 1.609344,
-    rowbothamUrl: "https://en.wikipedia.org/wiki/Modern_flat_Earth_beliefs",
+    /** Published figures, in miles, with where each is from. */
+    published: Object.freeze([
+      { miles: ROWBOTHAM_1881_SUN_HEIGHT_MILES, km: ROWBOTHAM_1881_SUN_HEIGHT_MILES * KM_PER_MILE, what: "Rowbotham 1881, ch. V (the Sun; the Moon is nearer)", claim: "flat.height.rowbotham1881" },
+      { miles: FES_HEIGHT_STRAIGHT_LINE_MILES, km: FES_HEIGHT_STRAIGHT_LINE_MILES * KM_PER_MILE, what: "FES wiki, Distance to the Sun: straight-line model (our default)", claim: "flat.height.straight" },
+      { miles: ROWBOTHAM_1865_SUN_UNDER_MILES, km: ROWBOTHAM_1865_SUN_UNDER_MILES * KM_PER_MILE, what: "Rowbotham 1865, section 3: 'less than 4,000 miles' (an upper bound)", claim: "flat.height.rowbotham1865" },
+      { miles: FES_HEIGHT_EA_MILES, km: FES_HEIGHT_EA_MILES * KM_PER_MILE, what: "FES wiki, Distance to the Sun: Electromagnetic Acceleration model", claim: "flat.height.ea" },
+    ]),
     defaultKm: DEFAULT_MOON_PARAMS.moonHeightKm,
     retrieved: "2026-12-17",
   },
-  assumption: "The Moon's height is this demo's assumption (5,000 km, the same as the Sun); the source says only 'several thousand miles'.",
+  assumption: "The Moon's height is chosen from published figures: the wiki's Moon page says only 'several thousand miles', so the demo uses the 3,000 miles the wiki's Distance page gives for the Sun and celestial bodies in a straight-line model, and lets you change it.",
 });
 
-/** Slider limits for "Moon height" and "Moon diameter" (design choices, not cited): wide enough to cover the 3,000 mile and the 'several thousand mile' readings. */
+/** Slider limits for "Moon height" and "Moon diameter" (design choices, not cited): wide enough to cover every published height (700 to 6,000 miles). */
 export const FLAT_MOON_LIMITS = Object.freeze({
-  moonHeightKm: { min: 1000, max: 10_000, step: 100, default: DEFAULT_MOON_PARAMS.moonHeightKm },
-  moonDiameterKm: { min: 10, max: 200, step: 1, default: DEFAULT_MOON_PARAMS.moonDiameterKm },
+  moonHeightKm: { ...FLAT_BODY_HEIGHT_RANGE_KM, default: DEFAULT_MOON_PARAMS.moonHeightKm },
+  moonDiameterKm: { ...FLAT_BODY_DIAMETER_RANGE_KM, default: DEFAULT_MOON_PARAMS.moonDiameterKm },
   /** The optional, clearly labelled visibility magnifier. Off (1) by default. It scales the drawn size only; the angular-size readout never uses it. */
   magnify: { min: 1, max: 50, default: 1 },
 });

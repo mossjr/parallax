@@ -15,3 +15,5 @@ export * from "./airports";
 export * from "./flight-routes";
 export * from "./moon-scale";
 export * from "./units";
+export * from "./flat-figures";
+export * from "./sources";

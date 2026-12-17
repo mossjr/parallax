@@ -8,14 +8,16 @@
 // model is right or wrong; the app shows these numbers next to the globe's and next to real photographs.
 import type { FlatParams, FlatSunView, FlatView, LatLon, Vec3 } from "../contracts/core";
 import { sunFull, precessFromJ2000 } from "./astro";
+import { FLAT_BODY_DIAMETER_KM, FLAT_BODY_HEIGHT_KM } from "./flat-figures";
 import { DEG, EARTH_RADIUS_KM, RAD, discPoint, norm180, norm360, surfaceFrame } from "./geo";
 import { gmstDeg, MS_PER_HOUR } from "./time";
 
 const R = EARTH_RADIUS_KM;
 
 export const DEFAULT_FLAT_PARAMS: Readonly<FlatParams> = Object.freeze({
-  sunHeightKm: 5000,
-  sunDiameterKm: 52,
+  // The Flat Earth Wiki's figures: 32 miles across, 3,000 miles up (straight-line estimate). See flat-figures.ts and sources.ts. Was 5,000 km and 52 km until round 3.
+  sunHeightKm: FLAT_BODY_HEIGHT_KM,
+  sunDiameterKm: FLAT_BODY_DIAMETER_KM,
   // sqrt(2) * (PI / 2) * R: the radius at which an equatorial place has a 12 hour day at the equinox. On the map the sun and the place
   // both circle the centre at (PI / 2) R, a quarter turn (6 h) apart is a straight-line chord of sqrt(2) times that. A smaller circle
   // would shorten the equator's day (10,007 km gives 8 h), so this is the most generous choice for the model. Architecture decision D3.

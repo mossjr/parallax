@@ -192,11 +192,13 @@ describe("globe model against Horizons (all 117 + 13 rows)", () => {
 
 describe("parameters", () => {
   it("defaults mirror the sun's stated numbers and resolve missing or junk values", () => {
-    expect(DEFAULT_MOON_PARAMS).toEqual({ moonHeightKm: 5000, moonDiameterKm: 52, moonFace: "down" });
+    expect(DEFAULT_MOON_PARAMS.moonHeightKm).toBeCloseTo(3000 * 1.609344, 9); // the Flat Earth Wiki's figures, as the Sun (round 3)
+    expect(DEFAULT_MOON_PARAMS.moonDiameterKm).toBeCloseTo(32 * 1.609344, 9);
+    expect(DEFAULT_MOON_PARAMS).toEqual({ moonHeightKm: DEFAULT_FLAT_PARAMS.sunHeightKm, moonDiameterKm: DEFAULT_FLAT_PARAMS.sunDiameterKm, moonFace: "down" });
     expect(Object.isFrozen(DEFAULT_MOON_PARAMS)).toBe(true);
     expect(resolveMoonParams({})).toEqual(DEFAULT_MOON_PARAMS);
     expect(resolveMoonParams(DEFAULT_FLAT_PARAMS as FlatParams)).toEqual(DEFAULT_MOON_PARAMS);
-    expect(resolveMoonParams({ moonHeightKm: 8000, moonFace: "inward" })).toEqual({ moonHeightKm: 8000, moonDiameterKm: 52, moonFace: "inward" });
+    expect(resolveMoonParams({ moonHeightKm: 8000, moonFace: "inward" })).toEqual({ moonHeightKm: 8000, moonDiameterKm: DEFAULT_MOON_PARAMS.moonDiameterKm, moonFace: "inward" });
     expect(resolveMoonParams({ moonHeightKm: -1, moonDiameterKm: Number.NaN, moonFace: "sideways" as never })).toEqual(DEFAULT_MOON_PARAMS);
     expect(resolveMoonParams(flatParams({ moonDiameterKm: 100 }))).toMatchObject({ moonDiameterKm: 100 });
   });
@@ -206,7 +208,8 @@ describe("flat model: golden rows at 2026-12-24 18:00 UT (ARCHITECTURE 6.3.4), M
   const ground: LatLon = { lat: 26.0237, lon: 100.9513 };
   const when = t("2026-12-24T18:00:00Z");
   const sun = subsolarPoint(when);
-  const P = DEFAULT_FLAT_PARAMS as FlatParams;
+  // ARCHITECTURE 6.3.4 was computed with the 5,000 km, 52 km Sun and Moon of its time; the tests that reproduce it pass those inputs explicitly (the new defaults are tested in "parameters").
+  const P: FlatParams = flatParams({ sunHeightKm: 5000, sunDiameterKm: 52, moonHeightKm: 5000, moonDiameterKm: 52 });
   // Quito is (-0.1807, -78.4678), the point the golden table was computed for (a quick-pick Quito at -0.22 shifts the roll by 0.09 degrees).
   const place = (name: string): LatLon => ({ London: { lat: 51.5072, lon: -0.1275 }, Reykjavik: { lat: 64.1466, lon: -21.9426 }, Sydney: { lat: -33.8688, lon: 151.2093 }, "Hervey Bay": { lat: -25.2876, lon: 152.7694 }, Quito: { lat: -0.1807, lon: -78.4678 }, Santiago: { lat: -33.4489, lon: -70.6693 } })[name]!;
   const table: [string, number, number, number, number, number, number, number][] = [
@@ -230,7 +233,7 @@ describe("flat model: golden rows at 2026-12-24 18:00 UT (ARCHITECTURE 6.3.4), M
   });
   it("'inward': roll is 0.00 for every observer, and the face offsets are the table's", () => {
     for (const [name, , , , , , , offIn] of table) {
-      const v = flatMoonViewFor(place(name), ground, sun, flatParams({ moonFace: "inward" }));
+      const v = flatMoonViewFor(place(name), ground, sun, flatParams({ ...P, moonFace: "inward" }));
       expect(Math.abs(v.rollDeg), name).toBeLessThan(1e-6);
       expect(Math.abs(v.faceOffsetDeg - offIn), `${name} offset`).toBeLessThan(0.1);
     }
@@ -238,12 +241,12 @@ describe("flat model: golden rows at 2026-12-24 18:00 UT (ARCHITECTURE 6.3.4), M
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 60; i++) {
       const obs = { lat: -89 + rnd() * 178, lon: -180 + rnd() * 360 };
-      expect(Math.abs(flatMoonViewFor(obs, { lat: rnd() * 56 - 28, lon: -180 + rnd() * 360 }, sun, flatParams({ moonFace: "inward" })).rollDeg)).toBeLessThan(1e-6);
+      expect(Math.abs(flatMoonViewFor(obs, { lat: rnd() * 56 - 28, lon: -180 + rnd() * 360 }, sun, flatParams({ ...P, moonFace: "inward" })).rollDeg)).toBeLessThan(1e-6);
     }
   });
   it("same geometry gives different numbers for the two stated face rules (the demo shows both, and judges neither)", () => {
     const a = flatMoonViewFor(place("Sydney"), ground, sun, P);
-    const b = flatMoonViewFor(place("Sydney"), ground, sun, flatParams({ moonFace: "inward" }));
+    const b = flatMoonViewFor(place("Sydney"), ground, sun, flatParams({ ...P, moonFace: "inward" }));
     expect(a.altDeg).toBeCloseTo(b.altDeg, 9);
     expect(a.azDeg).toBeCloseTo(b.azDeg, 9);
     expect(Math.abs(a.rollDeg - b.rollDeg)).toBeGreaterThan(60);
@@ -257,12 +260,12 @@ describe("flat model: golden rows at 2026-12-24 18:00 UT (ARCHITECTURE 6.3.4), M
     const direct = flatMoonView(place("London"), when, P);
     const viaGround = flatMoonViewFor(place("London"), g, subsolarPoint(when), P);
     expect(direct).toEqual(viaGround);
-    expect(flatMoonPosition(when, flatParams({ moonHeightKm: 9000 }))[1] * 6371.0088).toBeCloseTo(9000, 6);
+    expect(flatMoonPosition(when, flatParams({ ...P, moonHeightKm: 9000 }))[1] * 6371.0088).toBeCloseTo(9000, 6);
   });
   it("a bigger Moon looks bigger, a higher Moon is higher in the sky and further away, and the numbers move with the parameters", () => {
     const base = flatMoonViewFor(place("London"), ground, sun, P);
-    expect(flatMoonViewFor(place("London"), ground, sun, flatParams({ moonDiameterKm: 104 })).angularDiameterDeg).toBeCloseTo(base.angularDiameterDeg * 2, 3);
-    expect(flatMoonViewFor(place("London"), ground, sun, flatParams({ moonHeightKm: 9000 })).altDeg).toBeGreaterThan(base.altDeg);
+    expect(flatMoonViewFor(place("London"), ground, sun, flatParams({ ...P, moonDiameterKm: 104 })).angularDiameterDeg).toBeCloseTo(base.angularDiameterDeg * 2, 3);
+    expect(flatMoonViewFor(place("London"), ground, sun, flatParams({ ...P, moonHeightKm: 9000 })).altDeg).toBeGreaterThan(base.altDeg);
   });
   it("directly below the Moon: overhead, no NaN, and finite for the degenerate observer at the pole or under a Moon over the centre", () => {
     const under = flatMoonViewFor(ground, ground, sun, P);
@@ -289,7 +292,8 @@ describe("the drift, London to Sydney at 2026-12-24 18:00 UT (ARCHITECTURE 6.3.4
   const Sydney: LatLon = { lat: -33.8688, lon: 151.2093 };
   const at = (u: number) => greatCircle(London, Sydney, u);
   const sun = subsolarPoint(when);
-  const P = DEFAULT_FLAT_PARAMS as FlatParams;
+  // ARCHITECTURE 6.3.4 was computed with the 5,000 km, 52 km Sun and Moon of its time; the tests that reproduce it pass those inputs explicitly (the new defaults are tested in "parameters").
+  const P: FlatParams = flatParams({ sunHeightKm: 5000, sunDiameterKm: 52, moonHeightKm: 5000, moonDiameterKm: 52 });
   const ground = moonGroundPoint(when);
 
   it("the table's flat rows along the path: 'down' alt/az within 0.1, roll within 0.5; 'inward' roll 0", () => {
@@ -299,7 +303,7 @@ describe("the drift, London to Sydney at 2026-12-24 18:00 UT (ARCHITECTURE 6.3.4
       expect(Math.abs(v.altDeg - alt), `u=${u} alt`).toBeLessThan(0.15);
       expect(angDiff(v.azDeg, az), `u=${u} az`).toBeLessThan(0.3);
       expect(angDiff(v.rollDeg, roll), `u=${u} roll`).toBeLessThan(0.5);
-      expect(Math.abs(flatMoonViewFor(at(u), ground, sun, flatParams({ moonFace: "inward" })).rollDeg)).toBeLessThan(1e-6);
+      expect(Math.abs(flatMoonViewFor(at(u), ground, sun, flatParams({ ...P, moonFace: "inward" })).rollDeg)).toBeLessThan(1e-6);
     }
   });
   it("the globe rows along the path: the table's geocentric values within the parallax allowance (altitude 1 degree, roll 1 degree)", () => {
@@ -324,7 +328,7 @@ describe("the drift, London to Sydney at 2026-12-24 18:00 UT (ARCHITECTURE 6.3.4
     };
     expect(Math.abs(unwrap((u) => moonView(at(u), when).rollDeg) - 177.9)).toBeLessThan(2);
     expect(Math.abs(unwrap((u) => flatMoonViewFor(at(u), ground, sun, P).rollDeg) - 141.3)).toBeLessThan(1);
-    expect(Math.abs(unwrap((u) => flatMoonViewFor(at(u), ground, sun, flatParams({ moonFace: "inward" })).rollDeg))).toBeLessThan(1e-6);
+    expect(Math.abs(unwrap((u) => flatMoonViewFor(at(u), ground, sun, flatParams({ ...P, moonFace: "inward" })).rollDeg))).toBeLessThan(1e-6);
     let minAlt = 90;
     for (let i = 0; i <= 200; i++) minAlt = Math.min(minAlt, moonView(at(i / 200), when).altDeg);
     expect(minAlt).toBeGreaterThan(12);

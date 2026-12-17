@@ -52,47 +52,54 @@ describe("the Moon at true scale (globe, 'Show true scale')", () => {
 });
 
 describe("the flat Moon's stated figures", () => {
-  it("the diameter default (52 km, same as the Sun) is the 32 miles the Flat Earth Wiki states (51.5 km); the height has no stated figure and says so", () => {
+  it("the diameter default is exactly the 32 miles the Flat Earth Wiki states; the Moon page gives no height figure, and the published ones are listed with their sources", () => {
     expect(FLAT_MOON_SOURCES.diameter.statedMiles).toBe(32);
-    expect(FLAT_MOON_SOURCES.diameter.statedKm).toBeCloseTo(51.5, 1);
-    expect(Math.abs(DEFAULT_MOON_PARAMS.moonDiameterKm - FLAT_MOON_SOURCES.diameter.statedKm)).toBeLessThan(1);
+    expect(FLAT_MOON_SOURCES.diameter.statedKm).toBeCloseTo(51.499008, 6);
+    expect(DEFAULT_MOON_PARAMS.moonDiameterKm).toBeCloseTo(FLAT_MOON_SOURCES.diameter.statedKm, 12);
+    expect(FLAT_MOON_SOURCES.diameter.quote).toBe("It has a diameter of 32 miles");
+    expect(FLAT_MOON_SOURCES.diameter.url).toBe("https://wiki.tfes.org/Moon");
     expect(FLAT_MOON_SOURCES.height.statedFigure).toBeNull();
     expect(FLAT_MOON_SOURCES.height.quote).toMatch(/several thousand miles/);
-    expect(FLAT_MOON_SOURCES.height.rowbothamKm).toBeCloseTo(4828, 0);
-    expect(DEFAULT_MOON_PARAMS.moonHeightKm).toBe(5000);
-    expect(FLAT_MOON_SOURCES.assumption).toMatch(/assumption/);
-    expect(FLAT_MOON_SOURCES.diameter.url).toBe("https://wiki.tfes.org/Moon");
+    expect(FLAT_MOON_SOURCES.height.published.map((p) => p.miles)).toEqual([700, 3000, 4000, 6000]);
+    const chosen = FLAT_MOON_SOURCES.height.published.find((p) => p.claim === "flat.height.straight")!;
+    expect(chosen.km).toBeCloseTo(4828.032, 6);
+    expect(DEFAULT_MOON_PARAMS.moonHeightKm).toBeCloseTo(chosen.km, 12);
+    expect(FLAT_MOON_SOURCES.assumption).toMatch(/chosen from published figures/);
   });
-  it("the slider limits contain the defaults and the cited readings; the magnifier is off (1) by default and the drawn size follows it, the model's size does not", () => {
+  it("the slider limits contain the default and every published height (700 to 6,000 miles); the magnifier is off (1) by default and the drawn size follows it, the model's size does not", () => {
     const L = FLAT_MOON_LIMITS;
-    expect(L.moonHeightKm.default).toBe(5000);
-    expect(L.moonDiameterKm.default).toBe(52);
-    expect(L.moonHeightKm.min).toBeLessThanOrEqual(FLAT_MOON_SOURCES.height.rowbothamKm);
-    expect(L.moonHeightKm.max).toBeGreaterThan(5000);
-    expect(L.moonDiameterKm.min).toBeLessThan(51.5);
-    expect(L.moonDiameterKm.max).toBeGreaterThan(51.5);
+    expect(L.moonHeightKm.default).toBe(DEFAULT_MOON_PARAMS.moonHeightKm);
+    expect(L.moonDiameterKm.default).toBe(DEFAULT_MOON_PARAMS.moonDiameterKm);
+    for (const p of FLAT_MOON_SOURCES.height.published) {
+      expect(L.moonHeightKm.min, `${p.miles} mi`).toBeLessThanOrEqual(p.km);
+      expect(L.moonHeightKm.max, `${p.miles} mi`).toBeGreaterThanOrEqual(p.km);
+    }
+    expect(L.moonDiameterKm.min).toBeLessThan(51.499);
+    expect(L.moonDiameterKm.max).toBeGreaterThan(51.499);
     expect(L.magnify.default).toBe(1);
-    expect(drawnMoonDiameterKm({}, 1)).toBe(52);
+    expect(drawnMoonDiameterKm({}, 1)).toBe(DEFAULT_MOON_PARAMS.moonDiameterKm);
     expect(drawnMoonDiameterKm({ moonDiameterKm: 40 }, 10)).toBe(400);
     expect(drawnMoonDiameterKm({ moonDiameterKm: 40 }, 0.2)).toBe(40);
   });
-  it("directly under the flat Moon at the default figures: 5,000 km away, 2 atan(26 / 5000) = 0.596 degrees across, the face straight at the observer", () => {
+  it("directly under the flat Moon at the default figures: 3,000 miles (4,828 km) away, 2 atan(25.75 / 4828.03) = 0.611 degrees across, the face straight at the observer", () => {
     const m = moonGroundPoint(t("2026-12-17T12:00:00Z"));
     const v = flatMoonViewFor(m, m, subsolarPoint(t("2026-12-17T12:00:00Z")), flatParams());
     expect(v.altDeg).toBeCloseTo(90, 6);
-    expect(v.distanceKm).toBeCloseTo(5000, 6);
-    expect(v.angularDiameterDeg).toBeCloseTo((2 * Math.atan(26 / 5000) * 180) / Math.PI, 9);
-    expect(v.angularDiameterDeg).toBeCloseTo(0.5959, 3);
+    expect(v.distanceKm).toBeCloseTo(4828.032, 6);
+    expect(v.angularDiameterDeg).toBeCloseTo((2 * Math.atan(51.499008 / 2 / 4828.032) * 180) / Math.PI, 9);
+    expect(v.angularDiameterDeg).toBeCloseTo(0.6111, 3);
     expect(v.faceOffsetDeg).toBeLessThan(0.01);
   });
   it("the sliders move the inset's numbers: diameter scales the angular size, height shrinks it, both in the stated proportion", () => {
     const at = t("2026-12-17T12:00:00Z");
     const m = moonGroundPoint(at);
     const sg = subsolarPoint(at);
+    const H = DEFAULT_MOON_PARAMS.moonHeightKm;
+    const D = DEFAULT_MOON_PARAMS.moonDiameterKm;
     const base = flatMoonViewFor(m, m, sg, flatParams()).angularDiameterDeg;
-    expect(flatMoonViewFor(m, m, sg, flatParams({ moonDiameterKm: 104 })).angularDiameterDeg / base).toBeCloseTo(2, 3);
-    expect(flatMoonViewFor(m, m, sg, flatParams({ moonHeightKm: 10_000 })).angularDiameterDeg / base).toBeCloseTo(0.5, 3);
-    expect(flatMoonViewFor(m, m, sg, flatParams({ moonHeightKm: 2500, moonDiameterKm: 26 })).angularDiameterDeg).toBeCloseTo(base, 3);
+    expect(flatMoonViewFor(m, m, sg, flatParams({ moonDiameterKm: 2 * D })).angularDiameterDeg / base).toBeCloseTo(2, 3);
+    expect(flatMoonViewFor(m, m, sg, flatParams({ moonHeightKm: 2 * H })).angularDiameterDeg / base).toBeCloseTo(0.5, 3);
+    expect(flatMoonViewFor(m, m, sg, flatParams({ moonHeightKm: H / 2, moonDiameterKm: D / 2 })).angularDiameterDeg).toBeCloseTo(base, 3);
   });
   it("an observer far from the point under the Moon sees it low, small, and turned: the visible side is offset from the face (the inset's 'side and underside')", () => {
     const at = t("2026-12-17T12:00:00Z");

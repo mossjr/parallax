@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CRUISE_KMH_MAX, CRUISE_KMH_MIN, DEFAULT_CRUISE_KMH, flatDistanceKm, haversineKm, matchScale } from "./flights";
 import { DEFAULT_FLAT_PARAMS, describeFlatParams } from "./flat";
+import { DEFAULT_MOON_PARAMS } from "./moon";
 import { FLAT_MOON_LIMITS, MOON_TRUE_SCALE } from "./moon-scale";
 import {
   DEFAULT_UNITS, DISTANCE_LABEL, KM_PER_MILE, SPEED_LABEL, UNITS, UNIT_NAMES, displaySlider, displaySpeedSlider, formatDistance, formatDistanceValue, formatNumber, formatSpeed,
@@ -103,7 +104,8 @@ describe("sliders in the display unit", () => {
   });
   it("kilometres: the limits come back unchanged", () => {
     const d = displaySlider(FLAT_MOON_LIMITS.moonHeightKm, "km");
-    expect(d).toMatchObject({ min: 1000, max: 10_000, step: 100, default: 5000, units: "km", unitLabel: "km" });
+    expect(d).toMatchObject({ min: 1000, max: 10_000, step: 100, default: DEFAULT_MOON_PARAMS.moonHeightKm, units: "km", unitLabel: "km" });
+
   });
   it("miles: min rounds up and max down to the step, so no value is outside the km limits; the default is exact; the label is mi", () => {
     const L = FLAT_MOON_LIMITS.moonHeightKm;
@@ -114,7 +116,8 @@ describe("sliders in the display unit", () => {
     expect(d.max).toBe(6200); // 10,000 km is 6,213.7 mi
     expect(d.min * KM_PER_MILE).toBeGreaterThanOrEqual(L.min);
     expect(d.max * KM_PER_MILE).toBeLessThanOrEqual(L.max);
-    expect(d.default).toBeCloseTo(3106.856, 3);
+    expect(d.default).toBeCloseTo(3000, 9); // the wiki's 3,000 miles: the default is exactly a round number in miles
+    expect(displaySlider({ min: 1000, max: 10_000, step: 100, default: 5000 }, "mi").default).toBeCloseTo(3106.856, 3); // and a default off the grid is kept exact too
     expect(d.default).toBeGreaterThan(d.min);
     expect(d.default).toBeLessThan(d.max);
   });
@@ -134,14 +137,18 @@ describe("sliders in the display unit", () => {
   });
   it("sliderValueToKm: the default notch gives the exact default; other values convert; the result is clamped to the km limits; junk gives the default", () => {
     const L = FLAT_MOON_LIMITS.moonHeightKm;
-    expect(sliderValueToKm(3100, "mi", L)).toBe(5000); // a thumb on the step beside the default notch
-    expect(sliderValueToKm(3106.856, "mi", L)).toBe(5000);
+    const G = { min: 1000, max: 10_000, step: 100, default: 5000 }; // a default that is not a round number of miles
+    expect(sliderValueToKm(3100, "mi", G)).toBe(5000); // a thumb on the step beside the default notch
+    expect(sliderValueToKm(3000, "mi", L)).toBe(L.default);
+    expect(sliderValueToKm(3020, "mi", L)).toBe(L.default);
+    expect(sliderValueToKm(3050, "mi", L)).toBeCloseTo(3050 * 1.609344, 9);
+    expect(sliderValueToKm(3106.856, "mi", G)).toBe(5000);
     expect(sliderValueToKm(2000, "mi", L)).toBeCloseTo(3218.688, 6);
     expect(sliderValueToKm(650, "mi", L)).toBeCloseTo(1046.0736, 6);
     expect(sliderValueToKm(1, "mi", L)).toBe(1000);
     expect(sliderValueToKm(99_999, "mi", L)).toBe(10_000);
     expect(sliderValueToKm(7000, "km", L)).toBe(7000);
-    expect(sliderValueToKm(Number.NaN, "mi", L)).toBe(5000);
+    expect(sliderValueToKm(Number.NaN, "mi", L)).toBe(L.default);
   });
   it("what the slider shows after the person moves it, and what is stored, agree to within half a step (display -> km -> display)", () => {
     const L = FLAT_MOON_LIMITS.moonHeightKm;
@@ -168,7 +175,8 @@ describe("Model-parameter rows in miles", () => {
       expect(mi[i]!.key).toBe(rows[i]!.key);
       expect(mi[i]!.label).toBe(rows[i]!.label);
     }
-    expect(mi.find((r) => r.key === "sunHeightKm")!.value as number).toBeCloseTo(3106.856, 3);
+    expect(mi.find((r) => r.key === "sunHeightKm")!.value as number).toBeCloseTo(3000, 9);
+    expect(mi.find((r) => r.key === "sunDiameterKm")!.value as number).toBeCloseTo(32, 12);
     expect(rows.find((r) => r.key === "starSurface")!.unit).toBe("");
   });
 });
