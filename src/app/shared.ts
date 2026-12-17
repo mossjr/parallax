@@ -375,6 +375,7 @@ export function lensControl(d: SharedDeps): Control {
       emphasis: m.key === "eye",
     })),
     format: (v) => describeLens(v).text,
+    shortFormat: (v) => `${Math.round(v)}\u00b0`,
     onChange: (v) => {
       const cur = d.state.get();
       if (Math.abs(cur.look.fovDeg - v) > 1e-9) d.state.set({ look: { ...cur.look, fovDeg: v } });

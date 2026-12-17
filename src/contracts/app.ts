@@ -102,6 +102,8 @@ export type Control =
       marksEvenly?: boolean;
       /** Magnetic snap to a mark when the thumb is within this many value units. Holding Alt bypasses it. */
       snapWithin?: number;
+      /** The short value shown beside the label on a marked slider (the long readout is `format`, on its own line). Default: the value rounded, in degrees. */
+      shortFormat?: (v: number) => string;
     })
   | (ControlBase & { type: 'toggle'; value: boolean; onChange(v: boolean): void })
   /** Exactly one 'primary' per panel is allowed (the renderer asserts this in dev). */

@@ -440,8 +440,9 @@ export class Panel implements PanelHandle {
     const readout = el("p", { class: "slider-readout", "aria-hidden": "true" });
     const input = el("input", { class: "slider", type: "range", id, min: 0, max: STEPS, step: 1 });
     const tickRow = el("div", { class: "slider-ticks", role: "group", "aria-label": `${c.label} marks` });
-    const ticks = marks.map((m, i) => {
-      const t = el("button", { class: `slider-tick${m.emphasis ? " is-emph" : ""}${i === 0 ? " is-first" : ""}${i === n - 1 ? " is-last" : ""}`, type: "button", title: m.detail ?? m.label, "aria-label": m.detail ?? m.label }, el("span", { class: "slider-tick-text", text: m.label }));
+    const ticks = marks.map((m) => {
+      const pos0 = toPos(m.value);
+      const t = el("button", { class: `slider-tick${m.emphasis ? " is-emph" : ""}${pos0 <= 0 ? " is-first" : ""}${pos0 >= 1 ? " is-last" : ""}`, type: "button", title: m.detail ?? m.label, "aria-label": m.detail ?? m.label }, el("span", { class: "slider-tick-text", text: m.label }));
       t.style.setProperty("--p", String(toPos(m.value)));
       t.addEventListener("click", () => set(m.value, true));
       tickRow.append(t);
@@ -451,10 +452,10 @@ export class Panel implements PanelHandle {
       const pos = toPos(value);
       input.value = String(Math.round(pos * STEPS));
       input.style.setProperty("--fill", `${pos * 100}%`);
-      out.textContent = `${Math.round(value)}\u00b0`;
+      out.textContent = c.shortFormat ? c.shortFormat(value) : `${Math.round(value)}\u00b0`;
       readout.textContent = fmt(value);
       input.setAttribute("aria-valuetext", fmt(value));
-      const on = marks.findIndex((m) => Math.abs(m.value - value) < 0.5);
+      const on = marks.findIndex((m) => Math.abs(m.value - value) < (c.max - c.min) * 0.003);
       ticks.forEach((t, i) => t.classList.toggle("is-on", i === on));
     };
     const set = (v: number, fire: boolean): void => {
@@ -470,8 +471,8 @@ export class Panel implements PanelHandle {
       alt = e.altKey;
       const k = e.key;
       let next: number | null = null;
-      if (k === "ArrowLeft" || k === "ArrowDown") next = value - (e.shiftKey ? 10 : 1);
-      else if (k === "ArrowRight" || k === "ArrowUp") next = value + (e.shiftKey ? 10 : 1);
+      if (k === "ArrowLeft" || k === "ArrowDown") next = value - c.step * (e.shiftKey ? 10 : 1);
+      else if (k === "ArrowRight" || k === "ArrowUp") next = value + c.step * (e.shiftKey ? 10 : 1);
       else if (k === "PageUp" || k === "PageDown") {
         const up = k === "PageUp";
         const cand = up ? marks.find((m) => m.value > value + 0.5) : [...marks].reverse().find((m) => m.value < value - 0.5);

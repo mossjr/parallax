@@ -5,6 +5,18 @@ import { morphFrame, type MorphFrame } from "../../engine/morph";
 import { startOfLocalDay } from "../../core";
 import { StarSky } from "../../engine/starfield";
 import { observerFromFlatSky } from "../../engine/observer";
+import {
+  DEFAULT_EXPOSURE_SECONDS,
+  EXPOSURE_NOTE,
+  EXPOSURE_TICKS,
+  SIDEREAL_DAY_SECONDS,
+  arcRadiansForExposure,
+  describeExposure,
+  exposureFromSlider,
+  formatDuration,
+  sliderFromExposure,
+  snapExposure,
+} from "../../core/exposure";
 import { el } from "../../ui/dom";
 import { icon } from "../../ui/icons";
 import { currentSettings, setLabelPref } from "../../app/settings";
@@ -18,7 +30,7 @@ const GROUPS: ReadonlyArray<{ id: string; chip: string; tag: string; detail: str
   { id: "cross", chip: "Southern Cross", tag: "Southern Cross", detail: "Points toward the pole", hint: "The four bright stars of Crux; the long axis points toward the south celestial pole.", keys: ["acrux", "mimosa", "gacrux", "imai"] },
 ];
 
-const SIDEREAL_RAD_PER_S = (2 * Math.PI) / 86164.0905;
+const SIDEREAL_RAD_PER_S = (2 * Math.PI) / SIDEREAL_DAY_SECONDS;
 const DEG = Math.PI / 180;
 /** Observer space distance for labels (matches the sky sphere the stage draws in observer view). */
 const OBS_R = 50;
@@ -58,7 +70,11 @@ function create(ctx: DemoContext): DemoInstance {
   const { core, state, stage, scope } = ctx;
   let cat: StarCatalogue | null = null;
   let sky: StarSky | null = null;
-  let exposure = 0; // radians the sky has turned since the shutter opened
+  // The exposure is how long the shutter stays open: the longest trail a star leaves. `grown` is how much of it has been drawn so far (the sky
+  // turns it forward while time plays), so a trail grows up to the exposure and then keeps that length as it rotates.
+  let exposureSec = DEFAULT_EXPOSURE_SECONDS;
+  let grown = 0; // radians the sky has turned since the shutter opened (or since Clear trails)
+  let exposure = 0; // radians of trail actually drawn now: min(grown, the exposure's arc)
   let complexity = 0.54;
   let precessAt = NaN;
   let lastText = 0;
@@ -101,6 +117,27 @@ function create(ctx: DemoContext): DemoInstance {
           },
           {
             type: "slider",
+            id: "exposure-len",
+            label: "Trail length (exposure)",
+            hint: "How long the shutter stays open: the longest trail each star leaves. Both models, both views.",
+            min: 0,
+            max: 1,
+            step: 0.01,
+            value: sliderFromExposure(exposureSec),
+            // a log scale, so a few minutes are as easy to pick as a few hours; the marks are Kyle's
+            marks: EXPOSURE_TICKS.map((t) => ({ value: t.position, label: t.id === "full" ? "Full" : t.label.replace(" min", "m").replace(" h", "h").replace("4h (a typical photo)", "4h"), detail: t.label, emphasis: t.id === "4h" })),
+            snapWithin: 0.02,
+            shortFormat: (v) => (exposureFromSlider(v) >= SIDEREAL_DAY_SECONDS - 1e-6 ? "23 h 56 min" : formatDuration(exposureFromSlider(v))),
+            format: (v) => describeExposure(exposureFromSlider(v)).text,
+            onChange: (v) => {
+              exposureSec = exposureFromSlider(v) >= SIDEREAL_DAY_SECONDS - 1e-6 ? SIDEREAL_DAY_SECONDS : snapExposure(exposureFromSlider(v), 0);
+              // the trail takes the new length at once (a longer exposure is a longer trail, not a wait), then keeps it as the sky turns
+              grown = Math.max(grown, arcRadiansForExposure(exposureSec));
+            },
+          },
+          { type: "note", id: "exposure-note", label: "About long exposures", text: EXPOSURE_NOTE },
+          {
+            type: "slider",
             id: "complexity",
             label: "Stars",
             hint: "Fewer stars make the circles easier to follow. All is every star to magnitude 6.",
@@ -120,11 +157,8 @@ function create(ctx: DemoContext): DemoInstance {
             label: "Show full exposure",
             variant: "secondary",
             onClick: () => {
-              // jump six hours ahead and draw every trail at once: the still-picture version of letting it run
-              const t = state.get().time;
-              const jump = 6 * 3_600_000;
-              exposure = Math.min(2 * Math.PI, exposure + (jump / 1000) * SIDEREAL_RAD_PER_S);
-              state.set({ time: { ...t, epochMs: t.epochMs + jump, playing: false } });
+              // draw every trail at the chosen length at once: the still-picture version of letting it run
+              grown = arcRadiansForExposure(exposureSec);
               ctx.audio.sfx("select");
             },
           },
@@ -134,12 +168,11 @@ function create(ctx: DemoContext): DemoInstance {
             label: "Clear trails",
             variant: "secondary",
             onClick: () => {
-              exposure = 0;
+              grown = 0;
               ctx.audio.sfx("back");
             },
           },
-          { type: "readout", id: "exposure", label: "Exposure", value: "0 min", tone: "observed" },
-          { type: "readout", id: "turned", label: "Sky has turned", value: "0", unit: "°" },
+          { type: "readout", id: "turned", label: "Trail drawn so far", value: "0", unit: "°", hint: "Grows while time plays, up to the exposure." },
           {
             type: "custom",
             id: "name-these",
@@ -371,7 +404,9 @@ function create(ctx: DemoContext): DemoInstance {
     },
     update(f: FrameInfo) {
       if (!sky || !cat) return;
-      if (f.simDt > 0) exposure = Math.min(2 * Math.PI, exposure + f.simDt * SIDEREAL_RAD_PER_S);
+      const arc = arcRadiansForExposure(exposureSec);
+      if (f.simDt > 0) grown = Math.min(2 * Math.PI, grown + f.simDt * SIDEREAL_RAD_PER_S);
+      exposure = Math.min(grown, arc);
       sky.setTrailAngle(exposure);
       if (Number.isNaN(precessAt) || Math.abs(f.epochMs - precessAt) > 20 * 86_400_000) {
         precessAt = f.epochMs;
@@ -386,7 +421,6 @@ function create(ctx: DemoContext): DemoInstance {
       lastText = now;
       const playing = f.state.time.playing;
       ctx.panel.update("run", { label: runLabel(playing) });
-      ctx.panel.update("exposure", { value: fmtDuration(exposure / SIDEREAL_RAD_PER_S) });
       ctx.panel.update("turned", { value: (exposure / DEG).toFixed(1) });
       const lat = p.lat;
       const pole = Math.abs(lat);
