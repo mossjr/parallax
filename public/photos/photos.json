@@ -239,5 +239,83 @@
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Moon_-_Flickr_-_Martin_Cathrae.jpg",
     "verifiedOn": "2026-12-17",
     "modifications": "Resized from 600x400 to 600x400 and recompressed as JPEG (30 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
+  },
+  {
+    "id": "horizon-superior-freighter",
+    "demo": "over-the-horizon",
+    "kind": "hull-down",
+    "file": "horizon-superior-freighter.jpg",
+    "width": 1023,
+    "height": 818,
+    "caption": "A lake freighter at the horizon of Lake Superior, black and white. The file page gives no distance, eye height or lens, so no setup is recorded and no prediction is shown for it.",
+    "place": "Lake Superior (the file page names the lake; position not stated)",
+    "author": "Randen Pederson from Superior",
+    "licence": "CC BY 2.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:On_the_Horizon_(256888358).jpg",
+    "verifiedOn": "2026-12-17",
+    "modifications": "Resized from 1500x1200 to 1023x818 and recompressed as JPEG (160 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
+  },
+  {
+    "id": "horizon-chicago-dune-acres",
+    "demo": "over-the-horizon",
+    "kind": "skyline-across-water",
+    "file": "horizon-chicago-dune-acres.jpg",
+    "width": 1024,
+    "height": 692,
+    "caption": "The Chicago skyline across Lake Michigan from Dune Acres, Indiana. The file page says the skyline is 25 miles (40 km) away; it does not state the eye height or the lens.",
+    "place": "Dune Acres, Indiana (coordinates from the file page)",
+    "lat": 41.65717,
+    "lon": -87.079997,
+    "horizon": {
+      "distanceKm": 40.2336,
+      "targetLabel": "Chicago skyline"
+    },
+    "author": "Russell Sekeet",
+    "licence": "CC BY 2.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chicago_Skyline_Dune_Park_(3542717685).jpg",
+    "verifiedOn": "2026-12-17",
+    "modifications": "Resized from 1024x692 to 1024x692 and recompressed as JPEG (178 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
+  },
+  {
+    "id": "horizon-chicago-beverly-shores",
+    "demo": "over-the-horizon",
+    "kind": "skyline-across-water",
+    "file": "horizon-chicago-beverly-shores.jpg",
+    "width": 1239,
+    "height": 929,
+    "caption": "The Chicago skyline, faintly visible above Lake Michigan from the beach at Beverly Shores, Indiana. The file page says it is 35 miles (56 km) across the lake; it does not state the eye height or the lens.",
+    "place": "Beverly Shores, Indiana (coordinates from the file page)",
+    "lat": 41.684347,
+    "lon": -87.00245,
+    "horizon": {
+      "distanceKm": 56.327,
+      "targetLabel": "Chicago skyline"
+    },
+    "author": "w_lemay",
+    "licence": "CC BY-SA 2.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chicago_Skyline_from_Beach,_Lake_Front_Drive,_Beverly_Shores,_IN.jpg",
+    "verifiedOn": "2026-12-17",
+    "modifications": "Resized from 3932x2948 to 1239x929 and recompressed as JPEG (167 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
+  },
+  {
+    "id": "horizon-toronto-niagara",
+    "demo": "over-the-horizon",
+    "kind": "skyline-across-water",
+    "file": "horizon-toronto-niagara.jpg",
+    "width": 1600,
+    "height": 911,
+    "caption": "The Toronto skyline across Lake Ontario from Queen's Royal Park, Niagara-on-the-Lake. The file page gives the place but no distance, eye height or lens, so no setup is recorded.",
+    "place": "Queen's Royal Park, Niagara-on-the-Lake, Ontario (coordinates from the file page)",
+    "lat": 43.258908,
+    "lon": -79.070686,
+    "author": "APK",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Toronto_skyline_viewed_from_Queen's_Royal_Park.jpg",
+    "verifiedOn": "2026-12-17",
+    "modifications": "Resized from 2349x1338 to 1600x911 and recompressed as JPEG (184 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
   }
 ]

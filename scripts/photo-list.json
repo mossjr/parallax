@@ -141,5 +141,51 @@
     "place": "Canada (the file page gives no position; Charlottetown, Prince Edward Island is the photographer's listed home town, used here as an approximation)",
     "lat": 46.2,
     "lon": -63.1
+  },
+  {
+    "id": "horizon-superior-freighter",
+    "title": "File:On the Horizon (256888358).jpg",
+    "demo": "over-the-horizon",
+    "kind": "hull-down",
+    "caption": "A lake freighter at the horizon of Lake Superior, black and white. The file page gives no distance, eye height or lens, so no setup is recorded and no prediction is shown for it.",
+    "place": "Lake Superior (the file page names the lake; position not stated)"
+  },
+  {
+    "id": "horizon-chicago-dune-acres",
+    "title": "File:Chicago Skyline Dune Park (3542717685).jpg",
+    "demo": "over-the-horizon",
+    "kind": "skyline-across-water",
+    "caption": "The Chicago skyline across Lake Michigan from Dune Acres, Indiana. The file page says the skyline is 25 miles (40 km) away; it does not state the eye height or the lens.",
+    "place": "Dune Acres, Indiana (coordinates from the file page)",
+    "lat": 41.65717,
+    "lon": -87.079997,
+    "horizon": {
+      "distanceKm": 40.2336,
+      "targetLabel": "Chicago skyline"
+    }
+  },
+  {
+    "id": "horizon-chicago-beverly-shores",
+    "title": "File:Chicago Skyline from Beach, Lake Front Drive, Beverly Shores, IN.jpg",
+    "demo": "over-the-horizon",
+    "kind": "skyline-across-water",
+    "caption": "The Chicago skyline, faintly visible above Lake Michigan from the beach at Beverly Shores, Indiana. The file page says it is 35 miles (56 km) across the lake; it does not state the eye height or the lens.",
+    "place": "Beverly Shores, Indiana (coordinates from the file page)",
+    "lat": 41.684347,
+    "lon": -87.00245,
+    "horizon": {
+      "distanceKm": 56.327,
+      "targetLabel": "Chicago skyline"
+    }
+  },
+  {
+    "id": "horizon-toronto-niagara",
+    "title": "File:Toronto skyline viewed from Queen's Royal Park.jpg",
+    "demo": "over-the-horizon",
+    "kind": "skyline-across-water",
+    "caption": "The Toronto skyline across Lake Ontario from Queen's Royal Park, Niagara-on-the-Lake. The file page gives the place but no distance, eye height or lens, so no setup is recorded.",
+    "place": "Queen's Royal Park, Niagara-on-the-Lake, Ontario (coordinates from the file page)",
+    "lat": 43.258908,
+    "lon": -79.070686
   }
 ]

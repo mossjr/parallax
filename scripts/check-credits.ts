@@ -23,8 +23,8 @@ const problems: string[] = [];
 const bad = (id: string, msg: string) => problems.push(`${id}: ${msg}`);
 
 const REQUIRED = ["id", "demo", "kind", "file", "width", "height", "caption", "author", "licence", "licenceUrl", "sourceUrl", "verifiedOn", "modifications"];
-const DEMOS = new Set(["star-trails", "sunrise-sunset", "moon-face"]);
-const KINDS = new Set(["trails-north", "trails-south", "trails-equator", "sunset", "sunrise", "moon-north", "moon-south", "moon-equator"]);
+const DEMOS = new Set(["star-trails", "sunrise-sunset", "moon-face", "over-the-horizon"]);
+const KINDS = new Set(["trails-north", "trails-south", "trails-equator", "sunset", "sunrise", "moon-north", "moon-south", "moon-equator", "hull-down", "skyline-across-water", "sail-away-series"]);
 const ALLOWED_LICENCE = /^(CC BY(-SA)? [0-9.]+|CC0( 1\.0)?|Public domain( \(NASA\))?)$/;
 const SOURCE_HOSTS = ["commons.wikimedia.org", "www.nasa.gov", "images.nasa.gov", "www.eso.org"];
 
@@ -62,6 +62,16 @@ for (const r of manifest) {
     if (r.kind === "moon-south" && Number(r.lat) >= 0) bad(id, "moon-south but lat is not south");
     if (r.moonRollDeg !== undefined && (typeof r.moonRollDeg !== "number" || r.moonRollDeg < -180 || r.moonRollDeg > 180)) bad(id, "moonRollDeg out of range");
   } else if (r.takenAtUtc !== undefined || r.moonRollDeg !== undefined) bad(id, "takenAtUtc and moonRollDeg are for moon photos only");
+  if (String(r.demo) === "over-the-horizon") {
+    if (!["hull-down", "skyline-across-water", "sail-away-series"].includes(String(r.kind))) bad(id, "an over-the-horizon photo needs a hull-down, skyline-across-water or sail-away-series kind");
+    const hz = r.horizon as Record<string, unknown> | undefined;
+    // only the fields the page states are filled: every number must be positive and the keys known; the caption must say where it comes from
+    for (const [k, v] of Object.entries(hz ?? {})) {
+      if (!["eyeHeightM", "distanceKm", "targetLabel", "targetHeightM", "lensFocalMm"].includes(k)) bad(id, `unknown horizon field ${k}`);
+      if (k !== "targetLabel" && !(typeof v === "number" && v > 0)) bad(id, `horizon.${k} must be a positive number`);
+    }
+    if (hz && !/file page|photographer/i.test(String(r.caption))) bad(id, "a photo with a horizon setup must say in its caption that the file page or photographer states it");
+  } else if (r.horizon !== undefined) bad(id, "horizon setups are for over-the-horizon photos only");
   if (/\b(flat earth|globe earth|hoax|proves?|debunk|fake)\b/i.test(String(r.caption))) bad(id, "caption is not neutral");
   const file = String(r.file);
   if (!/^[a-z0-9-]+\.(jpg|webp)$/.test(file)) {

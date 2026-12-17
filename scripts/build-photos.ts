@@ -27,8 +27,10 @@ const strip = (s: unknown) =>
 interface Entry {
   id: string;
   title: string;
-  demo: "star-trails" | "sunrise-sunset" | "moon-face";
-  kind: "trails-north" | "trails-south" | "trails-equator" | "sunset" | "sunrise" | "moon-north" | "moon-south" | "moon-equator";
+  demo: "star-trails" | "sunrise-sunset" | "moon-face" | "over-the-horizon";
+  kind: "trails-north" | "trails-south" | "trails-equator" | "sunset" | "sunrise" | "moon-north" | "moon-south" | "moon-equator" | "hull-down" | "skyline-across-water" | "sail-away-series";
+  /** Over the horizon: the setup, only the fields the file page or the photographer states. */
+  horizon?: { eyeHeightM?: number; distanceKm?: number; targetLabel?: string; targetHeightM?: number; lensFocalMm?: number };
   caption: string;
   place?: string;
   lat?: number;
@@ -121,6 +123,7 @@ for (const e of entries) {
     ...(e.place ? { place: e.place } : {}),
     ...(e.lat !== undefined ? { lat: e.lat, lon: e.lon } : {}),
     ...(e.facingAzDeg !== undefined ? { facingAzDeg: e.facingAzDeg } : {}),
+    ...(e.horizon ? { horizon: e.horizon } : {}),
     ...(e.takenAtLocal !== undefined && e.utcOffsetHours !== undefined ? { takenAtUtc: new Date(Date.parse(`${e.takenAtLocal}Z`) - e.utcOffsetHours * 3_600_000).toISOString().replace(".000Z", "Z") } : {}),
     author,
     licence,
