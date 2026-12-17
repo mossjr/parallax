@@ -35,7 +35,7 @@ function mount(over: Partial<PlayerOptions> = {}): void {
   audio = new AudioManager();
   audio.setMuted(true); // a first visit
   opts = { saveMuted: vi.fn(), saveMusic: vi.fn(), saveShuffle: vi.fn(), openCredits: vi.fn() };
-  player = mountPlayer(document.body, audio, { ...opts, hoverOpens: false, ...over });
+  player = mountPlayer(document.body, audio, { ...opts, hoverOpens: false, ...over } as PlayerOptions);
 }
 
 beforeEach(() => {
