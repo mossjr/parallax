@@ -784,6 +784,20 @@ A dataset `public/data/horizon-objects.json` (or a TypeScript constant like the 
 6. **Perf:** both panels at 60 fps on the reference laptop (two quads, two small meshes); sailing for 60 s allocates nothing per frame.
 7. Cost: no third-party requests; photos and the objects file are same-origin; no new CSP entries.
 
+#### 6.6.10 Build notes (Vikram, 2026-12-17, branch `horizon`)
+
+What was built to 6.6.3 to 6.6.5, in `src/demos/over-the-horizon/`: `frame.ts` (the eye-frame maths in doubles, pure), `objects.ts` (ten low-poly silhouettes, tops equal the cited heights), `scene.ts` (`HorizonScene`: panels, sky and water shader, clip shader, overlay, aim, drag), `profile.ts` (the strip, Fit, scale), `scene.css`; plus `StageApi.setMainPassEnabled` in `stage.ts`. Karan's `index.ts`, `model.ts` and panel feed it a `SceneInput` (the same `HorizonView` the readout card uses).
+
+Where it differs from the design above, and why:
+- **Panels draw a rectilinear picture up to 120°** (`PANEL_MAX_HFOV_DEG`), not the fisheye path: with the stage's own pass off there is no cube-face pass to reuse, and this demo's real range is 0.69° to about 40°.
+- **"Mark the other model's cut-off" is drawn in the flat panel only**, as a dashed line at the elevation where the globe model puts the cut; the globe panel has no line, because the flat model states no cut.
+- **Aim:** both panels share one yaw and pitch. Pitch aims at the target's mid-height along straight lines (clamped −20° to 80°), eased with a 0.25 s time constant (instant with reduced motion). Dragging a view offsets both together; double-click or Home resets; arrow keys look around.
+- **Waves** follow Karan's `horizon.ts` (the waterline rises by half the wave height): the eye sits `h − w/2` above the surface and the target's lowest `w/2` is under water (discarded by local height); the globe panel only.
+- **The strip's horizontal axis is the same in both strips** (the larger of the distance and the globe horizon distance, plus 10%) so they compare. "Fit" snaps to the nearest of 1, 2, 5, 10 × 10ⁿ that puts the sag near a quarter of the strip. Not 1× prints "Vertical scale ×N: heights are stretched, distances are not" and a 1 km true-shape square.
+- **Silhouette widths and shapes are illustrative** (only heights are cited); the Methods block should say so.
+
+Verified by running: `tsc` clean; 16 new unit tests (the cut height in the eye frame equals `horizonView().globe.hiddenM` over 280 cases of eye, distance, k and waves; the float32 positions that reach the GPU are within 2 cm at 200 km and 0.1 mm at 0.1 km, none above 250 km, also at a 20,000 km Earth; every object's mesh top equals its cited height and is under 5,000 triangles; the strip's scale and Fit). In a desktop Chromium (software WebGL 2) at 1440 × 900 and at a 390 × 844 phone size: both panels render; the container ship at 20 km (eye 2 m, k 1/7) shows its hull cut at the horizon in the globe panel and whole in the flat panel at 3000 mm, "14.24 m hidden, 31 pixels" on Karan's card; Sail away carries the ship over the horizon until only the masthead shows; Globe-only and Flat-only modes; leaving the demo restores the Earth for the next demo. **Not verified:** frame rate on a real GPU (software rendering here), the screenshot checks of 6.6.9 item 3 (pixel height of the cut), and any browser other than Chromium.
+
 ### 6.5 Methods & sources (round 3)
 
 Design note (Vikram, 2026-12-17). Kyle's page that shows how each simulation is built and where every claim comes from. The work list per person is `docs/METHODS-HANDOFF.md`; this is the design.
