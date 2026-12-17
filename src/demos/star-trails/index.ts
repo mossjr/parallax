@@ -357,6 +357,8 @@ function create(ctx: DemoContext): DemoInstance {
       applyCount();
       setupLabels();
       setupRays();
+      // every star on screen here turns with the sky: the still decorative starfield is off in this demo
+      stage.layers.earth.userData["noBackdrop"] = true;
       scope.onDispose(() => {
         for (const g of GROUPS) for (const k of g.keys) ctx.labels.remove(k);
       });

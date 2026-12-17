@@ -167,6 +167,7 @@ export class Shell {
     this.d.stage.labels.clear();
     this.d.stage.layers.earth.userData["dayNight"] = false;
     this.d.stage.layers.earth.userData["observerSky"] = null;
+    this.d.stage.layers.earth.userData["noBackdrop"] = false;
     dm.panel.clearAll();
     this.d.state.set({ time: { ...this.d.state.get().time, playing: false } });
   }

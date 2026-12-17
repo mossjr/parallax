@@ -471,7 +471,7 @@ export class Stage implements StageApi {
     const m = this._morph;
     L.earth.visible = !observer;
     L.overlay.visible = !observer;
-    this.backdrop.group.visible = !observer && this.backdrop.ready;
+    this.backdrop.group.visible = !observer && this.backdrop.ready && !this.layers.earth.userData["noBackdrop"];
     L.skyGlobe.visible = this.uniforms.uAlphaGlobe.value > 0.002;
     L.skyFlat.visible = this.uniforms.uAlphaFlat.value > 0.002;
     if (!observer) {
