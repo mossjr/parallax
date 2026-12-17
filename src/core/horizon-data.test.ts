@@ -115,13 +115,13 @@ describe("telephoto marks", () => {
 
 describe("Over the horizon photographs (public/photos/photos.json)", () => {
   const photos = (JSON.parse(readFileSync(new URL("../../public/photos/photos.json", import.meta.url), "utf8")) as { id: string; demo: string; kind: string; caption: string; horizon?: { distanceKm?: number; eyeHeightM?: number }; licence: string; sourceUrl: string }[]).filter((p) => p.demo === "over-the-horizon");
-  it("there are 3 to 6, each with a horizon kind, a licence and a Commons file page", () => {
+  it("there are 3 to 12, each with a horizon kind, a licence and a Commons file page", () => {
     expect(photos.length).toBeGreaterThanOrEqual(3);
-    expect(photos.length).toBeLessThanOrEqual(6);
+    expect(photos.length).toBeLessThanOrEqual(12);
     for (const p of photos) {
-      expect(["hull-down", "skyline-across-water", "sail-away-series"]).toContain(p.kind);
+      expect(["hull-down", "skyline-across-water", "sail-away-series", "object-at-distance"]).toContain(p.kind);
       expect(p.sourceUrl).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
-      expect(p.licence).toMatch(/^CC BY/);
+      expect(p.licence).toMatch(/^(CC BY|CC0)/);
     }
   });
   it("a stated distance is the miles in the caption (25 and 35 miles), converted exactly; no eye height is guessed", () => {

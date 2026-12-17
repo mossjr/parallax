@@ -5,7 +5,7 @@ import { objectClaim } from "../../core/horizon-objects";
 import { HORIZON_SOURCES } from "../../core/horizon-sources";
 import { el, clear, safeLink } from "../../ui/dom";
 import { icon } from "../../ui/icons";
-import { HORIZON_OBJECTS, formatLength, type PhotoPrediction, type ReadoutRow } from "./model";
+import { HORIZON_OBJECTS, formatLength, photosForObject, type PhotoPrediction, type ReadoutRow } from "./model";
 
 /* ------------------------------------------------------------------ object picker */
 
@@ -80,10 +80,21 @@ export interface PhotoCard {
   mount(host: HTMLElement): void;
   /** Call when the controls change, so the prediction beside the photo follows them. */
   refresh(): void;
+  /** Call when the target object changes: its photos come first, the others follow, and the card says so. */
+  setObject(objectId: string, keepPhotoId?: string): void;
 }
 
-export function photoCard(photos: readonly PhotoRecord[], predict: (p: PhotoRecord) => PhotoPrediction | null, onUseSetup: (p: PhotoRecord) => void): PhotoCard {
+export function photoCard(photos: readonly PhotoRecord[], predict: (p: PhotoRecord) => PhotoPrediction | null, onUseSetup: (p: PhotoRecord) => void, initialObjectId: string): PhotoCard {
   let i = 0;
+  let objectId = initialObjectId;
+  let ordered: PhotoRecord[] = [...photos];
+  let mineCount = 0;
+  const reorder = (): void => {
+    const g = photosForObject(photos, objectId);
+    ordered = g.ordered;
+    mineCount = g.count;
+    i = 0;
+  };
   const img = el("img", { alt: "", loading: "lazy", decoding: "async", width: "900", height: "600" });
   const badge = el("span", { class: "photo-badge", text: "Observed" });
   const prev = el("button", { class: "photo-step", type: "button", "aria-label": "Previous photo" }, icon("chevronLeft", 14));
@@ -93,27 +104,50 @@ export function photoCard(photos: readonly PhotoRecord[], predict: (p: PhotoReco
   const frame = el("div", { class: "photo-frame" }, img, badge, pager);
   const cap = el("p", { class: "photo-cap" });
   const pred = el("div", { class: "photo-pred ho-photo-pred" });
-  const use = el("button", { class: "btn btn-secondary ho-use", type: "button", text: "Set the controls to this photo's distance" });
+  const use = el("button", { class: "btn btn-secondary ho-use", type: "button", text: "Match this photo" });
+  const useNote = el("p", { class: "hint ho-use-note", text: "Sets the distance (and the eye height, where the file page gives one) to the photo's stated values." });
   const credit = el("p", { class: "photo-credit" });
-  const card = el("figure", { class: "photo-card" }, frame, el("figcaption", { class: "photo-meta" }, cap, pred, use, credit));
+  const card = el("figure", { class: "photo-card" }, frame, el("figcaption", { class: "photo-meta" }, cap, pred, use, useNote, credit));
   const empty = el("p", { class: "note", text: "No photographs are listed for this demo yet." });
+  const which = el("p", { class: "hint ho-photo-which", "aria-live": "polite" });
+  const more = el("div", { class: "ho-photo-more", role: "group", "aria-label": "Other photographs" });
+
+  const objectLabel = (): string => HORIZON_OBJECTS.find((o) => o.id === objectId)?.label ?? objectId;
+
+  const paintMore = (): void => {
+    clear(more);
+    ordered.forEach((p, k) => {
+      if (k === i) return;
+      const b = el("button", { class: "ho-photo-thumb", type: "button", "data-photo": p.id, "aria-label": `Show photograph ${k + 1}: ${p.caption.slice(0, 80)}` });
+      const t = el("img", { alt: "", loading: "lazy", decoding: "async", src: photoUrl(p), width: "96", height: "64" });
+      b.append(t, el("small", { text: p.objectId ? (HORIZON_OBJECTS.find((o) => o.id === p.objectId)?.label ?? "") : "Other" }));
+      b.addEventListener("click", () => { i = k; paint(); });
+      more.append(b);
+    });
+    more.hidden = ordered.length < 2;
+  };
 
   const paint = (): void => {
-    const p = photos[i];
+    const p = ordered[i];
     card.hidden = !p;
     empty.hidden = !!p;
+    which.hidden = !p;
     if (!p) return;
+    which.textContent = mineCount > 0
+      ? `${mineCount} photograph${mineCount === 1 ? "" : "s"} of ${objectLabel()}${ordered.length > mineCount ? ", then the others" : ""}.`
+      : `No openly licensed photograph of ${objectLabel()} across water has been found yet. The other photographs are listed.`;
     img.src = photoUrl(p);
     img.alt = p.caption;
     cap.textContent = p.place ? `${p.caption} (${p.place})` : p.caption;
     clear(credit);
     credit.append(`${p.author} \u00b7 `, safeLink(p.licenceUrl, p.licence), " \u00b7 ", safeLink(p.sourceUrl, "Source"));
-    label.textContent = `${i + 1} of ${photos.length}`;
-    prev.disabled = next.disabled = photos.length < 2;
-    pager.hidden = photos.length < 2;
+    label.textContent = `${i + 1} of ${ordered.length}${i < mineCount ? ` (${objectLabel()})` : ""}`;
+    prev.disabled = next.disabled = ordered.length < 2;
+    pager.hidden = ordered.length < 2;
     const pr = predict(p);
     clear(pred);
-    use.hidden = !pr;
+    use.hidden = useNote.hidden = !pr;
+    paintMore();
     if (!pr) {
       pred.append(el("p", { class: "hint", text: "The file page does not state how far away the subject is, so no prediction is made for this photo." }));
       return;
@@ -126,14 +160,23 @@ export function photoCard(photos: readonly PhotoRecord[], predict: (p: PhotoReco
     );
     for (const a of pr.assumed) pred.append(el("p", { class: "hint", text: `Assumed: ${a}.` }));
   };
-  prev.addEventListener("click", () => { i = (i - 1 + photos.length) % photos.length; paint(); });
-  next.addEventListener("click", () => { i = (i + 1) % photos.length; paint(); });
-  use.addEventListener("click", () => { const p = photos[i]; if (p) onUseSetup(p); });
+  reorder();
+  prev.addEventListener("click", () => { i = (i - 1 + ordered.length) % ordered.length; paint(); });
+  next.addEventListener("click", () => { i = (i + 1) % ordered.length; paint(); });
+  use.addEventListener("click", () => { const p = ordered[i]; if (p) onUseSetup(p); });
   return {
     mount(host) {
-      host.append(card, empty);
+      host.append(which, card, more, empty);
       paint();
     },
     refresh: paint,
+    setObject(id, keepPhotoId) {
+      if (id === objectId && keepPhotoId === undefined) return;
+      objectId = id;
+      reorder();
+      const k = keepPhotoId === undefined ? -1 : ordered.findIndex((p) => p.id === keepPhotoId);
+      if (k >= 0) i = k; // "Match this photo" keeps the photo that was clicked in view
+      paint();
+    },
   };
 }
