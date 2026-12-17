@@ -137,3 +137,54 @@ export const methods: MethodsBlock = {
 ```
 
 Open item for the Flight paths text: confirm `fes-wiki-earth-shape` and `gleason-1892` support "azimuthal equidistant from the pole" (Karan, above).
+
+## 6. Over the horizon: text for `src/demos/over-the-horizon/methods.ts`
+
+Same rules; numbers from `core/horizon.ts` constants (`EARTH_RADIUS_M`, `REFRACTION_PRESETS`, `EYE_RESOLUTION_ARCMIN`) and `core/ranges.ts` once Karan adds the eye height, distance, wave and Earth radius ranges there. Source ids needed beyond the list above: `refraction-coefficient` (0.13, 0.143 and what k means), `radio-4-3-earth` (0.25), `eye-resolution` (1 arcminute), `metabunk-curve-calculator` / `bislin-curve-calculator` (cross-check), `fes-wiki-horizon` (what the flat model says the horizon is and why distant ships disappear), and one per object dimension.
+
+```ts
+export const methods: MethodsBlock = {
+  demoId: "over-the-horizon",
+  summary:
+    "This demo puts an observer at an eye height over calm water and a target at a distance, and shows what each model says the observer sees. There is no place on Earth here, only the geometry. You can zoom in with a telephoto lens, change the amount the air bends light, and sail the target away.",
+  globe: [
+    { text: "The Earth is very nearly a sphere of radius 6,371 km. The water curves away below the observer, so the horizon is a circle at a distance of about 3.57 km times the square root of the eye height in metres, and the part of a distant object below the line of sight is hidden.", sources: ["iugg-mean-radius"] },
+    { text: "Air bends light slightly towards the ground. This is described by a coefficient k, about 0.13 on average, which makes the Earth behave as if its radius were R / (1 − k) for straight light.", sources: ["refraction-coefficient"] },
+  ],
+  flat: [
+    { text: "The water is a flat plane. Light travels in straight lines, so there is no horizon distance: the water meets the sky at eye level, and a distant object looks smaller with distance because of perspective until it is too small to see.", sources: ["fes-wiki-horizon"] },
+  ],
+  params: [
+    { label: "Eye height", unit: "m", default: 1.7, basis: "ours", why: "A standing person. Range 0.5 m to 1,000 m. The horizon distance grows with its square root." },
+    { label: "Distance to the target", unit: "km", default: 10, basis: "ours", why: "Range 0.1 km to 200 km." },
+    { label: "Refraction coefficient k", default: 0.13, basis: "measured", why: "The usual average over the sea; presets 0, 0.13, 0.143 and 0.25, or your own. Applied to the globe view only. Mirages and ducting are not modelled.", sources: ["refraction-coefficient", "radio-4-3-earth"] },
+    { label: "Earth radius", unit: "km", default: "6,371.0088", basis: "measured", why: "The IUGG mean radius. Adjustable, so you can try another size.", sources: ["iugg-mean-radius"] },
+    { label: "Wave height", unit: "m", default: 0, basis: "ours", why: "Raises the waterline of both models by half the wave height and ripples the water. A simplification." },
+    { label: "What the unaided eye can resolve", unit: "arcminutes", default: 1, basis: "measured", why: "About one arcminute for normal vision. A camera lens has no such limit until its pixel size.", sources: ["eye-resolution"] },
+  ],
+  maths: {
+    plain:
+      "We treat light as straight and give the globe a slightly larger radius to stand for the bending of light. The observer's horizon is where the line of sight just grazes the water; a target beyond it is hidden up to the height where that line reaches it. On the flat plane nothing is hidden, and the target simply shrinks with distance. All positions are computed in double precision relative to the observer's eye, so the millimetre-sized effects at short range and the kilometre-sized effects at long range are both exact.",
+    formulas: [
+      { label: "Effective radius", text: "R′ = R / (1 − k)" },
+      { label: "Horizon distance", text: "d_h = √(2 R′ h + h²)", where: "h is the eye height" },
+      { label: "Horizon dip", text: "α = acos( R′ / (R′ + h) )" },
+      { label: "Hidden height at distance d", text: "hidden = R′ ( sec(x) − 1 ),  x = d / R′ − α  (0 if x ≤ 0)", where: "about (d − d_h)² / (2 R′) for small x" },
+      { label: "Flat: apparent height", text: "angle = atan( (H − h) / d ) − ( −atan( h / d ) )", where: "H is the target's height" },
+    ],
+  },
+  cameras: {
+    text: "Photographs of ships and skylines seen across water, each credited, with the eye height, distance and lens where the photographer or the file page states them. Where they do, we show what each model predicts for that setup.",
+    photoDemo: "over-the-horizon",
+  },
+  limits: [
+    "The water is calm and the air is clear. Haze, mirages and ducting, where layers of air bend light much more than the average, are not modelled.",
+    "A single refraction coefficient is used for the whole line of sight; in real air it changes with height and temperature.",
+    "The flat view uses straight light. We did not apply refraction to it because the flat model states no rule for it; applying the same bending to a flat plane would put the horizon where a horizontal ray meets the water (about 13 km for a 1.7 m eye at k = 0.13).",
+    "The globe is a sphere of one radius; we do not model its slight flattening, which changes distances by up to about 0.3%.",
+    "Objects are simple shapes built from their published dimensions, not detailed models.",
+    "Waves are a simplification (half the wave height raises the waterline) and do not move the horizon.",
+  ],
+};
+```
+

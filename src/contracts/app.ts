@@ -33,6 +33,11 @@ export interface SharedState {
   /** When true a click on the model picks a new place (disabled while morphing). */
   pickMode: boolean;
   /**
+   * Demo 5. Only meaningful when the open demo declares `compareModels`: true = "Side by side" (both models on screen at once).
+   * Absent or false: one model, as `model` says.
+   */
+  compare?: boolean;
+  /**
    * How a change of `place` is presented. 'fly' (default when absent): the eased fly-to. 'follow': the pin and observer frame
    * move immediately and the camera does not fly. Demo 3 sets 'follow' while the observer drifts, and restores 'fly' on stop and exit.
    */
@@ -218,6 +223,12 @@ export interface StageApi {
    * CPU twin: core `surfacePointScaled` (K4e; Karan's `discPointScaled` is the t = 1 case). Eased with the same time constant as setEarthOpacity.
    */
   setDiscScale?(k: number): void;
+  /**
+   * Demo 5. Optional until U5 lands, then required. false: the stage skips its own pass (Earth, sky, observer ground, labels) and only
+   * clears the canvas and draws insets, so a demo that owns its picture (no place, no Earth) renders through `addInset` rectangles
+   * (the split view uses two). Default true; the module sets it back to true on dispose.
+   */
+  setMainPassEnabled?(on: boolean): void;
 }
 
 export interface InsetSpec {
@@ -284,6 +295,28 @@ export interface DemoMeta {
   /** Which photo set the shared "What cameras record" card draws from. */
   photoDemo: PhotoRecord['demo'];
   status: 'ready' | 'soon';
+  /**
+   * Demo 5 (round 3). Default true. false: the demo has no place on Earth (a controlled scene), so the shell hides the Place section
+   * and the pin, and does not run the fly-to. The demo owns what is drawn (see StageApi.setMainPassEnabled).
+   */
+  usesLocation?: boolean;
+  /**
+   * Demo 5. true: the Model switch gets a third option, "Side by side", before Globe and Flat. It writes SharedState.compare = true
+   * (and Globe or Flat write it false and set `model` as before). The demo draws one viewport per model.
+   */
+  compareModels?: boolean;
+  /** Demo 5. A different range for the global lens slider while this demo is open (see ARCHITECTURE 6.6.6). Absent: the global range. */
+  lens?: DemoLens;
+}
+
+/** Extra range and marks for the lens slider in one demo. The shell clamps the shared lens to this range on enter and restores the previous value on exit. */
+export interface DemoLens {
+  /** Smallest horizontal field of view allowed, degrees (the global minimum is 10). */
+  minDeg: number;
+  /** The lens value the demo starts with, degrees. */
+  defaultDeg: number;
+  /** Added to the six standard marks. focalMm is the full-frame equivalent; hFovDeg = 2 atan(18 / focalMm). */
+  extraMarks: { key: string; label: string; focalMm: number; hFovDeg: number }[];
 }
 
 export interface DemoContext {

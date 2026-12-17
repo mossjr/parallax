@@ -674,6 +674,102 @@ What I read on the official pages today (2026-12-17):
 
 **Recommendation: AeroDataBox through the Worker, on the direct Starter plan ($19 a month, commercial use allowed, about 20,000 flight-status lookups a month at 2 units each), with a 7-day KV cache.** Develop on the free marketplace Basic plan (non-commercial, with attribution) and keep it off the public site until Kyle approves the monthly cost. The reason: the demo's question is "what time did real flights take", not "which track did they fly"; flown tracks add cost and licence risk (FlightAware at $100 a month, or OpenSky's non-commercial terms) for a polyline we already draw from the two airports. The honest caveat for the demo: a flight's real route is not exactly a great circle (winds, airspace); a flown track would show that, and if Kyle wants it later, FlightAware Standard is the supported way, at $100 a month. All provider terms above are from the providers' public pages as of today; Kabir and Karan read the full terms of use before any key is created. Needs from Kyle: provider and budget, and an account in his name.
 
+### 6.6 Over the horizon (Demo 5)
+
+Design note (Vikram, 2026-12-17). A controlled scene: no place on Earth, no landmasses. An observer at an eye height over calm water, a target at a distance, and what each model says the observer sees. Contracts on main, additive: `DemoMeta.usesLocation`, `DemoMeta.compareModels`, `DemoMeta.lens` (`DemoLens`), `SharedState.compare`, `StageApi.setMainPassEnabled`, and `PhotoRecord` (`demo: 'over-the-horizon'`, kinds `hull-down`, `skyline-across-water`, `sail-away-series`, optional `horizon` setup). Note for Arjun: `usesLocation` did not exist in the module contract; it is now declared, optional, default true.
+
+#### 6.6.1 Geometry (all doubles, in metres)
+
+Let R = 6,371,008.8 m (IUGG mean radius, cited), h the eye height, H the target height above its waterline, d the distance along the water, k the refraction coefficient.
+
+**Refraction by the equivalent radius.** Treat light as straight and replace the radius by **R′ = R / (1 − k)**. This is the standard trick for a ray whose curvature is k/R, and it is exact for the geometry below to the order we need. (k = 0: R′ = R = 6,371 km; k = 0.13: 7,323 km; k = 1/7 = 0.143, "7/6 Earth": 7,433 km; k = 0.25, the "4/3 Earth" radio value: 8,495 km.)
+
+| Quantity | Globe model (radius R′) | Flat model (straight rays over a plane) |
+|---|---|---|
+| Horizon distance | `d_h = √(2 R′ h + h²)` (about 3.57 √h km for h in metres at k = 0) | none: the plane has no horizon; the water meets the sky at eye level, at infinity |
+| Eye-level horizon dip | `α = acos(R′ / (R′ + h))` (about 1.9′ × √h) | 0 |
+| Hidden height of a target at distance d | `0` if `d ≤ α R′`, else `R′ (sec(x) − 1)` with `x = d/R′ − α`; stable form `2 R′ sin²(x/2) / cos x`; first order `(d − d_h)² / (2 R′)` | 0: no part is hidden by geometry |
+| Visible height | `max(0, H − hidden)` | `H` |
+| Elevation angle of the target's top and base | top: `atan2(y_top, z_top)` in the eye frame (6.6.3); base likewise | top `atan((H − h)/d)`, base `−atan(h/d)` |
+| Angular height of what is visible | `e_top − max(e_base, −α)` | `e_top − e_base` |
+| Angular width | `2 atan(w / (2 d))` | same |
+| Distance at which the whole target is gone | `d_h(h) + d_h(H)` (k as set) | never; it shrinks with distance (see the resolution rule) |
+
+**The flat view uses straight light, and refraction applies to the globe view only (D37).** The flat model's rule for light is a straight line (the same note as Demo 2, "Straight-line geometry. Effects such as atmospheric refraction are not modelled"). Applying the globe's downward ray curvature k/R to a flat plane does not give a bigger or smaller hidden part: it gives no horizon at all, because a ray leaving the eye horizontally would then meet the water at `√(2 h R / k)` (12.9 km for h = 1.7 m and k = 0.13). The flat model states no rule for this, so we do not invent one; the card says "Refraction: not applied to the flat view (the flat model states straight light)".
+
+**Resolution rule ("too small to see", shown honestly).** The unaided eye resolves about 1 arcminute (cited; Karan). A visible thing is flagged "below what the eye can resolve" when its angular height (flat) or visible angular height (globe) is under 1′. The same flag is computed for the picture: "below one pixel at this lens" (one pixel is `hFOV / panel width`; 0.09′ at 1,000 mm, 0.03′ at 3,000 mm on a 1440 px panel; computed). With the naked eye the flat model's targets vanish by shrinking (for 1′: a 1.8 m person at 6.2 km, a 20 m ship at 69 km, a 553 m tower at 1,901 km); with a lens they do not, and that is why the demo exposes telephoto.
+
+**Waves.** Wave height H_w (default 0, up to 2 m) raises the effective waterline of both models by H_w / 2 (the far troughs hide part of the base) and ripples the water shading. It is a simplification stated in Methods.
+
+**Golden values** (independent script, R = 6,371,008.8 m; Karan's tests must reproduce these to 0.1%; Siddharth uses his own oracle):
+
+| Eye 1.7 m | k = 0 | k = 0.13 | k = 0.25 |
+|---|---|---|---|
+| Horizon distance | 4.65 km | 4.99 km | 5.37 km |
+| Horizon dip | 2.51′ | 2.34′ | 2.17′ |
+| Hidden at 10 km | 2.2428 m | 1.7139 m | 1.2595 m |
+| Hidden at 20 km | 18.4817 m | 15.3835 m | 12.5911 m |
+| Hidden at 50 km | 161.378 m | 138.328 m | 117.220 m |
+| Hidden at 100 km | 713.519 m | 616.385 m | 527.066 m |
+| Hidden at 200 km | 2,995.99 m | 2,597.31 m | 2,230.07 m |
+
+Eye heights, k = 0: 0.5 m, horizon 2.52 km, dip 1.36′; 10 m, 11.29 km, 6.09′; 100 m, 35.70 km, 19.26′; 1,000 m, 112.88 km, 60.91′. Eye 100 m, hidden at 100 km: 324.53 m (k = 0), 260.19 m (k = 0.13). Entirely hidden, eye 1.7 m, k = 0 / 0.13: a 1.8 m person at 9.4 / 10.1 km, a 20 m ship at 20.6 / 22.1 km, a 553 m tower at 88.6 / 95.0 km. The first-order formula is off by 0.05% at 100 km and 0.04% at 200 km (exact is used). Sanity: a person at 100 m hides 0.0000 m (below a micron).
+
+#### 6.6.2 What "to scale" means here
+
+One scene, one set of numbers, nothing exaggerated unless the viewer asks: the observer's view is a true perspective of the true geometry, in both panels. The demo is honest about the size of the effect with four devices:
+
+1. **Numbers first.** Every readout uses units that fit (mm, m, km) and, next to the hidden height, "= N pixels tall at this lens" (and "below one pixel" when it is). The hidden part of a person at 100 m is a fraction of a micron; of a 100 m tall tower at 30 km it is 50.4 m (the water hides the lower half), which is 27 px tall at 400 mm, 67 px at 1,000 mm and 202 px at 3,000 mm on a 900 px frame (computed).
+2. **A "Zoom to see it" button** that picks the lens (from the marks) at which the hidden part is at least about 5% of the frame height, or says "no lens in range shows it".
+3. **The profile strip** (6.6.5) with an explicit vertical-exaggeration control, default 1, with the factor written on it whenever it is not 1.
+4. **An optional "mark the other model's cut-off" overlay**, off by default: a thin dashed line in each panel at the height where the other model would cut the target. It adds no claim; it makes the difference findable at a glance.
+
+#### 6.6.3 Precision: a double-precision, eye-relative frame
+
+Float32 cannot hold 6,371 km and a millimetre together (about 0.5 m resolution at the Earth's radius). So nothing in this demo is ever expressed in Earth-centred coordinates on the GPU. The CPU keeps everything in doubles in the **eye frame**: origin at the eye, +y up, +z toward the target, +x right. The water's centre is at `(0, −(R′ + h), 0)`. A point on the surface at arc distance s ahead is at `z = R′ sin β`, `y = −h − 2 R′ sin²(β/2)` with `β = s / R′` (the second form has no cancellation), and its local up is `(0, cos β, sin β)` (an upright mast leans away from the observer by β relative to the eye's vertical: 0.9° at 100 km, 1.8° at 200 km). Positions are rounded to float32 only after the subtraction, as eye-relative numbers: at 200 km a float32 has 1.6 cm resolution and the sag of 3 km is exact to that. The flat view has `y = −h`, up `(0,1,0)`. No frame ever needs a position larger than the viewing distance.
+
+#### 6.6.4 Rendering the observer's view
+
+- **Two panels** (Side by side) or one (Globe or Flat), each a scissor rectangle through `stage.addInset` with the stage's own pass off (`setMainPassEnabled(false)`). Each panel has its own camera at the origin with the same lens, aim and aspect-corrected vertical FOV (`vFovFromHFov(h, panelAspect)`). The lens is the *horizontal* FOV of each panel, so both halves show the same angle.
+- **Aim.** The same yaw and pitch in both panels, so they are comparable: pitch aims at the target's mid-height as seen along straight rays (flat geometry), damped, plus the viewer's drag offset; yaw is fixed at the target. The panels never aim at each model's own answer.
+- **Sky and water are analytic fragment shaders on one full-panel quad, not geometry.** Sky: a gradient. Water, globe: a ray below the horizon if `−dir.y > sin α` (α from the CPU in doubles, passed as a uniform with `sin²α`); the shade depends on the angle below the horizon (stable form `a² − sin²α`) so haze and wave detail fade into the horizon without ever intersecting a 6,371 km sphere in float32. Water, flat: `−dir.y > 0`. The horizon is a real edge in both: the globe's sits `α` below eye level, the flat one at eye level. Nothing curves visibly, which is true: the horizon circle's bulge across a 0.69° frame is 1.3 × 10⁻⁸ rad, so the curvature that matters is the dip, the hidden part and the height of the target, not the shape of the line, and the page says so.
+- **Objects** are low-poly meshes in the object's own frame (base at the origin, +y up, +z toward the observer), transformed on the CPU in doubles to the eye frame (6.6.3), then uploaded as a float32 matrix. A new matrix is built only when a control changes or while sailing.
+- **The hidden part is a clip, not an approximation of the hull.** The sightline grazing the horizon is the line `y = −z tan α` in the eye frame; a point of the target is hidden if it is **beyond the horizon (z > d_h) and below that line**. In three.js that is two clipping planes with `clipIntersection = true` (a fragment is clipped only when it is on the negative side of both): plane A keeps `y + z tan α ≥ 0`, plane B keeps `z ≤ d_h`. Both are plain float32 constants (a distance of up to about 130 km and a slope, resolution under 1 cm), with no 6,371 km term. Waves add `H_w / 2` to the base height. In the flat panel there are no clipping planes. A target nearer than the horizon is not clipped at all.
+- Lateral curvature of the shadow cone (a 200 m wide object at 50 km) changes the cut by under a millimetre at that range, so a plane is exact enough; the CPU hidden height in doubles is the reference for every readout.
+- **Draw budget:** per panel, one quad (sky and water), one object (under 5,000 triangles), and the DOM overlay: well under the 40 draw call budget. No textures, so no GPU memory to speak of.
+- **Overlay (DOM, `textContent`):** an angular ruler down the right edge in degrees and arcminutes (auto-spaced), an optional eye-level line, the horizon label ("horizon 2.5′ below eye level" or "horizon at eye level"), and the "below what the eye can resolve" flag.
+
+#### 6.6.5 The side-profile strip
+
+A 2D canvas under the two panels (`ctx.overlayRoot`), drawn in doubles. **Horizontal axis: distance along the water, 0 to the larger of the target distance and the horizon distance, plus 10%. Vertical axis: height, scale factor N (default 1).** Drawn, all from the same functions as the panels: the water (a curve `y = −(R′ − √(R′² − x²))` for the globe, a line for the flat), the eye, the sightline grazing the horizon, the target (a pictogram of its true height, with a 3 px minimum marked "not to scale"), and the hidden part shaded (hatched, with its height written). Both models can be shown in two strips (Side by side) or one.
+
+At true scale the strip is honest and nearly empty: at 100 km the curve falls 784 m across a 1,000 px strip (100 m per pixel horizontally), which is 8 px, and the eye is a fiftieth of a pixel. So the strip carries a **"Vertical scale" control: ×1 (true scale, default), ×10, ×100, ×1,000, and "Fit"** (the factor that makes the sag about a quarter of the strip's height). Whenever the factor is not 1, the strip says "Vertical scale ×N: heights are stretched, distances are not" in its corner and draws a true-aspect 1 km square for reference. Never silent.
+
+#### 6.6.6 The lens, extended (DemoLens)
+
+The shared lens slider spans 10° to 180° today. This demo declares `lens: { minDeg: 0.2, defaultDeg: 5.153, extraMarks: [...] }`: **400 mm 5.153°, 1,000 mm 2.062°, 3,000 mm "superzoom camera" 0.688°** (hFOV = 2 atan(18/f), 36 mm frame, computed), added to the existing six marks (the slider is then 9 evenly spaced marks, the readout "like a 3000 mm lens" is computed as always). On enter the shell saves the shared lens value, clamps it to this range, and sets it to the demo's default; on exit it restores the saved value, so a viewer who zoomed to 3,000 mm here does not land in Star trails at 0.7°. Karan: `LensApi.clampHFov(h, minDeg?)` takes the lower limit as an argument. The fisheye path is irrelevant here (it needs more than 104°).
+
+#### 6.6.7 Controls, readouts, sail away
+
+- **Eye height** 0.5 m to 1,000 m (log slider, default 1.7 m, marks at 0.5, 1.7 "standing", 10 "mast", 100, 1,000). **Distance** 0.1 to 200 km (log, default 10 km). **Target** (presets, below). **Refraction k**: presets None 0, **Standard 0.13**, "7/6 Earth" 0.143, Strong 0.25, and a custom number (0 to 0.5), with the note "Mirages and ducting (layers of air that bend light much more) are not modelled." (cited sources for 0.13 and 0.143 by Karan). **Wave height** 0 to 2 m. **Earth radius** in Model parameters, default 6,371.0088 km (cited), range 1,000 to 20,000 km, for people who want to test another size.
+- **Sail away:** a primary button that moves the target outward from the current distance at a chosen speed, in km per second of demo time (log slider, default 1), with the equivalent "a ship at 20 km/h would take N minutes". Pause, resume, replay; it stops at 200 km. The panels, strips and readouts update every frame (all CPU doubles and one matrix per panel); the aim follows with damping.
+- **Readout card** (both models side by side whichever view is open): horizon distance; eye-level horizon dip; hidden height and "N pixels at this lens"; visible height and fraction; angular height (visible) and angular width; distance at which the whole target is gone (globe) / at which it falls below the eye's limit (flat); "below one pixel" and "below what the eye can resolve" flags. Flat's hidden height reads "0: no geometric hiding" and its horizon row reads "none: at eye level". Copy uses "Globe model predicts / Flat model predicts / What cameras record", and nothing else.
+- **What cameras record.** Photographs with a `horizon` setup (eye height, distance, target, lens, where the file page states them): hull-down ships, a skyline across water, sail-away series, each with the model predictions for that setup beside it (the Moon demo's pattern). A photo with no stated distance gets no prediction.
+
+#### 6.6.8 Objects (Karan) and photos
+
+A dataset `public/data/horizon-objects.json` (or a TypeScript constant like the routes): id, label, `heightM` above the waterline, `widthM`, `lengthM`, kind, silhouette hints, and a source URL with the date read for every figure. Arjun's list: person (1.8 m), a striped survey pole (a *prop*: we choose 2.0 m with 0.5 m red and white bands, and say it is ours), a navigation buoy, a sailboat (mast height above the waterline), a lighthouse, a container ship, a cruise ship, an offshore wind turbine (to the blade tip), an oil platform, the CN Tower (553 m) and a Chicago skyline preset. **No figure from memory**: a missing citation drops the object. For the skyline use named buildings with cited heights and say which one the preset is aimed at. The models are simple low-poly or silhouette shapes built from those dimensions in code (Rohan), recognisable at a distance, with no textures.
+
+#### 6.6.9 Tests, cost, security
+
+1. **Oracle (Siddharth, his own formulas, not mine):** horizon distance, dip and hidden height for the grid above plus random cases, k ∈ {0, 0.13, 0.143, 0.25}, to 0.1%; exact formula, not the first-order one; the "entirely hidden" distances.
+2. **Karan's calculator against a published one** (Metabunk Earth Curve Calculator, Walter Bislin's, or similar; cite the page and the date, and say which formula and which radius that page uses): within 1% if the convention matches, and the difference explained if it does not (some pages use the first-order formula or a fixed 6,378 km radius).
+3. **Rendering checks (screenshots):** at 1.7 m, 10 km, k = 0 a 20 m ship shows its hull cut at the cut line; in the flat panel the same ship is whole; the cut height in pixels equals `(hidden / d) / (vFOV / panelHeight)` within 2 px; a target nearer than the horizon is not clipped; clip planes never show a seam on the object; the aim is identical in both panels.
+4. **Precision:** a unit test that places the target at 200 km and 0.1 km, rebuilds the eye-frame matrix, and checks the float32 result against the double to better than 2 cm and 0.1 mm respectively; a test that no position passed to the GPU exceeds 250 km.
+5. **Honesty:** the strip prints the vertical scale whenever N ≠ 1; the flag "below one pixel" appears for the micron case; the flat panel's readout never shows a hidden height other than 0.
+6. **Perf:** both panels at 60 fps on the reference laptop (two quads, two small meshes); sailing for 60 s allocates nothing per frame.
+7. Cost: no third-party requests; photos and the objects file are same-origin; no new CSP entries.
+
 ### 6.5 Methods & sources (round 3)
 
 Design note (Vikram, 2026-12-17). Kyle's page that shows how each simulation is built and where every claim comes from. The work list per person is `docs/METHODS-HANDOFF.md`; this is the design.
@@ -880,6 +976,23 @@ Order: Karan's K4a to K4d are done on branch `core` (54aaf66, 365 tests, not yet
 | Kabir | S4 | Review: data licences (OurAirports public domain, no warranty), source URLs shown only as `https:`, no `innerHTML`; later, the Worker proxy design (6.4.9) | Sign-off or list of changes. |
 | Rahul | R4 | Nothing for v1 (static JSON, no new origin). Phase 2: Worker route, KV, secret, rate limit, spend ceiling | Not scheduled. |
 
+### Demo 5 tasks (Over the horizon; design in 6.6)
+
+Order: Karan K5a to K5c and Aditya A5 start when they have capacity; Rohan builds after Flights (U5a, the shell hooks, can go earlier because it touches no demo). Not scheduled before Kyle sees the design.
+
+| Owner | ID | Task | Accept |
+|---|---|---|---|
+| Karan | K5a | `src/core/horizon.ts`, pure: `effectiveRadius(k)`, `horizonDistance(h, k)`, `horizonDip(h, k)`, `hiddenHeight(h, d, k)` (exact, stable form), `visibleHeight`, `elevationAngles` (globe and flat), `angularHeight`, `angularWidth`, `entirelyHiddenDistance`, `eyeFrameBase(h, d, k, R)` (position and up in doubles, 6.6.3), `resolutionFlags`; constants `EARTH_RADIUS_M`, `REFRACTION_PRESETS` (each with a source), `EYE_RESOLUTION_ARCMIN` (cited) | The golden table in 6.6.1 reproduces to 0.1%; `hiddenHeight(1.7, 100, k)` is below 1e-6 m; no NaN at d = 0, at d equal to the horizon, or at h = 1,000 m, d = 200 km. |
+| Karan | K5b | Cross-check against a published calculator (Metabunk Earth Curve Calculator, Walter Bislin's, or similar): name, URL, date, which formula and radius it uses; 10 cases | Within 1% where the convention matches; where it does not, the difference is explained in the test comment. |
+| Karan | K5c | Objects: `public/data/horizon-objects.json` (or a constant), every dimension with a source URL and the date read, none from memory; refraction sources (0.13 and 0.143 and what they mean, the 4/3 radio value, the 1-arcminute eye limit); `LensApi.clampHFov(h, minDeg?)` | A missing citation drops the object; `check-credits` extended; the 0.2° lower lens limit is accepted. |
+| Karan | K5d | Photos: 3 to 6 openly licensed photographs (hull-down ships, a skyline across water, a sail-away series), EXIF stripped, each with the `horizon` setup only where the file page or the photographer states it | Licence, author and file page checked and dated; no composites; setups omitted rather than guessed. |
+| Aditya | A5 | Layout: the split view (two panels, labels "Globe model predicts" and "Flat model predicts"), the profile strip beneath, the glass panel (controls, object picker with thumbnails, readout card), the lens slider with nine marks, the vertical-scale control, "Zoom to see it", "Sail away" states | Mock-ups at 1440, 768 (panels stack) and 375 (one panel at a time with a switch); the true-scale vertical label unmistakable; contrast AA. |
+| Rohan | U5a | Shell hooks: `usesLocation: false` hides Place and the pin and the fly-to; the Model switch gains "Side by side" for `compareModels` (writes `SharedState.compare`); `DemoLens` (clamp, default, extra marks, save and restore); `StageApi.setMainPassEnabled` | Existing demos unchanged (Siddharth's baselines); leaving Demo 5 restores the lens and the stage pass. |
+| Rohan | U5b | `src/demos/over-the-horizon` via one registry line: eye-frame maths from `core.horizon`, sky and water shaders, objects, clipping planes (6.6.4), the DOM overlay and ruler | The cut in pixels matches 6.6.9 test 3; nothing larger than 250 km reaches the GPU; no per-frame allocation. |
+| Rohan | U5c | The profile strip (6.6.5), the vertical-scale control, sail away, "Zoom to see it", the optional other-model cut-off marks, readout card, photo card with per-photo predictions | The strip prints the factor whenever it is not 1; flat hidden height is always 0. |
+| Siddharth | Q5 | Oracle from his own formulas; the six checks in 6.6.9 | Reported with numbers. |
+| Kabir | S5 | Review: object and photo licences, no `innerHTML`, tone ("Globe model predicts / Flat model predicts"), the flat-refraction wording | Sign-off or list of changes. |
+
 ## 13. Decisions for Arjun (he decides and logs; Kyle reviews later)
 
 - **D1. No UI framework** (vanilla TS with a schema-driven panel). My recommendation, with Preact as an allowed alternative for Rohan.
@@ -918,6 +1031,12 @@ Order: Karan's K4a to K4d are done on branch `core` (54aaf66, 365 tests, not yet
 - **D33 (Methods page). Align the flat defaults to the cited figures, if Karan confirms them on the FES wiki itself.** The secondary sources give 32 miles = 51.50 km across and 3,000 miles = 4,828 km up; we use 52 km and 5,000 km. The change itself is two constants, but it shifts the golden values (4.6 flat sun tables, 6.3.4 Moon table, Karan's flat tests, Siddharth's baselines); I will regenerate them. Two sub-decisions for you: the star dome height (follow the Sun at 4,828 km, or stay a separate "ours" value of 5,000 km), and the Moon height (4,828 km like the Sun, or Shenton's 4,100 km).
 - **D34 (Methods page). Pages generated from per-demo `methods.ts` data files, sources in `src/core/sources.ts`, a build check that fails on an unresolved source id.** The cost is that nothing can be added to the page without a source. If a flat-model statement cannot be sourced to a primary text, I delete the claim rather than soften it.
 
+- **D35 (Over the horizon). The observer's view is a true-scale perspective of the true geometry in both panels, and the size of the effect is made visible by honest means, not by exaggerating the picture.** The hidden part is a micron for a person at 100 m and 50 m for a tower at 30 km; at the default 400 mm lens that is 0 px and 27 px. The demo shows pixels next to metres, offers "Zoom to see it", and puts any exaggeration in a profile strip that prints "Vertical scale xN" whenever N is not 1. Alternative: an exaggerate toggle on the observer's view itself; I recommend against it, because a stretched picture of a measured effect invites the wrong argument in both directions.
+- **D36 (Over the horizon). Both panels share one aim and one lens.** The aim is at the target's mid-height along straight rays; the lens is the horizontal field of view of each panel (so Side by side shows the same angle in each half and a narrower picture). Neither panel aims at its own model's answer.
+- **D37 (Over the horizon). Refraction applies to the globe view only; the flat view uses straight light (consistent with Demo 2's note).** The flat model states no rule for refraction, and applying the globe's curved-ray correction to a plane gives no horizon at all (a horizontal ray meets the water at 12.9 km for an eye at 1.7 m and k = 0.13), so I did not invent one. The card says so. Alternative: let the viewer apply "the same air" to the flat view as an advanced option; the result is a bowl, not a plane, and I would want Kyle's view first.
+- **D38 (Over the horizon). Flat "too small to see" is the 1-arcminute eye limit and a one-pixel limit, both shown, because the first is not meaningful through a lens.** With the unaided eye the flat model makes a 1.8 m person vanish at 6.2 km, a 20 m ship at 69 km; the globe model hides the person at 9.4 km and the ship at 20.6 km (k = 0). With a 3,000 mm lens neither limit applies at these distances. The card shows both models' distances side by side and says nothing more.
+- **D39 (Over the horizon). Module contract additions: `usesLocation`, `compareModels` (a "Side by side" Model option), `DemoLens` (a per-demo lens range with a save-and-restore), `StageApi.setMainPassEnabled`.** `usesLocation` was assumed to exist in the brief but did not; it is now declared (optional, default true). Alternative to `DemoLens`: widen the shared lens range globally to 0.2 degrees; I recommend against it, because a viewer who zooms to 3,000 mm here would arrive in Star trails at 0.7 degrees.
+
 ## 14. Risks
 
 | Risk | Impact | Mitigation |
@@ -937,6 +1056,10 @@ Order: Karan's K4a to K4d are done on branch `core` (54aaf66, 365 tests, not yet
 | A published flight time is read as an observation of distance (Demo 4) | Copy takes a side, or the numbers mislead | "What airlines schedule" heading, the fixed note on taxi, winds and routing, both models always shown, every time sourced and dated |
 | Schedules and flight numbers change (Demo 4) | The card goes stale | Each record carries its schedule period and the date it was read; Karan's skip-if-not-citable rule; refresh before each release |
 | Provider terms (phase 2) | A key on a public site breaks a licence | Paid plan with commercial use, 7-day cache cap, Kabir reads the full terms first (D28) |
+| Float32 jitter at Earth scale (Demo 5) | The hidden part shimmers or the target wobbles | All positions in doubles in the eye frame, rounded after subtraction; nothing Earth-centred reaches the GPU (6.6.3); a precision test |
+| The effect is invisible at true scale (Demo 5) | Viewers conclude "nothing happens", or the opposite after a stretched picture | Pixels beside metres, "Zoom to see it", the telephoto marks, the labelled vertical-scale strip (D35) |
+| Published calculators disagree with ours (Demo 5) | Looks like an error | Exact formula; cross-check states each page's formula and radius; the difference is explained, not hidden |
+| Flat refraction wording (Demo 5) | Read as taking a side | D37; states what the flat model says and what we did not model; Kabir reads it |
 
 ## 15. Later (not v1, noted so the module system does not block them)
 
