@@ -14,6 +14,8 @@ import { currentUnits, fmtKm, fmtKmh } from "../../app/units";
 import { el } from "../../ui/dom";
 import { isTyping } from "../../ui/muteButton";
 import { loadPrefs, savePrefs } from "./prefs";
+import { COMPARE_MODES, DEFAULT_COMPARE_MODE, type CompareMode } from "./compare";
+import { compareView } from "./compareView";
 import { meta } from "./meta";
 import { FlightScene } from "./scene";
 import {
@@ -64,6 +66,7 @@ function create(ctx: DemoContext): DemoInstance {
   let cmp!: Comparison;
   let tm!: Timing;
   let loadNote = "";
+  let compareMode: CompareMode = DEFAULT_COMPARE_MODE;
 
   const scene = new FlightScene();
   const cardHost = el("div", { class: "fl-card", "aria-label": "What each model predicts" });
@@ -90,6 +93,18 @@ function create(ctx: DemoContext): DemoInstance {
     },
   });
 
+  const sheet = compareView({
+    onPick: (row) => {
+      audio.sfx("select");
+      setRoute({ from: row.from, to: row.to, record: row.record });
+    },
+    onMode: (m) => {
+      compareMode = m;
+      audio.sfx("toggle");
+      paintPanel();
+    },
+    onClose: () => audio.sfx("back"),
+  });
   const k = (): number => matchScale(clampMatchLat(matchLat));
   const midPlace = (): Place => {
     const m = greatCircle(placeOf(sel.from), placeOf(sel.to), 0.5);
@@ -169,6 +184,8 @@ function create(ctx: DemoContext): DemoInstance {
     panel.update("fl-match", { value: -matchLat });
     panel.update("fl-match-reset", { disabled: Math.abs(matchLat - MATCH_LAT_DEFAULT_DEG) < 1e-9 });
     panel.update("fl-basis", { value: basis });
+    panel.update("fl-mode", { value: compareMode });
+    sheet.update({ rows: tableRows(routes, byIata, matchLat), basis, mode: compareMode, matchLatDeg: matchLat, ...(sel.record ? { selectedId: sel.record.id } : {}) });
     renderTable(tableHost, tableRows(routes, byIata, matchLat), sel.record?.id, matchLat, (r) => {
       audio.sfx("select");
       setRoute({ from: r.from, to: r.to, record: r.record });
@@ -303,7 +320,23 @@ function create(ctx: DemoContext): DemoInstance {
         icon: "sliders",
         collapsible: true,
         defaultOpen: false,
-        controls: [{ type: "custom", id: "fl-table-host", label: "All routes", mount(host) { host.append(tableHost); return { dispose() {} }; } }],
+        controls: [
+          {
+            type: "segmented",
+            id: "fl-mode",
+            label: "How to compare",
+            hint: "Both models are always calculated the same way. Pick what to hold fixed: the airline's time (and work out the speed) or a typical cruise speed (and work out the time).",
+            value: compareMode,
+            options: COMPARE_MODES.map((m) => ({ value: m.id, label: m.id === "airline-time" ? "Airline time" : "Cruise speed" })),
+            onChange: (v) => {
+              compareMode = v === "cruise-speed" ? "cruise-speed" : "airline-time";
+              audio.sfx("toggle");
+              paintPanel();
+            },
+          },
+          { type: "button", id: "fl-open-compare", label: "Compare every route", variant: "secondary", onClick: () => { audio.sfx("select"); sheet.open(document.getElementById("fl-open-compare")); } },
+          { type: "custom", id: "fl-table-host", label: "All routes", mount(host) { host.append(tableHost); return { dispose() {} }; } },
+        ],
       },
     ];
   };
@@ -352,6 +385,9 @@ function create(ctx: DemoContext): DemoInstance {
     get scene() { return scene; },
     get playing() { return playing; },
     get playerCollapsed() { return clock.collapsed; },
+    get compareMode() { return compareMode; },
+    openCompare: () => sheet.open(null),
+    closeCompare: () => sheet.close(false),
     togglePlayer: () => clock.toggle(false),
     setRoute: (from: string, to: string): boolean => {
       const a = byIata.get(from);
@@ -415,10 +451,11 @@ function create(ctx: DemoContext): DemoInstance {
       scope.onDispose(() => state.set({ place: before.place, view: before.view, placeMotion: before.placeMotion ?? "fly" }));
       state.set({ view: "outside", place: midPlace(), placeMotion: "fly", pickMode: false });
       reframe();
-      ctx.overlayRoot.append(clock.root, clock.bead);
+      ctx.overlayRoot.append(clock.root, clock.bead, sheet.root);
       scope.onDispose(() => {
         clock.root.remove();
         clock.bead.remove();
+        sheet.root.remove();
       });
       // F folds the player into its bead and back (not while typing, and not with a modifier); the choice is remembered
       const onKey = (e: KeyboardEvent): void => {
