@@ -1,6 +1,6 @@
 """HTML parts for the Parallax mock-ups: icons, segmented control, sliders, the glass panel."""
 import re, os, math
-ICON_DIR = './icons/'
+ICON_DIR = os.environ.get('PX_ICON_DIR', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'icons')) + '/'
 _cache = {}
 
 def ico(name, cls=''):

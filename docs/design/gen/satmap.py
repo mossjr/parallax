@@ -6,8 +6,9 @@ import numpy as np
 from PIL import Image
 
 D2R = math.pi / 180
-TEX_PATH = './bm3840.jpg'
-SAT_DIR = './assets/sat/'
+_HERE = os.path.dirname(os.path.abspath(__file__))
+TEX_PATH = os.environ.get('PX_BLUE_MARBLE', os.path.join(_HERE, '..', '..', '..', 'public', 'earth', 'blue-marble.jpg'))
+SAT_DIR = os.environ.get('PX_SAT_OUT', os.path.join(_HERE, '..', 'assets', 'sat')) + '/'
 _tex = None
 
 def tex():

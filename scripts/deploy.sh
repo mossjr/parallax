@@ -11,9 +11,9 @@ HOST="${PARALLAX_HOST:-https://parallaxskylab.com}"
 cv() { curl ${=PARALLAX_RESOLVE} "$@"; }
 WRANGLER="npx --yes wrangler@4.155.0"
 
-echo "1. GitHub repo must be private (public API must answer 404)"
-code=$(cv -s -o /dev/null -w '%{http_code}' https://api.github.com/repos/mossjr/parallax)
-[[ "$code" == "404" ]] || { echo "STOP: the repo answers $code from outside, expected 404 (private)."; exit 1; }
+echo "1. This repository is PUBLIC: no secrets, no private paths or personal details in the tracked files"
+sh scripts/check-public-safe.sh || { echo "STOP: remove the details above before deploying."; exit 1; }
+gitleaks dir --no-banner --redact . >/dev/null 2>&1 || { echo "STOP: gitleaks found something in the working tree. Run: gitleaks dir --redact -v ."; exit 1; }
 
 echo "2. gitleaks on full history"
 gitleaks git --no-banner --redact . >/dev/null 2>&1 || { echo "STOP: gitleaks found something. Run: gitleaks git --redact -v ."; exit 1; }
@@ -33,6 +33,8 @@ echo "5. dist/ must exist and hold no private or oversized-by-mistake files"
 [[ -f dist/index.html ]] || { echo "STOP: dist/index.html missing."; exit 1; }
 bad=$(find dist -type f \( -name '.env*' -o -name '.dev.vars*' -o -name '*.map' -o -name '*.epub' -o -name '*.pdf' \) | head -5)
 [[ -z "$bad" ]] || { echo "STOP: unexpected files in dist:"; echo "$bad"; exit 1; }
+big=$(find dist -type f -size +24M | head -5)
+[[ -z "$big" ]] || { echo "STOP: a file in dist is over the 25 MiB per-file limit of Workers static assets:"; echo "$big"; exit 1; }
 [[ -f dist/_headers ]] || echo "WARNING: dist/_headers missing: the site would ship without the CSP. (It comes from public/_headers.)"
 
 echo "6. Deploy commit $(git rev-parse --short HEAD)"

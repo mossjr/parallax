@@ -1,2 +1,7 @@
 [extend]
 useDefault = true
+
+# Local, untracked tool folders are not part of the repository: skip them when scanning the working directory.
+[[allowlists]]
+description = "untracked local folders"
+paths = ['''(^|/)\.wrangler/''', '''(^|/)node_modules/''', '''(^|/)dist/''']
