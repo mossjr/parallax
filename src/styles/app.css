@@ -52,6 +52,10 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------------------------------------------------------------- menu */
 .menu-screen { padding: var(--s-6) var(--s-7); display: flex; flex-direction: column; }
+/* The menu is taller than a phone, so it scrolls (html and body do not). The screen takes the pointer itself so a swipe anywhere moves it. */
+.menu-screen { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+#ui > .menu-screen { pointer-events: auto; }
+.menu-screen > * { flex: none; }
 .menu-top { display: flex; justify-content: space-between; align-items: center; }
 .menu-head { margin-top: var(--s-7); max-width: 720px; }
 .menu-head h1 { font: var(--t-h1); letter-spacing: -0.02em; }
@@ -258,6 +262,8 @@ h1, h2, h3, p { margin: 0; }
   .hud, .hud-top { display: none; }
   .title-screen, .menu-screen { padding: var(--s-4); }
   .demo-row { grid-template-columns: 48px 1fr; }
+  /* the menu scrolls above the mute bead, not underneath it */
+  #ui > .menu-screen { bottom: calc(var(--panel-margin) + var(--bead) + var(--s-3)); padding-bottom: var(--s-4); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); }
   .demo-row .demo-go { display: none; }
 }
 
