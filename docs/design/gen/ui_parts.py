@@ -45,10 +45,21 @@ def photo_card(src, kind, title, credit_html, n='1 of 6', alt=''):
 <div class="step"><button aria-label="Previous photo">{ico("chevron-left","sm")}</button><span class="n">{n}</span><button aria-label="Next photo">{ico("chevron-right","sm")}</button></div></div>
 <div class="meta"><b>{title}</b><span class="cr">{credit_html}</span></div></div>'''
 
-def sound_card():
+def mute_bead(muted=False, tip=False, focus=False, pulse=False, extra_cls=''):
+    """Global mute. One button for all audio (master gain). aria-pressed is TRUE when muted."""
+    icon = 'volume-x' if muted else 'volume-2'
+    label = 'Unmute (M)' if muted else 'Mute (M)'   # tooltip says what the click will do; the accessible name stays 'Mute' (aria-pressed carries the state)
+    tp = f'<span class="mute-tip" role="tooltip">{label}</span>' if tip else ''
+    st = ' style="outline:2px solid var(--focus);outline-offset:2px"' if focus else ''
+    return (f'<button class="mute-bead{" pulse" if pulse else ""} {extra_cls}" aria-pressed="{"true" if muted else "false"}" aria-label="Mute" aria-keyshortcuts="M" title="{label}"{st}>'
+            f'{ico(icon)}{tp}</button>')
+
+def sound_card(muted=False):
     def row(icon, v, val):
-        return f'<div class="slider-row"><button aria-label="Mute" style="color:var(--ivory-300)">{ico(icon)}</button>{slider(v)}<span class="num">{val}</span></div>'
-    return (f'<div class="card pad" style="display:flex;flex-direction:column;gap:2px;padding:10px 12px">{row("music", 40, "40")}{row("volume-2", 65, "65")}</div>'
+        return f'<div class="slider-row"><span style="color:var(--ivory-300);display:flex" aria-hidden="true">{ico(icon)}</span>{slider(v)}<span class="num">{val}</span></div>'
+    off = ('<div class="note" style="padding:2px 4px 4px">Sound is off. Your levels are kept. Press <kbd>M</kbd> or the speaker, bottom left, to turn it back on.</div>' if muted else '')
+    dim = ' style="opacity:.5"' if muted else ''
+    return (f'<div class="card pad" style="display:flex;flex-direction:column;gap:2px;padding:10px 12px"><div{dim}>{row("music", 40, "40")}{row("volume-2", 65, "65")}</div>{off}</div>'
             f'<div class="panel-credit"><p class="studio-credit"><i>A</i><b>Serious Goose Media</b><i>app</i></p></div>')
 
 def accordion(title, body, open_=True, right=''):

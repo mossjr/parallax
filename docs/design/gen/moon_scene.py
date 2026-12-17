@@ -32,8 +32,9 @@ def turned(model, t, face='down'):
     s = _unw[key]; x = t * 240; i = min(int(x), 239); f = x - i
     return (s[i] + (s[i + 1] - s[i]) * f) - s[0]
 
-def stage(scene, inner='', cls='', label=''):
-    return f'<div class="row-item"><div class="stage {cls}" role="group" aria-label="{label}">{scene}{inner}</div></div>'
+def stage(scene, inner='', cls='', label='', muted=False, nomute=False):
+    mb = '' if nomute else mute_bead(muted)
+    return f'<div class="row-item"><div class="stage {cls}" role="group" aria-label="{label}">{scene}{inner}{mb}</div></div>'
 
 def hemi(lat): return f'{abs(lat):.0f}° {"N" if lat >= 0 else "S"}'
 def deg(x): return f'{x:.0f}°'
@@ -116,7 +117,7 @@ def moon_y(alt, mr, gy):
     k = max(0.0, min(1.0, (alt + 10) / 40))
     return (gy + mr * 0.55) + (top - (gy + mr * 0.55)) * k if alt < 30 else top + (bottom_visible - top) * 0.0
 
-def inset(model, t, face='down', labels=('up', 'north', 'features'), left=24, bottom=56, w=312, sub=None):
+def inset(model, t, face='down', labels=('up', 'north', 'features'), left=24, bottom=80, w=312, sub=None):
     st = state(model, t, face, sub)
     col = 'var(--model-globe)' if model == 'globe' else 'var(--model-flat)'
     colv = STEEL if model == 'globe' else CLAY

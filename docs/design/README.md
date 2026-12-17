@@ -51,6 +51,21 @@ Pages: `map-style.html` (new), `demo-sun.html` and `demo-stars.html` (updated). 
 
 Numbers in these frames come from the mock-up geometry, not Karan's core. Wherever the two differ, the core wins.
 
+## Round 2 (more from Kyle): global mute (item 13)
+
+Page: `mute.html` (new). Every other page now shows the bead too (it is in all 58 frames).
+
+- **Placement.** One 44 px dark-glass bead, bottom-left, 24 px from each edge, on every screen. On a phone (under 700 px) it moves to the top right, left of Back, because the bottom sheet covers the bottom-left at every snap height. Everything that lived in that corner moved: hints start at 80 px from the left, HUD columns and the Moon inset end 80 px above the bottom, the menu copy sits 96 px up. An automated overlap test over all 58 frames reports no collisions; it cannot see scene art in the SVG.
+- **Behaviour.** Master gain for all audio, sliders untouched, 150 ms fade, remembered in settings, M key (not in text fields). The bead shows what the user wants, not what is audible, so before Begin it shows the speaker even though the browser keeps the title silent. Begin respects a mute pressed earlier or remembered from last time. Full table on the page.
+- **Sliders when muted.** Settings and the panel's sound card dim to 50% and say "Sound is off. Your levels are kept…". The speaker icons beside the sliders are now plain icons, so there is exactly one mute control.
+
+### Open decisions for item 13 (for Arjun)
+
+1. **Tooltip text when muted.** I made it "Unmute (M)" (the brief says "Mute (M)"), so the hover always says what the click does. The accessible name stays "Mute" with aria-pressed.
+2. **Unmute before Begin.** If the visitor left it muted and presses the bead before Begin, I start the title track at once (that press is the click the browser needs). Begin then only navigates.
+3. **Muted music keeps playing at zero volume**, so unmute carries on rather than restarting.
+4. **Phone placement** is top-right, not bottom-left, for the reason above. Say if you would rather have it riding above the sheet and hiding when the sheet is full.
+
 ## Round 2 (more from Kyle): quick-pick places (item 12)
 
 Page: `places.html` (new). Labels and layout only; the design takes no coordinates (Karan's verified data file supplies them).

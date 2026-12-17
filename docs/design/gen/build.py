@@ -5,7 +5,7 @@ from ui_parts import *
 
 OUT = './'
 LAT, LON = -25.29, 152.85
-PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('outside-camera.html', 'Outside camera'), ('places.html', 'Quick picks'), ('demo-sun.html', 'Sunrise and sunset'), ('map-style.html', 'Map style'), ('demo-moon.html', 'The Moon\'s face'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
+PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('outside-camera.html', 'Outside camera'), ('places.html', 'Quick picks'), ('mute.html', 'Mute'), ('demo-sun.html', 'Sunrise and sunset'), ('map-style.html', 'Map style'), ('demo-moon.html', 'The Moon\'s face'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
 
 SCRIPT = '<script>document.querySelectorAll("[data-scroll]").forEach(function(e){e.scrollTop=e.scrollHeight});document.querySelectorAll(".panel-body").forEach(function(e){if(e.scrollHeight>e.clientHeight+4&&e.scrollTop+e.clientHeight<e.scrollHeight-4)e.setAttribute("data-more","")})</script>'
 
@@ -14,8 +14,9 @@ def page(title, active, intro, body):
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=1520"><title>{title} · Parallax design</title>'
             f'<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="ui.css"></head><body><div class="sheetpage"><h1 class="pg">{title}</h1>{nav}<p>{intro}</p>{body}</div>{SCRIPT}</body></html>')
 
-def stage(scene, inner='', cls='', label=''):
-    return f'<div class="row-item"><div class="stage {cls}" role="group" aria-label="{label}">{scene}{inner}</div></div>'
+def stage(scene, inner='', cls='', label='', muted=False, nomute=False):
+    mb = '' if nomute else mute_bead(muted)
+    return f'<div class="row-item"><div class="stage {cls}" role="group" aria-label="{label}">{scene}{inner}{mb}</div></div>'
 
 def cap(t, sub=''):
     return f'<div class="cap">{t}<small>{sub}</small></div>'
@@ -107,7 +108,7 @@ def observer_stars(model='globe', az0=180, pitch=22, running=True, look='S', res
             ov += '<div class="hud-card" style="left:96px;top:96px;width:300px"><h3>Polaris</h3><div style="font-size:15px;line-height:1.45">Below the horizon from here: <b class="num">26° under it</b>. Polaris is not visible from Hervey Bay.</div></div>'
         facing = '0° N'; chip = 'looking north'
         rd = [('Place', 'Hervey Bay <small>25.3° S</small>'), ('Facing', '0° <small>N</small>'), ('Altitude', '18°'), ('Exposure', '1 h 40 m')]
-    hud = f'<div class="hud-card" style="left:24px;bottom:64px;width:292px">{readout(rd)}</div>'
+    hud = f'<div class="hud-card" style="left:24px;bottom:84px;width:292px">{readout(rd)}</div>'
     hint = f'<div class="hint">{ico("crosshair","sm")}Drag to look around · Scroll to zoom</div>'
     inner = ov + model_chip(model, chip) + hud_compass(az0, facing) + hud + look_bar(look) + hint + stars_panel(model, 'observer', running, search_val, results_, three, photo_open, look)
     return stage(sv, inner, label=f'Star trails, observer view, {model} model')
@@ -145,7 +146,7 @@ def compare_frame():
              f'<div class="chip-glass" style="top:24px;left:566px"><span class="key flat"></span>Flat model<small>· looking north</small></div>')
     note_l = '<div class="hud-card" style="left:24px;top:80px;width:260px"><h3>Polaris</h3><div style="font-size:14px;line-height:1.45">26° below the horizon from Hervey Bay. Not visible.</div></div>'
     note_r = (f'<div class="hud-card" style="left:566px;top:80px;width:260px"><h3>Polaris</h3><div style="font-size:14px;line-height:1.45"><span class="num">{po[1]:.0f}°</span> above the horizon in this model.</div></div>' if po else '')
-    hint = f'<div class="hint" style="left:24px">{ico("crosshair","sm")}Both views share one camera. Drag either to look around.</div>'
+    hint = f'<div class="hint" style="left:80px;max-width:280px">{ico("crosshair","sm")}Both views share one camera. Drag either to look around.</div>'
     return stage(halves, chips + note_l + note_r + hint + stars_panel('both', 'observer', True, '', None, True, False, 'N') + look_bar('N'), label='Compare view')
 
 def photo_lightbox():
@@ -240,7 +241,7 @@ def sun_facts(model, h=SUN_H_NOW, observer=False):
         title = 'The sun now, flat model'
     if not observer:
         rows.append(('Angular size now', f'{st["size"]:.2f}°'))
-        return sun_times_card() + f'<div class="hud-card" style="left:24px;bottom:56px;width:320px">{readout(rows, title)}</div>'
+        return sun_times_card() + f'<div class="hud-card" style="left:24px;bottom:84px;width:320px">{readout(rows, title)}</div>'
     return f'<div class="hud-col">{sun_times_card()}{sun_size_card(model, h)}<div class="hud-card push" style="width:320px">{readout(rows, title)}</div></div>'
 
 def sun_panel(model='globe', view='outside', open_params=False, photo_open=True, hour=SUN_H_NOW, playing=False, scrolled=False, mapstyle='line', mag=1, labels=None, qp='closed', qsel='Hervey Bay'):
@@ -278,8 +279,8 @@ def sun_observer(model, h, mag=1, photo_open=False):
         sub += f' · drawn ×{mag}'
     sunmk = f'<div class="vtag" style="left:{sp[0]-14:.0f}px;top:{sp[1]-14:.0f}px"><span class="ring"></span><span class="lbl">Sun<small>{sub}</small></span></div>'
     hud = sun_facts(model, h, observer=True)
-    note = (f'<div class="hint" style="left:24px">{ico("info","sm")}Sun drawn ×{mag} larger than true size. Display only.</div>' if mag > 1
-            else f'<div class="hint" style="left:24px">{ico("info","sm")}A fingernail at arm\'s length is about 1° wide. The sun is about half that.</div>')
+    note = (f'<div class="hint" style="left:80px;bottom:28px;max-width:420px">{ico("info","sm")}Sun drawn ×{mag} larger than true size. Display only.</div>' if mag > 1
+            else f'<div class="hint" style="left:80px;bottom:28px;max-width:420px">{ico("info","sm")}A fingernail at arm\'s length is about 1° wide. The sun is about half that.</div>')
     compass = hud_compass(st['az'], f'{st["az"]:.0f}° {compass_name(st["az"])}')
     inner = sunmk + model_chip(model, f'looking {compass_name(st["az"])}') + compass + hud + note + sun_panel(model, 'observer', False, photo_open, h, mag=mag)
     return stage(ss, inner, label=f'Sunrise and sunset, observer, {model} model, {clock(h)}')
@@ -307,19 +308,20 @@ def title_block(alt):
             f'<p class="fade-in" style="animation-delay:900ms">See what the stars and the sun do from anywhere on Earth, and what each model of the Earth predicts you would see.</p>'
             f'<div class="menu-list fade-in" style="animation-delay:1200ms"><button class="btn primary">Explore the demos</button><button class="btn ghost">Settings</button><button class="btn quiet">Sources and credits</button></div></div>')
 
-def title_frame(which='globe', settings=False):
+def title_frame(which='globe', settings=False, muted=False):
     sv = art.title_globe() if which == 'globe' else art.title_disc()
     nm = ('Globe model', 'globe') if which == 'globe' else ('Flat model', 'flat')
-    snd = f'<button class="bead" style="position:absolute;z-index:4;right:40px;top:40px" aria-label="Music on">{ico("volume-2")}</button>'
+    snd = ''
     cap_ = f'<div class="alt-dots"><span class="key" style="width:10px;height:10px;border-radius:50%;background:var(--model-{nm[1]})"></span>Showing the {nm[0].lower()}. The view alternates.</div>'
-    dlg = settings_dialog() if settings else ''
+    dlg = settings_dialog(muted) if settings else ''
     credit = '<p class="studio-credit title fade-in" style="animation-delay:1800ms"><i>A</i><b>Serious Goose Media</b><i>app</i></p>'
-    return stage(sv, title_block(which) + snd + cap_ + credit + dlg, label=f'Title screen, {nm[0]}')
+    return stage(sv, title_block(which) + snd + cap_ + credit + dlg, label=f'Title screen, {nm[0]}', muted=muted)
 
-def settings_dialog():
+def settings_dialog(muted=False):
     def row(icon, label, v, val):
-        return f'<div><div class="field-label"><span class="eyebrow" style="display:flex;gap:8px;align-items:center">{ico(icon,"sm")}{label}</span><span class="num">{val}</span></div>{slider(v)}</div>'
-    body = (row('music', 'Music', 40, '40') + row('volume-2', 'Effects', 65, '65') +
+        return f'<div style="{"opacity:.5" if muted else ""}"><div class="field-label"><span class="eyebrow" style="display:flex;gap:8px;align-items:center">{ico(icon,"sm")}{label}</span><span class="num">{val}</span></div>{slider(v)}</div>'
+    off_note = ('<div class="note" style="margin-top:-12px">Sound is off. Your levels are kept. Press <kbd>M</kbd> or the speaker, bottom left, to turn it back on.</div>' if muted else '')
+    body = (row('music', 'Music', 40, '40') + row('volume-2', 'Effects', 65, '65') + off_note +
             f'<div>{field_label("Motion")}{seg([("full","Full",None,""),("red","Reduced",None,"")], "full", "Motion")}<div class="note" style="margin-top:6px">Reduced replaces camera flights and morphs with short fades. It follows your system setting by default.</div></div>'
             f'<div>{field_label("Quality")}{seg([("auto","Auto",None,""),("hi","High",None,""),("bal","Balanced",None,""),("lo","Low",None,"")], "auto", "Quality")}<div class="note" style="margin-top:6px">Auto lowers the star count and detail if the view gets choppy.</div></div>')
     return (f'<div style="position:absolute;z-index:6;inset:0;background:rgba(7,9,13,.5)"></div><section class="panel" style="position:absolute;z-index:7;left:50%;top:50%;transform:translate(-50%,-50%);right:auto;bottom:auto;width:480px;height:auto" aria-label="Settings">'
@@ -335,7 +337,7 @@ def build_title():
         ('One primary action', '"Explore the demos". Settings is ghost, "Sources and credits" is quiet. No other filled button on this screen.'),
         ('Why a serif wordmark', 'Instrument Serif at 144 px, tracking -0.03em, line-height 0.92. The only place the display size is used.'),
         ('Reduced motion', 'No orbit drift (static hero), no fade-up translation: all items fade in over 120 ms, no stagger.'),
-        ('Score', 'A low ambient bed (placeholder generated in the browser until Kyle\'s music arrives). Starts on the first click (browsers block autoplay), so the title is silent until then and the speaker bead shows the state.'),
+        ('Score', 'A low ambient bed (placeholder generated in the browser until Kyle\'s music arrives). Starts on the first click (browsers block autoplay), so the title is silent until then. The global mute bead (bottom left, every screen) shows whether sound is wanted; see Mute.'),
         ('Hero caption', 'Bottom right: "Showing the globe model. The view alternates." It names the model without picking one.'),
         ('Safe area', 'Text block sits on a 96 px margin and a left-to-right dark wash (78% to 0%) so ivory text stays above 10:1 against the globe.')])
     return b
@@ -494,6 +496,8 @@ def build_responsive():
                   f'<div class="panel-head" style="padding-top:4px"><h1>Star trails</h1><button class="bead" aria-label="Collapse">{ico("chevron-down")}</button></div><div class="panel-body">'
                   f'<div>{search("Hervey Bay, Australia")}{quick_picks("Hervey Bay", False)}</div>{model_view("globe","outside")}<div class="section"><button class="btn ghost wide">{ico("play")}Start trails</button><div>{field_label("Speed","1 hour per second")}{slider(46)}</div><div>{field_label("Stars shown","about 1,400")}{slider(62)}</div></div>{accordion("What cameras record", photo(GEMINI), open_=False)}</div></div>')
     p_open = stage(pscene, topbar + full_sheet, 'phone', 'Phone, sheet open')
+    global RESP_FRAMES
+    RESP_FRAMES = (tablet, p_peek, p_open)
     b = cap('Tablet (820 px)', 'Same panel, 300 px wide. HUD cards shrink; the compass tape narrows to 420 px.') + f'<div class="row-of">{tablet}</div>'
     b += cap('Phone (390 px)', 'Simplified: the panel becomes a bottom sheet with three snap heights (peek, half, full). Model and View stay in the peek. Observer view hides the altitude ruler.') + f'<div class="row-of">{p_peek}{p_open}</div>'
     b += spec('Responsive rules', [
@@ -789,6 +793,68 @@ def build_places():
     ])
     return b
 
+# ---------------------------------------------------------------- Round 2, item 13: global mute
+def mute_specimens():
+    s = ''
+    def card(inner, bg='var(--ink-900)', w=240):
+        return f'<div style="position:relative;width:{w}px;height:120px;border-radius:16px;background:{bg};border:1px solid var(--line-2)">{inner}</div>'
+    def put(html): return html.replace('class="mute-bead', 'style="left:98px;bottom:38px" class="mute-bead', 1) if False else html
+    def bead_at(muted=False, tip=False, focus=False, pulse=False):
+        h = mute_bead(muted, tip=tip, focus=focus, pulse=pulse)
+        return h.replace('<button class="mute-bead', '<button style="left:24px;bottom:38px" class="mute-bead', 1)
+    s += lab('Sound on (speaker)', card(bead_at(False)))
+    s += lab('Muted (speaker with a slash)', card(bead_at(True)))
+    s += lab('Hover: tooltip, sound on', card(bead_at(False, tip=True)))
+    s += lab('Hover: tooltip, muted', card(bead_at(True, tip=True)))
+    s += lab('Keyboard focus', card(bead_at(False, focus=True)))
+    s += lab('Just toggled (400 ms ring)', card(bead_at(True, pulse=True)))
+    s += lab('On a bright backdrop (white)', card(bead_at(False), bg='#FFFFFF'))
+    s += lab('On a bright backdrop, muted', card(bead_at(True), bg='#FFFFFF'))
+    return s
+
+def mute_matrix():
+    rows = [
+        ('First visit, nothing pressed yet', 'Speaker', 'Silent (the browser blocks audio until a click)', 'Music starts when Explore the demos is pressed'),
+        ('Pressed mute before Begin', 'Slash', 'Silent', 'Stays silent. Begin does not unmute.'),
+        ('Left muted last time (remembered)', 'Slash from the first frame', 'Silent', 'Stays silent. Begin does not unmute.'),
+        ('Muted, then pressed unmute before Begin', 'Speaker', 'Music starts at once (the press is the click the browser needs)', 'Begin does nothing extra.'),
+        ('Sound on, in a demo', 'Speaker', 'Music and effects at their slider levels', 'Mute fades to silence in 150 ms.'),
+        ('Muted, in a demo', 'Slash', 'Silent (music keeps its place at zero volume)', 'Unmute fades back up in 150 ms to the slider levels.'),
+    ]
+    tr = ''.join(f'<tr><td>{a}</td><td>{b}</td><td>{c}</td><td>{d}</td></tr>' for a, b, c, d in rows)
+    return f'<section class="spec"><h3>What the bead shows, and what you hear</h3><table><tr><th>Situation</th><th>Bead</th><th>Output</th><th>Then</th></tr>{tr}</table></section>'
+
+def build_mute():
+    global RESP
+    build_responsive()
+    RESP = RESP_FRAMES
+    b = cap('1 · Title screen, before Begin', 'The bead is bottom-left, 24 px from each edge. It shows the speaker because sound is wanted; the title is silent only because the browser blocks audio until the first click. The studio credit at 96 px keeps 28 px clear of it.') + '<div class="row-of">' + title_frame('globe') + '</div>'
+    b += cap('2 · Title screen, left muted last time', 'Slash icon from the first frame. Begin does not unmute.') + '<div class="row-of">' + title_frame('disc', muted=True) + '</div>'
+    b += cap('3 · Settings over any screen, muted', 'The bead stays above the scrim. The Music and Effects sliders keep their values, dim to 50%, and a line says why and how to turn sound back on.') + '<div class="row-of">' + title_frame('globe', settings=True, muted=True) + '</div>'
+    b += cap('4 · The crowded corner: The Moon\'s face, outside view', 'The Moon inset, the HUD cards and the hint all sit in the bottom-left. They moved up and right to clear the bead (inset and HUD columns end 80 px above the bottom, the hint starts at 80 px from the left).') + '<div class="row-of">' + ms.frame_outside('globe', 0.36, True) + '</div>'
+    b += cap('5 · Observer view with the HUD card and look bar', 'The look bar is centred, the compass is at the top, and the readout card ends 84 px above the bottom.') + '<div class="row-of">' + observer_stars('globe', 180, 28, True, 'S') + '</div>'
+    b += cap('6 · The control, in every state', 'Dark glass at 78% like the panels, so it holds on a bright backdrop. Ivory 100 on the fill is 16.7:1 on space, 10.5:1 on noon sky and 8.4:1 on white; the muted icon in Ivory 300 is 10.5, 6.6 and 5.3 (measured on the panel fill; the bead uses the same fill). The slash is a shape change, so state never relies on colour alone.') + '<div class="row-of" style="align-items:flex-start;gap:24px">' + mute_specimens() + '</div>'
+    b += cap('7 · Phone and tablet', 'Tablet (700 to 1,199 px, so 768): same bottom-left corner. Phone (under 700 px): top right, left of the Back button, because the bottom sheet covers the bottom-left at every snap height.') + '<div class="row-of">' + RESP[0] + RESP[1] + RESP[2] + '</div>'
+    b += mute_matrix()
+    b += spec('Global mute (item 13): build notes', [
+        ('One control', 'One mute bead for the whole app, on every screen: title, menu, credits, privacy and terms, 404, settings and all demos, in both views and both models. It lives at app level (above the demo registry), so changing demo or view never remounts it or resets it. Exactly one mute control exists: the small speaker icons beside the Music and Effects sliders are now plain icons, not buttons.'),
+        ('Placement', 'Bottom-left, 24 px from the left and bottom edges, 44 px round, on the same layer as the panels (z above any scrim or lightbox). I checked it against every bottom-left element in the mock-ups with an automated test that looks for any HTML card, chip, pill, label or text within 6 px of the bead, in all 58 frames on the 11 pages that have a stage (title, menu, star trails, sunrise and sunset, Moon, map style, camera, places, 404 and legal, responsive, this page). Its first passes found real collisions: the star-trails observer readout card, the sunrise HUD column (taller than the room left), and hints with their own inline position (sunrise observer, Compare). All are fixed and it now reports none. The only items it still lists are the full-height gradient wash behind the menu copy, which is a background, not a collision. Things that had to move: hints (left edge 24 to 80 px), HUD columns and cards (bottom edge 56 to 80 px; the sun column was tightened to fit), the Moon inset (bottom 56 to 80 px), the menu copy (bottom 72 to 96 px). The title credit (96 px from the left) and the page footers already clear it by 28 px. The look bar and the compass are centred and at the top, so they were never in the way. The test cannot see scene art drawn into the SVG (land, stars), which is allowed to sit under the bead.'),
+        ('Phone (under 700 px)', 'Top right, 68 px from the right edge and 12 px from the top, immediately left of the Back button. The bottom sheet (peek, half and full) would cover a bottom-left bead and break "always visible". At 375 px the model chip ends near x = 150 and the bead starts at x = 263, so nothing collides. Tablet (700 to 1,199 px) keeps the bottom-left bead with the 300 px panel on the right.'),
+        ('Icon and state', 'Lucide volume-2 (speaker with waves) when sound is on; Lucide volume-x (speaker with a cross) when muted, in Ivory 300. The element is a toggle button: aria-pressed is true when muted, and the accessible name stays "Mute". The tooltip reads "Mute (M)" while sound is on and "Unmute (M)" while muted (a small change from "Mute (M)" in the brief, so the hover text always says what the click will do; say if you want it fixed).'),
+        ('What it controls', 'The master gain for all audio: music and effects. It never changes the Music and Effects slider values. Moving a slider while muted does not unmute.'),
+        ('Fade', 'Mute and unmute ramp the master gain over 150 ms (a ramp such as setTargetAtTime with a 50 ms constant, then set to exactly 0 or 1 at the end) so there is no click. The music keeps playing at zero volume while muted so unmute carries on where it was; nothing restarts.'),
+        ('Intent, not output', 'The bead shows whether the user wants sound, not whether the speakers are making any. That is why it shows a speaker on the title before Begin, when nothing is audible yet: the browser blocks audio until the first click, which the user cannot fix. See the table above for every case, including Begin respecting a mute pressed earlier or remembered from a previous visit.'),
+        ('Unmute before Begin', 'If the user left it muted and presses the bead before Begin, that press is the click the browser needs: audio is unlocked and the title track starts straight away at its slider level. Begin then only navigates. (My proposal; the brief does not cover it.)'),
+        ('Remembered', 'Stored with the other settings in localStorage (music, effects, motion, quality, and now muted). Default: not muted. A later visit that finds muted = true shows the slash at once and Begin keeps it silent.'),
+        ('M key', 'M toggles mute from anywhere, including while Settings is open, but not while a text field has focus (Place search, From and To). It gives the bead a 400 ms ring pulse so the change is visible even though the pointer is elsewhere. Reduced motion: no pulse; the icon still changes at once. The screen-reader announcement is the button\'s pressed state ("Mute, toggle button, pressed"), no extra live region.'),
+        ('Dialogs', 'The bead is the only element outside a dialog that stays in the focus order: Settings, the photo lightbox and the place list all put it last in their Tab loop, so the keyboard can mute without closing anything.'),
+        ('Keyboard and focus', 'Tab order: last on every screen. A 2 px focus ring in the focus colour with a 2 px offset. Target 44 px, no smaller hit area anywhere.'),
+        ('Settings and panel sliders when muted', 'The Music and Effects rows keep their numbers and dim to 50%. One line replaces the usual note: "Sound is off. Your levels are kept. Press M or the speaker, bottom left, to turn it back on." This appears in both the Settings dialog and the panel\'s sound card.'),
+        ('Tests Siddharth can run', 'Visible and unobstructed on every screen at 375, 768 and 1440 px; survives a demo change and a view change with its state; M toggles and does nothing inside a text field; pressing it never changes the slider values; reload keeps the choice; Begin respects a mute pressed before it; fade is audible as a ramp, not a click.'),
+    ])
+    return b
+
+
 # ---------------------------------------------------------------- 404, legal
 def build_pages():
     gv = art.title_globe(1440, 900, 420, 1100, 760, 'p4')
@@ -796,11 +862,11 @@ def build_pages():
     foot = ('<footer class="page-foot"><p class="studio-credit"><i>A</i><b>Serious Goose Media</b><i>app</i></p><nav><a href="#">Privacy</a><a href="#">Terms</a><a href="#">Sources and credits</a></nav></footer>')
     foot_fx = foot.replace('class="page-foot"', 'class="page-foot fixed"')
     b = cap('404', 'Same cinematic ground as the title, one primary action, the studio credit in the footer.') + '<div class="row-of">' + stage(gv, nf + foot_fx, label='404 page') + '</div>'
-    legal = (f'<div class="stage" style="background:#0C0F16;display:flex;justify-content:center;padding:64px 0"><article style="width:680px"><button class="btn quiet" style="margin-left:-12px">{ico("arrow-left")}Back</button>'
+    legal = (f'<div class="stage" style="background:#0C0F16;display:flex;justify-content:center;padding:64px 0">{mute_bead()}<article style="width:680px"><button class="btn quiet" style="margin-left:-12px">{ico("arrow-left")}Back</button>'
              f'<h1 style="font:var(--t-h1);margin:24px 0 8px">Privacy</h1><p class="caption" style="margin:0 0 32px">Operator: Serious Goose Media. Last updated: [date to confirm]</p>'
              f'<h2 style="font:var(--t-h2);margin:0 0 8px">What this site collects</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Nothing about you. Parallax sets no cookies and loads no analytics. When you search for a place, the words you type are sent to Open-Meteo (open-meteo.com) so it can return matching places. Your settings (volume, motion, quality) are stored only in your browser.</p>'
              f'<h2 style="font:var(--t-h2);margin:32px 0 8px">Contact</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300)">[contact address to be supplied by Kyle]</p>{foot}</article></div>')
-    credits = (f'<div class="stage" style="background:#0C0F16;display:flex;justify-content:center;padding:64px 0"><article style="width:680px"><button class="btn quiet" style="margin-left:-12px">{ico("arrow-left")}Back</button>'
+    credits = (f'<div class="stage" style="background:#0C0F16;display:flex;justify-content:center;padding:64px 0">{mute_bead()}<article style="width:680px"><button class="btn quiet" style="margin-left:-12px">{ico("arrow-left")}Back</button>'
                f'<h1 style="font:var(--t-h1);margin:24px 0 16px">Sources and credits</h1><p class="studio-credit" style="margin:0 0 32px"><i>A</i><b>Serious Goose Media</b><i>app</i></p>'
                f'<h2 style="font:var(--t-h2);margin:0 0 8px">Photographs</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Each photo is shown with its photographer, licence and a link to the original file page. Full list: one line per photo, same wording as the photo card.</p>'
                f'<h2 style="font:var(--t-h2);margin:32px 0 8px">Data and tools</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Place search: Open-Meteo. Star positions: Yale Bright Star Catalogue. Land outlines: Natural Earth. Satellite imagery: NASA Visible Earth, Blue Marble (Reto Stöckli, NASA Earth Observatory), public domain. Moon map: NASA Scientific Visualization Studio, CGI Moon Kit, LROC colour map (Ernie Wright, Noah Petro; NASA/GSFC/Arizona State University), public domain. Moon photographs: Gregory H. Revera (CC BY-SA 3.0) and Fedaro (CC BY-SA 4.0). Type: Instrument Serif and Geist (SIL OFL). Icons: Lucide (ISC). Music: [to come].</p>{foot}</article></div>')
@@ -826,6 +892,7 @@ def build_index():
              ('menu.html', 'Demo menu', 'Three full-height panels, hover widening, one primary button.'),
              ('demo-stars.html', 'Star trails', 'Outside and observer views in both models, HUD, search, compare, enlarged photo.'),
              ('demo-sun.html', 'Sunrise and sunset', 'Terminator and spotlight sun, time scrubber, model parameters.'),
+             ('mute.html', 'Mute', 'One global mute bead, bottom-left on every screen (top-right on a phone), with the M key, remembered choice and a 150 ms fade.'),
              ('places.html', 'Quick picks', 'The shared list of places: poles, equator, cities and observatories, as chips and as a list in the Moon demo.'),
              ('outside-camera.html', 'Outside camera', 'Free orbit and roll, Reset view, switch behaviour, and the Polaris and Sigma Octantis sightlines from the pin.'),
              ('demo-moon.html', 'The Moon\'s face', 'Demo 3: travel between two cities with the camera on the Moon. Inset, fade, flat-model parameters, photos.'),
@@ -850,6 +917,7 @@ def build_all():
         'menu.html': page('Demo menu', 'menu.html', 'Choose a demo.', build_menu()),
         'demo-stars.html': page('Demo: Star trails', 'demo-stars.html', 'The panel layout here is the standard for every demo.', build_stars()),
         'demo-sun.html': page('Demo: Sunrise and sunset', 'demo-sun.html', 'Same panel, different middle section.', build_sun()),
+        'mute.html': page('Global mute', 'mute.html', 'Round 2, item 13: one mute bead on every screen, bottom-left.', build_mute()),
         'places.html': page('Quick-pick places', 'places.html', 'Round 2, item 12: one list of places shared by every demo, with a grouped layout under Place search.', build_places()),
         'outside-camera.html': page('Outside camera and pole sightlines', 'outside-camera.html', 'Round 2: free orbit, Reset view, a predictable Outside and Observer switch, and lines from the pin toward Polaris and Sigma Octantis.', build_camera()),
         'demo-moon.html': page('Demo: The Moon\'s face', 'demo-moon.html', 'Demo 3. Same panel, a journey instead of a clock.', build_moon()),
