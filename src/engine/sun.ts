@@ -84,6 +84,10 @@ export class SunSprite {
   setAngularDiameterRad(a: number): void {
     this.mat.uniforms.uAng!.value = a;
   }
+  /** A different tint for the same disc and glow (the Moon is pale, not amber). */
+  setColor(hex: number): void {
+    (this.mat.uniforms.uColor!.value as THREE.Color).set(hex);
+  }
   setMinPx(px: number): void {
     this.mat.uniforms.uMinPx!.value = px;
   }

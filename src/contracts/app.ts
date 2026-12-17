@@ -91,13 +91,14 @@ export type Control =
   | (ControlBase & { type: 'datetime'; value: number; timeZone?: string; onChange(epochMs: number): void })
   | (ControlBase & { type: 'readout'; value: string; unit?: string; tone?: 'default' | 'model-globe' | 'model-flat' | 'observed' })
   | (ControlBase & { type: 'note'; text: string })
+  /** A place picker: current place, optional one-click presets, and the same search box as the Place section. Update the shown name with panel.update(id, { value: place.name }). */
+  | PlaceControl
   /** Escape hatch for things like the photo card. Must build DOM with textContent, never innerHTML. */
   | (ControlBase & { type: 'custom'; mount(el: HTMLElement): Disposable });
 
 /**
- * Demo 3 (U3). Place search combobox (same component and the same debounced search as the shell's Place section) plus optional one-click presets.
- * NOT in the Control union yet, because adding a member breaks the exhaustive switch in ui/panel.ts. Rohan adds `| PlaceControl` to `Control`
- * and the renderer case in the same commit.
+ * Demo 3 (U3). Place picker: the current place, optional one-click presets, and the same search combobox as the shell's Place section.
+ * Part of the Control union, with a renderer case in ui/panel.ts.
  */
 export type PlaceControl = ControlBase & { type: 'place'; value: Place | null; presets?: Place[]; onChange(p: Place): void };
 
@@ -176,17 +177,17 @@ export interface StageApi {
   pick(ndcX: number, ndcY: number): LatLon | null;
   requestRender(): void;
   /**
-   * Demo 3. Optional until Rohan implements them (U3); the moon-face demo refuses to start without them.
+   * Demo 3. Implemented (U3a).
    * Eases the opacity of the Earth surface (1 = opaque). Time constant about 0.3 s (0.12 s with reduced motion). Does not touch the sky layers.
    */
-  setEarthOpacity?(alpha01: number): void;
+  setEarthOpacity(alpha01: number): void;
   /** Draws an extra scene through its own camera into a rectangle of the canvas (scissor viewport), after the main pass. */
-  addInset?(spec: InsetSpec): InsetHandle;
+  addInset(spec: InsetSpec): InsetHandle;
   /**
    * Eases the outside camera so a bounding sphere fills the view (target and distance only; yaw and pitch are the user's).
    * Instant with reduced motion. Never called every frame: only on enter, on a change of cities, and on a model change.
    */
-  frameBounds?(center: Vec3, radius: number): void;
+  frameBounds(center: Vec3, radius: number): void;
 }
 
 export interface InsetSpec {
@@ -264,9 +265,9 @@ export interface DemoContext {
   signal: AbortSignal;
   /**
    * Demo 3. A positioned div above the canvas and below the panel (pointer-events: none; children may opt in), emptied on exit.
-   * Home of the inset frame, which must NOT sit inside the glass panel (backdrop-filter would blur the inset). Optional until U3.
+   * Home of the inset frame, which must NOT sit inside the glass panel (backdrop-filter would blur the inset).
    */
-  overlayRoot?: HTMLElement;
+  overlayRoot: HTMLElement;
 }
 
 export interface DemoInstance {

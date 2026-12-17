@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import type { FrameInfo, QualityTier, SharedState, SkyUniforms, StageApi, Store } from "../contracts/app";
-import type { LatLon, SkyCoreApi } from "../contracts/core";
+import type { FrameInfo, InsetHandle, InsetSpec, QualityTier, SharedState, SkyUniforms, StageApi, Store } from "../contracts/app";
+import type { LatLon, SkyCoreApi, Vec3 } from "../contracts/core";
 import { CameraController } from "./camera";
 import { EarthMesh } from "./earth";
 import { easeInOutCubic, smoothstep } from "./flight";
@@ -228,6 +228,65 @@ export class Stage implements StageApi {
     /* the loop renders every frame while a scene is on screen */
   }
 
+  // ---- Demo 3 hooks
+
+  private earthOpacityT = 1;
+  private earthOpacityNow = 1;
+  private insets = new Set<InsetSpec>();
+
+  /** Eases the Earth surface toward this opacity (time constant about 0.3 s, 0.12 s with reduced motion). The observer ground follows. */
+  setEarthOpacity(alpha01: number): void {
+    this.earthOpacityT = Math.max(0, Math.min(1, alpha01));
+  }
+  get earthOpacity(): number {
+    return this.earthOpacityNow;
+  }
+
+  /** Draws `spec.scene` through `spec.camera` into a rectangle of the canvas, after the main pass. One canvas, one WebGL context. */
+  addInset(spec: InsetSpec): InsetHandle {
+    this.insets.add(spec);
+    return {
+      invalidate: () => this.requestRender(),
+      dispose: () => {
+        this.insets.delete(spec);
+      },
+    };
+  }
+
+  /** Eases the outside camera so this sphere fills the view. Target and distance only: the viewer's own orientation is kept. */
+  frameBounds(center: Vec3, radius: number): void {
+    // the camera looks at the middle of the model once it is far enough out, so enclose the sphere from there
+    const reach = Math.hypot(center[0], center[1], center[2]) + radius;
+    this.cam.frameDistance(reach);
+  }
+
+  /** The demo is leaving: the camera's range and default framing go back to the model's own. */
+  releaseFraming(): void {
+    this.cam.frameDistance(0);
+  }
+
+  private renderInsets(): void {
+    if (this.insets.size === 0) return;
+    const r = this.renderer;
+    const prevAuto = r.autoClear;
+    r.autoClear = false;
+    r.setScissorTest(true);
+    for (const i of this.insets) {
+      const rect = i.rect();
+      if (!rect || rect.w < 2 || rect.h < 2) continue;
+      const y = this.height - (rect.y + rect.h);
+      r.setViewport(rect.x, y, rect.w, rect.h);
+      r.setScissor(rect.x, y, rect.w, rect.h);
+      r.clearDepth();
+      i.camera.aspect = rect.w / rect.h;
+      i.camera.updateProjectionMatrix();
+      r.render(i.scene, i.camera);
+    }
+    r.setScissorTest(false);
+    r.setViewport(0, 0, this.width, this.height);
+    r.autoClear = prevAuto;
+  }
+
   // ---- lifecycle
 
   start(): void {
@@ -301,7 +360,11 @@ export class Stage implements StageApi {
     const placeChanged = !this.lastPlace || next.place.lat !== this.lastPlace.lat || next.place.lon !== this.lastPlace.lon;
     if (placeChanged) {
       this.lastPlace = { lat: next.place.lat, lon: next.place.lon };
-      if (this.active && this.cam.mode !== "title") {
+      if (next.placeMotion === "follow") {
+        // the observer is moving along a path (Demo 3): the pin and frame move with it, with no fly-to. From outside the camera stays
+        // where it is, so the viewer watches the pin travel; standing on the ground the camera is the observer, so it goes along.
+        if (this.cam.mode !== "outside") this.cam.focus = { lat: next.place.lat, lon: next.place.lon };
+      } else if (this.active && this.cam.mode !== "title") {
         if (this.cam.mode === "observer") {
           // Standing on the ground there is nowhere to fly over, so lift off, fly, and land at the new place.
           const look = next.look;
@@ -441,6 +504,11 @@ export class Stage implements StageApi {
     const mode = this.cam.mode;
     const observer = mode === "observer";
     this.earth.setMorph(m);
+    // the Earth ghost (Demo 3): eased, so a Moon crossing the limb does not flicker
+    const kOp = reduced ? 1 - Math.exp(-dt / 0.12) : 1 - Math.exp(-dt / 0.3);
+    this.earthOpacityNow += (this.earthOpacityT - this.earthOpacityNow) * kOp;
+    if (Math.abs(this.earthOpacityT - this.earthOpacityNow) < 0.002) this.earthOpacityNow = this.earthOpacityT;
+    this.earth.setOpacity(this.earthOpacityNow);
     this.earth.setDayNight(!!this.layers.earth.userData["dayNight"]);
     this.earth.material.uniforms.uLimb!.value = observer ? 0 : 1;
 
@@ -460,6 +528,7 @@ export class Stage implements StageApi {
       for (const cb of this.frameCbs) cb(info);
       const cam = this.camera;
       this.renderer.render(this.scene, cam);
+      this.renderInsets();
       this.labels.update(cam, info, this.width, this.height);
     }
   }
@@ -499,7 +568,7 @@ export class Stage implements StageApi {
     L.skyFlat.matrix.copy(this.tmpM2);
     L.skyFlat.matrixWorldNeedsUpdate = true;
     void flat;
-    this.ground.setFade(this.cam.groundFade);
+    this.ground.setFade(this.cam.groundFade * this.earthOpacityNow);
     const os = this.layers.earth.userData["observerSky"] as { sun: number[]; day: number; glow: number } | null | undefined;
     this.ground.setSky(os ?? null);
     const cam = this.obsCamera;

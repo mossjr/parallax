@@ -169,6 +169,7 @@ h1, h2, h3, p { margin: 0; }
 .photo-meta { padding: var(--s-3); display: grid; gap: var(--s-2); }
 .photo-cap { font: var(--t-caption); font-size: 14px; font-family: var(--font-ui); color: var(--ivory-100); line-height: 1.45; }
 .photo-credit { font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
+.photo-pred { margin: 0; font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-100); }
 .photo-credit a { color: var(--ivory-100); text-underline-offset: 2px; }
 .photo-label { font: var(--t-eyebrow); font-family: var(--font-ui); text-transform: uppercase; letter-spacing: 0.12em; color: var(--ivory-300); }
 
@@ -177,6 +178,24 @@ h1, h2, h3, p { margin: 0; }
 .label { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); padding: 2px var(--s-2); border-radius: var(--r-control); background: rgba(7, 9, 13, 0.72); border: 1px solid var(--line-2); font: var(--t-caption); font-family: var(--font-ui); font-size: 13px; color: var(--ivory-100); white-space: nowrap; will-change: transform; }
 .label small { display: block; color: var(--ivory-300); font-size: 12px; }
 .label.kind-sun { border-color: rgba(242, 197, 110, 0.6); }
+/* Demo 3: the Moon inset. The canvas draws the Moon inside .inset-window; the rest is text and lines over it. */
+.moon-inset { position: absolute; left: var(--panel-margin); bottom: 64px; width: 220px; display: grid; gap: var(--s-2); pointer-events: none; }
+.inset-window { position: relative; width: 220px; height: 220px; border-radius: 16px; border: 1px solid var(--line-3); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); overflow: hidden; }
+.inset-up, .inset-n, .inset-horizon, .inset-turned { position: absolute; font: var(--t-caption); font-family: var(--font-ui); font-size: 12px; color: var(--ivory-100); }
+.inset-up { left: 8px; top: 0; padding-top: 8px; display: flex; gap: 4px; align-items: center; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+.inset-arrow { font-size: 15px; line-height: 1; }
+.inset-n { transform: translate(-50%, -50%); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgba(7, 9, 13, 0.78); border: 1px solid var(--line-3); font-size: 11px; font-weight: 600; }
+.inset-horizon { left: 0; right: 0; bottom: 0; min-height: 26px; padding: 4px 8px; box-sizing: border-box; text-align: center; line-height: 1.25; display: flex; align-items: center; justify-content: center; background: rgba(7, 9, 13, 0.78); border-top: 1px solid var(--line-3); }
+.inset-horizon.is-below { font-style: italic; }
+.inset-turned { left: 0; right: 0; bottom: 36px; text-align: center; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+.inset-caption { margin: 0; font: var(--t-caption); font-family: var(--font-ui); font-size: 11px; color: var(--ivory-300); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+.moon-inset.is-observer { left: 332px; }
+@media (max-width: 640px) { .moon-inset { width: 168px; bottom: 150px; } .inset-window { width: 168px; height: 168px; } }
+
+.label.kind-moon { border-color: rgba(243, 238, 226, 0.55); }
+/* Demo 3: a layer above the canvas and below the panel for the inset frame; it never takes a click itself */
+.screen > .overlay-root { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+.overlay-root > * { pointer-events: auto; }
 .label.kind-pole { border-color: var(--line-3); }
 .hud { position: fixed; left: var(--panel-margin); bottom: var(--panel-margin); display: flex; gap: var(--s-2); align-items: center; z-index: 5; }
 .hud-top { position: fixed; left: var(--panel-margin); top: var(--panel-margin); display: flex; gap: var(--s-2); align-items: center; z-index: 5; }

@@ -6,6 +6,8 @@ export type MapStyle = "lines" | "satellite";
 
 /** Which names are drawn in the sky. */
 export interface LabelPrefs {
+  moon: boolean;
+  cities: boolean;
   place: boolean;
   terminator: boolean;
   sun: boolean;
@@ -25,7 +27,7 @@ export interface Settings {
   labels: LabelPrefs;
 }
 
-export const DEFAULT_LABELS: Readonly<LabelPrefs> = { place: true, terminator: true, sun: true, polaris: true, sigma: true, cross: true };
+export const DEFAULT_LABELS: Readonly<LabelPrefs> = { moon: true, cities: true, place: true, terminator: true, sun: true, polaris: true, sigma: true, cross: true };
 export const DEFAULT_SETTINGS: Readonly<Settings> = { music: 0.5, sfx: 0.6, motion: "auto", quality: "balanced", mapStyle: "lines", labels: { ...DEFAULT_LABELS } };
 const KEY = "parallax:settings:v1";
 
@@ -51,6 +53,8 @@ export function parseSettings(raw: string | null): Settings {
     quality: r["quality"] === "low" || r["quality"] === "high" || r["quality"] === "balanced" ? r["quality"] : "balanced",
     mapStyle: r["mapStyle"] === "satellite" ? "satellite" : "lines",
     labels: {
+      moon: bool(l["moon"], DEFAULT_LABELS.moon),
+      cities: bool(l["cities"], DEFAULT_LABELS.cities),
       place: bool(l["place"], DEFAULT_LABELS.place),
       terminator: bool(l["terminator"], DEFAULT_LABELS.terminator),
       sun: bool(l["sun"], DEFAULT_LABELS.sun),

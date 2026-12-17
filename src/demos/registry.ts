@@ -6,10 +6,12 @@
 import type { DemoEntry } from '../contracts/app';
 import { meta as starTrailsMeta } from './star-trails/meta';
 import { meta as sunriseMeta } from './sunrise-sunset/meta';
+import { meta as moonFaceMeta } from './moon-face/meta';
 
 export const demos: DemoEntry[] = [
   { meta: starTrailsMeta, load: () => import('./star-trails') },
   { meta: sunriseMeta, load: () => import('./sunrise-sunset') },
+  { meta: moonFaceMeta, load: () => import('./moon-face') },
 ];
 
 export const demoById = (id: string): DemoEntry | undefined => demos.find((d) => d.meta.id === id);

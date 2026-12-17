@@ -132,8 +132,25 @@ export class CameraController {
 
   /** Where an outside fly-to settles: nearly the whole model in frame with the pin on it, so the viewer sees where they are before they zoom in. */
   private outsideArrival(): number {
-    return Math.max(ARRIVAL_DISTANCE, this.farDistance(this.lastMorph) * 0.9);
+    return Math.max(ARRIVAL_DISTANCE, this.farDistance(this.lastMorph) * 0.9, this.framed);
   }
+
+  /**
+   * A demo has something outside the model (Demo 3's Moon) that must stay in frame. `reach` is the distance from the model's
+   * middle to the far edge of what must be seen; 0 hands the framing back to the model alone. The viewer's orientation is kept.
+   */
+  frameDistance(reach: number): void {
+    if (reach <= 0) {
+      this.framed = 0;
+      return;
+    }
+    this.framed = (reach / Math.tan((OUTSIDE_FOV * DEG) / 2)) * 1.12;
+    if (this.mode === "outside") {
+      this.logDT = Math.log(this.framed);
+      if (this.motion === "reduced") this.D = this.framed;
+    }
+  }
+  private framed = 0;
 
   /** Default tilt for a zoom level and morph: head-on when close, an overview angle when far. */
   overviewPitch(morph: number): number {
@@ -299,9 +316,9 @@ export class CameraController {
     } else if (this.dive) {
       this.stepDive(dt);
     } else if (this.mode === "outside") {
-      const maxD = far * 2.6; // room to back right out and see the whole model small, with the sky around it
+      const maxD = Math.max(far * 2.6, this.framed * 1.6); // room to back right out and see the whole model small, with the sky around it
       if (this.reframeTo !== null) {
-        this.logDT = Math.log(Math.max(D_MIN, this.farDistance(morph) * 0.9));
+        this.logDT = Math.log(Math.max(D_MIN, this.farDistance(morph) * 0.9, this.framed));
         if (Math.abs(morph - this.reframeTo) < 1e-3) this.reframeTo = null;
       }
       this.logDT = Math.max(Math.log(D_MIN), Math.min(Math.log(maxD), this.logDT));

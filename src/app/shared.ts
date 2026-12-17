@@ -43,6 +43,29 @@ export function searchControl(core: SkyCoreApi, state: Store<SharedState>, audio
     id: "place-search",
     label: "Search for a place",
     mount(host) {
+      return mountPlaceSearch(host, core, audio, {
+        current: () => state.get().place.name,
+        onChange: (cb) => state.subscribe((n, p) => n.place !== p.place && cb()),
+        onChoose: (p) => state.set({ place: p }),
+        chosenText: (p) => `Flying to ${p.name}.`,
+      });
+    },
+  };
+}
+
+export interface PlaceSearchOptions {
+  /** Shown as the box's placeholder (the place the observer is at, or the one chosen). */
+  current(): string;
+  /** Call back when `current()` changes; returns an unsubscribe. */
+  onChange(cb: () => void): () => void;
+  onChoose(p: Place): void;
+  chosenText(p: Place): string;
+}
+
+/** The place-search combobox, shared by the Place section and Demo 3's city pickers. Open-Meteo geocoding, debounced; results are untrusted text. */
+export function mountPlaceSearch(host: HTMLElement, core: SkyCoreApi, audio: AudioApi, o: PlaceSearchOptions): { dispose(): void } {
+  {
+    {
       const search: PlaceSearch = core.createPlaceSearch();
       const inputId = nextId("place");
       const listId = nextId("results");
@@ -66,12 +89,10 @@ export function searchControl(core: SkyCoreApi, state: Store<SharedState>, audio
       const wrap = el("div", { class: "search" }, icon("search", 18), input);
       host.append(wrap, status, list);
       const showPlace = (): void => {
-        input.placeholder = state.get().place.name;
+        input.placeholder = o.current();
       };
       showPlace();
-      const unsubPlace = state.subscribe((n, p) => {
-        if (n.place !== p.place) showPlace();
-      });
+      const unsubPlace = o.onChange(showPlace);
 
       let results: Place[] = [];
       let active = -1;
@@ -87,9 +108,9 @@ export function searchControl(core: SkyCoreApi, state: Store<SharedState>, audio
       };
       const choose = (p: Place): void => {
         audio.sfx("select");
-        state.set({ place: p });
+        o.onChoose(p);
         input.value = "";
-        status.textContent = `Flying to ${p.name}.`;
+        status.textContent = o.chosenText(p);
         close();
       };
       const highlight = (i: number): void => {
@@ -162,8 +183,8 @@ export function searchControl(core: SkyCoreApi, state: Store<SharedState>, audio
           seq++;
         },
       };
-    },
-  };
+    }
+  }
 }
 
 export function presetsControl(state: Store<SharedState>, audio: AudioApi): Control {

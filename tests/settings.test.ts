@@ -9,18 +9,18 @@ describe("settings: label switches and map style", () => {
   it("default to labels on and line art", () => {
     const s = parseSettings(null);
     expect(s.mapStyle).toBe("lines");
-    expect(s.labels).toEqual({ place: true, terminator: true, sun: true, polaris: true, sigma: true, cross: true });
+    expect(s.labels).toEqual({ moon: true, cities: true, place: true, terminator: true, sun: true, polaris: true, sigma: true, cross: true });
     expect(s).toEqual(DEFAULT_SETTINGS);
   });
   it("read back what was saved", () => {
     const s = parseSettings(JSON.stringify({ mapStyle: "satellite", labels: { sun: false, polaris: true, sigma: false, cross: true } }));
     expect(s.mapStyle).toBe("satellite");
-    expect(s.labels).toEqual({ place: true, terminator: true, sun: false, polaris: true, sigma: false, cross: true });
+    expect(s.labels).toEqual({ moon: true, cities: true, place: true, terminator: true, sun: false, polaris: true, sigma: false, cross: true });
   });
   it("ignore junk field by field", () => {
     const s = parseSettings(JSON.stringify({ mapStyle: "hologram", labels: { sun: "yes", polaris: 0, extra: true } }));
     expect(s.mapStyle).toBe("lines");
-    expect(s.labels).toEqual({ place: true, terminator: true, sun: true, polaris: true, sigma: true, cross: true });
+    expect(s.labels).toEqual({ moon: true, cities: true, place: true, terminator: true, sun: true, polaris: true, sigma: true, cross: true });
     expect(parseSettings(JSON.stringify({ labels: "all" })).labels.sun).toBe(true);
   });
 });

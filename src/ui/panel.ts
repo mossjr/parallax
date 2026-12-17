@@ -273,7 +273,59 @@ export class Panel implements PanelHandle {
         return this.note(c);
       case "custom":
         return this.custom(c);
+      case "place":
+        return this.placePicker(c);
     }
+  }
+
+  /** Set by the shell: mounts the place-search combobox (it needs the core, which the panel does not know about). */
+  mountPlaceSearch: ((host: HTMLElement, o: { current(): string; onChange(cb: () => void): () => void; onChoose(p: import("../contracts/core").Place): void; chosenText(p: import("../contracts/core").Place): string }) => Disposable) | null = null;
+
+  private placePicker(c: Extract<Control, { type: "place" }>): Bound {
+    const listeners = new Set<() => void>();
+    let name = c.value?.name ?? "Choose a place";
+    const shown = el("span", { class: "place-now", text: name });
+    const root = el("div", { class: "field place-picker", role: "group", "aria-label": c.label }, el("div", { class: "field-label" }, el("span", { text: c.label }), shown));
+    const buttons: { b: HTMLButtonElement; p: import("../contracts/core").Place }[] = [];
+    const paint = (): void => {
+      for (const { b, p } of buttons) b.setAttribute("aria-pressed", String(p.name === name));
+    };
+    if (c.presets?.length) {
+      const row = el("div", { class: "chips" });
+      for (const p of c.presets) {
+        const b = el("button", { class: "chip-btn place-chip", type: "button", "aria-pressed": "false", text: p.name });
+        b.addEventListener("click", () => c.onChange(p));
+        buttons.push({ b, p });
+        row.append(b);
+      }
+      root.append(row);
+    }
+    const host = el("div", { class: "custom" });
+    root.append(host);
+    const search = this.mountPlaceSearch?.(host, {
+      current: () => name,
+      onChange: (cb) => {
+        listeners.add(cb);
+        return () => listeners.delete(cb);
+      },
+      onChoose: (p) => c.onChange(p),
+      chosenText: (p) => `${c.label}: ${p.name}.`,
+    });
+    if (c.hint) root.append(el("p", { class: "hint", text: c.hint }));
+    paint();
+    const apply = (p: Patch): void => {
+      if (typeof p.value === "string") {
+        name = p.value;
+        shown.textContent = name;
+        paint();
+        for (const l of listeners) l();
+      }
+      if (p.disabled !== undefined) {
+        root.querySelectorAll("button, input").forEach((x) => ((x as HTMLButtonElement).disabled = !!p.disabled));
+      }
+    };
+    if (c.disabled) apply({ disabled: true });
+    return { control: c, root, apply, dispose: () => search?.dispose() };
   }
 
   private field(c: Control, input: HTMLElement, extra?: HTMLElement): { root: HTMLElement; hintEl: HTMLElement | null } {
