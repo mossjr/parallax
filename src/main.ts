@@ -7,8 +7,9 @@ import type { SharedState } from "./contracts/app";
 import * as core from "./core";
 import { Stage } from "./engine/stage";
 import { el } from "./ui/dom";
-import { mountMuteButton } from "./ui/muteButton";
 import { mountModelButton } from "./ui/modelButton";
+import { mountPlayer } from "./ui/player";
+import { bindMediaSession } from "./app/mediaSession";
 import { mountSoundTip } from "./ui/soundTip";
 import { armFirstGesture } from "./app/soundStart";
 import "./styles/app.css";
@@ -61,11 +62,24 @@ function boot(): void {
   audio.setVolume("music", settings.music);
   audio.setVolume("sfx", settings.sfx);
   audio.setMuted(settings.muted); // a first visit, or one left muted, is silent; the bead (or M) is how it is turned on
-  const bead = mountMuteButton(document.body, audio, (muted) => {
-    settings = updateSettings({ muted });
+  audio.setShuffle(settings.shuffle);
+  // The mute bead, grown into a mini player (chevron, hover or focus opens it). One click on the bead still just mutes.
+  let showCredits = (): void => undefined; // wired once the shell exists
+  const player = mountPlayer(document.body, audio, {
+    saveMuted: (muted) => {
+      settings = updateSettings({ muted });
+    },
+    saveMusic: (music) => {
+      settings = updateSettings({ music });
+    },
+    saveShuffle: (shuffle) => {
+      settings = updateSettings({ shuffle });
+    },
+    openCredits: () => showCredits(),
   });
+  bindMediaSession(audio, { play: () => void player.play(), pause: () => player.pause(), next: () => void player.next(), prev: () => void player.prev() });
   // A visit that left sound on: the bead shows "on", and the music begins at the first click or key press anywhere (Begin counts).
-  armFirstGesture(audio, window, (e) => bead.button.contains(e.target as Node | null) || (e instanceof KeyboardEvent && (e.key === "m" || e.key === "M")));
+  armFirstGesture(audio, window, (e) => player.root.contains(e.target as Node | null) || (e instanceof KeyboardEvent && (e.key === "m" || e.key === "M")));
   mountSoundTip(document.body, () => audio.isMuted);
   void audio.preload();
 
@@ -96,6 +110,7 @@ function boot(): void {
   const modelBead = mountModelButton(document.body, { state, compareAvailable: () => shell.compareAvailable, choose: (c) => shell.chooseModel(c) });
   shell.onScreenChange = () => modelBead.refresh();
   shell.start();
+  showCredits = () => shell.showCredits();
   // a handle for the console and the test harness
   (window as unknown as { __parallax?: unknown }).__parallax = { state, stage, audio };
 }

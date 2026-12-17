@@ -5,6 +5,8 @@ import { icon } from "./icons";
 
 export interface MuteButton {
   readonly button: HTMLButtonElement;
+  /** The same thing a click on the bead does: mute, or unmute and start the sound. */
+  toggle(): void;
   dispose(): void;
 }
 
@@ -62,6 +64,7 @@ export function mountMuteButton(host: HTMLElement, audio: AudioApi, save: (muted
   host.append(button);
   return {
     button,
+    toggle,
     dispose() {
       removeEventListener("keydown", onKey);
       off();

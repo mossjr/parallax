@@ -45,9 +45,9 @@ describe("the wiring", () => {
     expect(shell).toMatch(/get compareAvailable\(\): boolean \{\s+return this\.screen === "demo" && !!this\.demo\?\.entry\?\.meta\.compareModels;/);
     expect(main).toMatch(/shell\.onScreenChange = \(\) => modelBead\.refresh\(\)/);
   });
-  it("sits one slot right of the mute bead, same glass and size, and moves with it on a phone", () => {
+  it("sits one slot right of the mute bead (now inside the .player wrapper), same glass and size, and moves with it on a phone", () => {
     expect(css).toMatch(/\.model-bead \{ position: fixed; left: calc\(var\(--panel-margin\) \+ var\(--bead\) \+ 12px\); bottom: var\(--panel-margin\);/);
-    expect(css).toMatch(/body:has\(\.demo-screen\) \.mute-bead, body:has\(\.demo-screen\) \.model-bead \{ bottom: auto; top: var\(--panel-margin\); \}/);
+    expect(css).toMatch(/body:has\(\.demo-screen\) \.player, body:has\(\.demo-screen\) \.model-bead \{ bottom: auto; top: var\(--panel-margin\); \}/);
   });
   it("the Flights player bead is the third slot", () => {
     expect(readFileSync("src/demos/flights/flights.css", "utf8")).toMatch(/\.fl-bead \{ position: absolute; left: calc\(var\(--panel-margin\) \+ \(var\(--bead\) \+ 12px\) \* 2\);/);
