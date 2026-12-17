@@ -299,7 +299,7 @@ export function flatMoonPosition(epochMs: number, params: FlatParams): Vec3 {
  *  - 'inward': face axis = horizontal toward the disc centre; lunar north = +Y.
  * Libration, refraction and any rule for the Moon dropping out of view are not modelled.
  */
-export function flatMoonViewFor(obs: LatLon, moonGround: LatLon, sunGround: LatLon, params: FlatParams): MoonView {
+export function flatMoonViewFor(obs: LatLon, moonGround: LatLon, sunGround: LatLon, params: FlatParams, lock?: LatLon | null): MoonView {
   const p = resolveMoonParams(params);
   const O = discPoint(obs.lat, obs.lon) as V; // y = 0
   const g = discPoint(moonGround.lat, moonGround.lon);
@@ -319,8 +319,13 @@ export function flatMoonViewFor(obs: LatLon, moonGround: LatLon, sunGround: LatL
   const f = sightFrame(m, up, northH);
 
   const inwardH: V = len([g[0], 0, g[2]]) < 1e-9 ? [0, 0, -1] : unit([-g[0], 0, -g[2]]); // horizontal, from the Moon toward the disc centre
-  const northBody: V = p.moonFace === "down" ? inwardH : [0, 1, 0];
-  const faceBody: V = p.moonFace === "down" ? [0, -1, 0] : inwardH;
+  let northBody: V = p.moonFace === "down" ? inwardH : [0, 1, 0];
+  let faceBody: V = p.moonFace === "down" ? [0, -1, 0] : inwardH;
+  if (lock) {
+    const ax = lockedBodyAxes(lock, M, moonGround, sunGround, params);
+    northBody = ax.north;
+    faceBody = ax.face;
+  }
 
   const north = toSight(f, northBody);
   const face = toSight(f, faceBody);
@@ -340,10 +345,45 @@ export function flatMoonViewFor(obs: LatLon, moonGround: LatLon, sunGround: LatL
   };
 }
 
-/** The flat model at a given instant: the Moon over (dec, ra - GMST), the sun over the sub-solar point. */
-export function flatMoonView(obs: LatLon, epochMs: number, params: FlatParams): MoonView {
-  return flatMoonViewFor(obs, moonGroundPoint(epochMs), subsolarPoint(epochMs), params);
+/** The flat model at a given instant: the Moon over (dec, ra - GMST), the sun over the sub-solar point. `lock`: see lockedBodyAxes. */
+export function flatMoonView(obs: LatLon, epochMs: number, params: FlatParams, lock?: LatLon | null): MoonView {
+  return flatMoonViewFor(obs, moonGroundPoint(epochMs), subsolarPoint(epochMs), params, lock);
 }
+
+/**
+ * "Lock the Moon's face to a place" (Demo 3, round 4; a what-if, ARCHITECTURE 6.3.12). Flat model only. The Moon sphere is turned so the middle of its
+ * near-side face points at the chosen ground point (straight from the Moon to that point), and its lunar north is set so that an observer standing AT
+ * that point sees exactly the tilt (rollDeg) the flat model's own rule gives them there. Every other observer then sees the same sphere from where they
+ * stand: the face is turned away or foreshortened, and the limb and far side show. Axes are in the disc's scene frame (y up), like flatMoonPosition.
+ */
+function lockedBodyAxes(lock: LatLon, M: V, moonGround: LatLon, sunGround: LatLon, params: FlatParams): { north: V; face: V } {
+  const L = discPoint(lock.lat, lock.lon) as V; // y = 0
+  const face = unit(sub(L, M));
+  const m = scale(face, -1); // from the lock place to the Moon
+  const toCentre = unit([-L[0], 0, -L[2]]);
+  const northH: V = len([L[0], 0, L[2]]) < 1e-9 ? [0, 0, -1] : toCentre;
+  const f = sightFrame(m, [0, 1, 0], northH);
+  const own = flatMoonViewFor(lock, moonGround, sunGround, params); // the unlocked flat view from the lock place: its roll is kept
+  const rho = own.rollDeg * DEG;
+  const north: V = [f.right[0] * Math.sin(rho) + f.up[0] * Math.cos(rho), f.right[1] * Math.sin(rho) + f.up[1] * Math.cos(rho), f.right[2] * Math.sin(rho) + f.up[2] * Math.cos(rho)];
+  return { north, face };
+}
+
+/** Body axes (lunar north, middle of the near-side face) of the flat Moon locked on `lock`, at this instant, in the disc's scene frame. For orienting the sphere in the outside view. */
+export function flatMoonLockAxesAt(lock: LatLon, epochMs: number, params: FlatParams): { north: Vec3; face: Vec3 } {
+  const g = moonGroundPoint(epochMs);
+  const p = resolveMoonParams(params);
+  const d = discPoint(g.lat, g.lon);
+  const M: V = [d[0], p.moonHeightKm / R_KM, d[2]];
+  return lockedBodyAxes(lock, M, g, subsolarPoint(epochMs), params);
+}
+
+/**
+ * Share of the DISC you see that is far side, 0 to 1, for a sphere whose near-side face axis is `faceOffsetDeg` from your line of sight.
+ * The boundary between near and far side is a great circle whose normal is the face axis; it projects to an ellipse with semi-minor axis |cos(offset)|,
+ * so the near side covers (1 + cos(offset)) / 2 of the disc. 0 at face-on, 0.5 at edge-on, 1 when the face points directly away.
+ */
+export const farSideShare = (faceOffsetDeg: number): number => (1 - Math.cos(faceOffsetDeg * DEG)) / 2;
 
 /* ------------------------------------------------------------------ hiding the Moon behind the Earth */
 const smoothstep = (e0: number, e1: number, x: number): number => {

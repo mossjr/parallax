@@ -233,6 +233,13 @@ export interface StageApi {
    * (the split view uses two). Default true; the module sets it back to true on dispose.
    */
   setMainPassEnabled?(on: boolean): void;
+  /**
+   * Demo 3, "Show true scale". Optional. Moves the OUTSIDE camera toward `target` (scene units) and `distance`, along the viewer's own viewing direction
+   * (yaw, pitch and roll are the viewer's, untouched). `blend` 0 is the camera exactly as the viewer has it, 1 is fully at target and distance (the distance
+   * is blended in log space), and the far plane is widened with it. The camera's own state is never changed, so `null` (or blend 0) hands the view back
+   * exactly as it was. The module sets it to null when it finishes and on dispose.
+   */
+  setOutsideOverride?(o: { target: Vec3; distance: number; blend: number } | null): void;
 }
 
 export interface InsetSpec {
