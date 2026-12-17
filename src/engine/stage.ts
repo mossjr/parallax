@@ -23,6 +23,25 @@ const MORPH_SECONDS_OBSERVER = 0.5;
 export const PIXEL_RATIO_CAP: Record<QualityTier, number> = { high: 2, balanced: 1.5, low: 1 };
 
 /** The stage: renderer, layers, shared uniforms, the sim clock, the morph and the camera. Implements the StageApi contract. */
+/** Radius of the Earth sphere and of the flat disc, scene units (the disc is the azimuthal map, radius PI). */
+const GLOBE_R = 1;
+const DISC_R = Math.PI;
+
+/** Does a ray from `o` along unit `d` meet the Earth at this morph (0 globe, 1 disc)? Sphere at the origin below 0.95, disc in the plane y = 0 above 0.05. */
+export function rayHitsEarth(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, morph: number): boolean {
+  if (morph < 0.95) {
+    const b = o.x * d.x + o.y * d.y + o.z * d.z;
+    const c = o.x * o.x + o.y * o.y + o.z * o.z - GLOBE_R * GLOBE_R;
+    const disc = b * b - c;
+    if (disc >= 0 && -b + Math.sqrt(disc) > 0) return true;
+  }
+  if (morph > 0.05 && Math.abs(d.y) > 1e-9) {
+    const t = -o.y / d.y;
+    if (t > 0 && Math.hypot(o.x + t * d.x, o.z + t * d.z) <= DISC_R) return true;
+  }
+  return false;
+}
+
 export class Stage implements StageApi {
   readonly layers = { earth: new THREE.Group(), skyGlobe: new THREE.Group(), skyFlat: new THREE.Group(), overlay: new THREE.Group() };
   readonly uniforms: SkyUniforms = {
@@ -225,6 +244,15 @@ export class Stage implements StageApi {
     const cam = this.cam.camera;
     this.tmpV.set(ndcX, ndcY, 0.5).unproject(cam).sub(cam.position).normalize();
     return pickSurface({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph);
+  }
+  /**
+   * Is this screen point on the Earth (the sphere while it is a globe, the disc while it is flat, either while it morphs)? A plain ray test
+   * against the two shapes, not a surface pick, so it works in every camera mode, including the slow orbit on the title screen.
+   */
+  hitsEarth(ndcX: number, ndcY: number): boolean {
+    const cam = this.cam.camera;
+    this.tmpV.set(ndcX, ndcY, 0.5).unproject(cam).sub(cam.position).normalize();
+    return rayHitsEarth({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph);
   }
   requestRender(): void {
     /* the loop renders every frame while a scene is on screen */

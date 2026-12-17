@@ -23,7 +23,7 @@ describe("earth shader lighting", () => {
     expect(frag).toMatch(/float lit = mix\(litGlobe, 0\.925, uMorph\)/);
   });
   it("the limb is a thin glow mixed toward a tint, not added grey haze", () => {
-    expect(frag).toMatch(/pow\(1\.0 - max\(dot\(NV, normalize\(V\)\), 0\.0\), 5\.5\)/);
+    expect(frag).toMatch(/pow\(1\.0 - max\(dot\(NV, normalize\(V\)\), 0\.0\), 6\.0\)/);
     expect(frag).toMatch(/col = mix\(col, vec3\(0\.42, 0\.62, 0\.95\)/);
     expect(frag).not.toMatch(/col \+= rim/);
   });

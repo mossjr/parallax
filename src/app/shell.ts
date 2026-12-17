@@ -483,7 +483,7 @@ export class Shell {
   private onStageClick(x: number, y: number): void {
     // on the title screen, a click on the Earth itself flips it between the globe and the flat disc
     if (this.screen === "title") {
-      if (this.d.stage.pick(x, y)) this.heroToggle?.();
+      if (this.d.stage.hitsEarth(x, y)) this.heroToggle?.();
       return;
     }
     const s = this.d.state.get();

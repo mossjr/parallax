@@ -66,6 +66,9 @@ const FRAG = /* glsl */ `
     float litGlobe = mix(0.86, 1.0, smoothstep(0.0, 0.7, dot(NV, normalize(vec3(-0.35, 0.45, 0.82)))));
     float lit = mix(litGlobe, 0.925, uMorph);
     col *= mix(lit, 0.62 + 0.38 * lit, uSat);
+    // The satellite globe reads a touch greyer than the disc (the photograph is hazier at oblique angles), so give it a small, even saturation lift.
+    float satLift = 1.0 + 0.04 * uSat * (1.0 - uMorph);
+    col = clamp(mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, satLift), 0.0, 1.0);
 
     // Day and night. Globe: the sign of dot(normal, sun direction) with a soft twilight band.
     // Flat: inside the lit circle of radius uFlat.y around the point under the sun, with a soft 2% edge.
@@ -79,8 +82,8 @@ const FRAG = /* glsl */ `
     col += uDayNight * (1.0 - day) * vec3(0.010, 0.016, 0.034);
 
     // The limb: a thin atmosphere glow at the very edge, mixed toward a blue tint (adding grey haze washed out the oblique faces).
-    float rim = pow(1.0 - max(dot(NV, normalize(V)), 0.0), 5.5) * (1.0 - uMorph) * uLimb;
-    col = mix(col, vec3(0.42, 0.62, 0.95), clamp(rim * 0.45 * mix(0.55, 1.0, mix(dayGlobe, 1.0, 1.0 - uDayNight)), 0.0, 1.0));
+    float rim = pow(1.0 - max(dot(NV, normalize(V)), 0.0), 6.0) * (1.0 - uMorph) * uLimb;
+    col = mix(col, vec3(0.42, 0.62, 0.95), clamp(rim * 0.30 * mix(0.55, 1.0, mix(dayGlobe, 1.0, 1.0 - uDayNight)), 0.0, 1.0));
     gl_FragColor = vec4(col, uOpacity);
     #include <colorspace_fragment>
   }
