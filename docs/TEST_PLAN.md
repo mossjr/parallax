@@ -213,3 +213,30 @@ Status: DRAFT from Arjun's brief. I'll tighten it when Vikram's note and Karan's
 2. Does the inset show the observer's view in both models, and for the flat model is it the same image rotated by the flat geometry, or a different rendering? What exactly is "the apparent rotation" in the flat model, in terms of the stated facing option?
 3. Accuracy target for the Moon in the core: Arjun said the axis angle may be approximate within 2 degrees; what is the target for position (arcminutes) and phase?
 4. What is the default drift duration, and is calm mode a stepped alternative?
+
+### 13.1 Round 2, items 6 to 10 (added)
+
+**6. Both poles.** `scripts/earth-points.json` now also has ring sweeps: 12 longitudes each at 88N and 86N (Arctic Ocean, must be sea), 80N across the Arctic basin, 88S and 85S (Antarctic ice, must be land), 75S on the East Antarctic ice sheet, and 58S in the Southern Ocean away from islands (must be sea). A swapped band shows as a whole ring failing. Then, by eye and by screenshot: the globe from directly above each pole (camera on the polar axis), the flat disc (north pole at the centre, the Antarctic coast on the rim), both map styles, and the title screen. Check the rim of the disc has no sliver or gap along the whole circle, and that Chukotka and Fiji have no seam at 180 degrees.
+
+**7. Free Outside camera.** All with real mouse events on the canvas (not state setters).
+- Orbit through the poles: drag a full vertical circle around the pin in 5-degree steps, then a horizontal circle. The camera position relative to the pin's local up must pass from above to below and back (no pitch stop at 0.05 or 1.5 rad), and again with the pin at Calgary, at the north pole, at the south pole and at the equator.
+- No flip: at every step the camera orientation changes by an angle proportional to the drag (quaternion dot product near 1 between steps, no 180-degree roll jump), and the pin's on-screen north direction rotates continuously through the pole crossings. I record it on each step and report the worst step.
+- Zoom: record the minimum and maximum distance (before and after). The maximum must be larger than before (Arjun asked for more range), the whole model and Polaris ray end must fit at maximum, nothing clips at the far plane, the camera never enters the Earth at minimum.
+- Roll or tilt on right-drag or shift-drag if built: it works, the browser context menu does not open on right-drag, and the next left-drag still behaves.
+- Regression: touch drag orbits and pinch zooms at 375 px, arrow keys and +/- still work, Observer view look-around is unchanged, picking (click the model) still hits the right place when the camera is upside down and from below, and the flat model (camera below the disc, above, from the side) is orbitable too.
+- Dragging during a fly-to or a morph hands control over cleanly (no snap back).
+
+**8. Reset view (button in View, and the R key).**
+- From 8 random camera poses (upside down, from below, very close, far, mid-morph), Reset eases back to the default framing: Outside = pin head-on with the whole model in frame. I compare with the pose right after a fresh fly-to to the same place (distance within 1 percent, direction within 1 degree, north up). Observer = horizon level (roll 0) and facing the current look preset. It eases (duration measured), and with reduced motion it is instant or a short fade.
+- R key: works with focus on the canvas or panel, does nothing while typing in the place search or any text field (type "Rio" and check), and does not hijack Cmd+R or Ctrl+R (page reload must still work) or other modifier combinations. Pressing R during a fly-to or a drift cancels cleanly.
+- The button has a visible label and the key hint, a focus ring, an accessible name, and sits in the View section in both demos and both models.
+
+**9. Outside and Observer switch.** From 8 different Outside orientations and zooms, switch to Observer and back to Outside: the Outside pose is always the default overview (same distance and direction each time within 1 percent and 1 degree), never "whatever you left". Observer always ends at the pin. Repeat 10 times alternating fast, with Globe/Flat flips and a running day or trail interleaved: the final state is right, no stuck transition, no timer left running. I need Rohan's definition of the Observer look direction after the switch (keep the last look, or the preset) to write the pass condition.
+
+**10. Pole sightline rays (star trails).**
+- Geometry, from the core, not by eye: Globe model: the ray from the pin points along the star's direction; for Polaris that is within 0.1 degree of the core's star vector and within 1 degree of Earth's axis (Polaris is 0.6 degrees from the pole, Sigma Octantis 1.2 degrees); the same for Sigma Octantis toward the south. Flat model: the ray ends at the star's point on the dome from `flatStarPosition` (within 0.001 scene units), starts at the pin, and the label is at the ray's end.
+- It follows time (a slow motion for the star offset), follows the morph when flipping Globe/Flat, and follows the pin when a new place is chosen.
+- Edge cases: pin at the north pole, the south pole (ray through the Earth, must stay readable and not produce NaN), on the antimeridian, and at the equator.
+- Labels switch toggles the rays and their labels together (saved in settings), thin line, label text neutral and readable at 1280x720 and 375 px, not under the panel, and not covering the pin. The rays do not block picking or dragging.
+- The rays appear only in the Outside view of star trails (confirm they are not drawn in Observer or in the sunrise demo unless designed to be).
+- Neutral tone: the globe and flat rays get the same style and weight, and labels are factual ("toward Polaris").

@@ -1,61 +1,465 @@
 {
-  "note": "Land/ocean truth points for the Parallax earth texture check (QA). Only places where land vs ocean is unambiguous and away from the 15-degree graticule lines. L = land, O = ocean/sea. 'control' points are far from the Arctic and should always pass.",
-  "points": [
-    {"n": "Siberia (Evenk)", "lat": 65, "lon": 100, "t": "L"},
-    {"n": "Yakutia", "lat": 63, "lon": 130, "t": "L"},
-    {"n": "Taymyr peninsula", "lat": 74.5, "lon": 100, "t": "L"},
-    {"n": "Yamal", "lat": 68, "lon": 70, "t": "L"},
-    {"n": "Kolyma", "lat": 66, "lon": 155, "t": "L"},
-    {"n": "Chukotka", "lat": 66, "lon": 170, "t": "L"},
-    {"n": "Kola peninsula", "lat": 67, "lon": 35, "t": "L"},
-    {"n": "Novaya Zemlya", "lat": 73, "lon": 56, "t": "L"},
-    {"n": "Alaska north slope", "lat": 69, "lon": -150, "t": "L"},
-    {"n": "Interior Alaska", "lat": 64, "lon": -150, "t": "L"},
-    {"n": "Yukon", "lat": 64, "lon": -135, "t": "L"},
-    {"n": "Nunavut mainland", "lat": 66, "lon": -110, "t": "L"},
-    {"n": "Victoria Island", "lat": 71, "lon": -110, "t": "L"},
-    {"n": "Baffin Island", "lat": 68, "lon": -70, "t": "L"},
-    {"n": "Ellesmere Island", "lat": 79, "lon": -80, "t": "L"},
-    {"n": "Greenland (east)", "lat": 72, "lon": -40, "t": "L"},
-    {"n": "Greenland (north)", "lat": 80, "lon": -40, "t": "L"},
-    {"n": "Svalbard", "lat": 78.5, "lon": 16, "t": "L"},
-    {"n": "Norway/Sweden", "lat": 68, "lon": 20, "t": "L"},
-    {"n": "Finland", "lat": 66, "lon": 27, "t": "L"},
-    {"n": "Iceland", "lat": 65, "lon": -19, "t": "L"},
-    {"n": "Antarctica (pole)", "lat": -85, "lon": 90, "t": "L"},
-    {"n": "Antarctica (east)", "lat": -80, "lon": 0, "t": "L"},
-    {"n": "Antarctica (Wilkes)", "lat": -75, "lon": 100, "t": "L"},
-    {"n": "Antarctica (Ross side)", "lat": -80, "lon": 160, "t": "L"},
-    {"n": "Arctic Ocean (pole side)", "lat": 85, "lon": 0, "t": "O"},
-    {"n": "Arctic Ocean 90E", "lat": 85, "lon": 90, "t": "O"},
-    {"n": "Arctic Ocean 90W", "lat": 85, "lon": -90, "t": "O"},
-    {"n": "Arctic Ocean 180", "lat": 85, "lon": 179, "t": "O"},
-    {"n": "Arctic Ocean 150E", "lat": 82, "lon": 150, "t": "O"},
-    {"n": "Canada Basin", "lat": 80, "lon": -150, "t": "O"},
-    {"n": "Barents Sea", "lat": 74, "lon": 40, "t": "O"},
-    {"n": "Kara Sea", "lat": 75, "lon": 75, "t": "O"},
-    {"n": "Laptev Sea", "lat": 76, "lon": 125, "t": "O"},
-    {"n": "East Siberian Sea", "lat": 73, "lon": 160, "t": "O"},
-    {"n": "Chukchi Sea", "lat": 70, "lon": -170, "t": "O"},
-    {"n": "Beaufort Sea", "lat": 73, "lon": -135, "t": "O"},
-    {"n": "Norwegian Sea", "lat": 68, "lon": 5, "t": "O"},
-    {"n": "Greenland Sea", "lat": 75, "lon": -5, "t": "O"},
-    {"n": "Baffin Bay", "lat": 74, "lon": -65, "t": "O"},
-    {"n": "Hudson Bay", "lat": 60, "lon": -85, "t": "O"},
-    {"n": "Denmark Strait", "lat": 66, "lon": -27, "t": "O"},
-    {"n": "Labrador Sea", "lat": 58, "lon": -52, "t": "O"},
-    {"n": "Bering Sea", "lat": 58, "lon": -175, "t": "O"},
-    {"n": "Sea of Okhotsk", "lat": 55, "lon": 150, "t": "O"},
-    {"n": "North Atlantic", "lat": 60, "lon": -30, "t": "O"},
-    {"n": "Gulf of Alaska", "lat": 58, "lon": -145, "t": "O"},
-    {"n": "Southern Ocean (0)", "lat": -62, "lon": 0, "t": "O"},
-    {"n": "Southern Ocean (120W)", "lat": -60, "lon": -120, "t": "O"},
-    {"n": "control: Sahara", "lat": 20, "lon": 10, "t": "L"},
-    {"n": "control: Amazon", "lat": -5, "lon": -60, "t": "L"},
-    {"n": "control: Australia", "lat": -25, "lon": 135, "t": "L"},
-    {"n": "control: Europe", "lat": 48, "lon": 10, "t": "L"},
-    {"n": "control: Pacific", "lat": 0, "lon": -140, "t": "O"},
-    {"n": "control: Atlantic", "lat": 0, "lon": -25, "t": "O"},
-    {"n": "control: Indian Ocean", "lat": -20, "lon": 80, "t": "O"}
-  ]
+ "note": "Land/ocean truth points for the Parallax earth texture check (QA). Only places where land vs ocean is unambiguous and away from the 15-degree graticule lines. L = land, O = ocean/sea. 'control' points are far from the Arctic and should always pass.",
+ "points": [
+  {
+   "n": "Siberia (Evenk)",
+   "lat": 65,
+   "lon": 100,
+   "t": "L"
+  },
+  {
+   "n": "Yakutia",
+   "lat": 63,
+   "lon": 130,
+   "t": "L"
+  },
+  {
+   "n": "Taymyr peninsula",
+   "lat": 74.5,
+   "lon": 100,
+   "t": "L"
+  },
+  {
+   "n": "Yamal",
+   "lat": 68,
+   "lon": 70,
+   "t": "L"
+  },
+  {
+   "n": "Kolyma",
+   "lat": 66,
+   "lon": 155,
+   "t": "L"
+  },
+  {
+   "n": "Chukotka",
+   "lat": 66,
+   "lon": 170,
+   "t": "L"
+  },
+  {
+   "n": "Kola peninsula",
+   "lat": 67,
+   "lon": 35,
+   "t": "L"
+  },
+  {
+   "n": "Novaya Zemlya",
+   "lat": 73,
+   "lon": 56,
+   "t": "L"
+  },
+  {
+   "n": "Alaska north slope",
+   "lat": 69,
+   "lon": -150,
+   "t": "L"
+  },
+  {
+   "n": "Interior Alaska",
+   "lat": 64,
+   "lon": -150,
+   "t": "L"
+  },
+  {
+   "n": "Yukon",
+   "lat": 64,
+   "lon": -135,
+   "t": "L"
+  },
+  {
+   "n": "Nunavut mainland",
+   "lat": 66,
+   "lon": -110,
+   "t": "L"
+  },
+  {
+   "n": "Victoria Island",
+   "lat": 71,
+   "lon": -110,
+   "t": "L"
+  },
+  {
+   "n": "Baffin Island",
+   "lat": 68,
+   "lon": -70,
+   "t": "L"
+  },
+  {
+   "n": "Ellesmere Island",
+   "lat": 79,
+   "lon": -80,
+   "t": "L"
+  },
+  {
+   "n": "Greenland (east)",
+   "lat": 72,
+   "lon": -40,
+   "t": "L"
+  },
+  {
+   "n": "Greenland (north)",
+   "lat": 80,
+   "lon": -40,
+   "t": "L"
+  },
+  {
+   "n": "Svalbard",
+   "lat": 78.5,
+   "lon": 16,
+   "t": "L"
+  },
+  {
+   "n": "Norway/Sweden",
+   "lat": 68,
+   "lon": 20,
+   "t": "L"
+  },
+  {
+   "n": "Finland",
+   "lat": 66,
+   "lon": 27,
+   "t": "L"
+  },
+  {
+   "n": "Iceland",
+   "lat": 65,
+   "lon": -19,
+   "t": "L"
+  },
+  {
+   "n": "Antarctica (pole)",
+   "lat": -85,
+   "lon": 90,
+   "t": "L"
+  },
+  {
+   "n": "Antarctica (east)",
+   "lat": -80,
+   "lon": 0,
+   "t": "L"
+  },
+  {
+   "n": "Antarctica (Wilkes)",
+   "lat": -75,
+   "lon": 100,
+   "t": "L"
+  },
+  {
+   "n": "Antarctica (Ross side)",
+   "lat": -80,
+   "lon": 160,
+   "t": "L"
+  },
+  {
+   "n": "Arctic Ocean (pole side)",
+   "lat": 85,
+   "lon": 0,
+   "t": "O"
+  },
+  {
+   "n": "Arctic Ocean 90E",
+   "lat": 85,
+   "lon": 90,
+   "t": "O"
+  },
+  {
+   "n": "Arctic Ocean 90W",
+   "lat": 85,
+   "lon": -90,
+   "t": "O"
+  },
+  {
+   "n": "Arctic Ocean 180",
+   "lat": 85,
+   "lon": 179,
+   "t": "O"
+  },
+  {
+   "n": "Arctic Ocean 150E",
+   "lat": 82,
+   "lon": 150,
+   "t": "O"
+  },
+  {
+   "n": "Canada Basin",
+   "lat": 80,
+   "lon": -150,
+   "t": "O"
+  },
+  {
+   "n": "Barents Sea",
+   "lat": 74,
+   "lon": 40,
+   "t": "O"
+  },
+  {
+   "n": "Kara Sea",
+   "lat": 75,
+   "lon": 75,
+   "t": "O"
+  },
+  {
+   "n": "Laptev Sea",
+   "lat": 76,
+   "lon": 125,
+   "t": "O"
+  },
+  {
+   "n": "East Siberian Sea",
+   "lat": 73,
+   "lon": 160,
+   "t": "O"
+  },
+  {
+   "n": "Chukchi Sea",
+   "lat": 70,
+   "lon": -170,
+   "t": "O"
+  },
+  {
+   "n": "Beaufort Sea",
+   "lat": 73,
+   "lon": -135,
+   "t": "O"
+  },
+  {
+   "n": "Norwegian Sea",
+   "lat": 68,
+   "lon": 5,
+   "t": "O"
+  },
+  {
+   "n": "Greenland Sea",
+   "lat": 75,
+   "lon": -5,
+   "t": "O"
+  },
+  {
+   "n": "Baffin Bay",
+   "lat": 74,
+   "lon": -65,
+   "t": "O"
+  },
+  {
+   "n": "Hudson Bay",
+   "lat": 60,
+   "lon": -85,
+   "t": "O"
+  },
+  {
+   "n": "Denmark Strait",
+   "lat": 66,
+   "lon": -27,
+   "t": "O"
+  },
+  {
+   "n": "Labrador Sea",
+   "lat": 58,
+   "lon": -52,
+   "t": "O"
+  },
+  {
+   "n": "Bering Sea",
+   "lat": 58,
+   "lon": -175,
+   "t": "O"
+  },
+  {
+   "n": "Sea of Okhotsk",
+   "lat": 55,
+   "lon": 150,
+   "t": "O"
+  },
+  {
+   "n": "North Atlantic",
+   "lat": 60,
+   "lon": -30,
+   "t": "O"
+  },
+  {
+   "n": "Gulf of Alaska",
+   "lat": 58,
+   "lon": -145,
+   "t": "O"
+  },
+  {
+   "n": "Southern Ocean (0)",
+   "lat": -62,
+   "lon": 0,
+   "t": "O"
+  },
+  {
+   "n": "Southern Ocean (120W)",
+   "lat": -60,
+   "lon": -120,
+   "t": "O"
+  },
+  {
+   "n": "control: Sahara",
+   "lat": 20,
+   "lon": 10,
+   "t": "L"
+  },
+  {
+   "n": "control: Amazon",
+   "lat": -5,
+   "lon": -60,
+   "t": "L"
+  },
+  {
+   "n": "control: Australia",
+   "lat": -25,
+   "lon": 135,
+   "t": "L"
+  },
+  {
+   "n": "control: Europe",
+   "lat": 48,
+   "lon": 10,
+   "t": "L"
+  },
+  {
+   "n": "control: Pacific",
+   "lat": 0,
+   "lon": -140,
+   "t": "O"
+  },
+  {
+   "n": "control: Atlantic",
+   "lat": 0,
+   "lon": -25,
+   "t": "O"
+  },
+  {
+   "n": "control: Indian Ocean",
+   "lat": -20,
+   "lon": 80,
+   "t": "O"
+  }
+ ],
+ "sweeps": [
+  {
+   "n": "Arctic Ocean ring 88N, every 30 degrees",
+   "lat": 88,
+   "lons": [
+    -165,
+    -135,
+    -105,
+    -75,
+    -45,
+    -15,
+    15,
+    45,
+    75,
+    105,
+    135,
+    165
+   ],
+   "t": "O"
+  },
+  {
+   "n": "Arctic Ocean ring 86N",
+   "lat": 86,
+   "lons": [
+    -165,
+    -135,
+    -105,
+    -75,
+    -45,
+    -15,
+    15,
+    45,
+    75,
+    105,
+    135,
+    165
+   ],
+   "t": "O"
+  },
+  {
+   "n": "Arctic basin 80N, 120E to 180E and 150W to 100W",
+   "lat": 80,
+   "lons": [
+    125,
+    140,
+    155,
+    170,
+    -170,
+    -155,
+    -140,
+    -125,
+    -110
+   ],
+   "t": "O"
+  },
+  {
+   "n": "Antarctica ring 88S",
+   "lat": -88,
+   "lons": [
+    -165,
+    -135,
+    -105,
+    -75,
+    -45,
+    -15,
+    15,
+    45,
+    75,
+    105,
+    135,
+    165
+   ],
+   "t": "L"
+  },
+  {
+   "n": "Antarctica ring 85S",
+   "lat": -85,
+   "lons": [
+    -165,
+    -135,
+    -105,
+    -75,
+    -45,
+    -15,
+    15,
+    45,
+    75,
+    105,
+    135,
+    165
+   ],
+   "t": "L"
+  },
+  {
+   "n": "East Antarctica 75S (ice sheet)",
+   "lat": -75,
+   "lons": [
+    35,
+    55,
+    75,
+    95,
+    115,
+    135
+   ],
+   "t": "L"
+  },
+  {
+   "n": "Southern Ocean ring 58S, away from islands",
+   "lat": -58,
+   "lons": [
+    -165,
+    -135,
+    -105,
+    -75,
+    5,
+    35,
+    65,
+    95,
+    125,
+    155
+   ],
+   "t": "O"
+  }
+ ]
 }
