@@ -177,3 +177,5 @@ html.reduced-motion .fl-bead, html.reduced-motion .fl-bead.is-shown { transition
   .fl-bead, .fl-bead.is-shown { transform: none; }
 }
 html.reduced-motion .fl-clock.is-collapsed, html.reduced-motion .fl-bead, html.reduced-motion .fl-bead.is-shown { transform: none; }
+/* while the compare sheet is open the flight clock steps aside (it keeps its place and its time) so its bottom edge does not peek out from under the sheet */
+.screen:has(.fl-compare:not([hidden])) .fl-clock { visibility: hidden; }
