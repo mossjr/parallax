@@ -47,7 +47,6 @@ export function parseCsv(text: string): string[][] {
 
 export interface AirportRecord {
   iata: string;
-  icao: string;
   name: string;
   city: string;
   country: string;
@@ -65,7 +64,7 @@ export function selectAirports(csv: string): AirportRecord[] {
     if (i < 0) throw new Error(`column ${n} missing from the OurAirports file`);
     return i;
   };
-  const [cType, cName, cLat, cLon, cCountry, cCity, cSched, cIcao, cIata, cIdent] = ["type", "name", "latitude_deg", "longitude_deg", "iso_country", "municipality", "scheduled_service", "icao_code", "iata_code", "ident"].map(col) as [number, number, number, number, number, number, number, number, number, number];
+  const [cType, cName, cLat, cLon, cCountry, cCity, cSched, cIata] = ["type", "name", "latitude_deg", "longitude_deg", "iso_country", "municipality", "scheduled_service", "iata_code"].map(col) as [number, number, number, number, number, number, number, number];
   const out: AirportRecord[] = [];
   for (const r of rows.slice(1)) {
     const type = r[cType];
@@ -78,12 +77,12 @@ export function selectAirports(csv: string): AirportRecord[] {
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
     out.push({
       iata,
-      icao: (r[cIcao] || r[cIdent] || "").trim().toUpperCase(),
       name: (r[cName] ?? "").trim(),
       city: (r[cCity] ?? "").trim(),
       country: (r[cCountry] ?? "").trim(),
-      lat: Math.round(lat * 1e4) / 1e4,
-      lon: Math.round(lon * 1e4) / 1e4,
+      // 0.001 degree is about 100 m, plenty for a route drawn across continents (Vikram, 6.4.6)
+      lat: Math.round(lat * 1e3) / 1e3,
+      lon: Math.round(lon * 1e3) / 1e3,
       size: type === "large_airport" ? "L" : "M",
     });
   }
@@ -115,8 +114,8 @@ async function main(): Promise<void> {
     retrievedOn: new Date().toISOString().slice(0, 10),
     selection: "type large_airport or medium_airport, scheduled_service = yes, with an IATA code",
     count: airports.length,
-    fields: ["iata", "icao", "name", "city", "country", "lat", "lon", "size"],
-    airports: airports.map((a) => [a.iata, a.icao, a.name, a.city, a.country, a.lat, a.lon, a.size]),
+    fields: ["iata", "name", "city", "country", "lat", "lon", "size"],
+    airports: airports.map((a) => [a.iata, a.name, a.city, a.country, a.lat, a.lon, a.size]),
   };
   mkdirSync(new URL("../public/data/", import.meta.url).pathname, { recursive: true });
   writeFileSync(OUT, JSON.stringify(doc) + "\n");

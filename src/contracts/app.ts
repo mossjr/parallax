@@ -97,11 +97,13 @@ export type Control =
       format?: (v: number) => string;
       onChange(v: number): void;
       /** Labelled ticks on the track (the lens slider). */
-      marks?: { value: number; label: string; detail?: string }[];
+      marks?: { value: number; label: string; detail?: string; /** Drawn bolder (the default mark). */ emphasis?: boolean }[];
       /** true: the marks are equally spaced along the track and the value is piecewise-linear between them. false/absent: positions follow min..max. */
       marksEvenly?: boolean;
       /** Magnetic snap to a mark when the thumb is within this many value units. Holding Alt bypasses it. */
       snapWithin?: number;
+      /** The short value shown beside the label on a marked slider (the long readout is `format`, on its own line). Default: the value rounded, in degrees. */
+      shortFormat?: (v: number) => string;
     })
   | (ControlBase & { type: 'toggle'; value: boolean; onChange(v: boolean): void })
   /** Exactly one 'primary' per panel is allowed (the renderer asserts this in dev). */
@@ -109,13 +111,14 @@ export type Control =
   | (ControlBase & { type: 'datetime'; value: number; timeZone?: string; onChange(epochMs: number): void })
   | (ControlBase & { type: 'readout'; value: string; unit?: string; tone?: 'default' | 'model-globe' | 'model-flat' | 'observed' })
   | (ControlBase & { type: 'note'; text: string })
+  /** A place picker: current place, optional one-click presets, and the same search box as the Place section. Update the shown name with panel.update(id, { value: place.name }). */
+  | PlaceControl
   /** Escape hatch for things like the photo card. Must build DOM with textContent, never innerHTML. */
   | (ControlBase & { type: 'custom'; mount(el: HTMLElement): Disposable });
 
 /**
- * Demo 3 (U3). Place search combobox (same component and the same debounced search as the shell's Place section) plus optional one-click presets.
- * NOT in the Control union yet, because adding a member breaks the exhaustive switch in ui/panel.ts. Rohan adds `| PlaceControl` to `Control`
- * and the renderer case in the same commit.
+ * Demo 3 (U3). Place picker: the current place, optional one-click presets, and the same search combobox as the shell's Place section.
+ * Part of the Control union, with a renderer case in ui/panel.ts.
  */
 export type PlaceControl = ControlBase & { type: 'place'; value: Place | null; presets?: Place[]; onChange(p: Place): void };
 
@@ -190,21 +193,31 @@ export interface StageApi {
   readonly camera: PerspectiveCamera;
   /** Current morph, 0..1. */
   readonly morph: number;
+  /** True while the picture is drawn through the fisheye path (several cube faces a frame): demos with heavy geometry draw it coarser. */
+  readonly fisheyeActive: boolean;
+  /** The viewer's lens now: horizontal field of view, degrees. */
+  readonly lensHFov: number;
   /** Cast a ray from normalised device coordinates onto the current surface. null while morphing or off the model. */
   pick(ndcX: number, ndcY: number): LatLon | null;
   requestRender(): void;
   /**
-   * Demo 3. Optional until Rohan implements them (U3); the moon-face demo refuses to start without them.
+   * Demo 3. Implemented (U3a).
    * Eases the opacity of the Earth surface (1 = opaque). Time constant about 0.3 s (0.12 s with reduced motion). Does not touch the sky layers.
    */
-  setEarthOpacity?(alpha01: number): void;
+  setEarthOpacity(alpha01: number): void;
   /** Draws an extra scene through its own camera into a rectangle of the canvas (scissor viewport), after the main pass. */
-  addInset?(spec: InsetSpec): InsetHandle;
+  addInset(spec: InsetSpec): InsetHandle;
   /**
    * Eases the outside camera so a bounding sphere fills the view (target and distance only; yaw and pitch are the user's).
    * Instant with reduced motion. Never called every frame: only on enter, on a change of cities, and on a model change.
    */
-  frameBounds?(center: Vec3, radius: number): void;
+  frameBounds(center: Vec3, radius: number): void;
+  /**
+   * Demo 4. Optional until U4 lands, then required. Scales the DISC only, in X and Z, by (1 - t) + t * k at morph t (the globe is untouched;
+   * k = 1 is today's disc). Applies to the Earth mesh, its picking and its labels. Default 1; the module resets it to 1 on dispose.
+   * CPU twin: core FlightsCoreApi.surfacePointK. Eased with the same time constant as setEarthOpacity.
+   */
+  setDiscScale?(k: number): void;
 }
 
 export interface InsetSpec {
@@ -250,6 +263,10 @@ export interface AudioApi {
   sfx(name: SfxName, opts?: { gain?: number; pan?: number }): void;
   setVolume(bus: AudioBus, value01: number): void;
   getVolume(bus: AudioBus): number;
+  /** Master mute for all audio. Fades in about 150 ms and leaves the bus volumes alone. */
+  readonly isMuted: boolean;
+  setMuted(muted: boolean): void;
+  onMute(cb: (muted: boolean) => void): () => void;
   /** Cross-fades to the scene's track (or the generated ambience when the manifest has none). */
   playScene(scene: 'title' | 'demo'): void;
 }
@@ -282,9 +299,9 @@ export interface DemoContext {
   signal: AbortSignal;
   /**
    * Demo 3. A positioned div above the canvas and below the panel (pointer-events: none; children may opt in), emptied on exit.
-   * Home of the inset frame, which must NOT sit inside the glass panel (backdrop-filter would blur the inset). Optional until U3.
+   * Home of the inset frame, which must NOT sit inside the glass panel (backdrop-filter would blur the inset).
    */
-  overlayRoot?: HTMLElement;
+  overlayRoot: HTMLElement;
 }
 
 export interface DemoInstance {

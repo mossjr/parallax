@@ -1,200 +1,130 @@
-// The curated route library for Demo 4 ("Flight paths"). Every figure was READ from the page named in `sources` on `retrieved`; none is from memory.
-// A route is skipped if it cannot be cited. Airports are IATA codes that resolve against public/data/airports.json (OurAirports).
+// The curated route library for Demo 4 (public/data/routes.json, lazy-loaded). Records are directional and every time has a SourceRef.
+// No figure here is from memory: each was read from the page named in its SourceRef on the date given. A route that could not be cited is not shipped.
 //
-// What the times are (be exact; the page does not say more):
-//   scheduledMin: the timetable's departure-to-arrival time ("The timetable allows ..." / "Scheduled Duration" on Airportia's flight page),
-//                 which is gate-to-gate block time as published, not time in the air.
-//   typicalMin:   "the median flight time of the last N flights that landed" (Airportia). Airportia does not define 'flight time' further; its flight
-//                 pages list actual departure and arrival times, so this is typical ACTUAL departure-to-arrival time, not wheels-up to wheels-down.
-//   No source read here separates airborne time from block time, so there is no `airborneMin`. Add one only with a source that does.
-// Airportia and Air Miles Calculator are third-party aggregators. Times move from day to day (LA810's typical time read 12 h 5 min and 12 h 10 min within
-// one afternoon), so each figure is a snapshot with its date.
-import type { Airport } from "./airports";
+// What the times are (the page does not say more, so neither do we):
+//   blockMin:   Airportia's "Scheduled Duration" for the flight, the timetable's departure-to-arrival time (gate to gate, as published).
+//   airborneMin: NOT filled. No source read here gives wheels-up to wheels-down times, which is what the contract's airborneMin means.
+//   typicalMin: extra to the contract. Airportia's "Typical Duration": the median flight time of recent flights that landed. Its flight pages list
+//               ACTUAL departure and arrival times, so this is typical actual departure-to-arrival time, not wheels-up to wheels-down.
+// These are third-party aggregator figures and they move day to day (LA810's typical time read 12 h 5 min and then 12 h 10 min within one afternoon).
+import type { Airport, RouteRecord, RouteTimeBasis, SourceRef } from "../contracts/core";
+import { DEFAULT_CRUISE_KMH, clampCruiseKmh, flatDistanceKm, haversineKm, hoursAtSpeed, matchScale, speedNeededKmh } from "./flights";
 
-export type RouteGroup = "southern" | "northern" | "crossing";
-
-export interface Citation {
-  name: string;
-  url: string;
-  /** What this page was used for. */
-  supports: string;
-  retrieved: string;
+/** The contract's RouteRecord plus Airportia's typical time (see the header: not wheels-up to wheels-down). */
+export interface RouteFileRecord extends RouteRecord {
+  typicalMin?: number;
+  typicalSource?: SourceRef;
 }
 
-export interface FlightRoute {
+export const ROUTES_URL = "/data/routes.json";
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const isHttps = (u: unknown): boolean => {
+  if (typeof u !== "string") return false;
+  try {
+    return new URL(u).protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+const goodRef = (s: unknown): s is SourceRef => !!s && typeof s === "object" && isHttps((s as SourceRef).url) && DATE.test(String((s as SourceRef).retrieved));
+
+/**
+ * A record is kept only if it is well formed and every time it carries has a source with an https URL and a date. Anything else is dropped, so the card
+ * can never show an uncited time. Strings are shown as text only (never HTML).
+ */
+export function isValidRoute(r: unknown): r is RouteFileRecord {
+  if (!r || typeof r !== "object") return false;
+  const x = r as Partial<RouteFileRecord>;
+  if (typeof x.id !== "string" || (x.group !== "southern" && x.group !== "northern")) return false;
+  if (!/^[A-Z]{3}$/.test(String(x.from)) || !/^[A-Z]{3}$/.test(String(x.to)) || x.from === x.to) return false;
+  if (typeof x.flightNumber !== "string" || typeof x.airline !== "string") return false;
+  if (!(typeof x.blockMin === "number" && x.blockMin > 0 && x.blockMin < 48 * 60) || !goodRef(x.blockSource)) return false;
+  if (x.airborneMin !== undefined && (!(typeof x.airborneMin === "number" && x.airborneMin > 0) || !goodRef(x.airborneSource))) return false;
+  if (x.typicalMin !== undefined && (!(typeof x.typicalMin === "number" && x.typicalMin > 0) || !goodRef(x.typicalSource))) return false;
+  return true;
+}
+
+let cached: Promise<readonly RouteFileRecord[]> | undefined;
+
+export interface LoadRoutesOptions {
+  url?: string;
+  fetch?: typeof fetch;
+}
+
+/** Fetches the library once and shares it; invalid records are dropped. A failed load is not remembered. */
+export function loadRoutes(signal?: AbortSignal, opts: LoadRoutesOptions = {}): Promise<readonly RouteFileRecord[]> {
+  const abort = (): Error => Object.assign(new Error("aborted"), { name: "AbortError" });
+  if (signal?.aborted) return Promise.reject(abort());
+  if (!cached) {
+    const doFetch = opts.fetch ?? fetch;
+    cached = doFetch(opts.url ?? ROUTES_URL, { credentials: "same-origin" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`Route list failed to load (HTTP ${res.status})`);
+        const data = (await res.json()) as unknown;
+        return Array.isArray(data) ? data.filter(isValidRoute) : [];
+      })
+      .catch((e: unknown) => {
+        cached = undefined;
+        throw e instanceof Error && e.message.startsWith("Route list") ? e : new Error("Route list failed to load");
+      });
+  }
+  return cached.then((list) => {
+    if (signal?.aborted) throw abort();
+    return list;
+  });
+}
+
+export const ROUTE_GROUP_LABELS = { southern: "Southern hemisphere routes", northern: "Northern hemisphere routes" } as const;
+export const routesInGroup = (routes: readonly RouteRecord[], g: RouteRecord["group"]): RouteRecord[] => routes.filter((r) => r.group === g);
+export const findRoute = (routes: readonly RouteRecord[], from: string, to: string): RouteRecord[] => routes.filter((r) => r.from === from && r.to === to);
+
+/** The time a card should use: airborne if the record has one, else block, always labelled with which it is. */
+export function timeFor(r: RouteRecord, basis?: RouteTimeBasis): { minutes: number; basis: RouteTimeBasis } {
+  const b: RouteTimeBasis = basis ?? (r.airborneMin !== undefined ? "airborne" : "block");
+  if (b === "airborne" && r.airborneMin !== undefined) return { minutes: r.airborneMin, basis: "airborne" };
+  return { minutes: r.blockMin, basis: "block" };
+}
+
+export interface RouteTableRow {
   id: string;
-  /** IATA flight number as listed on the source page, no spaces. */
   flightNumber: string;
-  airline: string;
   from: string;
   to: string;
-  /** southern: both airports in the southern hemisphere; northern: both north; crossing: one each side of the equator. */
-  group: RouteGroup;
-  /** Nonstop. Every route here is. (LATAM's LA800 from Sydney is NOT: it stops in Auckland. Only the Auckland to Santiago leg is listed.) */
-  nonstop: true;
+  globeKm: number;
+  flatKm: number;
+  /** minutes and which basis they are */
   scheduledMin: number;
-  typicalMin: number;
-  /** Great-circle distance published by the aggregator, km (haversine, sphere), and the ellipsoidal figure from the second source. */
-  published: { haversineKm: number; ellipsoidKm: number };
-  sources: Citation[];
-  /** One neutral line for the card where something needs saying. */
-  note?: string;
+  basis: RouteTimeBasis;
+  cruiseGlobeHours: number;
+  cruiseFlatHours: number;
+  needGlobeKmh: number;
+  needFlatKmh: number;
 }
 
-const RETRIEVED = "2026-12-17";
-const airportia = (path: string, supports: string): Citation => ({ name: "Airportia", url: `https://www.airportia.com/${path}`, supports, retrieved: RETRIEVED });
-const amc = (pair: string): Citation => ({ name: "Air Miles Calculator", url: `https://www.airmilescalculator.com/distance/${pair}/`, supports: "great-circle distance (haversine and Vincenty) and airport coordinates", retrieved: RETRIEVED });
-
-export const FLIGHT_ROUTES: readonly FlightRoute[] = Object.freeze([
-  {
-    id: "la810-syd-scl",
-    flightNumber: "LA810",
-    airline: "LATAM Airlines",
-    from: "SYD",
-    to: "SCL",
-    group: "southern",
-    nonstop: true,
-    scheduledMin: 12 * 60 + 50,
-    typicalMin: 12 * 60 + 10,
-    published: { haversineKm: 11340.4, ellipsoidKm: 11362.6 },
-    sources: [airportia("flights/la810/sydney/santiago/", "scheduled 12 h 50 min, typical 12 h 10 min"), airportia("route/sydney-santiago-flights-syd-scl/", "route distance 11,340 km, typical 12 h 10 min over the last 10 flights"), amc("syd-to-scl")],
-  },
-  {
-    id: "qf27-syd-scl",
-    flightNumber: "QF27",
-    airline: "Qantas",
-    from: "SYD",
-    to: "SCL",
-    group: "southern",
-    nonstop: true,
-    scheduledMin: 12 * 60 + 30,
-    typicalMin: 12 * 60,
-    published: { haversineKm: 11340.4, ellipsoidKm: 11362.6 },
-    sources: [airportia("flights/qf27/sydney/santiago/", "scheduled 12 h 30 min, typical 12 h"), airportia("route/sydney-santiago-flights-syd-scl/", "route distance 11,340 km"), amc("syd-to-scl")],
-  },
-  {
-    id: "la804-mel-scl",
-    flightNumber: "LA804",
-    airline: "LATAM Airlines",
-    from: "MEL",
-    to: "SCL",
-    group: "southern",
-    nonstop: true,
-    scheduledMin: 12 * 60 + 55,
-    typicalMin: 12 * 60 + 15,
-    published: { haversineKm: 11295.4, ellipsoidKm: 11318.5 },
-    sources: [airportia("flights/la804/melbourne/santiago/", "scheduled 12 h 55 min, typical 12 h 15 min"), airportia("route/melbourne-santiago-flights-mel-scl/", "route distance 11,295 km"), amc("mel-to-scl")],
-  },
-  {
-    id: "la800-akl-scl",
-    flightNumber: "LA800",
-    airline: "LATAM Airlines",
-    from: "AKL",
-    to: "SCL",
-    group: "southern",
-    nonstop: true,
-    scheduledMin: 11 * 60 + 5,
-    typicalMin: 10 * 60 + 30,
-    published: { haversineKm: 9653.0, ellipsoidKm: 9673.7 },
-    sources: [airportia("flights/la800/auckland/santiago/", "scheduled 11 h 5 min, flight usually takes about 10 h 30 min"), airportia("route/auckland-santiago-flights-akl-scl/", "route distance 9,653 km, typical 10 h 30 min"), amc("akl-to-scl")],
-    note: "LA800 is Sydney to Auckland to Santiago. Only the nonstop Auckland to Santiago leg is used here.",
-  },
-  {
-    id: "qf63-syd-jnb",
-    flightNumber: "QF63",
-    airline: "Qantas",
-    from: "SYD",
-    to: "JNB",
-    group: "southern",
-    nonstop: true,
-    scheduledMin: 14 * 60 + 30,
-    typicalMin: 13 * 60 + 30,
-    published: { haversineKm: 11023.8, ellipsoidKm: 11043.7 },
-    sources: [airportia("flights/qf63/sydney/johannesburg/", "scheduled 14 h 30 min, typical 13 h 30 min"), airportia("route/sydney-johannesburg-flights-syd-jnb/", "route distance 11,023 km"), amc("syd-to-jnb")],
-  },
-  {
-    id: "sa281-per-jnb",
-    flightNumber: "SA281",
-    airline: "South African Airways",
-    from: "PER",
-    to: "JNB",
-    group: "southern",
-    nonstop: true,
-    scheduledMin: 11 * 60 + 15,
-    typicalMin: 10 * 60 + 40,
-    published: { haversineKm: 8309.6, ellipsoidKm: 8325.0 },
-    sources: [airportia("flights/sa281/perth/johannesburg/", "scheduled 11 h 15 min, typical 10 h 40 min"), airportia("route/perth-johannesburg-flights-per-jnb/", "route distance 8,309 km, typical 10 h 40 min over the last 13 flights"), amc("per-to-jnb")],
-  },
-  {
-    id: "jj8059-jnb-gru",
-    flightNumber: "JJ8059",
-    airline: "LATAM Airlines Brasil",
-    from: "JNB",
-    to: "GRU",
-    group: "southern",
-    nonstop: true,
-    scheduledMin: 9 * 60 + 50,
-    typicalMin: 9 * 60 + 25,
-    published: { haversineKm: 7439.2, ellipsoidKm: 7451.8 },
-    sources: [airportia("flights/jj8059/johannesburg/sao-paulo/", "scheduled 9 h 50 min, typical 9 h 25 min"), airportia("route/johannesburg-sao-paulo-flights-jnb-gru/", "route distance 7,439 km"), amc("jnb-to-gru")],
-  },
-  {
-    id: "qf11-syd-lax",
-    flightNumber: "QF11",
-    airline: "Qantas",
-    from: "SYD",
-    to: "LAX",
-    group: "crossing",
-    nonstop: true,
-    scheduledMin: 13 * 60 + 45,
-    typicalMin: 12 * 60 + 50,
-    published: { haversineKm: 12061.1, ellipsoidKm: 12050.7 },
-    sources: [airportia("flights/qf11/sydney/los-angeles/", "scheduled 13 h 45 min, typical 12 h 50 min"), airportia("route/sydney-los-angeles-flights-syd-lax/", "route distance 12,061 km"), amc("syd-to-lax")],
-    note: "Crosses the equator.",
-  },
-  {
-    id: "ba175-lhr-jfk",
-    flightNumber: "BA175",
-    airline: "British Airways",
-    from: "LHR",
-    to: "JFK",
-    group: "northern",
-    nonstop: true,
-    scheduledMin: 8 * 60,
-    typicalMin: 7 * 60 + 25,
-    published: { haversineKm: 5539.7, ellipsoidKm: 5554.5 },
-    sources: [airportia("flights/ba175/london/new-york/", "scheduled 8 h (the page gives no separate typical-duration line; its text says the flight usually takes about 7 h 25 min)"), airportia("route/london-new-york-flights-lhr-jfk/", "route distance 5,539 km"), amc("lhr-to-jfk")],
-  },
-  {
-    id: "jl15-lax-hnd",
-    flightNumber: "JL15",
-    airline: "Japan Airlines",
-    from: "LAX",
-    to: "HND",
-    group: "northern",
-    nonstop: true,
-    scheduledMin: 12 * 60 + 5,
-    typicalMin: 11 * 60 + 30,
-    published: { haversineKm: 8812.4, ellipsoidKm: 8831.4 },
-    sources: [airportia("flights/jl15/los-angeles/tokyo/", "scheduled 12 h 5 min, typical 11 h 30 min"), airportia("route/los-angeles-tokyo-flights-lax-hnd/", "route distance 8,812 km"), amc("lax-to-hnd")],
-  },
-]);
-
-export const ROUTE_GROUP_LABELS: Readonly<Record<RouteGroup, string>> = { southern: "Southern hemisphere", northern: "Northern hemisphere", crossing: "Crossing the equator" };
-
-export const routesInGroup = (g: RouteGroup): FlightRoute[] => FLIGHT_ROUTES.filter((r) => r.group === g);
-export const routeById = (id: string): FlightRoute | undefined => FLIGHT_ROUTES.find((r) => r.id === id);
-
-/** Resolves a route's two airports against the loaded list. Returns null if either code is missing. */
-export function resolveRoute(route: FlightRoute, byIata: ReadonlyMap<string, Airport>): { from: Airport; to: Airport } | null {
-  const from = byIata.get(route.from);
-  const to = byIata.get(route.to);
-  return from && to ? { from, to } : null;
+/** The "All routes at this scale" table (D27): pure computation over the routes and airports. Routes whose airports are missing are skipped. */
+export function routesAtScale(routes: readonly RouteRecord[], byIata: ReadonlyMap<string, Airport>, matchLatDeg: number, cruiseKmh = DEFAULT_CRUISE_KMH, basis?: RouteTimeBasis): RouteTableRow[] {
+  const k = matchScale(matchLatDeg);
+  const v = clampCruiseKmh(cruiseKmh);
+  const rows: RouteTableRow[] = [];
+  for (const r of routes) {
+    const a = byIata.get(r.from);
+    const b = byIata.get(r.to);
+    if (!a || !b) continue;
+    const globeKm = haversineKm(a, b);
+    const flatKm = flatDistanceKm(a, b, k);
+    const t = timeFor(r, basis);
+    rows.push({
+      id: r.id, flightNumber: r.flightNumber, from: r.from, to: r.to, globeKm, flatKm, scheduledMin: t.minutes, basis: t.basis,
+      cruiseGlobeHours: hoursAtSpeed(globeKm, v), cruiseFlatHours: hoursAtSpeed(flatKm, v),
+      needGlobeKmh: speedNeededKmh(globeKm, t.minutes / 60), needFlatKmh: speedNeededKmh(flatKm, t.minutes / 60),
+    });
+  }
+  return rows;
 }
 
-/** Credits for the Credits view: every third-party source behind the library, once each. */
+/** Third-party sources behind the library, once each, for the Credits view. */
 export const FLIGHT_CREDITS = Object.freeze([
   { name: "OurAirports", url: "https://ourairports.com/data/", licence: "Public Domain, no guarantee of accuracy or fitness for use", use: "airport names and coordinates" },
   { name: "Airportia", url: "https://www.airportia.com/", licence: "third-party page; figures quoted as read, with the date", use: "scheduled and typical flight times per flight number" },
-  { name: "Air Miles Calculator", url: "https://www.airmilescalculator.com/", licence: "third-party page; figures quoted as read, with the date", use: "published great-circle distances (haversine and Vincenty) used to check our maths" },
 ]);

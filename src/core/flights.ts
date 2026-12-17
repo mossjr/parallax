@@ -1,39 +1,44 @@
-// Demo 4, "Flight paths": distances, the matching circle, and both models' paths. Pure maths (no three, no DOM).
+// Demo 4, "Flight paths" (ARCHITECTURE 6.4): distances, the matching circle, the two route styles, playback maths. Pure (no three, no DOM).
+// Implements the maths half of FlightsCoreApi (src/contracts/core.ts); the data half is airports.ts and flight-routes.ts.
 //
-// Globe model: a sphere of radius EARTH_RADIUS_KM; a route is the great circle.
-// Flat model: the same azimuthal equidistant disc as every other demo (centre = north pole, rho proportional to colatitude, y = 0),
-// but with a PER-DEMO SCALE k. A point at colatitude c (radians) lies at distance rho = k * c * R from the centre, in km.
-//   k = 1 : the standard map, true meridian distances (pole to rim = pi * R = 20,015 km).
-//   The "matching circle": choose the latitude whose circle has the same circumference on the globe and on the disc.
-//   Globe: the circle at colatitude c0 has circumference 2 * pi * R * sin(c0).   Disc: 2 * pi * (k * c0 * R).
-//   So k = sin(c0) / c0.   Pole (c0 -> 0): k = 1.   Equator (c0 = 90 deg): k = 2 / pi.   Rim (c0 = 180 deg): k -> 0, degenerate.
-// k is applied to the whole disc (every distance on it), so the disc is a real flat map at that scale; it is a parameter of this
-// demo's maths only and does not touch the other demos' disc mesh.
-import { EARTH_RADIUS_KM, DEG, RAD, clamp, greatCircle } from "./geo";
-import type { LatLon, Vec3 } from "../contracts/core";
+// Globe model: a sphere of radius EARTH_RADIUS_KM, a route is the great circle.
+// Flat model: the azimuthal equidistant disc of every other demo (centre = north pole, y = 0) with a PER-DEMO scale k: a point at colatitude c
+// (radians) is at distance rho = k * R * c from the centre. k = 1 is the standard map with true meridian distances.
+// The matching circle: the parallel at latitude phi0 (colatitude c0) has circumference 2*pi*R*sin(c0) on the globe and 2*pi*k*R*c0 on the disc,
+// so k = sin(c0) / c0. Pole: k = 1. Equator: k = 2/pi (the default). The scale is applied to the whole disc and every distance on it, in this demo only.
+import { DEG, EARTH_RADIUS_KM, RAD, clamp, greatCircle, norm180, surfacePoint } from "./geo";
+import type { FlightRoute, LatLon, Vec3 } from "../contracts/core";
+
+const R = EARTH_RADIUS_KM;
 
 // ---------------------------------------------------------------- cruise speed
 
-/**
- * Default cruise speed, km/h. Modern widebodies (Airbus A350, Boeing 787) cruise at Mach 0.85, about 900 km/h (Wikipedia, "Cruise (aeronautics)", 2026-12-17);
- * Mach 0.85 x 295.07 m/s (speed of sound at 11 km in the International Standard Atmosphere, 216.65 K) = 902.9 km/h. Narrowbodies cruise at Mach 0.78, about 830 km/h.
- */
-export const CRUISE_SPEED_KMH_DEFAULT = 900;
-export const CRUISE_SPEED_KMH_MIN = 500;
-export const CRUISE_SPEED_KMH_MAX = 1100;
+/** Default cruise speed, km/h: a Mach 0.85 airliner at 11 km (speed of sound 295.07 m/s there) flies 902.9 km/h. See CRUISE_REFERENCES. */
+export const DEFAULT_CRUISE_KMH = 900;
+/** Slider range (Vikram, 6.4.5): 600 is just under the Dash 8-400 turboprop's maximum cruise (667 km/h); 1000 is above the fastest airliner cruise in the sources (Mach 0.85 to 0.86, about 900 to 910 km/h). */
+export const CRUISE_KMH_MIN = 600;
+export const CRUISE_KMH_MAX = 1000;
 export const ISA_SPEED_OF_SOUND_11KM_MS = 295.07;
+export const clampCruiseKmh = (kmh: number): number => (Number.isFinite(kmh) ? clamp(kmh, CRUISE_KMH_MIN, CRUISE_KMH_MAX) : DEFAULT_CRUISE_KMH);
+
+/** Where the default and the range come from. Manufacturer pages and one standards table; each read 2026-12-17. */
 export const CRUISE_REFERENCES = Object.freeze({
   widebodyMach: 0.85,
   widebodyKmh: 0.85 * ISA_SPEED_OF_SOUND_11KM_MS * 3.6,
-  narrowbodyMach: 0.78,
-  narrowbodyKmh: 0.78 * ISA_SPEED_OF_SOUND_11KM_MS * 3.6,
+  narrowbodyMach: 0.79,
+  narrowbodyKmh: 0.79 * ISA_SPEED_OF_SOUND_11KM_MS * 3.6,
+  turbopropMaxCruiseKmh: 667,
+  soundSpeed11kmKmh: ISA_SPEED_OF_SOUND_11KM_MS * 3.6,
   sources: [
-    { name: "Wikipedia: Cruise (aeronautics): widebodies such as the A350 and 787 cruise at Mach 0.85 (about 900 km/h), narrowbodies at Mach 0.78 (about 830 km/h)", url: "https://en.wikipedia.org/wiki/Cruise_(aeronautics)", retrieved: "2026-12-17" },
-    { name: "International Standard Atmosphere, speed of sound at 11 km = 295.07 m/s (Springer, Appendix A: The Standard Atmosphere)", url: "https://link.springer.com/content/pdf/bbm:978-981-16-9085-3/1", retrieved: "2026-12-17" },
-    { name: "Jetspec / PlaneFYI type tables: 787-9 and A350-900 about 903 km/h at Mach 0.85", url: "https://planefyi.com/glossary/cruise-speed/", retrieved: "2026-12-17" },
+    { url: "https://mediaassets.airbus.com/pm_38_779_779058-n6v35af71o.pdf", retrieved: "2026-12-17", note: "Airbus A350 Family Facts and Figures, January 2026: Cruise Mach 0.85 (A350-900 and A350-1000)" },
+    { url: "https://www.boeing.com/content/dam/boeing/v2/company/history/pdf/Boeing_Products.pdf", retrieved: "2026-12-17", note: "Boeing, Select Products in Boeing History: 787 cruising speed Mach 0.85" },
+    { url: "https://businessjets.boeing.com/wp-content/uploads/2026/04/BBJ-Select-Brochure-04-26.pdf", retrieved: "2026-12-17", note: "Boeing BBJ Select brochure: 737-7 and 737-8 typical cruise speed Mach 0.79 (the narrowbody figure)" },
+    { url: "https://dehavilland.com/wp-content/uploads/2025/01/DHC_Dash8_SpecSheet_v9_DIGITAL.pdf", retrieved: "2026-12-17", note: "De Havilland Canada Dash 8-400 specifications, January 2025: maximum cruise speed 667 km/h (360 kt), the slow end of the slider" },
+    { url: "https://link.springer.com/content/pdf/bbm:978-981-16-9085-3/1", retrieved: "2026-12-17", note: "Springer, Appendix A The Standard Atmosphere (ISA): at 11,000 m, T = 216.65 K and the speed of sound is 295.07 m/s" },
   ],
+  /** Our arithmetic, not a citation: Mach 0.85 x 295.07 m/s x 3.6 = 902.9 km/h, so 900 is the round figure. */
+  note: "Mach 0.85 at 11 km is 902.9 km/h (our arithmetic on the ISA speed of sound); 900 km/h is that rounded. Real cruise varies with altitude, temperature, weight and wind.",
 });
-export const clampCruiseKmh = (kmh: number): number => (Number.isFinite(kmh) ? clamp(kmh, CRUISE_SPEED_KMH_MIN, CRUISE_SPEED_KMH_MAX) : CRUISE_SPEED_KMH_DEFAULT);
 
 // ---------------------------------------------------------------- distances
 
@@ -42,12 +47,12 @@ export function haversineKm(a: LatLon, b: LatLon): number {
   const dLat = (b.lat - a.lat) * DEG;
   const dLon = (b.lon - a.lon) * DEG;
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * DEG) * Math.cos(b.lat * DEG) * Math.sin(dLon / 2) ** 2;
-  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
 /**
- * Vincenty's inverse formula on the WGS-84 ellipsoid, km: what a geodesic calculator publishes. The globe MODEL is a sphere, so this is
- * only for the "real Earth is slightly squashed" footnote (0.1 to 0.3 per cent different). null for nearly antipodal points, where the iteration fails.
+ * Vincenty's inverse formula on the WGS-84 ellipsoid, km: what a geodesic calculator publishes. The globe MODEL is a sphere, so this is only
+ * for the "the real Earth is slightly squashed" footnote (0.1 to 0.3 per cent different). null for nearly antipodal points, where the iteration fails.
  */
 export function vincentyKm(p: LatLon, q: LatLon): number | null {
   const A = 6378137;
@@ -95,162 +100,168 @@ export function vincentyKm(p: LatLon, q: LatLon): number | null {
 
 // ---------------------------------------------------------------- the matching circle
 
-/** Where the slider starts: the equator, so the equator's circumference is identical on both models (k = 2 / pi). */
-export const MATCH_LAT_DEFAULT_DEG = 0;
-/** Slider ends. North end: the pole itself is degenerate (a ring of radius 0), so stop short of it. South end: the rim is degenerate (k = 0). */
-export const MATCH_LAT_MAX_DEG = 85;
-export const MATCH_LAT_MIN_DEG = -75;
-export const clampMatchLat = (latDeg: number): number => (Number.isFinite(latDeg) ? clamp(latDeg, MATCH_LAT_MIN_DEG, MATCH_LAT_MAX_DEG) : MATCH_LAT_DEFAULT_DEG);
+export const EQUATOR_MATCH_LAT_DEG = 0 as const;
+/** Slider limits: the pole (k = 1, the ring is a point) down to 60 S. Past that sin(c0)/c0 heads to 0 at the rim and the whole disc collapses (6.4.1). */
+export const MATCH_LAT_MAX_DEG = 90 as const;
+export const MATCH_LAT_MIN_DEG = -60 as const;
 
-/** k = sin(c0) / c0 for the circle at latitude matchLatDeg (c0 = colatitude, radians). k = 1 at the north pole, 2 / pi at the equator, tends to 0 at the south rim. */
-export function discScaleForMatchLat(matchLatDeg: number): number {
+/** k = sin(c0) / c0, c0 = (90 - matchLat) in radians. 1 at the pole, 2/pi at the equator, 0.1910 at 60 S. */
+export function matchScale(matchLatDeg: number): number {
   const c0 = (90 - clamp(matchLatDeg, -90, 90)) * DEG;
   return c0 < 1e-9 ? 1 : Math.sin(c0) / c0;
 }
 
-/** The latitude (degrees) whose circle matches when the disc scale is k (0 < k <= 1): the inverse of discScaleForMatchLat, by bisection. */
-export function matchLatForDiscScale(k: number): number {
-  if (!(k > 0)) return -90;
-  if (k >= 1) return 90;
-  let lo = 0; // colatitude radians; sin(c)/c falls from 1 to 0 on (0, pi)
+const K_AT_CAP = matchScale(MATCH_LAT_MIN_DEG);
+
+/** Inverse of matchScale on the allowed range, by bisection. null if k is outside [matchScale(MATCH_LAT_MIN_DEG), 1]. */
+export function matchLatForScale(k: number): number | null {
+  if (!Number.isFinite(k) || k > 1 + 1e-12 || k < K_AT_CAP - 1e-12) return null;
+  if (k >= 1) return MATCH_LAT_MAX_DEG;
+  let lo = 0; // colatitude, radians; sin(c)/c falls from 1 to 0 on (0, pi)
   let hi = Math.PI;
-  for (let i = 0; i < 200 && hi - lo > 1e-14; i++) {
+  for (let i = 0; i < 200 && hi - lo > 1e-15; i++) {
     const mid = (lo + hi) / 2;
     if (Math.sin(mid) / mid > k) lo = mid;
     else hi = mid;
   }
-  return 90 - ((lo + hi) / 2) * RAD;
+  return clamp(90 - ((lo + hi) / 2) * RAD, MATCH_LAT_MIN_DEG, MATCH_LAT_MAX_DEG);
 }
 
-export interface DiscScale {
-  matchLatDeg: number;
-  matchColatDeg: number;
-  /** Disc distance per unit of globe arc: k = sin(c0) / c0. */
-  k: number;
-  /** Radius of the red ring on the disc, km: k * c0 * R. Equal to the globe parallel's own radius R * sin(c0) by construction. */
-  ringRadiusKm: number;
-  /** Circumference of the red ring, km. The same number on the globe (the parallel) and on the disc. */
-  ringCircumferenceKm: number;
-  /** Radius of the whole disc (the south celestial pole's rim, colatitude 180 degrees), km: k * pi * R. */
-  discRadiusKm: number;
-  /** Centre (north pole) to the equator ring, km: k * (pi / 2) * R. 10,008 km on a true-distance map, 6,371 km at the default. */
-  poleToEquatorKm: number;
-  /** Circumference of the disc's equator ring, km, against 40,075 km round the globe's equator. */
-  equatorCircumferenceKm: number;
+/** Disc radius, km: k * pi * R (the rim is colatitude 180 degrees). 12,742 km at the equator scale. */
+export const discRadiusKm = (k: number): number => k * Math.PI * R;
+/** Circumference of the matching circle, km: 2 * pi * R * cos(matchLat). The same number on both models by construction (6.4.1). */
+export const ringCircumferenceKm = (matchLatDeg: number): number => 2 * Math.PI * R * Math.cos(clamp(matchLatDeg, -90, 90) * DEG);
+/** Radius of the red ring on the disc, km: k * R * c0 (equals R * cos(matchLat)). */
+export const ringRadiusOnDiscKm = (matchLatDeg: number): number => matchScale(matchLatDeg) * R * (90 - clamp(matchLatDeg, -90, 90)) * DEG;
+
+/** Like geo.surfacePoint, with the disc scaled by k: x and z are multiplied by (1 - t) + t * k (the vertex shader uses the same factor). Scene units. */
+export function surfacePointK(latDeg: number, lonDeg: number, t: number, k: number): Vec3 {
+  const p = surfacePoint(latDeg, lonDeg, t);
+  const s = 1 - t + t * k;
+  return [p[0] * s, p[1], p[2] * s];
 }
 
-export function describeDiscScale(matchLatDeg: number): DiscScale {
-  const lat = clamp(matchLatDeg, -90, 90);
-  const c0 = (90 - lat) * DEG;
-  const k = discScaleForMatchLat(lat);
-  const R = EARTH_RADIUS_KM;
-  return {
-    matchLatDeg: lat,
-    matchColatDeg: 90 - lat,
-    k,
-    ringRadiusKm: k * c0 * R,
-    ringCircumferenceKm: 2 * Math.PI * R * Math.sin(c0),
-    discRadiusKm: k * Math.PI * R,
-    poleToEquatorKm: k * (Math.PI / 2) * R,
-    equatorCircumferenceKm: 2 * Math.PI * k * (Math.PI / 2) * R,
-  };
-}
-
-// ---------------------------------------------------------------- the disc at scale k
-
-/** Position on the disc, in scene units (1 unit = one Earth radius), y = 0: discPoint(lat, lon) from geo.ts with the radius multiplied by k. x = rho sin(lon), z = rho cos(lon). */
-export function discPointScaled(latDeg: number, lonDeg: number, k: number): Vec3 {
-  const rho = k * (90 - latDeg) * DEG;
-  const l = lonDeg * DEG;
-  return [rho * Math.sin(l), 0, rho * Math.cos(l)];
-}
-
-/** Inverse of discPointScaled: the place on the globe under a point of the disc (null outside the rim, colatitude above 180 degrees). */
-export function fromDiscPointScaled(p: Vec3, k: number): LatLon | null {
+/** Inverse of the disc position at scale k (y is ignored). null outside the rim. */
+export function fromDiscPointK(p: Vec3, k: number): LatLon | null {
   const rho = Math.hypot(p[0], p[2]);
+  if (!(k > 0)) return null;
   const c = rho / k;
-  if (!(k > 0) || c > Math.PI + 1e-9) return null;
+  if (c > Math.PI + 1e-9) return null;
   return { lat: 90 - c * RAD, lon: rho === 0 ? 0 : Math.atan2(p[0], p[2]) * RAD };
 }
 
-const toKm = (sceneUnits: number): number => sceneUnits * EARTH_RADIUS_KM;
+const discXZ = (lat: number, lon: number, k: number): [number, number] => {
+  const rho = k * (90 - lat) * DEG;
+  const l = lon * DEG;
+  return [rho * Math.sin(l), rho * Math.cos(l)];
+};
 
-/** Straight-line distance on the disc between two places, km: the shortest path on the flat model. */
-export function flatLineKm(a: LatLon, b: LatLon, k: number): number {
-  const pa = discPointScaled(a.lat, a.lon, k);
-  const pb = discPointScaled(b.lat, b.lon, k);
-  return toKm(Math.hypot(pb[0] - pa[0], pb[2] - pa[2]));
+/** Straight-line distance between two places on the disc, km, at scale k. Linear in k. */
+export function flatDistanceKm(a: LatLon, b: LatLon, k: number): number {
+  const [ax, az] = discXZ(a.lat, a.lon, k);
+  const [bx, bz] = discXZ(b.lat, b.lon, k);
+  return Math.hypot(bx - ax, bz - az) * R;
 }
 
-/** The straight-line distance on the disc is exactly proportional to k, so there is one k at which it equals the globe's distance for a given route. */
-export function matchLatForEqualDistance(a: LatLon, b: LatLon): number | null {
-  const atUnitScale = flatLineKm(a, b, 1);
-  const globe = haversineKm(a, b);
-  if (atUnitScale === 0 || globe === 0) return null;
-  const k = globe / atUnitScale;
-  return k > 1 ? null : matchLatForDiscScale(k);
-}
+// ---------------------------------------------------------------- one route on both models
 
-/** The straight line on the disc as n + 1 points (scene units), evenly spaced. */
-export function flatLinePoints(a: LatLon, b: LatLon, k: number, n = 64): Vec3[] {
-  const pa = discPointScaled(a.lat, a.lon, k);
-  const pb = discPointScaled(b.lat, b.lon, k);
-  const out: Vec3[] = [];
-  for (let i = 0; i <= n; i++) {
-    const u = i / n;
-    out.push([pa[0] + (pb[0] - pa[0]) * u, 0, pa[2] + (pb[2] - pa[2]) * u]);
+/** Samples per path unless the caller says otherwise. */
+export const DEFAULT_ROUTE_SAMPLES = 256;
+
+/**
+ * Everything the demo draws and the card reads (6.4.3). `n` is the number of samples in each path, endpoints included (n >= 2).
+ * globePath: equal steps along the great circle. flatPath: equal steps along the straight chord on the disc, mapped back to lat/lon.
+ * mappedCumKm: cumulative km along the globe's route as drawn on the disc, at each globePath sample.
+ */
+export function flightRoute(a: LatLon, b: LatLon, matchLatDeg: number, n = DEFAULT_ROUTE_SAMPLES): FlightRoute {
+  const count = Math.max(2, Math.floor(Number.isFinite(n) ? n : DEFAULT_ROUTE_SAMPLES));
+  const lat0 = clamp(Number.isFinite(matchLatDeg) ? matchLatDeg : EQUATOR_MATCH_LAT_DEG, MATCH_LAT_MIN_DEG, MATCH_LAT_MAX_DEG);
+  const k = matchScale(lat0);
+  const globePath: LatLon[] = [];
+  const flatPath: LatLon[] = [];
+  const mappedCumKm: number[] = [];
+  const [ax, az] = discXZ(a.lat, a.lon, k);
+  const [bx, bz] = discXZ(b.lat, b.lon, k);
+  let prevX = 0;
+  let prevZ = 0;
+  let cum = 0;
+  for (let i = 0; i < count; i++) {
+    const u = i / (count - 1);
+    // the endpoints are returned exactly, not through the great-circle formula
+    const g = i === 0 ? { lat: a.lat, lon: a.lon } : i === count - 1 ? { lat: b.lat, lon: b.lon } : greatCircle(a, b, u);
+    globePath.push(g);
+    const [gx, gz] = discXZ(g.lat, g.lon, k);
+    if (i > 0) cum += Math.hypot(gx - prevX, gz - prevZ) * R;
+    mappedCumKm.push(cum);
+    prevX = gx;
+    prevZ = gz;
+    if (i === 0) flatPath.push({ lat: a.lat, lon: a.lon });
+    else if (i === count - 1) flatPath.push({ lat: b.lat, lon: b.lon });
+    else flatPath.push(fromDiscPointK([ax + (bx - ax) * u, 0, az + (bz - az) * u], k) ?? { lat: a.lat, lon: a.lon });
   }
-  return out;
-}
-
-/** The globe's great circle as n + 1 places, evenly spaced in arc length. */
-export function greatCirclePath(a: LatLon, b: LatLon, n = 64): LatLon[] {
-  const out: LatLon[] = [];
-  for (let i = 0; i <= n; i++) out.push(greatCircle(a, b, i / n));
-  return out;
-}
-
-/** The great-circle route mapped onto the disc: points in scene units, with their cumulative length in km along the drawn curve. */
-export interface MappedRoute {
-  places: LatLon[];
-  points: Vec3[];
-  /** cumulativeKm[i] = length of the curve from the start to point i. */
-  cumulativeKm: number[];
-  lengthKm: number;
-  /** Point at fraction u (0..1) of the curve's LENGTH (not of the great-circle arc), scene units. */
-  pointAt(u: number): Vec3;
-}
-
-export function mapRouteToDisc(a: LatLon, b: LatLon, k: number, n = 128): MappedRoute {
-  const places = greatCirclePath(a, b, n);
-  const points = places.map((p) => discPointScaled(p.lat, p.lon, k));
-  const cumulativeKm = [0];
-  for (let i = 1; i < points.length; i++) cumulativeKm.push(cumulativeKm[i - 1]! + toKm(Math.hypot(points[i]![0] - points[i - 1]![0], points[i]![2] - points[i - 1]![2])));
-  const lengthKm = cumulativeKm[cumulativeKm.length - 1]!;
-  const pointAt = (u: number): Vec3 => {
-    if (lengthKm === 0) return points[0]!;
-    const target = clamp(u, 0, 1) * lengthKm;
-    let lo = 0;
-    let hi = cumulativeKm.length - 1;
-    while (hi - lo > 1) {
-      const mid = (lo + hi) >> 1;
-      if (cumulativeKm[mid]! <= target) lo = mid;
-      else hi = mid;
-    }
-    const span = cumulativeKm[hi]! - cumulativeKm[lo]!;
-    const f = span === 0 ? 0 : (target - cumulativeKm[lo]!) / span;
-    const p0 = points[lo]!;
-    const p1 = points[hi]!;
-    return [p0[0] + (p1[0] - p0[0]) * f, 0, p0[2] + (p1[2] - p0[2]) * f];
+  return {
+    from: { lat: a.lat, lon: a.lon },
+    to: { lat: b.lat, lon: b.lon },
+    matchLatDeg: lat0,
+    k,
+    globePath,
+    flatPath,
+    globeKm: haversineKm(a, b),
+    flatKm: flatDistanceKm(a, b, k),
+    mappedKm: cum,
+    mappedCumKm,
   };
-  return { places, points, cumulativeKm, lengthKm, pointAt };
 }
 
-// ---------------------------------------------------------------- time and speed
+/**
+ * The scale at which the straight disc distance equals the great-circle distance for this pair, and the matching latitude it corresponds to.
+ * Flat distance is linear in k, so k* = globeKm / flatKm(k = 1). matchLatDeg is null if k* > 1 or below the slider cap. Identical points give k* = 1.
+ */
+export function breakEvenMatchLat(a: LatLon, b: LatLon): { kStar: number; matchLatDeg: number | null } {
+  const flatAtOne = flatDistanceKm(a, b, 1);
+  const globe = haversineKm(a, b);
+  if (flatAtOne === 0 || globe === 0) return { kStar: 1, matchLatDeg: MATCH_LAT_MAX_DEG };
+  const kStar = globe / flatAtOne;
+  return { kStar, matchLatDeg: matchLatForScale(kStar) };
+}
 
-export const cruiseHours = (distanceKm: number, speedKmh: number): number => distanceKm / clampCruiseKmh(speedKmh);
-/** The speed an aircraft would need to cover distanceKm in `minutes` of real time. */
-export const speedNeededKmh = (distanceKm: number, minutes: number): number => (minutes > 0 ? distanceKm / (minutes / 60) : Infinity);
+// ---------------------------------------------------------------- playback
+
+function between(p: LatLon, q: LatLon, f: number): LatLon {
+  if (f <= 0) return { lat: p.lat, lon: p.lon };
+  if (f >= 1) return { lat: q.lat, lon: q.lon };
+  const dLon = norm180(q.lon - p.lon);
+  return { lat: p.lat + (q.lat - p.lat) * f, lon: norm180(p.lon + dLon * f) };
+}
+
+/** Position after travelling distanceKm along a path of equal-step samples whose full length is totalKm (clamped to the ends). */
+export function positionAlong(path: readonly LatLon[], totalKm: number, distanceKm: number): LatLon {
+  if (path.length === 0) return { lat: 0, lon: 0 };
+  if (path.length === 1 || !(totalKm > 0)) return { ...path[0]! };
+  const x = clamp(distanceKm / totalKm, 0, 1) * (path.length - 1);
+  const i = Math.min(path.length - 2, Math.floor(x));
+  return between(path[i]!, path[i + 1]!, x - i);
+}
+
+/** Same for a path whose samples are not equally spaced: cumKm[i] is the distance at path[i] (monotone, cumKm[0] = 0). */
+export function positionAlongCumulative(path: readonly LatLon[], cumKm: readonly number[], distanceKm: number): LatLon {
+  if (path.length === 0) return { lat: 0, lon: 0 };
+  const total = cumKm[cumKm.length - 1] ?? 0;
+  if (path.length === 1 || !(total > 0)) return { ...path[0]! };
+  const d = clamp(distanceKm, 0, total);
+  let lo = 0;
+  let hi = path.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (cumKm[mid]! <= d) lo = mid;
+    else hi = mid;
+  }
+  const span = cumKm[hi]! - cumKm[lo]!;
+  return between(path[lo]!, path[hi]!, span === 0 ? 0 : (d - cumKm[lo]!) / span);
+}
+
+export const hoursAtSpeed = (distanceKm: number, speedKmh: number): number => (speedKmh > 0 ? distanceKm / speedKmh : Infinity);
+export const speedNeededKmh = (distanceKm: number, hours: number): number => (hours > 0 ? distanceKm / hours : Infinity);
 
 /** "12 h 30 min", "45 min", "9 h". Whole minutes. */
 export function formatHoursMinutes(hours: number): string {
@@ -259,90 +270,4 @@ export function formatHoursMinutes(hours: number): string {
   const m = total - h * 60;
   if (h === 0) return `${m} min`;
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
-}
-
-/** How far along a leg of distanceKm the aircraft is after tHours at speedKmh: 0 at departure, 1 on arrival and after. */
-export const flightProgress = (distanceKm: number, speedKmh: number, tHours: number): number => (distanceKm <= 0 ? 1 : clamp((tHours * clampCruiseKmh(speedKmh)) / distanceKm, 0, 1));
-
-export interface Playback {
-  /** The hours the globe aircraft needs and the hours the flat aircraft needs, at the same cruise speed. */
-  globeHours: number;
-  flatHours: number;
-  globe: LatLon;
-  /** The aircraft on the straight line across the disc, scene units. */
-  flatLine: Vec3;
-  /** The aircraft on the globe's route mapped to the disc, scene units, moving at the same speed along that curve. */
-  flatRoute: Vec3;
-  globeProgress: number;
-  flatLineProgress: number;
-  flatRouteProgress: number;
-}
-
-/** Both aircraft leave together at the same cruise speed; each model's own distance decides when it arrives. `route` is mapRouteToDisc(a, b, k). */
-export function playbackAt(a: LatLon, b: LatLon, k: number, route: MappedRoute, speedKmh: number, tHours: number): Playback {
-  const globeKm = haversineKm(a, b);
-  const lineKm = flatLineKm(a, b, k);
-  const pg = flightProgress(globeKm, speedKmh, tHours);
-  const pl = flightProgress(lineKm, speedKmh, tHours);
-  const pr = flightProgress(route.lengthKm, speedKmh, tHours);
-  const pa = discPointScaled(a.lat, a.lon, k);
-  const pb = discPointScaled(b.lat, b.lon, k);
-  return {
-    globeHours: cruiseHours(globeKm, speedKmh),
-    flatHours: cruiseHours(lineKm, speedKmh),
-    globe: greatCircle(a, b, pg),
-    flatLine: [pa[0] + (pb[0] - pa[0]) * pl, 0, pa[2] + (pb[2] - pa[2]) * pl],
-    flatRoute: route.pointAt(pr),
-    globeProgress: pg,
-    flatLineProgress: pl,
-    flatRouteProgress: pr,
-  };
-}
-
-// ---------------------------------------------------------------- the comparison card
-
-export interface RealTimes {
-  /** Scheduled departure-to-arrival time from the timetable, minutes. */
-  scheduledMin?: number;
-  /** Typical (median of recent actual) departure-to-arrival time, minutes. */
-  typicalMin?: number;
-}
-export interface NeededSpeeds {
-  globeKmh: number;
-  flatLineKmh: number;
-}
-export interface RouteComparison {
-  scale: DiscScale;
-  globeKm: number;
-  /** Same route on the WGS-84 ellipsoid (what a geodesic calculator publishes), or null if the iteration fails. A footnote, not part of the model. */
-  ellipsoidKm: number | null;
-  flatLineKm: number;
-  /** Length of the globe's route as drawn on the disc, km. */
-  flatRouteKm: number;
-  /** flatLineKm / globeKm. */
-  flatOverGlobe: number;
-  cruise: { speedKmh: number; globeHours: number; flatHours: number };
-  /** The speed needed to match each real time, on each model. */
-  needed: { scheduled?: NeededSpeeds; typical?: NeededSpeeds };
-}
-
-export function compareRoute(a: LatLon, b: LatLon, opts: { matchLatDeg: number; cruiseKmh: number } & RealTimes): RouteComparison {
-  const scale = describeDiscScale(opts.matchLatDeg);
-  const globeKm = haversineKm(a, b);
-  const lineKm = flatLineKm(a, b, scale.k);
-  const route = mapRouteToDisc(a, b, scale.k);
-  const speed = clampCruiseKmh(opts.cruiseKmh);
-  const needed: RouteComparison["needed"] = {};
-  if (opts.scheduledMin !== undefined) needed.scheduled = { globeKmh: speedNeededKmh(globeKm, opts.scheduledMin), flatLineKmh: speedNeededKmh(lineKm, opts.scheduledMin) };
-  if (opts.typicalMin !== undefined) needed.typical = { globeKmh: speedNeededKmh(globeKm, opts.typicalMin), flatLineKmh: speedNeededKmh(lineKm, opts.typicalMin) };
-  return {
-    scale,
-    globeKm,
-    ellipsoidKm: vincentyKm(a, b),
-    flatLineKm: lineKm,
-    flatRouteKm: route.lengthKm,
-    flatOverGlobe: globeKm === 0 ? 1 : lineKm / globeKm,
-    cruise: { speedKmh: speed, globeHours: globeKm / speed, flatHours: lineKm / speed },
-    needed,
-  };
 }

@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port ${PARALLAX_PREVIEW_PORT:-4173} --strictPort",
     "typecheck": "tsc --noEmit",
+    "soundtrack": "node scripts/build-soundtrack.ts",
     "test": "vitest run"
   },
   "dependencies": {

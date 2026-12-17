@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import type { FrameInfo, QualityTier, SharedState, SkyUniforms, StageApi, Store } from "../contracts/app";
-import type { LatLon, SkyCoreApi } from "../contracts/core";
+import type { FrameInfo, InsetHandle, InsetSpec, QualityTier, SharedState, SkyUniforms, StageApi, Store } from "../contracts/app";
+import type { LatLon, SkyCoreApi, Vec3 } from "../contracts/core";
 import { CameraController } from "./camera";
 import { EarthMesh } from "./earth";
 import { easeInOutCubic, smoothstep } from "./flight";
@@ -9,6 +9,8 @@ import { morphFrame } from "./morph";
 import { ObserverGround, observerFromFlatSky, observerFromGlobeSky } from "./observer";
 import { pickSurface } from "./picking";
 import { Backdrop } from "./backdrop";
+import { RECTILINEAR_MAX_DEG, clampHFov, fisheyeBlend, vFovFromHFov } from "../core/lens";
+import { FACE_FOV_DEG, FACE_PAD, FISHEYE_FRAG, FISHEYE_VERT, faceQuaternion, neededFaces, screenOf, usesFisheye } from "./fisheye";
 
 const R_KM = 6371.0088;
 const DEG = Math.PI / 180;
@@ -72,7 +74,7 @@ export class Stage implements StageApi {
   private tmpM = new THREE.Matrix4();
   private tmpM2 = new THREE.Matrix4();
   private tmpDir = new THREE.Vector3();
-  private lookT = { az: 0, alt: 0, fov: 70 };
+  private lookT = { az: 0, alt: 0, fov: 39.6 };
   private pointers = new Map<number, { x: number; y: number }>();
   private downAt = { x: 0, y: 0, t: 0 };
   private moved = 0;
@@ -228,6 +230,65 @@ export class Stage implements StageApi {
     /* the loop renders every frame while a scene is on screen */
   }
 
+  // ---- Demo 3 hooks
+
+  private earthOpacityT = 1;
+  private earthOpacityNow = 1;
+  private insets = new Set<InsetSpec>();
+
+  /** Eases the Earth surface toward this opacity (time constant about 0.3 s, 0.12 s with reduced motion). The observer ground follows. */
+  setEarthOpacity(alpha01: number): void {
+    this.earthOpacityT = Math.max(0, Math.min(1, alpha01));
+  }
+  get earthOpacity(): number {
+    return this.earthOpacityNow;
+  }
+
+  /** Draws `spec.scene` through `spec.camera` into a rectangle of the canvas, after the main pass. One canvas, one WebGL context. */
+  addInset(spec: InsetSpec): InsetHandle {
+    this.insets.add(spec);
+    return {
+      invalidate: () => this.requestRender(),
+      dispose: () => {
+        this.insets.delete(spec);
+      },
+    };
+  }
+
+  /** Eases the outside camera so this sphere fills the view. Target and distance only: the viewer's own orientation is kept. */
+  frameBounds(center: Vec3, radius: number): void {
+    // the camera looks at the middle of the model once it is far enough out, so enclose the sphere from there
+    const reach = Math.hypot(center[0], center[1], center[2]) + radius;
+    this.cam.frameDistance(reach);
+  }
+
+  /** The demo is leaving: the camera's range and default framing go back to the model's own. */
+  releaseFraming(): void {
+    this.cam.frameDistance(0);
+  }
+
+  private renderInsets(): void {
+    if (this.insets.size === 0) return;
+    const r = this.renderer;
+    const prevAuto = r.autoClear;
+    r.autoClear = false;
+    r.setScissorTest(true);
+    for (const i of this.insets) {
+      const rect = i.rect();
+      if (!rect || rect.w < 2 || rect.h < 2) continue;
+      const y = this.height - (rect.y + rect.h);
+      r.setViewport(rect.x, y, rect.w, rect.h);
+      r.setScissor(rect.x, y, rect.w, rect.h);
+      r.clearDepth();
+      i.camera.aspect = rect.w / rect.h;
+      i.camera.updateProjectionMatrix();
+      r.render(i.scene, i.camera);
+    }
+    r.setScissorTest(false);
+    r.setViewport(0, 0, this.width, this.height);
+    r.autoClear = prevAuto;
+  }
+
   // ---- lifecycle
 
   start(): void {
@@ -260,6 +321,7 @@ export class Stage implements StageApi {
     this.earth.dispose();
     this.ground.dispose();
     this.backdrop.dispose();
+    this.releaseFisheye();
     this.renderer.dispose();
   }
 
@@ -272,6 +334,7 @@ export class Stage implements StageApi {
     this.width = Math.max(1, window.innerWidth);
     this.height = Math.max(1, window.innerHeight);
     this.applyPixelRatio();
+    this.cam.viewWidth = this.width;
     this.cam.camera.aspect = this.width / this.height;
     this.obsCamera.aspect = this.width / this.height;
     this.cam.camera.updateProjectionMatrix();
@@ -301,7 +364,11 @@ export class Stage implements StageApi {
     const placeChanged = !this.lastPlace || next.place.lat !== this.lastPlace.lat || next.place.lon !== this.lastPlace.lon;
     if (placeChanged) {
       this.lastPlace = { lat: next.place.lat, lon: next.place.lon };
-      if (this.active && this.cam.mode !== "title") {
+      if (next.placeMotion === "follow") {
+        // the observer is moving along a path (Demo 3): the pin and frame move with it, with no fly-to. From outside the camera stays
+        // where it is, so the viewer watches the pin travel; standing on the ground the camera is the observer, so it goes along.
+        if (this.cam.mode !== "outside") this.cam.focus = { lat: next.place.lat, lon: next.place.lon };
+      } else if (this.active && this.cam.mode !== "title") {
         if (this.cam.mode === "observer") {
           // Standing on the ground there is nowhere to fly over, so lift off, fly, and land at the new place.
           const look = next.look;
@@ -441,6 +508,11 @@ export class Stage implements StageApi {
     const mode = this.cam.mode;
     const observer = mode === "observer";
     this.earth.setMorph(m);
+    // the Earth ghost (Demo 3): eased, so a Moon crossing the limb does not flicker
+    const kOp = reduced ? 1 - Math.exp(-dt / 0.12) : 1 - Math.exp(-dt / 0.3);
+    this.earthOpacityNow += (this.earthOpacityT - this.earthOpacityNow) * kOp;
+    if (Math.abs(this.earthOpacityT - this.earthOpacityNow) < 0.002) this.earthOpacityNow = this.earthOpacityT;
+    this.earth.setOpacity(this.earthOpacityNow);
     this.earth.setDayNight(!!this.layers.earth.userData["dayNight"]);
     this.earth.material.uniforms.uLimb!.value = observer ? 0 : 1;
 
@@ -459,9 +531,14 @@ export class Stage implements StageApi {
       this.applyViewShift(dt, observer, reduced);
       for (const cb of this.frameCbs) cb(info);
       const cam = this.camera;
-      this.renderer.render(this.scene, cam);
-      this.labels.update(cam, info, this.width, this.height);
-    }
+      if (this.fisheyeActive) this.renderFisheye();
+      else {
+        if (this.fish || this.fisheyeDpr) this.releaseFisheye();
+        this.renderer.render(this.scene, cam);
+      }
+      this.renderInsets();
+      this.labels.update((p, out) => this.projectToNdc(p, out), info, this.width, this.height);
+    } else if (this.fish || this.fisheyeDpr) this.releaseFisheye(); // left the scene: give the cube faces back
   }
 
   private layout(observer: boolean): void {
@@ -499,7 +576,7 @@ export class Stage implements StageApi {
     L.skyFlat.matrix.copy(this.tmpM2);
     L.skyFlat.matrixWorldNeedsUpdate = true;
     void flat;
-    this.ground.setFade(this.cam.groundFade);
+    this.ground.setFade(this.cam.groundFade * this.earthOpacityNow);
     const os = this.layers.earth.userData["observerSky"] as { sun: number[]; day: number; glow: number } | null | undefined;
     this.ground.setSky(os ?? null);
     const cam = this.obsCamera;
@@ -508,10 +585,134 @@ export class Stage implements StageApi {
     cam.position.set(0, 0, 0);
     cam.up.set(0, 1, 0);
     cam.lookAt(this.tmpDir.set(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)));
-    if (Math.abs(cam.fov - this.cam.look.fov) > 0.01) {
-      cam.fov = this.cam.look.fov;
+    // the lens is a HORIZONTAL angle; the camera wants the vertical one. Above the widest flat-perspective value the picture is drawn by the
+    // cube path (renderFisheye) and this camera only supplies the direction the viewer faces.
+    const vfov = vFovFromHFov(Math.min(clampHFov(this.cam.look.fov), RECTILINEAR_MAX_DEG), this.width / this.height);
+    if (Math.abs(cam.fov - vfov) > 0.001) {
+      cam.fov = vfov;
       cam.updateProjectionMatrix();
     }
+  }
+
+  // ---- the lens (round 2, item 14)
+
+  /** The viewer's lens now: horizontal field of view in degrees, eased toward the value in the store. */
+  get lensHFov(): number {
+    return clampHFov(this.cam.look.fov);
+  }
+  /** True while the picture is being drawn through the fisheye projection (Observer view, lens wider than 104.25 degrees). */
+  get fisheyeActive(): boolean {
+    return this.cam.mode === "observer" && usesFisheye(this.lensHFov);
+  }
+
+  private pNdc = { x: 0, y: 0 };
+  /**
+   * The one mapping from a point in the scene to the picture, shared by the labels and the HUD: ordinary perspective normally, the lens's own
+   * mapping (core/lens.ts) while the fisheye path is drawing. out.x and out.y are normalised device coordinates. False when the point is
+   * behind the viewer or outside what this picture can show.
+   */
+  projectToNdc(p: THREE.Vector3, out: THREE.Vector3): boolean {
+    const cam = this.camera;
+    if (!this.fisheyeActive) {
+      out.copy(p).project(cam);
+      return out.z > -1 && out.z < 1;
+    }
+    cam.updateMatrixWorld();
+    out.copy(p).applyMatrix4(cam.matrixWorldInverse);
+    const ok = screenOf(out.x, out.y, out.z, this.lensHFov, this.width / this.height, this.pNdc);
+    out.set(this.pNdc.x, this.pNdc.y, 0);
+    return ok;
+  }
+
+  private fish: {
+    size: number;
+    rts: THREE.WebGLRenderTarget[];
+    scene: THREE.Scene;
+    cam: THREE.OrthographicCamera;
+    mat: THREE.ShaderMaterial;
+    faceCam: THREE.PerspectiveCamera;
+    need: boolean[];
+    key: string;
+  } | null = null;
+  private fisheyeDpr = false;
+  /** Cube face sizes per quality tier (ARCHITECTURE 5.9). */
+  private static readonly FACE_SIZE: Record<QualityTier, number> = { high: 1024, balanced: 768, low: 512 };
+  private qLook = new THREE.Quaternion();
+  private qFace = new THREE.Quaternion();
+
+  private releaseFisheye(): void {
+    this.releaseFisheyeTargets();
+    if (this.fisheyeDpr) {
+      this.fisheyeDpr = false;
+      this.applyPixelRatio();
+    }
+  }
+
+  /** Observer view with a lens wider than flat perspective can draw: render the faces the picture needs, then resample them through the lens. */
+  private renderFisheye(): void {
+    const h = this.lensHFov;
+    const aspect = this.width / this.height;
+    const size = Stage.FACE_SIZE[this.state.get().quality];
+    if (!this.fisheyeDpr) {
+      this.fisheyeDpr = true;
+      this.renderer.setPixelRatio(1); // the picture is resampled anyway
+      this.renderer.setSize(this.width, this.height, false);
+    }
+    if (!this.fish || this.fish.size !== size) {
+      this.releaseFisheyeTargets();
+      const rts = Array.from({ length: 6 }, () => new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }));
+      const mat = new THREE.ShaderMaterial({
+        vertexShader: FISHEYE_VERT,
+        fragmentShader: FISHEYE_FRAG,
+        uniforms: {
+          uF0: { value: rts[0]!.texture }, uF1: { value: rts[1]!.texture }, uF2: { value: rts[2]!.texture },
+          uF3: { value: rts[3]!.texture }, uF4: { value: rts[4]!.texture }, uF5: { value: rts[5]!.texture },
+          uAspect: { value: aspect }, uHalfRad: { value: 1 }, uBlend: { value: 1 }, uPad: { value: FACE_PAD },
+        },
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      const scene = new THREE.Scene();
+      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+      quad.frustumCulled = false;
+      scene.add(quad);
+      this.fish = { size, rts, scene, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), mat, faceCam: new THREE.PerspectiveCamera(FACE_FOV_DEG, 1, 0.02, 200), need: [], key: "" };
+    }
+    const F = this.fish;
+    const key = `${h.toFixed(2)}|${aspect.toFixed(3)}`;
+    if (key !== F.key) {
+      F.key = key;
+      F.need = neededFaces(h, aspect);
+      F.mat.uniforms.uAspect!.value = aspect;
+      F.mat.uniforms.uHalfRad!.value = (h * Math.PI) / 360;
+      F.mat.uniforms.uBlend!.value = fisheyeBlend(h);
+    }
+    const look = this.obsCamera;
+    look.updateMatrixWorld();
+    look.getWorldQuaternion(this.qLook);
+    F.faceCam.position.set(0, 0, 0);
+    let first = -1;
+    for (let i = 0; i < 6; i++) {
+      if (!F.need[i]) continue;
+      if (first < 0) first = i;
+      F.faceCam.quaternion.copy(this.qLook).multiply(faceQuaternion(i, this.qFace));
+      F.faceCam.updateMatrixWorld(true);
+      this.renderer.setRenderTarget(F.rts[i]!);
+      this.renderer.render(this.scene, F.faceCam);
+    }
+    this.renderer.setRenderTarget(null);
+    // a face that is not needed is never sampled; give its slot a texture that exists
+    for (let i = 0; i < 6; i++) F.mat.uniforms[`uF${i}`]!.value = F.rts[F.need[i] ? i : Math.max(0, first)]!.texture;
+    this.renderer.render(F.scene, F.cam);
+  }
+
+  private releaseFisheyeTargets(): void {
+    if (!this.fish) return;
+    for (const rt of this.fish.rts) rt.dispose();
+    this.fish.scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    this.fish.mat.dispose();
+    this.fish = null;
   }
 
   /** Sideways framing: the share of the width the scene's centre moves to the right (negative: left). The shell sets it per screen. */

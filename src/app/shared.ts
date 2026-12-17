@@ -1,4 +1,5 @@
 import type { AudioApi, Control, DemoEntry, PanelSection, SharedState, Store } from "../contracts/app";
+import { LENS_MARKS, LENS_MAX_DEG, LENS_MIN_DEG, LENS_NOTES, RECTILINEAR_MAX_DEG, describeLens } from "../core/lens";
 import type { PhotoRecord, Place, PlaceSearch, SkyCoreApi } from "../contracts/core";
 import { clear, el, nextId } from "../ui/dom";
 import { icon } from "../ui/icons";
@@ -43,6 +44,29 @@ export function searchControl(core: SkyCoreApi, state: Store<SharedState>, audio
     id: "place-search",
     label: "Search for a place",
     mount(host) {
+      return mountPlaceSearch(host, core, audio, {
+        current: () => state.get().place.name,
+        onChange: (cb) => state.subscribe((n, p) => n.place !== p.place && cb()),
+        onChoose: (p) => state.set({ place: p }),
+        chosenText: (p) => `Flying to ${p.name}.`,
+      });
+    },
+  };
+}
+
+export interface PlaceSearchOptions {
+  /** Shown as the box's placeholder (the place the observer is at, or the one chosen). */
+  current(): string;
+  /** Call back when `current()` changes; returns an unsubscribe. */
+  onChange(cb: () => void): () => void;
+  onChoose(p: Place): void;
+  chosenText(p: Place): string;
+}
+
+/** The place-search combobox, shared by the Place section and Demo 3's city pickers. Open-Meteo geocoding, debounced; results are untrusted text. */
+export function mountPlaceSearch(host: HTMLElement, core: SkyCoreApi, audio: AudioApi, o: PlaceSearchOptions): { dispose(): void } {
+  {
+    {
       const search: PlaceSearch = core.createPlaceSearch();
       const inputId = nextId("place");
       const listId = nextId("results");
@@ -66,12 +90,10 @@ export function searchControl(core: SkyCoreApi, state: Store<SharedState>, audio
       const wrap = el("div", { class: "search" }, icon("search", 18), input);
       host.append(wrap, status, list);
       const showPlace = (): void => {
-        input.placeholder = state.get().place.name;
+        input.placeholder = o.current();
       };
       showPlace();
-      const unsubPlace = state.subscribe((n, p) => {
-        if (n.place !== p.place) showPlace();
-      });
+      const unsubPlace = o.onChange(showPlace);
 
       let results: Place[] = [];
       let active = -1;
@@ -87,9 +109,9 @@ export function searchControl(core: SkyCoreApi, state: Store<SharedState>, audio
       };
       const choose = (p: Place): void => {
         audio.sfx("select");
-        state.set({ place: p });
+        o.onChoose(p);
         input.value = "";
-        status.textContent = `Flying to ${p.name}.`;
+        status.textContent = o.chosenText(p);
         close();
       };
       const highlight = (i: number): void => {
@@ -162,8 +184,8 @@ export function searchControl(core: SkyCoreApi, state: Store<SharedState>, audio
           seq++;
         },
       };
-    },
-  };
+    }
+  }
 }
 
 export function presetsControl(state: Store<SharedState>, audio: AudioApi): Control {
@@ -220,6 +242,8 @@ export interface SharedDeps {
   settings: () => Settings;
   saveSettings: (patch: Partial<Settings>) => void;
   openCredits: () => void;
+  /** Saves the soundtrack as a zip (builds it in the browser from the files the page already serves). */
+  downloadSoundtrack: () => void;
   /** Eases the camera back to the default framing for the current view. */
   resetView: () => void;
   /** Line art or satellite for the surface of both models. set() resolves false if the satellite image could not be loaded. */
@@ -314,7 +338,50 @@ export function modelSection(d: SharedDeps): PanelSection {
         icon: "orbit",
         onClick: () => d.resetView(),
       },
+      lensControl(d),
+      { type: "note", id: "lens-info", label: "About the lens", text: LENS_NOTES.peripheral },
     ],
+  };
+}
+
+/**
+ * The wording under the lens slider. In the ground view the live readout already says "Fisheye projection" once the lens is wide enough,
+ * so there is nothing more to add; from outside, flat perspective stops at 104 degrees, and this says why the picture stops widening.
+ */
+export function lensStateText(hDeg: number, view: SharedState["view"]): string {
+  if (hDeg <= RECTILINEAR_MAX_DEG + 1e-9) return "";
+  return view === "observer" ? "" : "Fisheye is shown in Observer view";
+}
+
+/**
+ * The lens: one horizontal field of view for every demo (round 2, item 14), kept in the store as look.fovDeg and saved in settings.
+ * Marks are the full-frame lens equivalents computed in core (2 * atan(36 / 2f)). The wheel in Observer view moves the same value.
+ */
+export function lensControl(d: SharedDeps): Control {
+  const s = d.state.get();
+  return {
+    type: "slider",
+    id: "lens",
+    label: "Field of view (lens)",
+    hint: lensStateText(s.look.fovDeg, s.view) || undefined,
+    min: LENS_MIN_DEG,
+    max: LENS_MAX_DEG,
+    step: 1,
+    value: s.look.fovDeg,
+    marksEvenly: true,
+    snapWithin: 1.5,
+    marks: LENS_MARKS.map((m) => ({
+      value: m.hFovDeg,
+      label: m.focalMm === null ? "Fisheye" : m.key === "telephoto" ? `${m.focalMm} mm` : String(m.focalMm), // short, so six labels fit on a phone
+      detail: `${m.label} \u00b7 ${Math.round(m.hFovDeg)}\u00b0`,
+      emphasis: m.key === "eye",
+    })),
+    format: (v) => describeLens(v).text,
+    shortFormat: (v) => `${Math.round(v)}\u00b0`,
+    onChange: (v) => {
+      const cur = d.state.get();
+      if (Math.abs(cur.look.fovDeg - v) > 1e-9) d.state.set({ look: { ...cur.look, fovDeg: v } });
+    },
   };
 }
 
@@ -442,6 +509,7 @@ export function soundSection(d: SharedDeps): PanelSection {
           d.saveSettings({ sfx: v });
         },
       },
+      { type: "button", id: "download-soundtrack-panel", label: "Download the soundtrack", variant: "ghost", onClick: d.downloadSoundtrack, hint: "Every track, by Kyle Davis. Free to use with credit (CC BY 4.0)." },
       { type: "button", id: "open-credits", label: "Sources and credits", variant: "ghost", icon: "info", onClick: d.openCredits },
     ],
   };

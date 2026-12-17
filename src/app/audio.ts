@@ -32,6 +32,9 @@ export function parseManifest(json: unknown): SoundtrackManifest {
   return { version: 1, tracks };
 }
 
+/** Time constant of the mute fade: 3 x 0.05 s, so the level is within 5% of its target after about 150 ms. */
+const MUTE_TAU = 0.05;
+
 /**
  * Audio: two buses (music, sfx), a procedural ambience that plays whenever no soundtrack file is available, and short synthesised UI sounds.
  * Nothing starts before unlock(), which the first click on the title screen calls.
@@ -51,7 +54,24 @@ export class AudioManager implements AudioApi {
   private listeners = new Set<(t: SoundtrackTrack | null) => void>();
   private queue: string[] = [];
   private lastDemoId = "";
+  private muted = false;
+  private muteListeners = new Set<(m: boolean) => void>();
   onVolume: ((bus: AudioBus, v: number) => void) | null = null;
+
+  /** Master mute. The music and sfx slider values are not touched; only the master gain moves (about 150 ms, no click). */
+  get isMuted(): boolean {
+    return this.muted;
+  }
+  setMuted(m: boolean): void {
+    if (m === this.muted) return;
+    this.muted = m;
+    if (this.ctx && this.master) this.master.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, MUTE_TAU);
+    for (const cb of this.muteListeners) cb(m);
+  }
+  onMute(cb: (muted: boolean) => void): () => void {
+    this.muteListeners.add(cb);
+    return () => this.muteListeners.delete(cb);
+  }
 
   get state(): "locked" | "running" | "suspended" {
     if (!this.ctx) return "locked";
@@ -69,6 +89,7 @@ export class AudioManager implements AudioApi {
       if (!AC) return;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 1; // a muted visit starts silent, with no fade-in
       this.musicBus = this.ctx.createGain();
       this.sfxBus = this.ctx.createGain();
       this.musicBus.connect(this.master);
@@ -300,7 +321,7 @@ export class AudioManager implements AudioApi {
 
   sfx(name: SfxName, opts: { gain?: number; pan?: number } = {}): void {
     const ctx = this.ctx;
-    if (!ctx || ctx.state !== "running" || !this.sfxBus) return;
+    if (!ctx || ctx.state !== "running" || !this.sfxBus || this.muted) return;
     const now = ctx.currentTime;
     if (name === "hover") {
       if (now - this.lastHover < 0.06) return; // sweeping the mouse across a list must not machine-gun
