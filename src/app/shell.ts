@@ -85,6 +85,15 @@ export class Shell {
   private photosLoaded: Promise<void> | null = null;
   private routeSeq = 0;
   private sheet: HTMLElement | null = null;
+  private defaultLook = { azDeg: 180, altDeg: 28, fovDeg: 75 };
+
+  /** Reset view: Outside goes back to the pin head-on with the whole model in frame; Observer to a level horizon, facing the demo's starting direction. */
+  private resetView(): void {
+    const d = this.d;
+    d.audio.sfx("select");
+    if (d.state.get().view === "observer") d.state.set({ look: { ...this.defaultLook } });
+    else d.stage.resetOutside();
+  }
 
   constructor(private d: ShellDeps) {
     d.root.append(d.stage.labels.root);
@@ -92,6 +101,10 @@ export class Shell {
     addEventListener("hashchange", () => void this.route());
     addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this.screen === "demo" && !this.sheet && (e.target === document.body || e.target === d.stage.canvas)) this.go("menu");
+      if ((e.key === "r" || e.key === "R") && !e.ctrlKey && !e.metaKey && !e.altKey && this.screen === "demo" && !this.sheet && (e.target === document.body || e.target === d.stage.canvas)) {
+        e.preventDefault();
+        this.resetView();
+      }
     });
     d.root.addEventListener("pointerover", (e) => {
       const t = (e.target as HTMLElement).closest?.(".btn, .demo-row, .chip-btn, .bead, .seg-opt");
@@ -313,8 +326,11 @@ export class Shell {
       loading.remove();
       return;
     }
+    // the look the demo starts in is the one "Reset view" returns to in the observer view
+    this.defaultLook = { ...state.get().look };
 
     const shared: SharedDeps = {
+      resetView: () => this.resetView(),
       state,
       core,
       audio,

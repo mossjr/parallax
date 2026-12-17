@@ -207,6 +207,8 @@ export interface SharedDeps {
   settings: () => Settings;
   saveSettings: (patch: Partial<Settings>) => void;
   openCredits: () => void;
+  /** Eases the camera back to the default framing for the current view. */
+  resetView: () => void;
   /** Line art or satellite for the surface of both models. set() resolves false if the satellite image could not be loaded. */
   mapStyle: { get(): "lines" | "satellite"; set(style: "lines" | "satellite"): Promise<boolean> };
 }
@@ -290,6 +292,15 @@ export function modelSection(d: SharedDeps): PanelSection {
           d.audio.sfx("toggle");
           d.state.set({ view: v === "observer" ? "observer" : "outside" });
         },
+      },
+      {
+        type: "button",
+        id: "reset-view",
+        label: "Reset view",
+        hint: "Back to the default view. Shortcut: R.",
+        variant: "secondary",
+        icon: "orbit",
+        onClick: () => d.resetView(),
       },
     ],
   };
