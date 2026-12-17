@@ -8,6 +8,7 @@ const VERT = /* glsl */ `
   uniform float uMorph;
   varying vec2 vUv;
   varying vec3 vN;               // outward normal of the morphed surface
+  varying vec3 vNV;              // the same normal in view space (the globe is lit relative to the camera)
   varying vec3 vNGlobe;          // sphere normal of this lat/lon (for the terminator)
   varying vec2 vDiscXZ;          // where this lat/lon sits on the flat disc (for the sunlit circle)
   varying vec3 vWorld;
@@ -24,6 +25,7 @@ const VERT = /* glsl */ `
     vec3 rh = vec3(sin(lon), 0.0, cos(lon));
     vec3 pos = vec3(rho * rh.x, (1.0 - uMorph) - c * omc, rho * rh.z);
     vN = vec3(sa * rh.x, ca, sa * rh.z);
+    vNV = normalize(normalMatrix * vN);
     vNGlobe = vec3(sin(c) * rh.x, cos(c), sin(c) * rh.z);
     vDiscXZ = c * rh.xz;
     vUv = vec2(lon / (2.0 * PI) + 0.5, 1.0 - c / PI);
@@ -49,6 +51,7 @@ const FRAG = /* glsl */ `
   uniform float uOpacity;      // 1 = opaque; the Moon demo ghosts the Earth when it would hide the Moon
   varying vec2 vUv;
   varying vec3 vN;
+  varying vec3 vNV;
   varying vec3 vNGlobe;
   varying vec2 vDiscXZ;
   varying vec3 vView;
@@ -56,8 +59,13 @@ const FRAG = /* glsl */ `
     vec3 col = mix(texture2D(uMap, vUv).rgb, texture2D(uMap2, vUv).rgb, uSat);
     vec3 N = normalize(vN);
     vec3 V = normalize(vView);
-    float lit = 0.42 + 0.78 * max(dot(N, normalize(vec3(-0.45, 0.65, 0.62))), 0.0) + 0.1 * (1.0 - uMorph);
-    col *= mix(lit, 0.62 + 0.38 * min(lit, 1.0), uSat);
+    // Base light. The globe is lit from slightly above-left of the VIEWER, so whichever face you look at is lit the same way (a light fixed in
+    // the world left one hemisphere dim and the other clipped). It stays between 0.86 and 1.0: no muddy side, no blown highlights. The disc
+    // keeps its constant 0.925 (the old fixed light on an up-facing surface), and the two blend with the morph.
+    vec3 NV = normalize(vNV);
+    float litGlobe = mix(0.86, 1.0, smoothstep(0.0, 0.7, dot(NV, normalize(vec3(-0.35, 0.45, 0.82)))));
+    float lit = mix(litGlobe, 0.925, uMorph);
+    col *= mix(lit, 0.62 + 0.38 * lit, uSat);
 
     // Day and night. Globe: the sign of dot(normal, sun direction) with a soft twilight band.
     // Flat: inside the lit circle of radius uFlat.y around the point under the sun, with a soft 2% edge.
@@ -70,8 +78,9 @@ const FRAG = /* glsl */ `
     col *= mix(1.0, mix(1.0 - night, 1.0, day), uDayNight);
     col += uDayNight * (1.0 - day) * vec3(0.010, 0.016, 0.034);
 
-    float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * (1.0 - uMorph) * uLimb;
-    col += rim * vec3(0.10, 0.14, 0.2) * mix(0.55, 1.0, mix(dayGlobe, 1.0, 1.0 - uDayNight));
+    // The limb: a thin atmosphere glow at the very edge, mixed toward a blue tint (adding grey haze washed out the oblique faces).
+    float rim = pow(1.0 - max(dot(NV, normalize(V)), 0.0), 5.5) * (1.0 - uMorph) * uLimb;
+    col = mix(col, vec3(0.42, 0.62, 0.95), clamp(rim * 0.45 * mix(0.55, 1.0, mix(dayGlobe, 1.0, 1.0 - uDayNight)), 0.0, 1.0));
     gl_FragColor = vec4(col, uOpacity);
     #include <colorspace_fragment>
   }
