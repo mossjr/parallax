@@ -6,6 +6,7 @@ import type { MapStyle } from "../app/settings";
 const VERT = /* glsl */ `
   attribute vec2 aCL;            // x: colatitude c (radians, 0 at the north pole), y: longitude (radians)
   uniform float uMorph;
+  uniform float uDiscScale;      // Demo 4: the disc's scale k (1 = the usual true-distance disc); only x and z of the DISC change, never the globe
   varying vec2 vUv;
   varying vec3 vN;               // outward normal of the morphed surface
   varying vec3 vNV;              // the same normal in view space (the globe is lit relative to the camera)
@@ -24,7 +25,9 @@ const VERT = /* glsl */ `
     float rho = c * sinc;
     vec3 rh = vec3(sin(lon), 0.0, cos(lon));
     vec3 pos = vec3(rho * rh.x, (1.0 - uMorph) - c * omc, rho * rh.z);
-    vN = vec3(sa * rh.x, ca, sa * rh.z);
+    float ds = mix(1.0, uDiscScale, uMorph);
+    pos.xz *= ds;
+    vN = normalize(vec3(sa * rh.x / ds, ca, sa * rh.z / ds));
     vNV = normalize(normalMatrix * vN);
     vNGlobe = vec3(sin(c) * rh.x, cos(c), sin(c) * rh.z);
     vDiscXZ = c * rh.xz;
@@ -175,6 +178,7 @@ export class EarthMesh {
         uLimb: { value: 1 },
         uSat: { value: 0 },
         uOpacity: { value: 1 },
+        uDiscScale: { value: 1 },
       },
     });
     this.mesh = new THREE.Mesh(buildGeometry(q.lon, q.lat), this.material);
@@ -297,6 +301,12 @@ export class EarthMesh {
   }
 
   /** The rim ring fades in as the disc flattens, so the edge reads as an edge. */
+  /** Demo 4: scales the DISC (x and z by mix(1, k, morph)); the globe is untouched. 1 is the usual disc. Also scales the rim ring. */
+  setDiscScale(k: number): void {
+    this.material.uniforms.uDiscScale!.value = k;
+    this.rim.scale.set(k, 1, k);
+  }
+
   setMorph(t: number): void {
     const m = this.rim.material as THREE.LineBasicMaterial;
     m.opacity = Math.max(0, (t - 0.6) / 0.4) * 0.5;

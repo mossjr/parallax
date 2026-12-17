@@ -28,7 +28,7 @@ const GLOBE_R = 1;
 const DISC_R = Math.PI;
 
 /** Does a ray from `o` along unit `d` meet the Earth at this morph (0 globe, 1 disc)? Sphere at the origin below 0.95, disc in the plane y = 0 above 0.05. */
-export function rayHitsEarth(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, morph: number): boolean {
+export function rayHitsEarth(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, morph: number, discScale = 1): boolean {
   if (morph < 0.95) {
     const b = o.x * d.x + o.y * d.y + o.z * d.z;
     const c = o.x * o.x + o.y * o.y + o.z * o.z - GLOBE_R * GLOBE_R;
@@ -37,7 +37,7 @@ export function rayHitsEarth(o: { x: number; y: number; z: number }, d: { x: num
   }
   if (morph > 0.05 && Math.abs(d.y) > 1e-9) {
     const t = -o.y / d.y;
-    if (t > 0 && Math.hypot(o.x + t * d.x, o.z + t * d.z) <= DISC_R) return true;
+    if (t > 0 && Math.hypot(o.x + t * d.x, o.z + t * d.z) <= DISC_R * discScale) return true;
   }
   return false;
 }
@@ -261,7 +261,7 @@ export class Stage implements StageApi {
     if (this.cam.mode !== "outside") return null;
     const cam = this.cam.camera;
     this.tmpV.set(ndcX, ndcY, 0.5).unproject(cam).sub(cam.position).normalize();
-    return pickSurface({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph);
+    return pickSurface({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph, this.discScaleNow);
   }
   /**
    * Is this scene point hidden behind the globe, seen from the outside camera? The segment from the camera to the point meets the sphere
@@ -281,7 +281,7 @@ export class Stage implements StageApi {
   hitsEarth(ndcX: number, ndcY: number): boolean {
     const cam = this.cam.camera;
     this.tmpV.set(ndcX, ndcY, 0.5).unproject(cam).sub(cam.position).normalize();
-    return rayHitsEarth({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph);
+    return rayHitsEarth({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph, this.discScaleNow);
   }
   requestRender(): void {
     /* the loop renders every frame while a scene is on screen */
@@ -291,6 +291,22 @@ export class Stage implements StageApi {
 
   private earthOpacityT = 1;
   private earthOpacityNow = 1;
+  private discScaleT = 1;
+  private discScaleNow = 1;
+  private pinHidden = false;
+
+  /** Demo 4: the disc's scale k (0.05 to 1), eased like the Earth opacity. The globe never changes. */
+  setDiscScale(k: number): void {
+    this.discScaleT = Math.max(0.05, Math.min(1, Number.isFinite(k) ? k : 1));
+  }
+  /** The disc scale as drawn this frame (eased). */
+  get discScale(): number {
+    return this.discScaleNow;
+  }
+  /** Demo 4 and 5 have no observer place: hide the pin. */
+  setPinVisible(on: boolean): void {
+    this.pinHidden = !on;
+  }
   private insets = new Set<InsetSpec>();
 
   /** Eases the Earth surface toward this opacity (time constant about 0.3 s, 0.12 s with reduced motion). The observer ground follows. */
@@ -493,7 +509,7 @@ export class Stage implements StageApi {
 
   private placePin(s: Readonly<SharedState>): void {
     const mode = this.cam.mode;
-    this.pin.visible = mode !== "observer" && mode !== "title";
+    this.pin.visible = mode !== "observer" && mode !== "title" && !this.pinHidden;
     if (!this.pin.visible) return;
     const f = morphFrame(s.place.lat, s.place.lon, this._morph);
     // free orbit can take the camera round to the far side: the pin is not drawn through the model from there (it is only drawn over the surface)
@@ -561,6 +577,7 @@ export class Stage implements StageApi {
     this.lookT.alt = s.look.altDeg;
     this.lookT.fov = s.look.fovDeg;
     this.cam.pullback = this.cam.mode === "observer" || reduced ? 1 : 1 + 0.15 * Math.sin(Math.PI * this.morphRaw);
+    this.cam.discScale = this.discScaleNow;
     this.cam.update(dt, m, this.lookT);
     const mode = this.cam.mode;
     const observer = mode === "observer";
@@ -570,6 +587,9 @@ export class Stage implements StageApi {
     this.earthOpacityNow += (this.earthOpacityT - this.earthOpacityNow) * kOp;
     if (Math.abs(this.earthOpacityT - this.earthOpacityNow) < 0.002) this.earthOpacityNow = this.earthOpacityT;
     this.earth.setOpacity(this.earthOpacityNow);
+    this.discScaleNow += (this.discScaleT - this.discScaleNow) * kOp;
+    if (Math.abs(this.discScaleT - this.discScaleNow) < 0.0005) this.discScaleNow = this.discScaleT;
+    this.earth.setDiscScale(this.discScaleNow);
     this.earth.setDayNight(!!this.layers.earth.userData["dayNight"]);
     this.earth.material.uniforms.uLimb!.value = observer ? 0 : 1;
 

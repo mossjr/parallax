@@ -18,20 +18,21 @@ export function pickSphere(origin: V3, dir: V3): LatLon | null {
   return { lat: Math.asin(Math.max(-1, Math.min(1, p.y))) * DEG, lon: Math.atan2(p.x, p.z) * DEG };
 }
 
-export function pickDisc(origin: V3, dir: V3): LatLon | null {
+/** `k` is the disc scale of Demo 4 (1 = the usual disc): the disc's radius is PI * k, and a place at colatitude c sits at distance k * c from the centre. */
+export function pickDisc(origin: V3, dir: V3, k = 1): LatLon | null {
   if (Math.abs(dir.y) < 1e-9) return null;
   const t = -origin.y / dir.y;
   if (t < 0) return null;
   const x = origin.x + dir.x * t;
   const z = origin.z + dir.z * t;
-  const rho = Math.hypot(x, z);
+  const rho = Math.hypot(x, z) / k;
   if (rho > Math.PI) return null;
   return { lat: 90 - rho * DEG, lon: rho < 1e-9 ? 0 : Math.atan2(x, z) * DEG };
 }
 
 /** Which place is under the ray, or null while morphing or off the model. */
-export function pickSurface(origin: V3, dir: V3, morph: number): LatLon | null {
+export function pickSurface(origin: V3, dir: V3, morph: number, discScale = 1): LatLon | null {
   if (morph <= 0.001) return pickSphere(origin, dir);
-  if (morph >= 0.999) return pickDisc(origin, dir);
+  if (morph >= 0.999) return pickDisc(origin, dir, discScale);
   return null;
 }

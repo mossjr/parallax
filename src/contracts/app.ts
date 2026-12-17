@@ -223,6 +223,10 @@ export interface StageApi {
    * CPU twin: core `surfacePointScaled` (K4e; Karan's `discPointScaled` is the t = 1 case). Eased with the same time constant as setEarthOpacity.
    */
   setDiscScale?(k: number): void;
+  /** Demo 4. The disc scale as drawn this frame (eased toward the last `setDiscScale`). 1 when never set. */
+  readonly discScale?: number;
+  /** Demos with no observer place (4 and 5) hide the pin; the module sets it back to true on dispose. */
+  setPinVisible?(on: boolean): void;
   /**
    * Demo 5. Optional until U5 lands, then required. false: the stage skips its own pass (Earth, sky, observer ground, labels) and only
    * clears the canvas and draws insets, so a demo that owns its picture (no place, no Earth) renders through `addInset` rectangles
