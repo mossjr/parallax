@@ -2,6 +2,18 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Control, DemoContext, PanelSection, SharedState, Store } from "../src/contracts/app";
 import demo from "../src/demos/over-the-horizon";
+
+// the picture (Vikram's scene.ts) is tested on its own; here the module is tested against a scene that only remembers what it was told
+vi.mock("../src/demos/over-the-horizon/scene", () => ({
+  HorizonScene: class {
+    input: unknown = null;
+    panelWidthPx(): number { return 720; }
+    attach(): void {}
+    setInput(i: unknown): void { this.input = i; }
+    update(): void {}
+    dispose(): void {}
+  },
+}));
 import { DEFAULT_CONTROLS, toLog } from "../src/demos/over-the-horizon/model";
 
 function fakeStore(init: Partial<SharedState> = {}): Store<SharedState> {
