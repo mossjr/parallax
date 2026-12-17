@@ -427,6 +427,7 @@ export class HorizonScene {
       p.stripRect = { x, y: top + viewH + gap, w: colW, h: stripH };
       setBox(p.root, p.rect);
       setBox(p.strip, p.stripRect);
+      p.root.classList.toggle("hz-small", viewH < 230 || colW < 300);
     });
   }
 

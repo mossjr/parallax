@@ -188,7 +188,7 @@ export function drawProfile(ctx: CanvasRenderingContext2D, wPx: number, hPx: num
   ctx.fillStyle = pal.text;
   const scaleText = n === 1 ? `${exaggerationLabel(n)}: heights and distances drawn alike` : `Vertical scale ×${n.toLocaleString("en-US")}: heights are stretched, distances are not`;
   ctx.fillText(scaleText, x0 + 2, y0 + 10);
-  if (notToScale) {
+  if (notToScale && S.plotH >= 90) {
     ctx.fillStyle = pal.faint;
     ctx.fillText("Target drawn 3 px tall so it can be found: not to scale", x0 + 2, y0 + 24);
   }

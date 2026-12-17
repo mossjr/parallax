@@ -16,3 +16,7 @@
 .hz-strip-title { height: 18px; padding: 2px 10px 0; font: 500 11px/16px var(--font-ui, system-ui, sans-serif); opacity: 0.85; }
 .hz-strip-canvas { display: block; }
 @media (prefers-reduced-motion: reduce) { .hz-view { cursor: default; } }
+.hz-small .hz-head { left: 6px; top: 6px; padding: 4px 8px; }
+.hz-small .hz-caption { font-size: 12px; }
+.hz-small .hz-sub { font-size: 11px; }
+.hz-small .hz-flags { left: 6px; bottom: 6px; font-size: 11px; padding: 3px 8px; }
