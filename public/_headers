@@ -13,6 +13,22 @@
 /audio/*
   Cache-Control: public, max-age=86400
 
+# HTML pages: "no-transform" stops Cloudflare injecting its own Web Analytics beacon script (our CSP would block it anyway, but it would log a violation in every visitor's console).
+/
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/privacy
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/privacy.html
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/terms
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/terms.html
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/404.html
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+
 /earth/*
   Cache-Control: public, max-age=86400
 
