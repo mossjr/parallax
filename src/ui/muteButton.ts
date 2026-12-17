@@ -1,4 +1,5 @@
 import type { AudioApi } from "../contracts/app";
+import { startSound } from "../app/soundStart";
 import { el } from "./dom";
 import { icon } from "./icons";
 
@@ -17,7 +18,7 @@ export function isTyping(t: EventTarget | null): boolean {
 }
 
 /**
- * The global mute: one glass bead, bottom left, on every screen. Mounted once on the page body, so it survives screen and demo changes.
+ * The global mute, and the ONLY on/off control for sound: one glass bead, bottom left, on every screen. Mounted once on the page body, so it survives screen and demo changes.
  * It toggles the master mute only; the music and sound-effect sliders keep their values. M does the same from anywhere that is not a text field.
  */
 export function mountMuteButton(host: HTMLElement, audio: AudioApi, save: (muted: boolean) => void): MuteButton {
@@ -32,13 +33,22 @@ export function mountMuteButton(host: HTMLElement, audio: AudioApi, save: (muted
   const paint = (muted: boolean): void => {
     button.setAttribute("aria-pressed", String(muted));
     button.classList.toggle("is-muted", muted);
+    button.title = muted ? "Unmute (M)" : "Mute (M)";
     button.replaceChildren(icon(muted ? "speakerOff" : "speaker", 20));
   };
   const toggle = (): void => {
     const next = !audio.isMuted;
     audio.setMuted(next);
     save(next);
-    if (!next) audio.sfx("toggle"); // a small confirmation when sound comes back; nothing when it goes
+    if (next) return;
+    // Unmuting is the browser gesture: start the audio (the track for this screen fades in), or fall back to muted if the browser refuses.
+    void startSound(audio).then((ok) => {
+      if (ok) audio.sfx("toggle"); // a small confirmation when sound comes back; nothing when it goes
+      else {
+        audio.setMuted(true);
+        save(true);
+      }
+    });
   };
   button.addEventListener("click", toggle);
   const onKey = (e: KeyboardEvent): void => {

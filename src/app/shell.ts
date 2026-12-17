@@ -201,8 +201,7 @@ export class Shell {
     };
     const begin = el("button", { class: "btn btn-primary btn-lg", type: "button", text: "Begin" });
     begin.addEventListener("click", () => {
-      void this.d.audio.unlock().then(() => this.d.audio.playScene("title"));
-      this.go("menu");
+      this.go("menu"); // Begin does nothing to sound: the mute bead is the only control for it
     });
     const about = el("button", { class: "btn btn-ghost btn-lg", type: "button", text: "Settings and credits" });
     about.addEventListener("click", () => this.openSheet());

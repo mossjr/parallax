@@ -108,6 +108,11 @@ h1, h2, h3, p { margin: 0; }
 .mute-bead.is-muted { background: rgba(243, 238, 226, 0.08); color: var(--ivory-300); }
 /* On phones a demo has a bottom sheet over the bottom-left corner, so the bead moves to the top left (the back button and HUD are hidden there). */
 @media (max-width: 640px) { body:has(.demo-screen) .mute-bead { bottom: auto; top: var(--panel-margin); } }
+.mute-bubble { position: fixed; z-index: 71; left: calc(var(--panel-margin) + var(--bead) + 12px); bottom: calc(var(--panel-margin) + 2px); pointer-events: none; padding: 11px 16px; border-radius: 14px; background: rgba(12, 15, 22, 0.94); border: var(--bead-rim); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); font: 500 15px/1.2 var(--font-ui); color: var(--ivory-100); white-space: nowrap; max-width: calc(100vw - 2 * var(--panel-margin) - var(--bead) - 12px); }
+.mute-bubble:empty { display: none; }
+.mute-bubble::before { content: ""; position: absolute; left: -6px; top: 50%; width: 11px; height: 11px; margin-top: -6px; transform: rotate(45deg); background: rgba(12, 15, 22, 0.94); border-left: 1px solid var(--line-3); border-bottom: 1px solid var(--line-3); }
+@media (max-width: 640px) { body:has(.demo-screen) .mute-bubble { bottom: auto; top: calc(var(--panel-margin) + 2px); } }
+@media (prefers-reduced-motion: no-preference) { .mute-bubble:not(:empty) { animation: bubblein 240ms var(--ease-out, ease-out) both; } @keyframes bubblein { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } } }
 .bead-small { width: 36px; height: 36px; }
 
 .section { border-top: 1px solid var(--line-1); }
