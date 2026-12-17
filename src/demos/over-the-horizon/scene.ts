@@ -154,7 +154,9 @@ class Panel {
   overlayKey = "";
   stripKey = "";
 
-  constructor(model: PanelModel) {
+  readonly switchBtns: Record<PanelModel, HTMLButtonElement>;
+
+  constructor(model: PanelModel, onSwitch: (m: PanelModel) => void) {
     this.model = model;
     this.camera.rotation.order = "YXZ";
     this.skyMat = new THREE.ShaderMaterial({
@@ -197,7 +199,19 @@ class Panel {
     this.sub = el("div", { class: "hz-sub" });
     this.flags = el("div", { class: "hz-flags" });
     this.overlay = el("canvas", { class: "hz-overlay", "aria-hidden": "true" });
-    this.root = el("div", { class: `hz-view hz-${model}`, tabindex: "0", role: "img", "aria-label": `${label}: the observer's view. Arrow keys look around, Home resets.` }, this.overlay, el("div", { class: "hz-head" }, this.caption, this.sub), this.flags);
+    // on a narrow screen one panel shows at a time (design: phone); this switch is hidden by CSS otherwise
+    const mk = (m: PanelModel, text: string): HTMLButtonElement => {
+      const b = el("button", { class: "hz-switch-btn", type: "button", text, "aria-pressed": String(m === model) });
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onSwitch(m);
+      });
+      b.addEventListener("pointerdown", (e) => e.stopPropagation());
+      return b;
+    };
+    this.switchBtns = { globe: mk("globe", "Globe"), flat: mk("flat", "Flat") };
+    const sw = el("div", { class: "hz-switch", role: "group", "aria-label": "Which model to show" }, this.switchBtns.globe, this.switchBtns.flat);
+    this.root = el("div", { class: `hz-view hz-${model}`, tabindex: "0", role: "img", "aria-label": `${label}: the observer's view. Arrow keys look around, Home resets.` }, this.overlay, el("div", { class: "hz-head" }, this.caption, this.sub), this.flags, sw);
     this.stripTitle = el("div", { class: "hz-strip-title", text: "Side profile" });
     this.stripCanvas = el("canvas", { class: "hz-strip-canvas", "aria-hidden": "true" });
     this.strip = el("div", { class: `hz-strip hz-${model}` }, this.stripTitle, this.stripCanvas);
@@ -232,6 +246,8 @@ export class HorizonScene {
   private userPitch = 0;
   private time = 0;
   private units = currentSettings().units;
+  /** Which panel shows when the screen is too narrow for two. */
+  private narrowShows: PanelModel = "globe";
 
   /** Width in CSS pixels of one panel (the readout card uses it for "N pixels tall at this lens"). */
   panelWidthPx(): number {
@@ -317,7 +333,11 @@ export class HorizonScene {
     this.mode = mode;
     const models: PanelModel[] = mode === "both" ? ["globe", "flat"] : [mode];
     for (const m of models) {
-      const p = new Panel(m);
+      const p = new Panel(m, (which) => {
+        this.narrowShows = which;
+        for (const q of this.panels) q.stripKey = q.overlayKey = "";
+        this.stage?.requestRender();
+      });
       this.root!.append(p.root, p.strip);
       p.handle = this.stage!.addInset({ scene: p.scene, camera: p.camera, rect: () => (p.rect.w > 2 && p.rect.h > 2 ? p.rect : null) });
       this.attachDrag(p);
@@ -417,12 +437,29 @@ export class HorizonScene {
     const left = M;
     const availW = Math.max(120, right - left);
     const availH = Math.max(120, bottom - top);
-    const n = this.panels.length;
+    // two panels need about 560 px; below that one shows at a time with a Globe | Flat switch
+    const narrow = this.panels.length === 2 && availW < 560;
+    const shown = narrow ? this.panels.filter((p) => p.model === this.narrowShows) : this.panels;
+    const n = shown.length;
     const gap = 12;
-    const stripH = availH > 420 ? Math.min(170, Math.round(availH * 0.26)) : 100;
+    const stripH = availH > 420 ? Math.min(170, Math.round(availH * 0.26)) : availH > 300 ? 84 : 64;
     const viewH = Math.max(100, availH - stripH - gap);
     const colW = (availW - gap * (n - 1)) / n;
-    this.panels.forEach((p, i) => {
+    for (const p of this.panels) {
+      const on = shown.includes(p);
+      p.root.hidden = !on;
+      p.strip.hidden = !on;
+      p.root.classList.toggle("hz-narrow", narrow);
+      if (narrow) {
+        p.switchBtns.globe.setAttribute("aria-pressed", String(p.model === "globe"));
+        p.switchBtns.flat.setAttribute("aria-pressed", String(p.model === "flat"));
+      }
+      if (!on) {
+        p.rect = { x: 0, y: 0, w: 0, h: 0 }; // the inset skips a panel with no rectangle
+        p.stripRect = { x: 0, y: 0, w: 0, h: 0 };
+      }
+    }
+    shown.forEach((p, i) => {
       const x = left + i * (colW + gap);
       p.rect = { x, y: top, w: colW, h: viewH };
       p.stripRect = { x, y: top + viewH + gap, w: colW, h: stripH };
