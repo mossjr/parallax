@@ -1,18 +1,14 @@
 /* The mini player: the mute bead's popover. Glass from the tokens, the side panel's ease and duration, the 44 px touch rule. */
 
-/* the chevron badge: 24 px on the bead's top-right rim; its hit area reaches 8 px further up and right, away from the bead, so the bead keeps its own click */
-.player-chev { position: absolute; right: -8px; top: -8px; width: 24px; height: 24px; padding: 0; border-radius: var(--r-full); display: grid; place-items: center; background: var(--glass-fill-solid); border: var(--bead-rim); color: var(--ivory-100); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); z-index: 2; }
-.player-chev::after { content: ""; position: absolute; inset: -8px -8px 0 0; }
-.player-chev:hover { background: #1b2030; }
-.player-chev svg { transition: transform var(--d-base) var(--ease-out); }
-.player.is-open .player-chev svg { transform: rotate(180deg); }
-/* on a phone demo the bead is at the top, so the player drops below it and the chevron points down */
-@media (max-width: 640px) {
-  body:has(.demo-screen) .player-chev { top: auto; bottom: -8px; }
-  body:has(.demo-screen) .player-chev::after { inset: 0 -8px -8px 0; }
-  body:has(.demo-screen) .player-chev svg { transform: rotate(180deg); }
-  body:has(.demo-screen) .player.is-open .player-chev svg { transform: none; }
-}
+/* the hold ring: a thin ring around the bead that fills over the 500 ms of a long press (it is progress feedback, so it keeps running under reduced motion).
+   It appears a moment after the press starts, so a quick tap to mute never flashes it. */
+.player-ring { position: absolute; inset: -4px; pointer-events: none; z-index: 2; opacity: 0; }
+.player-ring svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.player-ring circle { fill: none; stroke: var(--ivory-100); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 157.08; stroke-dashoffset: 157.08; }
+.player.is-holding .player-ring { opacity: 1; transition: opacity 90ms linear 110ms; }
+.player.is-holding .player-ring circle { stroke-dashoffset: 0; transition: stroke-dashoffset 500ms linear; }
+/* the bead must not select, show a callout or zoom on a long press */
+.player .mute-bead { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
 .player-panel { position: absolute; left: 0; bottom: calc(100% + 12px); width: min(344px, calc(100vw - 2 * var(--panel-margin))); border-radius: var(--r-panel); overflow: hidden; transform-origin: 0 100%;
   opacity: 0; visibility: hidden; transform: translateY(10px) scale(0.96); transition: opacity var(--d-base) var(--ease-out), transform var(--d-panel) var(--ease-out), visibility 0s linear var(--d-panel); }
@@ -24,7 +20,6 @@
 @media (prefers-reduced-motion: reduce) {
   .player-panel, .player.is-open .player-panel { transform: none; transition: opacity var(--d-reduced) linear, visibility 0s linear var(--d-reduced); }
   .player.is-open .player-panel { transition-delay: 0s; }
-  .player-chev svg { transition: none; }
 }
 
 .pl-body { position: relative; display: grid; gap: var(--s-3); padding: var(--s-3) var(--s-3) var(--s-3); }

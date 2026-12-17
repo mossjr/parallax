@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AudioManager } from "../src/app/audio";
 import { bindMediaSession, SESSION_ALBUM, SESSION_ARTIST, type SessionHost } from "../src/app/mediaSession";
-import { fmtTime, mountPlayer, type Player, type PlayerOptions } from "../src/ui/player";
+import { LONG_PRESS_MS, fmtTime, mountPlayer, type Player, type PlayerOptions } from "../src/ui/player";
 import { FakeAudio, FakeContext, TRACKS, elements } from "./fake-audio";
 
 // The mini player (the mute bead grown): what it shows, what each control does, how it opens and closes, the keys, and the Media Session.
@@ -52,60 +52,211 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the bead and the chevron", () => {
+const press = (type: string, target: Element, init: { pointerType?: string; x?: number; y?: number; button?: number } = {}): void => {
+  const e = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperties(e, { pointerType: { value: init.pointerType ?? "mouse" }, button: { value: init.button ?? 0 }, isPrimary: { value: true }, clientX: { value: init.x ?? 0 }, clientY: { value: init.y ?? 0 } });
+  target.dispatchEvent(e);
+};
+/** A press on the bead that is held for `ms`, then released (and the click a browser sends after a release). */
+const hold = (ms: number, pointerType = "mouse", clickAfter = true): void => {
+  const bead = q("#mute-toggle");
+  press("pointerdown", bead, { pointerType });
+  vi.advanceTimersByTime(ms);
+  press("pointerup", bead, { pointerType });
+  if (clickAfter) click(bead);
+};
+const longPress = (): void => hold(LONG_PRESS_MS);
+
+describe("the bead: a short press mutes, a long press opens", () => {
   beforeEach(() => mount());
-  it("the bead is still the mute button, with its id, and the chevron is a separate labelled button that starts closed", () => {
+  it("the bead is still the mute button, with its id, and it starts closed and described", () => {
     const bead = q<HTMLButtonElement>("#mute-toggle");
     expect(bead.getAttribute("aria-label")).toBe("Mute");
     expect(bead.getAttribute("aria-pressed")).toBe("true"); // first visit: muted
-    const chev = q<HTMLButtonElement>(".player-chev");
-    expect(chev).not.toBe(bead);
-    expect(chev.getAttribute("aria-label")).toBe("Open the music player");
-    expect(chev.getAttribute("aria-expanded")).toBe("false");
-    expect(chev.getAttribute("aria-controls")).toBe("player-panel");
+    expect(bead.getAttribute("aria-expanded")).toBe("false");
+    expect(bead.getAttribute("aria-controls")).toBe("player-panel");
+    expect(bead.getAttribute("aria-keyshortcuts")).toBe("M Shift+Enter");
+    expect(document.querySelector(".player-chev")).toBeNull(); // the chevron is gone
     expect(player.isOpen()).toBe(false);
     expect(q("#player-panel").hasAttribute("inert")).toBe(true); // out of the tab order while closed
   });
-  it("one click on the bead only mutes or unmutes: it never opens the player", async () => {
-    click(q("#mute-toggle")); // first visit is muted, so this unmutes and starts the sound
+  it("says how to use it: click to mute (or unmute), hold for music controls", async () => {
+    const bead = q<HTMLButtonElement>("#mute-toggle");
+    expect(bead.title).toBe("Click to unmute, hold for music controls (M)"); // a first visit is muted
+    expect(bead.getAttribute("aria-description")).toBe("Click to unmute, hold for music controls");
+    audio.setMuted(false);
+    expect(bead.title).toBe("Click to mute, hold for music controls (M)");
+    expect(bead.getAttribute("aria-description")).toBe("Click to mute, hold for music controls");
+  });
+  it("a short press (mouse) only mutes or unmutes: it never opens the player, and the ring does not stay", async () => {
+    hold(200);
     await flush();
+    expect(audio.isMuted).toBe(false); // first visit is muted, so this unmuted it (and started the sound)
     expect(opts.saveMuted).toHaveBeenLastCalledWith(false);
-    expect(audio.isMuted).toBe(false);
     expect(player.isOpen()).toBe(false);
-    click(q("#mute-toggle"));
+    expect(q(".player").classList.contains("is-holding")).toBe(false);
+    hold(120);
     expect(audio.isMuted).toBe(true);
     expect(opts.saveMuted).toHaveBeenLastCalledWith(true);
     expect(player.isOpen()).toBe(false);
   });
-  it("the chevron opens and closes the player (aria-expanded and the label follow) and leaves the mute alone", () => {
-    const chev = q<HTMLButtonElement>(".player-chev");
-    click(chev);
-    expect(player.isOpen()).toBe(true);
-    expect(chev.getAttribute("aria-expanded")).toBe("true");
-    expect(chev.getAttribute("aria-label")).toBe("Close the music player");
-    expect(q("#player-panel").hasAttribute("inert")).toBe(false);
-    expect(audio.isMuted).toBe(true);
-    click(chev);
+  it("a short press with touch is the same", async () => {
+    hold(250, "touch");
+    await flush();
+    expect(audio.isMuted).toBe(false);
     expect(player.isOpen()).toBe(false);
   });
-  it("Esc closes it, and puts focus back on the chevron if it was inside", () => {
-    click(q(".player-chev"));
-    q<HTMLElement>(".pl-play").focus();
+  it("a long press (mouse) opens the player and does NOT flip the mute, even though the release sends a click", () => {
+    longPress();
+    expect(player.isOpen()).toBe(true);
+    expect(audio.isMuted).toBe(true); // unchanged
+    expect(opts.saveMuted).not.toHaveBeenCalled();
+    expect(q("#mute-toggle").getAttribute("aria-expanded")).toBe("true");
+  });
+  it("a long press with touch does the same", () => {
+    hold(LONG_PRESS_MS, "touch");
+    expect(player.isOpen()).toBe(true);
+    expect(audio.isMuted).toBe(true);
+    expect(opts.saveMuted).not.toHaveBeenCalled();
+  });
+  it("the threshold is 500 ms: 480 ms is still a short press, 500 ms is long", async () => {
+    expect(LONG_PRESS_MS).toBe(500);
+    hold(LONG_PRESS_MS - 20);
+    await flush();
+    expect(player.isOpen()).toBe(false);
+    expect(audio.isMuted).toBe(false);
+    audio.setMuted(true);
+    hold(LONG_PRESS_MS);
+    expect(player.isOpen()).toBe(true);
+  });
+  it("the ring fills while the bead is held, and goes when it is released or the press is dragged away", () => {
+    const bead = q("#mute-toggle");
+    press("pointerdown", bead);
+    expect(q(".player").classList.contains("is-holding")).toBe(true);
+    expect(document.querySelector(".player-ring circle")).not.toBeNull();
+    vi.advanceTimersByTime(300);
+    press("pointerup", bead);
+    expect(q(".player").classList.contains("is-holding")).toBe(false);
+    press("pointerdown", bead, { x: 10, y: 10 });
+    press("pointermove", bead, { x: 40, y: 10 }); // dragged 30 px: not a press
+    expect(q(".player").classList.contains("is-holding")).toBe(false);
+    vi.advanceTimersByTime(700);
+    expect(player.isOpen()).toBe(false);
+  });
+  it("a small wobble of the finger (under 10 px) is still a press", () => {
+    const bead = q("#mute-toggle");
+    press("pointerdown", bead, { pointerType: "touch", x: 10, y: 10 });
+    press("pointermove", bead, { pointerType: "touch", x: 14, y: 13 });
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(player.isOpen()).toBe(true);
+  });
+  it("leaving the bead, or the browser cancelling the touch, cancels the press", () => {
+    const bead = q("#mute-toggle");
+    press("pointerdown", bead);
+    press("pointerleave", bead);
+    vi.advanceTimersByTime(700);
+    expect(player.isOpen()).toBe(false);
+    press("pointerdown", bead, { pointerType: "touch" });
+    press("pointercancel", bead, { pointerType: "touch" });
+    vi.advanceTimersByTime(700);
+    expect(player.isOpen()).toBe(false);
+  });
+  it("only the primary button counts: a right-button press does not start the hold", () => {
+    press("pointerdown", q("#mute-toggle"), { button: 2 });
+    vi.advanceTimersByTime(700);
+    expect(player.isOpen()).toBe(false);
+  });
+  it("a long press on an open (pinned) player closes it; the next short press mutes again as usual", async () => {
+    longPress();
+    expect(player.isOpen()).toBe(true);
+    longPress();
+    expect(player.isOpen()).toBe(false);
+    hold(100);
+    await flush();
+    expect(audio.isMuted).toBe(false);
+  });
+  it("the click that follows a long press is eaten even when it lands on the icon inside the bead, as a real click does", () => {
+    const bead = q("#mute-toggle");
+    press("pointerdown", bead);
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    press("pointerup", bead);
+    click(bead.querySelector("svg")!);
+    expect(audio.isMuted).toBe(true);
+    expect(opts.saveMuted).not.toHaveBeenCalled();
+  });
+  it("the click that follows a long press is eaten once and not later", async () => {
+    longPress();
+    vi.advanceTimersByTime(1000); // well past the click that never came
+    click(q("#mute-toggle")); // a later keyboard-style click
+    await flush();
+    expect(audio.isMuted).toBe(false);
+  });
+});
+
+describe("the keyboard and the context menu", () => {
+  beforeEach(() => mount());
+  it("Enter and Space on the bead press it: they mute", async () => {
+    const bead = q("#mute-toggle");
+    const e = key("Enter", {}, bead);
+    expect(e.defaultPrevented).toBe(false); // left to the button, which sends a click
+    click(bead);
+    await flush();
+    expect(audio.isMuted).toBe(false);
+    expect(player.isOpen()).toBe(false);
+  });
+  it("Shift+Enter opens the player (and not a mute), with focus inside it", () => {
+    const e = key("Enter", { shiftKey: true }, q("#mute-toggle"));
+    expect(e.defaultPrevented).toBe(true); // so the button does not also click
+    expect(player.isOpen()).toBe(true);
+    expect(audio.isMuted).toBe(true);
+    expect(document.activeElement).toBe(q(".pl-play"));
+  });
+  it("the ContextMenu key and Shift+F10 open it too, and the browser's own menu is suppressed", () => {
+    const e = key("ContextMenu", {}, q("#mute-toggle"));
+    expect(e.defaultPrevented).toBe(true);
+    expect(player.isOpen()).toBe(true);
+    // the contextmenu event some browsers send right after must not toggle it shut again
+    const ctx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    q("#mute-toggle").dispatchEvent(ctx);
+    expect(ctx.defaultPrevented).toBe(true);
+    expect(player.isOpen()).toBe(true);
+    key("Escape");
+    key("F10", { shiftKey: true }, q("#mute-toggle"));
+    expect(player.isOpen()).toBe(true);
+  });
+  it("a right-click opens it (and does not mute); a second right-click closes it", () => {
+    const open = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 });
+    q("#mute-toggle").dispatchEvent(open);
+    expect(open.defaultPrevented).toBe(true);
+    expect(player.isOpen()).toBe(true);
+    expect(audio.isMuted).toBe(true);
+    vi.advanceTimersByTime(1000);
+    q("#mute-toggle").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
+    expect(player.isOpen()).toBe(false);
+  });
+  it("the phone's own long-press menu (contextmenu after our long press) does not toggle the player back", () => {
+    const bead = q("#mute-toggle");
+    press("pointerdown", bead, { pointerType: "touch" });
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(player.isOpen()).toBe(true);
+    const ctx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    bead.dispatchEvent(ctx);
+    expect(ctx.defaultPrevented).toBe(true);
+    expect(player.isOpen()).toBe(true);
+  });
+  it("Esc closes it, and puts focus back on the bead if it was inside", () => {
+    key("Enter", { shiftKey: true }, q("#mute-toggle"));
+    expect(document.activeElement).toBe(q(".pl-play"));
     key("Escape");
     expect(player.isOpen()).toBe(false);
-    expect(document.activeElement).toBe(q(".player-chev"));
+    expect(document.activeElement).toBe(q("#mute-toggle"));
   });
   it("a press outside closes it; a press inside does not", () => {
-    click(q(".player-chev"));
+    longPress();
     pointer("pointerdown", q(".pl-title"));
     expect(player.isOpen()).toBe(true);
     pointer("pointerdown", document.body);
     expect(player.isOpen()).toBe(false);
-  });
-  it("opened from the keyboard, focus moves into the player (to Play)", () => {
-    const chev = q<HTMLButtonElement>(".player-chev");
-    chev.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })); // Enter or Space on a button sends a click with no pointer
-    expect(document.activeElement).toBe(q(".pl-play"));
   });
 });
 
@@ -121,8 +272,8 @@ describe("hover and focus peek (desktop)", () => {
     vi.advanceTimersByTime(700);
     expect(player.isOpen()).toBe(false);
   });
-  it("a player opened with the chevron stays open when the pointer leaves", () => {
-    click(q(".player-chev"));
+  it("a player opened by a long press stays open when the pointer leaves", () => {
+    longPress();
     pointer("pointerleave", q(".player"));
     vi.advanceTimersByTime(2000);
     expect(player.isOpen()).toBe(true);
@@ -188,7 +339,7 @@ describe("playing, with no autoplay", () => {
   });
   it("the credit link names the licence and opens the Credits (and closes the player)", async () => {
     audio.playScene("title");
-    click(q(".player-chev"));
+    longPress();
     click(q(".pl-play"));
     await flush();
     const lic = q<HTMLButtonElement>(".pl-lic");
@@ -259,7 +410,7 @@ describe("the progress bar", () => {
     seek.dispatchEvent(new Event("change", { bubbles: true }));
     expect(audio.getProgress().pos).toBe(65);
     audio.seek(65);
-    click(q(".player-chev"));
+    longPress();
     vi.advanceTimersByTime(300);
     expect(seek.getAttribute("aria-valuetext")).toBe("1:05 of 3:20");
     expect(seek.getAttribute("aria-label")).toBe("Position in the track");
@@ -338,7 +489,7 @@ describe("the keyboard", () => {
     input.remove();
   });
   it("Space on a slider in the player plays or pauses; Space on a button is left to the button", () => {
-    click(q(".player-chev"));
+    longPress();
     const sp = key(" ", {}, q(".pl-seek"));
     expect(sp.defaultPrevented).toBe(true);
     expect(audio.isPaused).toBe(true);

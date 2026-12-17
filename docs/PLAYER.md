@@ -4,7 +4,9 @@ Built on branch `player` (off `main`). Files: `src/ui/player.ts` (the view), `sr
 
 ## What it is
 
-One click on the bead still mutes, exactly as before (a first visit starts muted, with the "Want to listen to the music?" prompt). A small chevron badge on the bead's top-right rim opens the player. On a desktop, hovering the bead for about 0.3 s or tabbing onto it also opens it (a "peek": it closes when the pointer or focus leaves). On touch, the chevron is the way in. Esc, a press outside, or the chevron again closes it. It uses the side panel's glass, ease and duration; with reduced motion it only fades.
+A short press on the bead mutes or unmutes, exactly as before (a first visit starts muted, with the "Want to listen to the music?" prompt, now with a second line, "Hold for more controls"). A long press (500 ms, mouse or touch) opens the player. While the bead is held a thin ring fills around it, so people learn it; it appears after about 0.1 s, so a quick tap never flashes it. A long press does not also flip the mute: the click that follows the release is swallowed. A press that is dragged more than 10 px, leaves the bead, or is cancelled does nothing. A long press on an already pinned player closes it. The bead's title and `aria-description` read "Click to mute, hold for music controls" ("Click to unmute, ..." while muted).
+
+Other ways in: Shift+Enter, the ContextMenu key, Shift+F10 or a right-click on the bead (Enter and Space still mute; the browser's own context menu never shows over the bead). Keyboard opening moves focus to Play. On a desktop, hovering the bead for about 0.3 s or tabbing onto it also opens it as a "peek" that closes when the pointer or keyboard focus leaves (focus left behind by a mouse click does not hold it open); a long press pins it, and it then stays until Esc, a press outside, or another long press. It uses the side panel's glass, ease and duration; with reduced motion it only fades. (The chevron badge from the first version is gone.)
 
 Inside: track title, "Parallax soundtrack, Kyle Davis" with the licence (CC BY 4.0) as a link that opens Credits, a seekable progress bar, shuffle, previous, play/pause, next, the track list, the mute toggle, and the music volume slider. The slider is the same setting as the one in Settings: both call `audio.setVolume("music")`, both save, and the player listens (`audio.onVolumeChange`) so a change made in the Settings sheet shows here.
 
@@ -23,7 +25,7 @@ M mute (as before), K play/pause, Shift+N next, Shift+P previous, Space on a sli
 
 ## Accessibility
 
-The panel is a labelled toolbar (`role="toolbar"`, "Music player"); every button has a name; shuffle and mute are `aria-pressed`; the list button is `aria-expanded`; the chevron is `aria-expanded` with `aria-controls`; the current row has `aria-current`; the sliders have spoken values ("1:05 of 3:20", "50 percent"); a polite live region announces "Now playing: ...". The closed panel is `inert`. Shortcuts are declared with `aria-keyshortcuts`. Touch targets are 44 px (the chevron badge is 24 px with its hit area reaching 8 px further up and right).
+The panel is a labelled toolbar (`role="toolbar"`, "Music player"); every button has a name; shuffle and mute are `aria-pressed`; the list button is `aria-expanded`; the bead is `aria-haspopup`, `aria-expanded` and `aria-controls` the panel, with `aria-keyshortcuts="M Shift+Enter"`; the current row has `aria-current`; the sliders have spoken values ("1:05 of 3:20", "50 percent"); a polite live region announces "Now playing: ...". The closed panel is `inert`. Shortcuts are declared with `aria-keyshortcuts`. Touch targets are 44 px (the bead itself; there is no separate small target any more).
 
 ## Media Session
 
@@ -31,7 +33,7 @@ The panel is a labelled toolbar (`role="toolbar"`, "Music player"); every button
 
 ## Layout
 
-`.player` is the one fixed 44 px box (bottom-left, `--panel-margin`) that holds the bead, the chevron and the popover, so the bead's position is unchanged. Order along the bottom: mute bead, then the model bead (12 px right of it), then the Flights player bead. The popover opens above the bead (344 px wide, never wider than the screen).
+`.player` is the one fixed 44 px box (bottom-left, `--panel-margin`) that holds the bead, the hold ring and the popover, so the bead's position is unchanged. Order along the bottom: mute bead, then the model bead (12 px right of it), then the Flights player bead. The popover opens above the bead (344 px wide, never wider than the screen).
 
 On a phone, a demo moves the bead to the top-left (as before). The player then drops down from the bead instead, in a compact spacing, so it stays above the bottom sheet and does not cover the sheet's own back and collapse beads on a 375 by 667 screen (it ends at the sheet's top edge). On the title and menu screens the bead is at the bottom-left and the player opens above it.
 

@@ -5,9 +5,10 @@ import { el } from "./dom";
 import { icon } from "./icons";
 import { isTyping, mountMuteButton, type MuteButton } from "./muteButton";
 
-// The mute bead, grown into a small media player (design: Kyle's round 3). The bead still mutes with one click. A small chevron on the bead (and hover or
-// keyboard focus on a desktop) opens the player: previous, play/pause, next, shuffle, mute, a music volume slider, the track and its credit, a seekable
-// progress bar and the list of tracks. Esc or a click elsewhere closes it. It never starts sound by itself: the first sound is always the person's own press.
+// The mute bead, grown into a small media player (design: Kyle's round 3). A short press on the bead still mutes. A long press (500 ms, mouse or touch, with a ring
+// that fills as you hold), Shift+Enter, the ContextMenu key or a right-click opens the player; so does hovering the bead, or tabbing onto it, on a desktop: previous,
+// play/pause, next, shuffle, mute, a music volume slider, the track and its credit, a seekable progress bar and the list of tracks. Esc or a press elsewhere closes it.
+// It never starts sound by itself: the first sound is always the person's own press.
 
 export interface PlayerOptions {
   saveMuted(muted: boolean): void;
@@ -23,7 +24,6 @@ export interface Player {
   readonly root: HTMLElement;
   readonly bead: HTMLButtonElement;
   readonly panel: HTMLElement;
-  readonly chevron: HTMLButtonElement;
   isOpen(): boolean;
   open(): void;
   close(): void;
@@ -42,6 +42,10 @@ export const fmtTime = (s: number): string => {
 
 const HOVER_IN_MS = 280;
 const HOVER_OUT_MS = 480;
+/** A press on the bead held this long opens the player instead of muting. */
+export const LONG_PRESS_MS = 500;
+/** A finger or mouse that moves further than this during the press is a drag, not a press. */
+const HOLD_SLOP_PX = 10;
 
 /** Keyboard focus (not a mouse click's focus). A browser that cannot answer counts as keyboard focus. */
 function focusVisible(t: HTMLElement): boolean {
@@ -58,7 +62,6 @@ export function mountPlayer(host: HTMLElement, audio: AudioManager, o: PlayerOpt
   const bead: MuteButton = mountMuteButton(root, audio, o.saveMuted);
 
   const panelId = "player-panel";
-  const chevron = el("button", { class: "player-chev", type: "button", "aria-label": "Open the music player", "aria-expanded": "false", "aria-controls": panelId }, icon("chevronUp", 14));
 
   // ---- the track
   const title = el("p", { class: "pl-title" });
@@ -100,7 +103,18 @@ export function mountPlayer(host: HTMLElement, audio: AudioManager, o: PlayerOpt
     el("div", { class: "panel-sheen", "aria-hidden": "true" }),
     el("div", { class: "pl-body" }, el("div", { class: "pl-head" }, title, subLine), progress, transport, volume, listWrap, status),
   );
-  root.append(chevron, panel);
+  const ring = el("span", { class: "player-ring", "aria-hidden": "true" });
+  {
+    // a thin ring that fills around the bead while it is held (500 ms), so the long press can be learned
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 52 52");
+    const c = document.createElementNS(NS, "circle");
+    for (const [k, v] of [["cx", "26"], ["cy", "26"], ["r", "25"], ["transform", "rotate(-90 26 26)"]] as const) c.setAttribute(k, v);
+    svg.append(c);
+    ring.append(svg);
+  }
+  root.append(ring, panel);
 
   // ---- painting
   const setFill = (input: HTMLInputElement): void => {
@@ -238,7 +252,7 @@ export function mountPlayer(host: HTMLElement, audio: AudioManager, o: PlayerOpt
 
   // ---- open and close
   let isOpen = false;
-  let pinned = false; // opened with the chevron (stays until Esc, a click elsewhere, or the chevron again); otherwise it is a hover or focus peek
+  let pinned = false; // opened by a long press (or Shift+Enter, the ContextMenu key, a right-click): stays until Esc, a press elsewhere, or another long press; otherwise it is a hover or focus peek
   let inTimer: ReturnType<typeof setTimeout> | undefined;
   let outTimer: ReturnType<typeof setTimeout> | undefined;
   let tick: ReturnType<typeof setInterval> | undefined;
@@ -249,8 +263,7 @@ export function mountPlayer(host: HTMLElement, audio: AudioManager, o: PlayerOpt
     isOpen = v;
     root.dataset["open"] = String(v);
     root.classList.toggle("is-open", v);
-    chevron.setAttribute("aria-expanded", String(v));
-    chevron.setAttribute("aria-label", v ? "Close the music player" : "Open the music player");
+    bead.button.setAttribute("aria-expanded", String(v));
     if (v) panel.removeAttribute("inert");
     else panel.setAttribute("inert", "");
     if (v) {
@@ -272,8 +285,8 @@ export function mountPlayer(host: HTMLElement, audio: AudioManager, o: PlayerOpt
     clearTimeout(outTimer);
     setOpen(false);
   }
-
-  chevron.addEventListener("click", (e) => {
+  /** The deliberate way in: a long press, Shift+Enter, the ContextMenu key or a right-click. Opens and pins; on a pinned player it closes again. */
+  const toggleFromBead = (fromKeyboard: boolean): void => {
     clearTimeout(inTimer);
     clearTimeout(outTimer);
     if (isOpen && pinned) {
@@ -282,9 +295,85 @@ export function mountPlayer(host: HTMLElement, audio: AudioManager, o: PlayerOpt
     }
     pinned = true;
     setOpen(true);
-    if (e.detail === 0) (panel.querySelector<HTMLElement>(".pl-play") ?? panel).focus(); // from the keyboard: into the player
-  });
+    if (fromKeyboard) (panel.querySelector<HTMLElement>(".pl-play") ?? panel).focus(); // from the keyboard: into the player
+  };
 
+  // ---- the long press on the bead. A short press is the bead's own click (mute); a press held for LONG_PRESS_MS opens the player and then does NOT mute on release.
+  let holdTimer: ReturnType<typeof setTimeout> | undefined;
+  let holdFrom: { x: number; y: number } | null = null;
+  let longFired = false;
+  let eatClick = false;
+  let keyOpenAt = -1000;
+  const endHold = (): void => {
+    clearTimeout(holdTimer);
+    holdTimer = undefined;
+    holdFrom = null;
+    root.classList.remove("is-holding");
+  };
+  bead.button.addEventListener("pointerdown", (e) => {
+    endHold();
+    longFired = false;
+    if (e.button !== 0 || !e.isPrimary) return;
+    holdFrom = { x: e.clientX, y: e.clientY };
+    root.classList.add("is-holding"); // the ring fills over LONG_PRESS_MS
+    holdTimer = setTimeout(() => {
+      longFired = true;
+      endHold();
+      toggleFromBead(false);
+    }, LONG_PRESS_MS);
+  });
+  bead.button.addEventListener("pointermove", (e) => {
+    if (holdFrom && Math.hypot(e.clientX - holdFrom.x, e.clientY - holdFrom.y) > HOLD_SLOP_PX) endHold(); // a drag off the bead is not a press
+  });
+  bead.button.addEventListener("pointerup", () => {
+    endHold();
+    if (longFired) {
+      eatClick = true; // the click that follows this release must not flip the mute
+      setTimeout(() => (eatClick = false), 400);
+    }
+  });
+  for (const t of ["pointercancel", "pointerleave"] as const) bead.button.addEventListener(t, () => endHold());
+  // capture phase on the wrapper, so this runs before the bead's own click handler
+  root.addEventListener(
+    "click",
+    (e) => {
+      if (eatClick && bead.button.contains(e.target as Node | null)) {
+        eatClick = false;
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    },
+    true,
+  );
+  bead.button.addEventListener("contextmenu", (e) => {
+    e.preventDefault(); // right-click, the ContextMenu key, and a phone's own long-press menu: never the browser's menu over our bead
+    if (longFired || Date.now() - keyOpenAt < 400) return; // our long press (or the key) has just opened it: do not toggle it back
+    toggleFromBead(false);
+  });
+  bead.button.addEventListener("keydown", (e) => {
+    const shiftEnter = e.key === "Enter" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+    const menuKey = e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey);
+    if (shiftEnter || menuKey) {
+      e.preventDefault(); // plain Enter and Space still press the bead (mute)
+      keyOpenAt = Date.now();
+      toggleFromBead(true);
+    }
+  });
+  bead.button.setAttribute("aria-haspopup", "true");
+  bead.button.setAttribute("aria-controls", panelId);
+  bead.button.setAttribute("aria-expanded", "false");
+  bead.button.setAttribute("aria-keyshortcuts", "M Shift+Enter");
+  const describeBead = (muted: boolean): void => {
+    const t = `Click to ${muted ? "unmute" : "mute"}, hold for music controls`;
+    bead.button.title = `${t} (M)`;
+    bead.button.setAttribute("aria-description", t);
+  };
+
+  /** Focus that came from the keyboard keeps a peek open when the pointer leaves; focus left by a mouse click does not. */
+  const keyboardInside = (): boolean => {
+    const a = document.activeElement as HTMLElement | null;
+    return a !== null && root.contains(a) && focusVisible(a);
+  };
   const canHover = o.hoverOpens ?? (typeof matchMedia === "function" && matchMedia("(hover: hover) and (pointer: fine)").matches);
   if (canHover) {
     root.addEventListener("pointerenter", (e) => {
@@ -295,13 +384,13 @@ export function mountPlayer(host: HTMLElement, audio: AudioManager, o: PlayerOpt
     root.addEventListener("pointerleave", (e) => {
       if (e.pointerType === "touch") return;
       clearTimeout(inTimer);
-      if (isOpen && !pinned && !root.contains(document.activeElement)) outTimer = setTimeout(() => setOpen(false), HOVER_OUT_MS);
+      if (isOpen && !pinned && !keyboardInside()) outTimer = setTimeout(() => setOpen(false), HOVER_OUT_MS);
     });
   }
-  // keyboard focus on the bead or the chevron peeks the player open, like hover; leaving the player with Tab closes the peek
+  // keyboard focus on the bead peeks the player open, like hover; leaving the player with Tab closes the peek
   root.addEventListener("focusin", (e) => {
     const t = e.target as HTMLElement;
-    if (!peekOff && (t === bead.button || t === chevron) && focusVisible(t)) setOpen(true);
+    if (!peekOff && t === bead.button && focusVisible(t)) setOpen(true);
   });
   root.addEventListener("focusout", (e) => {
     const to = (e as FocusEvent).relatedTarget as Node | null;
@@ -316,8 +405,8 @@ export function mountPlayer(host: HTMLElement, audio: AudioManager, o: PlayerOpt
       const had = root.contains(document.activeElement);
       close();
       if (had) {
-        peekOff = true; // focus returning to the chevron must not peek the player open again
-        chevron.focus();
+        peekOff = true; // focus returning to the bead must not peek the player open again
+        bead.button.focus();
         peekOff = false;
       }
       return;
@@ -351,15 +440,16 @@ export function mountPlayer(host: HTMLElement, audio: AudioManager, o: PlayerOpt
       }
     }),
     audio.onMute(paintMute),
+    audio.onMute(describeBead), // after the bead's own handler, so this wording is the one that stays
     audio.onVolumeChange((bus) => bus === "music" && paintVolume()),
   ];
+  describeBead(audio.isMuted);
   paint();
 
   return {
     root,
     bead: bead.button,
     panel,
-    chevron,
     isOpen: () => isOpen,
     open,
     close,
