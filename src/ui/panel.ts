@@ -1,6 +1,7 @@
 import type { Control, Disposable, PanelHandle, PanelSection } from "../contracts/app";
 import { clear, el, nextId } from "./dom";
 import { icon } from "./icons";
+import { trackMap } from "./marks";
 
 type Patch = {
   value?: string | number | boolean;
@@ -52,7 +53,8 @@ export class Panel implements PanelHandle {
   private disposables: Disposable[] = [];
   onCollapseChange: ((collapsed: boolean) => void) | null = null;
 
-  constructor(title = "Controls") {
+  /** `footerExtra` sits under the studio line (the shell passes the Support link; the panel itself knows nothing about it). */
+  constructor(title = "Controls", footerExtra?: HTMLElement) {
     this.titleEl = el("h2", { class: "panel-title", text: title });
     this.backBtn = el("button", { class: "bead bead-small panel-back", type: "button", "aria-label": "Back to the menu" }, icon("back", 18));
     this.backBtn.hidden = true;
@@ -78,7 +80,7 @@ export class Panel implements PanelHandle {
       el("header", { class: "panel-head" }, this.backBtn, this.titleEl, this.toggleBtn),
       this.rail,
       this.bodyEl,
-      el("footer", { class: "panel-foot", text: "A Serious Goose Media app" }),
+      el("footer", { class: "panel-foot" }, el("span", { text: "A Serious Goose Media app" }), footerExtra),
     );
   }
 
@@ -346,20 +348,16 @@ export class Panel implements PanelHandle {
       return b;
     });
     group.append(...buttons);
-    const layout = () => {
-      const sel = buttons.find((b) => b.dataset.value === value);
-      if (!sel || sel.offsetWidth === 0) return;
-      pill.style.setProperty("--x", `${sel.offsetLeft}px`);
-      pill.style.setProperty("--w", `${sel.offsetWidth}px`);
-      pill.classList.add("is-placed");
-    };
+    // The pill is placed by CSS alone: the options are equal columns, so it is one column wide (--n columns) and shifts by whole
+    // widths of itself (--i). Nothing is measured, so it cannot be wrong after a collapse, a resize, a font load or a hidden section.
+    group.style.setProperty("--n", String(c.options.length));
     const paint = () => {
       buttons.forEach((b) => {
         const on = b.dataset.value === value;
         b.setAttribute("aria-checked", String(on));
         b.tabIndex = on ? 0 : -1;
       });
-      layout();
+      group.style.setProperty("--i", String(Math.max(0, c.options.findIndex((o) => o.value === value))));
     };
     const select = (v: string, user: boolean) => {
       if (v === value) return;
@@ -379,17 +377,17 @@ export class Panel implements PanelHandle {
       }
     });
     paint();
-    this.layoutFns.add(layout);
     const { root } = this.field(c, group, el("div", { class: "field-label", text: c.label }));
     const apply = (p: Patch) => {
       if (typeof p.value === "string") select(p.value, false);
       if (p.disabled !== undefined) buttons.forEach((b) => (b.disabled = !!p.disabled));
     };
     if (c.disabled) apply({ disabled: true });
-    return { control: c, root, apply, dispose: () => this.layoutFns.delete(layout) };
+    return { control: c, root, apply };
   }
 
   private slider(c: Extract<Control, { type: "slider" }>): Bound {
+    if (c.marks && c.marks.length >= 2) return this.markedSlider(c, c.marks);
     const fmt = c.format ?? fmtDefault;
     const id = nextId("sl");
     const out = el("output", { class: "slider-out", for: id, text: fmt(c.value) });
@@ -414,6 +412,84 @@ export class Panel implements PanelHandle {
         input.value = String(p.value);
         paint();
       }
+      if (p.disabled !== undefined) input.disabled = !!p.disabled;
+    };
+    if (c.disabled) input.disabled = true;
+    return { control: c, root, apply };
+  }
+
+  /**
+   * A slider with labelled marks on the track (the lens). The marks are equally spaced when `marksEvenly` is set, with the value running
+   * piecewise-linearly between them, so a narrow telephoto end is not crushed against the left. The thumb sticks to a mark within
+   * `snapWithin` value units or a few pixels (Alt held bypasses it). Arrow keys step by 1, PageUp and PageDown jump between marks, and each
+   * mark's label is a button that jumps straight to it. `format` gives the live readout, shown on its own line under the track.
+   */
+  private markedSlider(c: Extract<Control, { type: "slider" }>, marksIn: NonNullable<Extract<Control, { type: "slider" }>["marks"]>): Bound {
+    const marks = [...marksIn].sort((a, b) => a.value - b.value);
+    const n = marks.length;
+    const evenly = !!c.marksEvenly;
+    const fmt = c.format ?? fmtDefault;
+    const id = nextId("sl");
+    const STEPS = 1000;
+    const clampV = (v: number): number => Math.max(c.min, Math.min(c.max, v));
+    const track = trackMap(marks, c.min, c.max, evenly);
+    const toPos = track.toPos;
+    const fromPos = track.fromPos;
+    let value = clampV(c.value);
+    let alt = false;
+    const out = el("output", { class: "slider-out", for: id });
+    const readout = el("p", { class: "slider-readout", "aria-hidden": "true" });
+    const input = el("input", { class: "slider", type: "range", id, min: 0, max: STEPS, step: 1 });
+    const tickRow = el("div", { class: "slider-ticks", role: "group", "aria-label": `${c.label} marks` });
+    const ticks = marks.map((m) => {
+      const pos0 = toPos(m.value);
+      const t = el("button", { class: `slider-tick${m.emphasis ? " is-emph" : ""}${pos0 <= 0 ? " is-first" : ""}${pos0 >= 1 ? " is-last" : ""}`, type: "button", title: m.detail ?? m.label, "aria-label": m.detail ?? m.label }, el("span", { class: "slider-tick-text", text: m.label }));
+      t.style.setProperty("--p", String(toPos(m.value)));
+      t.addEventListener("click", () => set(m.value, true));
+      tickRow.append(t);
+      return t;
+    });
+    const paint = (): void => {
+      const pos = toPos(value);
+      input.value = String(Math.round(pos * STEPS));
+      input.style.setProperty("--fill", `${pos * 100}%`);
+      out.textContent = c.shortFormat ? c.shortFormat(value) : `${Math.round(value)}\u00b0`;
+      readout.textContent = fmt(value);
+      input.setAttribute("aria-valuetext", fmt(value));
+      const on = marks.findIndex((m) => Math.abs(m.value - value) < (c.max - c.min) * 0.003);
+      ticks.forEach((t, i) => t.classList.toggle("is-on", i === on));
+    };
+    const set = (v: number, fire: boolean): void => {
+      value = clampV(v);
+      paint();
+      if (fire) c.onChange(value);
+    };
+    const snap = (v: number): number => (alt ? v : track.snap(v, c.snapWithin, 7, input.getBoundingClientRect().width || 280) ?? v);
+    input.addEventListener("pointerdown", (e) => (alt = e.altKey));
+    input.addEventListener("pointermove", (e) => (alt = e.altKey));
+    input.addEventListener("input", () => set(snap(fromPos(Number(input.value) / STEPS)), true));
+    input.addEventListener("keydown", (e) => {
+      alt = e.altKey;
+      const k = e.key;
+      let next: number | null = null;
+      if (k === "ArrowLeft" || k === "ArrowDown") next = value - c.step * (e.shiftKey ? 10 : 1);
+      else if (k === "ArrowRight" || k === "ArrowUp") next = value + c.step * (e.shiftKey ? 10 : 1);
+      else if (k === "PageUp" || k === "PageDown") {
+        const up = k === "PageUp";
+        const cand = up ? marks.find((m) => m.value > value + 0.5) : [...marks].reverse().find((m) => m.value < value - 0.5);
+        next = cand ? cand.value : up ? marks[n - 1]!.value : marks[0]!.value;
+      } else if (k === "Home") next = marks[0]!.value;
+      else if (k === "End") next = marks[n - 1]!.value;
+      if (next === null) return;
+      e.preventDefault();
+      set(next, true);
+    });
+    const label = el("label", { class: "field-label", for: id }, el("span", { text: c.label }), out);
+    const wrap = el("div", { class: "slider-marked" }, input, tickRow, readout);
+    const { root } = this.field(c, wrap, label);
+    paint();
+    const apply = (p: Patch) => {
+      if (typeof p.value === "number") set(p.value, false);
       if (p.disabled !== undefined) input.disabled = !!p.disabled;
     };
     if (c.disabled) input.disabled = true;

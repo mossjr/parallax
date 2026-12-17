@@ -97,11 +97,13 @@ export type Control =
       format?: (v: number) => string;
       onChange(v: number): void;
       /** Labelled ticks on the track (the lens slider). */
-      marks?: { value: number; label: string; detail?: string }[];
+      marks?: { value: number; label: string; detail?: string; /** Drawn bolder (the default mark). */ emphasis?: boolean }[];
       /** true: the marks are equally spaced along the track and the value is piecewise-linear between them. false/absent: positions follow min..max. */
       marksEvenly?: boolean;
       /** Magnetic snap to a mark when the thumb is within this many value units. Holding Alt bypasses it. */
       snapWithin?: number;
+      /** The short value shown beside the label on a marked slider (the long readout is `format`, on its own line). Default: the value rounded, in degrees. */
+      shortFormat?: (v: number) => string;
     })
   | (ControlBase & { type: 'toggle'; value: boolean; onChange(v: boolean): void })
   /** Exactly one 'primary' per panel is allowed (the renderer asserts this in dev). */
@@ -191,6 +193,10 @@ export interface StageApi {
   readonly camera: PerspectiveCamera;
   /** Current morph, 0..1. */
   readonly morph: number;
+  /** True while the picture is drawn through the fisheye path (several cube faces a frame): demos with heavy geometry draw it coarser. */
+  readonly fisheyeActive: boolean;
+  /** The viewer's lens now: horizontal field of view, degrees. */
+  readonly lensHFov: number;
   /** Cast a ray from normalised device coordinates onto the current surface. null while morphing or off the model. */
   pick(ndcX: number, ndcY: number): LatLon | null;
   requestRender(): void;
@@ -251,6 +257,10 @@ export interface AudioApi {
   sfx(name: SfxName, opts?: { gain?: number; pan?: number }): void;
   setVolume(bus: AudioBus, value01: number): void;
   getVolume(bus: AudioBus): number;
+  /** Master mute for all audio. Fades in about 150 ms and leaves the bus volumes alone. */
+  readonly isMuted: boolean;
+  setMuted(muted: boolean): void;
+  onMute(cb: (muted: boolean) => void): () => void;
   /** Cross-fades to the scene's track (or the generated ambience when the manifest has none). */
   playScene(scene: 'title' | 'demo'): void;
 }

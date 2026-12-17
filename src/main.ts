@@ -2,11 +2,14 @@ import { createStore } from "./app/store";
 import { AudioManager } from "./app/audio";
 import { applyMotion, Shell } from "./app/shell";
 import { HERVEY_BAY } from "./app/places";
-import { currentSettings, updateSettings, type Settings } from "./app/settings";
+import { currentSettings, lensFromLink, updateSettings, type Settings } from "./app/settings";
 import type { SharedState } from "./contracts/app";
 import * as core from "./core";
 import { Stage } from "./engine/stage";
 import { el } from "./ui/dom";
+import { mountMuteButton } from "./ui/muteButton";
+import { mountSoundTip } from "./ui/soundTip";
+import { armFirstGesture } from "./app/soundStart";
 import "./styles/app.css";
 
 function fatal(root: HTMLElement, text: string): void {
@@ -34,7 +37,7 @@ function boot(): void {
     place: HERVEY_BAY,
     model: "globe",
     view: "outside",
-    look: { azDeg: 180, altDeg: 25, fovDeg: 70 },
+    look: { azDeg: 180, altDeg: 20, fovDeg: lensFromLink(location.search, location.hash) ?? settings.lensFovDeg },
     time: { epochMs: Date.now(), rateSecPerSec: 1800, playing: false },
     flat: { ...core.DEFAULT_FLAT_PARAMS },
     quality: settings.quality,
@@ -42,11 +45,27 @@ function boot(): void {
     pickMode: false,
   });
   applyMotion(state, settings.motion);
+  // the lens is remembered: whatever the slider or the wheel sets is saved (a moment after the last change)
+  let lensSaveTimer = 0;
+  state.subscribe((n, p) => {
+    if (n.look.fovDeg === p.look.fovDeg) return;
+    clearTimeout(lensSaveTimer);
+    lensSaveTimer = window.setTimeout(() => {
+      settings = updateSettings({ lensFovDeg: state.get().look.fovDeg });
+    }, 400);
+  });
   matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => applyMotion(state, settings.motion));
 
   const audio = new AudioManager();
   audio.setVolume("music", settings.music);
   audio.setVolume("sfx", settings.sfx);
+  audio.setMuted(settings.muted); // a first visit, or one left muted, is silent; the bead (or M) is how it is turned on
+  const bead = mountMuteButton(document.body, audio, (muted) => {
+    settings = updateSettings({ muted });
+  });
+  // A visit that left sound on: the bead shows "on", and the music begins at the first click or key press anywhere (Begin counts).
+  armFirstGesture(audio, window, (e) => bead.button.contains(e.target as Node | null) || (e instanceof KeyboardEvent && (e.key === "m" || e.key === "M")));
+  mountSoundTip(document.body, () => audio.isMuted);
   void audio.preload();
 
   let stage: Stage;

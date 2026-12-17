@@ -158,6 +158,7 @@ function create(ctx: DemoContext): DemoInstance {
     sprF = new SunSprite("near", stage.uniforms.uAlphaFlat, true);
     for (const s of [sprG, sprF]) {
       s.setColor(0xd8d6cf);
+      s.setMinPx(1); // the Moon is drawn at its true angular size in the ground view, whatever the lens
       s.object.visible = false;
     }
     scope.add(stage.layers.skyGlobe, sprG.object);

@@ -52,6 +52,10 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------------------------------------------------------------- menu */
 .menu-screen { padding: var(--s-6) var(--s-7); display: flex; flex-direction: column; }
+/* The menu is taller than a phone, so it scrolls (html and body do not). The screen takes the pointer itself so a swipe anywhere moves it. */
+.menu-screen { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+#ui > .menu-screen { pointer-events: auto; }
+.menu-screen > * { flex: none; }
 .menu-top { display: flex; justify-content: space-between; align-items: center; }
 .menu-head { margin-top: var(--s-7); max-width: 720px; }
 .menu-head h1 { font: var(--t-h1); letter-spacing: -0.02em; }
@@ -74,6 +78,10 @@ h1, h2, h3, p { margin: 0; }
 .sheet p, .sheet li { color: var(--ivory-300); font-size: 15px; line-height: 1.55; }
 .sheet ul { padding-left: var(--s-4); margin: var(--s-2) 0; }
 .sheet a { color: var(--ivory-100); text-underline-offset: 3px; }
+.dl-block { margin: var(--s-3) 0 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); }
+.dl-note { margin: 0; color: var(--ivory-300); }
+.dl-status { margin: 0; min-height: 1.2em; font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
+.dl-status.is-error { color: var(--ivory-100); }
 .sheet-actions { display: flex; justify-content: flex-end; margin-top: var(--s-5); }
 
 /* ---------------------------------------------------------------- the liquid-glass panel (right side, mirrored from the design doc) */
@@ -99,6 +107,16 @@ h1, h2, h3, p { margin: 0; }
 
 .bead { width: var(--bead); height: var(--bead); border-radius: var(--r-full); display: grid; place-items: center; background: var(--bead-fill); border: var(--bead-rim); color: var(--ivory-100); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 12px rgba(0,0,0,0.15); transition: background var(--d-fast) ease-out; flex: none; }
 .bead:hover { background: rgba(243, 238, 226, 0.2); }
+/* The global mute: bottom left on every screen, above the sheets (30) and the lightbox (60) so it is always reachable. */
+.mute-bead { position: fixed; left: var(--panel-margin); bottom: var(--panel-margin); z-index: 70; cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.mute-bead.is-muted { background: rgba(243, 238, 226, 0.08); color: var(--ivory-300); }
+/* On phones a demo has a bottom sheet over the bottom-left corner, so the bead moves to the top left (the back button and HUD are hidden there). */
+@media (max-width: 640px) { body:has(.demo-screen) .mute-bead { bottom: auto; top: var(--panel-margin); } }
+.mute-bubble { position: fixed; z-index: 71; left: calc(var(--panel-margin) + var(--bead) + 12px); bottom: calc(var(--panel-margin) + 2px); pointer-events: none; padding: 11px 16px; border-radius: 14px; background: rgba(12, 15, 22, 0.94); border: var(--bead-rim); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); font: 500 15px/1.2 var(--font-ui); color: var(--ivory-100); white-space: nowrap; max-width: calc(100vw - 2 * var(--panel-margin) - var(--bead) - 12px); }
+.mute-bubble:empty { display: none; }
+.mute-bubble::before { content: ""; position: absolute; left: -6px; top: 50%; width: 11px; height: 11px; margin-top: -6px; transform: rotate(45deg); background: rgba(12, 15, 22, 0.94); border-left: 1px solid var(--line-3); border-bottom: 1px solid var(--line-3); }
+@media (max-width: 640px) { body:has(.demo-screen) .mute-bubble { bottom: auto; top: calc(var(--panel-margin) + 2px); } }
+@media (prefers-reduced-motion: no-preference) { .mute-bubble:not(:empty) { animation: bubblein 240ms var(--ease-out, ease-out) both; } @keyframes bubblein { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } } }
 .bead-small { width: 36px; height: 36px; }
 
 .section { border-top: 1px solid var(--line-1); }
@@ -119,9 +137,10 @@ h1, h2, h3, p { margin: 0; }
 .input { min-height: var(--control-h); padding: 0 var(--s-3); border-radius: var(--r-control); background: var(--inset-fill); border: 1px solid var(--line-3); color-scheme: dark; }
 
 /* segmented control with a pill that slides between options */
-.seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; border-radius: var(--r-full); background: var(--inset-fill); border: 1px solid var(--line-2); }
-.seg-pill { position: absolute; top: 4px; bottom: 4px; left: 0; width: var(--w, 0); transform: translateX(var(--x, 0)); border-radius: var(--r-full); background: var(--pill-active-fill); box-shadow: var(--pill-active-shadow); opacity: 0; transition: transform var(--d-panel) var(--ease-out), width var(--d-panel) var(--ease-out); }
-.seg-pill.is-placed { opacity: 1; }
+.seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 4px; border-radius: var(--r-full); background: var(--inset-fill); border: 1px solid var(--line-2); }
+.seg { --n: 2; --i: 0; }
+/* the active pill: one equal column wide, moved by whole pill widths (100% here is the pill's own width), so it is never measured */
+.seg-pill { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n)); transform: translateX(calc(100% * var(--i))); border-radius: var(--r-full); background: var(--pill-active-fill); box-shadow: var(--pill-active-shadow); transition: transform var(--d-panel) var(--ease-out); }
 .seg-opt { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 36px; padding: 0 var(--s-3); background: none; border: 0; border-radius: var(--r-full); color: var(--ivory-300); font: var(--t-label); font-family: var(--font-ui); white-space: nowrap; transition: color var(--d-fast) ease-out; }
 .seg-opt[aria-checked="true"] { color: var(--pill-active-ink); font-weight: 600; }
 .seg-opt:hover:not([aria-checked="true"]):not(:disabled) { color: var(--ivory-100); }
@@ -134,6 +153,21 @@ h1, h2, h3, p { margin: 0; }
 .slider::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: var(--ivory-100); border: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
 .slider::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--ivory-100); border: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
 .slider-out { font: var(--t-readout); font-family: var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ivory-100); }
+/* the lens slider: labelled marks under the track, then the live readout */
+.slider-marked { display: grid; }
+.slider-ticks { position: relative; height: 38px; margin-top: -2px; }
+.slider-tick { position: absolute; top: 0; left: calc(10px + (100% - 20px) * var(--p)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 2px; min-height: 36px; background: none; border: 0; color: var(--ivory-300); font: var(--t-caption); font-family: var(--font-ui); font-size: 12px; white-space: nowrap; cursor: pointer; }
+.slider-tick::before { content: ""; width: 1px; height: 7px; background: var(--line-3); }
+.slider-tick.is-first { transform: translateX(-10px); align-items: flex-start; padding-left: 0; }
+.slider-tick.is-first::before { margin-left: 9px; }
+.slider-tick.is-last { transform: translateX(calc(-100% + 10px)); align-items: flex-end; padding-right: 0; }
+.slider-tick.is-last::before { margin-right: 9px; }
+.slider-tick:hover { color: var(--ivory-100); }
+.slider-tick.is-emph { color: var(--ivory-100); font-weight: 600; }
+.slider-tick.is-emph::before { width: 2px; height: 10px; background: var(--ivory-100); }
+.slider-tick.is-on { color: var(--ivory-100); }
+.slider-readout { margin: 0; font: var(--t-readout); font-family: var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ivory-100); }
+.hint:empty { display: none; }
 
 .toggle-label { font: var(--t-label); font-family: var(--font-ui); color: var(--ivory-100); }
 .switch { position: relative; width: 44px; height: 26px; border-radius: var(--r-full); background: var(--inset-fill); border: 1px solid var(--line-3); padding: 0; transition: background var(--d-fast) ease-out; }
@@ -179,7 +213,7 @@ h1, h2, h3, p { margin: 0; }
 .label small { display: block; color: var(--ivory-300); font-size: 12px; }
 .label.kind-sun { border-color: rgba(242, 197, 110, 0.6); }
 /* Demo 3: the Moon inset. The canvas draws the Moon inside .inset-window; the rest is text and lines over it. */
-.moon-inset { position: absolute; left: var(--panel-margin); bottom: 64px; width: 220px; display: grid; gap: var(--s-2); pointer-events: none; }
+.moon-inset { position: absolute; left: var(--panel-margin); bottom: calc(var(--panel-margin) + var(--bead) + var(--s-3)); width: 220px; display: grid; gap: var(--s-2); pointer-events: none; }
 .inset-window { position: relative; width: 220px; height: 220px; border-radius: 16px; border: 1px solid var(--line-3); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); overflow: hidden; }
 .inset-up, .inset-n, .inset-horizon, .inset-turned { position: absolute; font: var(--t-caption); font-family: var(--font-ui); font-size: 12px; color: var(--ivory-100); }
 .inset-up { left: 8px; top: 0; padding-top: 8px; display: flex; gap: 4px; align-items: center; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
@@ -228,6 +262,8 @@ h1, h2, h3, p { margin: 0; }
   .hud, .hud-top { display: none; }
   .title-screen, .menu-screen { padding: var(--s-4); }
   .demo-row { grid-template-columns: 48px 1fr; }
+  /* the menu scrolls above the mute bead, not underneath it */
+  #ui > .menu-screen { bottom: calc(var(--panel-margin) + var(--bead) + var(--s-3)); padding-bottom: var(--s-4); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); }
   .demo-row .demo-go { display: none; }
 }
 
@@ -288,7 +324,7 @@ html.reduced-motion .title-block { transform: none; }
 .ruler-pole.tone-model-globe .ruler-pole-line { background: var(--model-globe); }
 .ruler-pole.tone-model-flat .ruler-pole-line { background: var(--model-flat); }
 .ruler-pole-text { position: absolute; left: 50px; top: -15px; padding: 4px 10px; border-radius: var(--r-control); background: var(--glass-fill-solid); border: var(--card-rim); font: var(--t-label); font-family: var(--font-ui); font-size: 13px; white-space: nowrap; }
-.lookcard { position: fixed; left: var(--panel-margin); bottom: calc(var(--panel-margin) + 40px); width: 300px; padding: var(--s-3) var(--s-4); border-radius: var(--r-card); pointer-events: none; }
+.lookcard { position: fixed; left: var(--panel-margin); bottom: calc(var(--panel-margin) + var(--bead) + var(--s-2)); width: 300px; padding: var(--s-3) var(--s-4); border-radius: var(--r-card); pointer-events: none; }
 .lookcard-title { font: var(--t-eyebrow); font-family: var(--font-ui); text-transform: uppercase; letter-spacing: 0.12em; color: var(--ivory-300); margin-bottom: var(--s-2); }
 .lookcard-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); padding: 3px 0; }
 .lookcard-key { font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
@@ -298,7 +334,7 @@ html.reduced-motion .title-block { transform: none; }
 .lookbar-btn:hover { color: var(--ivory-100); background: rgba(243, 238, 226, 0.08); }
 .lookbar-btn.is-on { background: var(--pill-active-fill); color: var(--pill-active-ink); font-weight: 600; }
 .lookbar-arrow { font-size: 14px; line-height: 1; }
-.hud-hint { position: fixed; left: var(--panel-margin); bottom: var(--panel-margin); font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); pointer-events: none; }
+.hud-hint { position: fixed; left: calc(var(--panel-margin) + var(--bead) + var(--s-3)); bottom: calc(var(--panel-margin) + (var(--bead) - 20px) / 2); font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); pointer-events: none; }
 @media (max-width: 900px) { .tape, .ruler, .lookcard, .hud-hint { display: none; } .lookbar { left: 50%; transform: translateX(-50%); bottom: calc(64px + var(--s-4)); } }
 @media (max-width: 640px) { .lookbar { display: none; } }
 
@@ -306,9 +342,28 @@ html.reduced-motion .title-block { transform: none; }
 
 /* studio credit: quiet, small caps feel, like the line before a game's title card */
 .studio-credit { flex: 1; text-align: center; font: 500 12px/1.2 var(--font-ui); letter-spacing: 0.18em; text-transform: uppercase; color: var(--ivory-300); }
-.panel-foot { flex: none; padding: var(--s-2) var(--s-4) var(--s-3); text-align: center; font: 500 11px/1.2 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ivory-300); border-top: 1px solid var(--line-1, rgba(243, 238, 226, 0.08)); }
+/* two credit lines, the project first (Kyle's name), then the studio; and the hidden slot for a future "Support the project" link */
+.credit-stack { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.credit-stack .studio-credit { flex: none; margin: 0; }
+.support-link { position: relative; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 36px; padding: 0 var(--s-3); border-radius: var(--r-full); border: 1px solid var(--line-1); background: rgba(243, 238, 226, 0.04); font: 500 12px/1 var(--font-ui); letter-spacing: 0.04em; color: var(--ivory-300); text-decoration: none; white-space: nowrap; transition: color 120ms, border-color 120ms, background-color 120ms; }
+.support-link::after { content: ""; position: absolute; inset: -4px -2px; } /* a 44 px target around the 36 px pill */
+.support-link svg { flex: none; }
+.support-link:hover { color: var(--ivory-100); border-color: var(--line-2); background: rgba(243, 238, 226, 0.08); }
+.support-link:focus-visible { color: var(--ivory-100); outline: 2px solid var(--ivory-100); outline-offset: 2px; }
+.support-link[hidden] { display: none; }
+.support-row { margin: var(--s-2) 0 0; }
+.panel-foot .support-link { text-transform: none; }
+.support-row:has(> [hidden]) { display: none; }
+.foot-links { align-items: center; }
+/* the credits stay centred whatever is at either side (the support link will appear on the right one day) */
+.title-foot { display: grid; grid-template-columns: 1fr auto 1fr; }
+.title-foot .hero-wrap { justify-self: start; }
+.title-foot .foot-links { justify-self: end; }
+.panel-foot { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-4) var(--s-3); text-align: center; font: 500 11px/1.2 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ivory-300); border-top: 1px solid var(--line-1, rgba(243, 238, 226, 0.08)); }
 .panel.is-collapsed .panel-foot { display: none; }
-@media (max-width: 760px) { .studio-credit { order: 3; flex-basis: 100%; text-align: left; } .title-foot { flex-wrap: wrap; } }
+@media (max-width: 760px) { .studio-credit { order: 3; flex-basis: 100%; text-align: left; } .credit-stack { order: 3; flex-basis: 100%; align-items: flex-start; } .credit-stack .studio-credit { order: 0; flex-basis: auto; } .title-foot { display: flex; flex-wrap: wrap; } .title-foot .foot-links, .title-foot .hero-wrap { justify-self: auto; } }
+/* The mute bead sits bottom left on these screens, so their last line rides above it. */
+.title-screen, .menu-screen { padding-bottom: calc(var(--panel-margin) + var(--bead) + var(--s-3)); }
 
 /* photo card: badge, enlarge and pager sit on the picture (Aditya's frame) */
 .photo-frame { position: relative; }

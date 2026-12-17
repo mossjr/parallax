@@ -6,8 +6,10 @@ import { Panel } from "../ui/panel";
 import { el, safeLink } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { demoById, demos } from "../demos/registry";
-import { buildSections, fmtDeg, mountPlaceSearch, pickedPlace, type SharedDeps } from "./shared";
+import { buildSections, fmtDeg, lensStateText, mountPlaceSearch, pickedPlace, type SharedDeps } from "./shared";
 import { buildHud } from "./hud";
+import { PROJECT_CREDIT, STUDIO_CREDIT, creditStack, supportSlot } from "./credits";
+import { SOUNDTRACK_LABEL, SOUNDTRACK_MB, downloadSoundtrack } from "./soundtrack";
 import type { Settings } from "./settings";
 import * as THREE from "three";
 
@@ -71,7 +73,7 @@ export interface ShellDeps {
   stage: Stage;
   state: Store<SharedState>;
   core: SkyCoreApi;
-  audio: AudioApi & { tracks?: readonly { title: string; artist: string; licence: string }[] };
+  audio: AudioApi & { tracks?: readonly { title: string; artist: string; licence: string; file: string }[] };
   settings: () => Settings;
   saveSettings: (patch: Partial<Settings>) => void;
 }
@@ -85,13 +87,14 @@ export class Shell {
   private photosLoaded: Promise<void> | null = null;
   private routeSeq = 0;
   private sheet: HTMLElement | null = null;
-  private defaultLook = { azDeg: 180, altDeg: 28, fovDeg: 75 };
+  private defaultLook = { azDeg: 180, altDeg: 20, fovDeg: 39.6 };
 
   /** Reset view: Outside goes back to the pin head-on with the whole model in frame; Observer to a level horizon, facing the demo's starting direction. */
   private resetView(): void {
     const d = this.d;
     d.audio.sfx("select");
-    if (d.state.get().view === "observer") d.state.set({ look: { ...this.defaultLook } });
+    // the direction goes back to the demo's start; the lens is the viewer's own setting and stays where they put it
+    if (d.state.get().view === "observer") d.state.set({ look: { ...this.defaultLook, fovDeg: d.state.get().look.fovDeg } });
     else d.stage.resetOutside();
   }
 
@@ -198,8 +201,7 @@ export class Shell {
     };
     const begin = el("button", { class: "btn btn-primary btn-lg", type: "button", text: "Begin" });
     begin.addEventListener("click", () => {
-      void this.d.audio.unlock().then(() => this.d.audio.playScene("title"));
-      this.go("menu");
+      this.go("menu"); // Begin does nothing to sound: the mute bead is the only control for it
     });
     const about = el("button", { class: "btn btn-ghost btn-lg", type: "button", text: "Settings and credits" });
     about.addEventListener("click", () => this.openSheet());
@@ -218,8 +220,8 @@ export class Shell {
         "footer",
         { class: "title-foot" },
         el("span", { class: "hero-wrap chip" }, dot, caption),
-        el("span", { class: "studio-credit", text: "A Serious Goose Media app" }),
-        el("span", { class: "foot-links" }, safeLocal("privacy.html", "Privacy"), safeLocal("terms.html", "Terms")),
+        creditStack(),
+        el("span", { class: "foot-links" }, supportSlot(), safeLocal("privacy.html", "Privacy"), safeLocal("terms.html", "Terms")),
       ),
     );
     paint();
@@ -310,7 +312,7 @@ export class Shell {
       return;
     }
 
-    const panel = new Panel(entry.meta.title);
+    const panel = new Panel(entry.meta.title, supportSlot());
     panel.mountPlaceSearch = (host, o) => mountPlaceSearch(host, core, audio, o);
     const scope = new Scope();
     const abort = new AbortController();
@@ -346,6 +348,7 @@ export class Shell {
       settings: this.d.settings,
       saveSettings: this.d.saveSettings,
       openCredits: () => this.openSheet(),
+      downloadSoundtrack: () => this.saveSoundtrack(),
       mapStyle: {
         get: () => stage.earth.mapStyle,
         set: async (style) => {
@@ -395,6 +398,8 @@ export class Shell {
           panel.update("place-readout", { value: next.place.name });
           panel.update("place-coords", { value: `${fmtDeg(next.place.lat, "N", "S")}, ${fmtDeg(next.place.lon, "E", "W")}` });
         }
+        if (next.look.fovDeg !== prev.look.fovDeg) panel.update("lens", { value: next.look.fovDeg }); // the wheel moves it too
+        if (next.look.fovDeg !== prev.look.fovDeg || next.view !== prev.view) panel.update("lens", { hint: lensStateText(next.look.fovDeg, next.view) });
         if (next.pickMode !== prev.pickMode) panel.update("pick-mode", { value: next.pickMode });
         if (next.flat !== prev.flat) {
           panel.update("p-sun-h", { value: next.flat.sunHeightKm });
@@ -481,6 +486,23 @@ export class Shell {
     const tracks = this.d.audio.tracks ?? [];
     const closeBtn = el("button", { class: "btn btn-primary", type: "button", text: "Done" });
     closeBtn.addEventListener("click", close);
+    // "Download the soundtrack": the music is Kyle's own, free to use with credit. Progress and errors show in a line under the button.
+    const dlBtn = el("button", { class: "btn btn-ghost", type: "button", id: "download-soundtrack", text: SOUNDTRACK_LABEL });
+    const dlStatus = el("p", { class: "dl-status", role: "status", "aria-live": "polite" });
+    dlBtn.addEventListener("click", () => {
+      void this.saveSoundtrack((text, kind) => {
+        dlStatus.textContent = text;
+        dlStatus.classList.toggle("is-error", kind === "error");
+        dlBtn.disabled = kind === "progress";
+      });
+    });
+    const soundtrackBlock = el(
+      "div",
+      { class: "dl-block" },
+      el("p", { class: "dl-note" }, "All the music is by Kyle Davis and free to use under ", safeLink("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0"), ": credit \"Kyle Davis\". ", `The zip is about ${SOUNDTRACK_MB} MB: every track, tagged, with a licence file.`),
+      dlBtn,
+      dlStatus,
+    );
     const sheet = el(
       "div",
       { class: "sheet", role: "dialog", "aria-modal": "true", "aria-labelledby": "sheet-h" },
@@ -497,8 +519,10 @@ export class Shell {
       }),
       el("h3", { text: "About this site" }),
       el("p", { text: "Parallax sets what cameras record beside what each model of the Earth predicts. It shows the geometry of each model and the photographs, and leaves the conclusion to you." }),
-      el("p", { class: "studio-line", text: "A Serious Goose Media app." }),
+      el("p", { class: "studio-line" }, `${PROJECT_CREDIT}.`),
+      el("p", { class: "studio-line", text: `${STUDIO_CREDIT}.` }),
       el("p", {}, "Contact: ", el("a", { class: "link-quiet", href: "mailto:info@seriousgoosemedia.com", text: "info@seriousgoosemedia.com" })),
+      el("p", { class: "support-row" }, supportSlot()), // hidden until Kyle confirms where it should point
       el("h3", { text: "Sources" }),
       list([CATALOGUE_CREDIT, OPEN_METEO_CREDIT, "Coastlines: Natural Earth (public domain), via the world-atlas package.", "Sky positions are computed in the page from standard formulas (sidereal time, precession, solar position)."]),
       (() => {
@@ -519,6 +543,7 @@ export class Shell {
       this.photos.length ? photoCredits : null,
       tracks.length ? el("h3", { text: "Music" }) : null,
       tracks.length ? list(tracks.map((t) => `${t.title}, ${t.artist} (${t.licence})`)) : null,
+      tracks.length ? soundtrackBlock : null,
       el("h3", { text: "Software and type" }),
       list(["three.js (MIT), Vite (MIT).", "Fonts: Instrument Serif and Geist, SIL Open Font License 1.1, self-hosted."]),
       el("p", {}, safeLocal("privacy.html", "Privacy"), " · ", safeLocal("terms.html", "Terms")),
@@ -532,6 +557,23 @@ export class Shell {
     this.d.root.append(backdrop);
     document.addEventListener("keydown", onKey, true);
     closeBtn.focus();
+  }
+
+  /** Builds and saves the soundtrack zip. Without a reporter it shows one toast that is updated as the tracks arrive. */
+  saveSoundtrack(report?: (text: string, kind: "progress" | "done" | "error") => void): Promise<void> {
+    let toast: HTMLElement | null = null;
+    const viaToast = (text: string, kind: "progress" | "done" | "error"): void => {
+      if (!toast) {
+        toast = el("div", { class: "toast", role: "status" });
+        this.d.root.append(toast);
+      }
+      toast.textContent = text;
+      if (kind !== "progress") {
+        const t = toast;
+        setTimeout(() => t.remove(), 4200);
+      }
+    };
+    return downloadSoundtrack(this.d.audio.tracks ?? [], report ?? viaToast);
   }
 
   toast(text: string): void {
