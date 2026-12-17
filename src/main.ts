@@ -8,6 +8,7 @@ import * as core from "./core";
 import { Stage } from "./engine/stage";
 import { el } from "./ui/dom";
 import { mountMuteButton } from "./ui/muteButton";
+import { mountModelButton } from "./ui/modelButton";
 import { mountSoundTip } from "./ui/soundTip";
 import { armFirstGesture } from "./app/soundStart";
 import "./styles/app.css";
@@ -91,6 +92,9 @@ function boot(): void {
       settings = updateSettings(patch);
     },
   });
+  // the model switch as a bead beside the mute bead, on every screen; the panel's Model switch reads and writes the same state
+  const modelBead = mountModelButton(document.body, { state, compareAvailable: () => shell.compareAvailable, choose: (c) => shell.chooseModel(c) });
+  shell.onScreenChange = () => modelBead.refresh();
   shell.start();
   // a handle for the console and the test harness
   (window as unknown as { __parallax?: unknown }).__parallax = { state, stage, audio };

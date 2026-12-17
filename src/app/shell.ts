@@ -1,3 +1,4 @@
+import type { ModelChoice } from "../ui/modelButton";
 import type { AudioApi, DemoContext, DemoInstance, DemoModule, DisposableScope, FrameInfo, SharedState, Store } from "../contracts/app";
 import type { PhotoRecord, SkyCoreApi } from "../contracts/core";
 import { CATALOGUE_CREDIT, OPEN_METEO_CREDIT } from "../core";
@@ -87,6 +88,26 @@ export class Shell {
   private heroTimer = 0;
   /** Title screen only: flips the globe and the flat disc. Null elsewhere. */
   private heroToggle: (() => void) | null = null;
+  /** The model bead looks again when the screen or the demo changes (whether "side by side" exists depends on the demo). */
+  onScreenChange: (() => void) | null = null;
+  /** True while the open demo can show both models at once (Over the horizon). */
+  get compareAvailable(): boolean {
+    return this.screen === "demo" && !!this.demo?.entry?.meta.compareModels;
+  }
+  /**
+   * The model bead's choice. On the title screen it is the same flip the Earth click does (morph timing, the auto-alternate wait, the reduced-motion cross-fade);
+   * everywhere else it writes the shared state, exactly as the panel's Model switch does.
+   */
+  chooseModel(next: ModelChoice): void {
+    const st = this.d.state;
+    if (this.screen === "title") {
+      if (next !== "both" && next !== st.get().model) this.heroToggle?.();
+      return;
+    }
+    this.d.audio.sfx("toggle");
+    if (next === "both") st.set({ compare: true });
+    else st.set({ model: next, compare: false });
+  }
   private demo: { entry: ReturnType<typeof demoById>; instance: DemoInstance; scope: Scope; abort: AbortController; panel: Panel; unsub: Array<() => void> } | null = null;
   private photos: PhotoRecord[] = [];
   private photosLoaded: Promise<void> | null = null;
@@ -155,6 +176,7 @@ export class Shell {
     const prev = this.current;
     this.screen = screen;
     this.current = next;
+    queueMicrotask(() => this.onScreenChange?.());
     this.d.root.append(next);
     requestAnimationFrame(() => requestAnimationFrame(() => next.classList.add("is-in")));
     if (prev) {
@@ -168,6 +190,7 @@ export class Shell {
     const dm = this.demo;
     if (!dm) return;
     this.demo = null;
+    queueMicrotask(() => this.onScreenChange?.());
     try {
       dm.instance.exit();
       dm.instance.dispose();
@@ -197,21 +220,8 @@ export class Shell {
     stage.cam.titleRate = 2.2;
     stage.shiftTarget = shiftFor(0.2);
     state.set({ view: "outside", model: "globe", time: { ...state.get().time, playing: false } });
-    const caption = el("span", { class: "hero-caption" });
-    const dot = el("span", { class: "tone-dot", "aria-hidden": "true" });
-    // The caption is also a switch: it (or a click on the Earth itself) morphs between the two models with the same animation as everywhere else.
-    const swap = icon("swap", 14);
-    swap.classList.add("hero-swap");
-    const heroBtn = el("button", { class: "hero-wrap hero-toggle chip", type: "button" }, dot, caption, swap);
-    const paint = (): void => {
-      const flat = state.get().model === "flat";
-      caption.textContent = flat ? "The flat disc model" : "The globe model";
-      heroBtn.setAttribute("aria-label", flat ? "The flat disc model. Switch to the globe model." : "The globe model. Switch to the flat disc model.");
-      heroBtn.title = flat ? "Switch to the globe model" : "Switch to the flat disc model";
-      dot.className = `tone-dot ${flat ? "tone-model-flat" : "tone-model-globe"}`;
-      (dot.parentElement as HTMLElement | null)?.classList.toggle("tone-model-flat", flat);
-      (dot.parentElement as HTMLElement | null)?.classList.toggle("tone-model-globe", !flat);
-    };
+    // The model switch is the bead beside the mute bead (G does the same); a click on the Earth itself still morphs between the two models, as a bonus.
+    const spacer = el("span", { class: "title-foot-spacer", "aria-hidden": "true" });
     const begin = el("button", { class: "btn btn-primary btn-lg", type: "button", text: "Begin" });
     begin.addEventListener("click", () => {
       this.go("menu"); // Begin does nothing to sound: the mute bead is the only control for it
@@ -232,13 +242,11 @@ export class Shell {
       el(
         "footer",
         { class: "title-foot" },
-        heroBtn,
+        spacer,
         creditStack(),
         el("span", { class: "foot-links" }, supportSlot(), creditsLink(() => this.openSheet()), safeLocal("privacy.html", "Privacy"), safeLocal("terms.html", "Terms")),
       ),
     );
-    paint();
-    this.d.state.subscribe(paint);
     this.swap(screen, "title");
     // The hero alternates between the two models, so the opening shows both with equal time. A click restarts the wait, so it never flips straight back.
     const startTimer = (): void => {
@@ -275,7 +283,6 @@ export class Shell {
         });
       }, 130);
     };
-    heroBtn.addEventListener("click", () => this.heroToggle?.());
     this.d.audio.playScene("title");
   }
 
@@ -385,6 +392,7 @@ export class Shell {
     const ctx: DemoContext = { state, core, stage, panel, labels: stage.labels, audio, scope, photos: this.photos, signal: abort.signal, overlayRoot };
     const instance = mod.create(ctx);
     this.demo = { entry, instance, scope, abort, panel, unsub };
+    queueMicrotask(() => this.onScreenChange?.());
 
     state.set({ model: "globe", pickMode: false, time: { ...state.get().time, playing: false } });
     try {

@@ -35,7 +35,6 @@ h1, h2, h3, p { margin: 0; }
 .title-menu { margin-top: var(--s-6); display: flex; gap: var(--s-3); align-items: center; flex-wrap: wrap; opacity: 0; transition: opacity var(--d-menu-in) var(--ease-out) 1500ms; }
 .title-screen.is-in .title-menu { opacity: 1; }
 .title-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--s-4); margin-top: var(--s-6); color: var(--ivory-500); font: var(--t-caption); font-family: var(--font-ui); }
-.title-foot .hero-caption { color: var(--ivory-300); }
 .link-quiet { color: var(--ivory-300); background: none; border: 0; padding: var(--s-2) 0; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); font: var(--t-label); font-family: var(--font-ui); }
 .link-quiet:hover { color: var(--ivory-100); text-decoration-color: var(--ivory-300); }
 
@@ -116,13 +115,18 @@ h1, h2, h3, p { margin: 0; }
 /* The global mute: bottom left on every screen, above the sheets (30) and the lightbox (60) so it is always reachable. */
 .mute-bead { position: fixed; left: var(--panel-margin); bottom: var(--panel-margin); z-index: 70; cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .mute-bead.is-muted { background: rgba(243, 238, 226, 0.08); color: var(--ivory-300); }
+/* The model bead: same glass and size as the mute bead, one slot to its right, on every screen. Order along the bottom left: mute, model, then the Flights player bead. */
+.model-bead { position: fixed; left: calc(var(--panel-margin) + var(--bead) + 12px); bottom: var(--panel-margin); z-index: 70; cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.model-bead[data-model="globe"] { color: var(--model-globe); }
+.model-bead[data-model="flat"] { color: var(--model-flat); }
+.model-bead[data-model="both"] { color: var(--ivory-100); }
 /* On phones a demo has a bottom sheet over the bottom-left corner, so the bead moves to the top left (the back button and HUD are hidden there). */
-@media (max-width: 640px) { body:has(.demo-screen) .mute-bead { bottom: auto; top: var(--panel-margin); } }
-.mute-bubble { position: fixed; z-index: 71; left: calc(var(--panel-margin) + var(--bead) + 12px); bottom: calc(var(--panel-margin) + 2px); pointer-events: none; padding: 11px 16px; border-radius: 14px; background: rgba(12, 15, 22, 0.94); border: var(--bead-rim); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); font: 500 15px/1.2 var(--font-ui); color: var(--ivory-100); white-space: nowrap; max-width: calc(100vw - 2 * var(--panel-margin) - var(--bead) - 12px); }
+@media (max-width: 640px) { body:has(.demo-screen) .mute-bead, body:has(.demo-screen) .model-bead { bottom: auto; top: var(--panel-margin); } }
+.mute-bubble { position: fixed; z-index: 71; left: var(--panel-margin); bottom: calc(var(--panel-margin) + var(--bead) + 12px); pointer-events: none; padding: 11px 16px; border-radius: 14px; background: rgba(12, 15, 22, 0.94); border: var(--bead-rim); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); font: 500 15px/1.2 var(--font-ui); color: var(--ivory-100); white-space: nowrap; max-width: calc(100vw - 2 * var(--panel-margin)); }
 .mute-bubble:empty { display: none; }
-.mute-bubble::before { content: ""; position: absolute; left: -6px; top: 50%; width: 11px; height: 11px; margin-top: -6px; transform: rotate(45deg); background: rgba(12, 15, 22, 0.94); border-left: 1px solid var(--line-3); border-bottom: 1px solid var(--line-3); }
-@media (max-width: 640px) { body:has(.demo-screen) .mute-bubble { bottom: auto; top: calc(var(--panel-margin) + 2px); } }
-@media (prefers-reduced-motion: no-preference) { .mute-bubble:not(:empty) { animation: bubblein 240ms var(--ease-out, ease-out) both; } @keyframes bubblein { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } } }
+.mute-bubble::before { content: ""; position: absolute; left: 16px; bottom: -6px; width: 11px; height: 11px; transform: rotate(45deg); background: rgba(12, 15, 22, 0.94); border-right: 1px solid var(--line-3); border-bottom: 1px solid var(--line-3); }
+@media (max-width: 640px) { body:has(.demo-screen) .mute-bubble { bottom: auto; top: calc(var(--panel-margin) + var(--bead) + 12px); } body:has(.demo-screen) .mute-bubble::before { bottom: auto; top: -6px; transform: rotate(225deg); } }
+@media (prefers-reduced-motion: no-preference) { .mute-bubble:not(:empty) { animation: bubblein 240ms var(--ease-out, ease-out) both; } @keyframes bubblein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } } }
 .bead-small { width: 36px; height: 36px; }
 
 .section { border-top: 1px solid var(--line-1); }
@@ -297,13 +301,6 @@ html.reduced-motion .title-block { transform: none; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
 .chip-btn { min-height: 36px; padding: 0 var(--s-3); border-radius: var(--r-full); background: var(--bead-fill); border: var(--bead-rim); font: var(--t-label); font-family: var(--font-ui); font-size: 13px; color: var(--ivory-100); transition: background var(--d-fast) var(--ease-out); }
 .chip-btn:hover { background: rgba(243, 238, 226, 0.2); }
-.hero-wrap { pointer-events: none; }
-/* the caption on the title screen is a switch (globe or disc): quiet, secondary to Begin, with a small swap icon and a hover state */
-.hero-toggle { pointer-events: auto; cursor: pointer; transition: background-color 120ms, border-color 120ms, color 120ms; }
-.hero-toggle .hero-swap { color: var(--ivory-300); flex: none; transition: color 120ms, transform 200ms var(--ease-out, ease-out); }
-.hero-toggle:hover { background: rgba(24, 29, 40, 0.86); border-color: var(--line-3); }
-.hero-toggle:hover .hero-swap, .hero-toggle:focus-visible .hero-swap { color: var(--ivory-100); transform: rotate(180deg); }
-.reduced-motion .hero-toggle .hero-swap, .reduced-motion .hero-toggle:hover .hero-swap { transform: none; }
 .foot-links { display: inline-flex; gap: var(--s-4); }
 .chip-text { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .compass-rotor { position: absolute; inset: 0; transition: none; }
@@ -358,7 +355,7 @@ html.reduced-motion .title-block { transform: none; }
 .lookbar-sub { font-size: 11px; font-weight: 400; opacity: 0.8; }
 .lookbar-sub:empty { display: none; }
 .lookbar-lock.is-below { box-shadow: inset 0 0 0 1px currentColor; }
-.hud-hint { position: fixed; left: calc(var(--panel-margin) + var(--bead) + var(--s-3)); bottom: calc(var(--panel-margin) + (var(--bead) - 20px) / 2); font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); pointer-events: none; }
+.hud-hint { position: fixed; left: calc(var(--panel-margin) + (var(--bead) + 12px) * 2 + var(--s-3) - 12px); bottom: calc(var(--panel-margin) + (var(--bead) - 20px) / 2); font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); pointer-events: none; }
 @media (max-width: 900px) { .tape, .ruler, .lookcard, .hud-hint { display: none; } .lookbar { left: 50%; transform: translateX(-50%); bottom: calc(64px + var(--s-4)); } }
 @media (max-width: 640px) { .lookbar { display: none; } }
 
@@ -384,7 +381,6 @@ html.reduced-motion .title-block { transform: none; }
 /* The Earth behind the title text can be clicked (it flips globe and disc), so only the controls take the pointer, not the empty space between the lines. */
 .title-screen > .title-block, .title-screen > .title-foot { pointer-events: none; }
 .title-block .btn, .title-block a, .title-foot a, .title-foot button { pointer-events: auto; }
-.title-foot .hero-wrap { justify-self: start; }
 .title-foot .foot-links { justify-self: end; }
 .panel-foot { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-4) var(--s-3); text-align: center; font: 500 11px/1.2 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ivory-300); border-top: 1px solid var(--line-1, rgba(243, 238, 226, 0.08)); }
 .panel.is-collapsed .panel-foot { display: none; }
@@ -518,3 +514,5 @@ html.reduced-motion .title-block { transform: none; }
 .panel-foot-link { font: 500 11px/1.2 var(--font-ui); letter-spacing: 0.06em; text-transform: none; color: var(--ivory-300); min-height: 28px; display: inline-flex; align-items: center; }
 /* on a narrow screen the footer links wrap onto a second line instead of running off the edge */
 @media (max-width: 760px) { .foot-links { flex-wrap: wrap; row-gap: var(--s-2); max-width: 100%; } .title-foot .foot-links { justify-self: start; } }
+
+.title-foot-spacer { justify-self: start; }
