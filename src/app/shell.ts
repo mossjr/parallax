@@ -455,7 +455,7 @@ export class Shell {
     // Wire it up: shared state to panel controls and the demo, the frame loop to the demo and the HUD.
     unsub.push(
       state.subscribe((next, prev) => {
-        if (next.model !== prev.model) panel.update("model", { value: next.model });
+        if (next.model !== prev.model || next.compare !== prev.compare) panel.update("model", { value: entry.meta.compareModels && next.compare ? "both" : next.model });
         if (next.view !== prev.view) {
           panel.update("view", { value: next.view });
           panel.update("map-style", { hidden: next.view === "observer" }); // the map is only seen from outside

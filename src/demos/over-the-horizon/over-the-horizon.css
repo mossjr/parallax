@@ -1,0 +1,26 @@
+/* Demo 5: Over the horizon. Tokens only (Aditya's design/tokens.css): steel = Globe model, clay = Flat model. Aditya restyles this file against his layout (79f9210). */
+.ho-objects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-1); }
+.ho-object { display: grid; gap: 1px; justify-items: start; text-align: left; min-height: 48px; padding: var(--s-2) var(--s-3); border-radius: var(--r-control); border: 1px solid transparent; background: rgba(243, 238, 226, 0.12); color: var(--ivory-100); font: 400 13px/1.25 var(--font-ui); }
+.ho-object small { font: 400 11px/1.25 var(--font-ui); color: var(--ivory-300); font-variant-numeric: tabular-nums; }
+.ho-object:hover { background: rgba(243, 238, 226, 0.2); }
+.ho-object[aria-checked="true"] { border-color: var(--ivory-100); box-shadow: inset 0 0 0 1px var(--ivory-100); }
+.ho-obj-note { margin-top: var(--s-2); }
+
+.ho-card { display: grid; gap: 0; }
+.ho-row { display: grid; grid-template-columns: minmax(84px, 1fr) minmax(92px, 1fr) minmax(92px, 1fr); gap: var(--s-2); align-items: start; padding: var(--s-2) 0; border-top: 1px solid var(--line-1, rgba(243, 238, 226, 0.12)); }
+.ho-head { border-top: 0; padding-top: 0; align-items: end; }
+.ho-label { font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
+.ho-val { display: grid; gap: 1px; font-variant-numeric: tabular-nums; }
+.ho-val strong { font: 500 15px/1.2 var(--font-ui); }
+.ho-val small { font: 400 11px/1.3 var(--font-ui); color: var(--ivory-300); }
+.ho-tone { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1.2 var(--font-ui); }
+.ho-tone-globe .tone-dot { background: var(--model-globe); }
+.ho-tone-flat .tone-dot { background: var(--model-flat); }
+.ho-tone-obs .tone-dot { background: var(--ivory-100); }
+.ho-foot { margin-top: var(--s-3); }
+.ho-zoom-note:empty { display: none; }
+.ho-pred-head { font: 500 13px/1.3 var(--font-ui); }
+.ho-photo-pred { display: grid; gap: var(--s-1); }
+.ho-photo-pred p { margin: 0; font: 400 13px/1.4 var(--font-ui); }
+.ho-use { margin-top: var(--s-2); width: 100%; }
+.ho-use[hidden] { display: none; }

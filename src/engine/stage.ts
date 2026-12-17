@@ -294,6 +294,12 @@ export class Stage implements StageApi {
   private discScaleT = 1;
   private discScaleNow = 1;
   private pinHidden = false;
+  private mainPass = true;
+  /** Demo 5. false: skip the stage's own pass (Earth, sky, observer ground) and only clear the canvas and draw insets. The module sets it back to true on dispose. */
+  setMainPassEnabled(on: boolean): void {
+    this.mainPass = on;
+    this.requestRender();
+  }
 
   /** Demo 4: the disc's scale k (0.05 to 1), eased like the Earth opacity. The globe never changes. */
   setDiscScale(k: number): void {
@@ -608,7 +614,12 @@ export class Stage implements StageApi {
       this.applyViewShift(dt, observer, reduced);
       for (const cb of this.frameCbs) cb(info);
       const cam = this.camera;
-      if (this.fisheyeActive) this.renderFisheye();
+      if (!this.mainPass) {
+        // the demo draws its own picture through insets: clear and nothing else (the insets cover the canvas they use)
+        if (this.fish || this.fisheyeDpr) this.releaseFisheye();
+        this.renderer.setScissorTest(false);
+        this.renderer.clear();
+      } else if (this.fisheyeActive) this.renderFisheye();
       else {
         if (this.fish || this.fisheyeDpr) this.releaseFisheye();
         this.renderer.render(this.scene, cam);

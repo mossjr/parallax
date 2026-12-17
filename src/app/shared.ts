@@ -278,7 +278,10 @@ export function morePlacesSection(d: SharedDeps): PanelSection {
   };
 }
 
-export function modelSection(d: SharedDeps, opts: { hideView?: boolean; hideLens?: boolean } = {}): PanelSection {
+/** The value the Model switch shows: "both" while a demo with compareModels is side by side, else the model. */
+export const modelControlValue = (s: Readonly<SharedState>, compareAvailable: boolean): string => (compareAvailable && s.compare ? "both" : s.model);
+
+export function modelSection(d: SharedDeps, opts: { hideView?: boolean; hideLens?: boolean; compare?: boolean; hideMap?: boolean } = {}): PanelSection {
   const s = d.state.get();
   const section: PanelSection = {
     id: "model",
@@ -291,14 +294,17 @@ export function modelSection(d: SharedDeps, opts: { hideView?: boolean; hideLens
         id: "model",
         label: "Model of the Earth",
         hint: "Both use the same sky data. Only the geometry changes.",
-        value: s.model,
+        value: modelControlValue(s, !!opts.compare),
         options: [
+          // Demo 5 (compareModels): both models on screen at once, written to SharedState.compare
+          ...(opts.compare ? [{ value: "both", label: "Side by side", icon: "swap" }] : []),
           { value: "globe", label: "Globe", icon: "globe" },
           { value: "flat", label: "Flat", icon: "flat" },
         ],
         onChange: (v) => {
           d.audio.sfx("toggle");
-          d.state.set({ model: v === "flat" ? "flat" : "globe" });
+          if (opts.compare && v === "both") d.state.set({ compare: true });
+          else d.state.set({ model: v === "flat" ? "flat" : "globe", ...(opts.compare ? { compare: false } : {}) });
         },
       },
       {
@@ -346,6 +352,8 @@ export function modelSection(d: SharedDeps, opts: { hideView?: boolean; hideLens
   };
   // a demo with no observer (Flight paths) is seen from outside only: no View switch, and the lens waits until a demo that needs it asks
   if (opts.hideView) section.controls = section.controls.filter((c) => c.id !== "view");
+  // a demo that draws its own picture (no Earth on screen) has no map to style
+  if (opts.hideMap) section.controls = section.controls.filter((c) => c.id !== "map-style");
   if (opts.hideLens) section.controls = section.controls.filter((c) => c.id !== "lens" && c.id !== "lens-info");
   return section;
 }
@@ -527,7 +535,7 @@ export function buildSections(d: SharedDeps, entry: DemoEntry, demoSections: Pan
     // no place on Earth (Demos 4 and 5): no Place search, no observer position, no View switch
     // the demo's first section (its main choice, such as the route) leads, then the Model switch, then the rest
     const [lead, ...rest] = demoSections;
-    return [...(lead ? [lead] : []), modelSection(d, { hideView: true, hideLens: !entry.meta.lens }), ...rest, ...photoSection, soundSection(d)];
+    return [...(lead ? [lead] : []), modelSection(d, { hideView: true, hideLens: !entry.meta.lens, compare: !!entry.meta.compareModels, hideMap: !!entry.meta.compareModels }), ...rest, ...photoSection, soundSection(d)];
   }
   return [placeSection(d), modelSection(d), ...demoSections, ...photoSection, morePlacesSection(d), soundSection(d)];
 }
