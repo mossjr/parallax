@@ -611,7 +611,7 @@ function create(ctx: DemoContext): DemoInstance {
           },
           { type: "place", id: "lock-place", label: "Lock place", value: lockPlace, presets, onChange: (p) => setLockPlace(p) },
           { type: "readout", id: "lock-angle", label: "Angle between your view and the locked face", value: "…", tone: "model-flat", hint: "0° is looking straight at the middle of the face. Over 90° the face is turned away from you." },
-          { type: "readout", id: "lock-far", label: "Far side visible", value: "…", tone: "model-flat", hint: "The share of the Moon's disc, as you see it, that is far side." },
+          { type: "readout", id: "lock-far", label: "Far side visible", value: "…", tone: "model-flat", hint: "The share of the Moon's disc, as you see it, that is far side. It rises with the angle at the Moon between the locked place and you, not with how far away you are on the ground: with the lock on London, Quito (10,083 km away) is 20.8° and Calgary (7,220 km away) is 30.5°, because the Moon is not over the lock place." },
         ],
       },
       {

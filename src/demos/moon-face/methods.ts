@@ -119,7 +119,7 @@ export const methods: MethodsBlock = {
     photoDemo: "moon-face",
   },
   limits: [
-    "The face lock turns the whole Moon sphere; libration is still not modelled. \"Far side visible\" is the share of the Moon's disc, as the observer sees it, that is far side: 0% looking straight at the face, 50% edge-on, 100% looking at the back. It is our arithmetic on the angle between the face and the line of sight.",
+    "The face lock turns the whole Moon sphere; libration is still not modelled. \"Far side visible\" is the share of the Moon's disc, as the observer sees it, that is far side: 0% looking straight at the face, 50% edge-on, 100% looking at the back. It is our arithmetic on the angle between the face and the line of sight. That angle is measured at the Moon between the locked place and the observer, so the far-side share rises with it, not with the distance on the ground: with the lock on London, Quito (10,083 km away) sees 20.8° and Calgary (7,220 km away) 30.5°, because the Moon is not over the lock place.",
     "Libration, the Moon's slow rocking of up to about 7°, is not modelled. We treat the middle of the Moon's face as the point directly facing you.",
     "No atmospheric refraction, so a low Moon is drawn where geometry puts it, not where it is seen.",
     "The flat model gives no rule for when the Moon drops out of view, so we apply none. The flat Moon is drawn above the disc whenever the clock puts it there.",
