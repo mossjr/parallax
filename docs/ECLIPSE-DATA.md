@@ -35,11 +35,18 @@ The NASA charts (`LEplot/LEplot2001/LE<date>T.pdf`) are drawings: no text layer 
 
 So the flat side has no geometry to render for the eclipsing body. The demo should say so plainly and show only what can be computed: where the local Sun and Moon are (flat model positions) at the published contact times, the same instants as the globe side.
 
-## Not done yet (Arjun's list)
+## Added after Vikram's design 6.8 (2026-12-17)
 
-- Selenelion preset (needs Sun and Moon altitude with refraction from `horizon.ts`'s k, which is on `horizon` and `core`, not on main yet).
-- Shadow-edge curvature readout and overlay (Vikram's geometry); the umbra is 2.73 Moon diameters wide at the 2025-09-07 eclipse from NASA's own radii.
-- The Danjon L value per eclipse is not predicted by anything here (NASA says it depends on the atmosphere); the module should show the scale, labelled as a visual guide.
-- Observer presets with citations: Hervey Bay (-25.29, 152.84), London (51.50722, -0.1275), Quito (-0.22, -78.5125), Calgary (51.0475, -114.0625), coordinates from Wikipedia on 2026-12-17.
-- Panel, insets, scene, registry entry, Methods block (`src/demos/lunar-eclipse/methods.ts`), tests for those.
+- `src/core/eclipse.ts` (K6a): `shadowAt(t, {enlargement, deltaTSeconds})`, `contacts(approx)`, `contactsFor(eclipse)`, `contactsAtEnlargements` (0, 1, 2%), `shadowOnMoon(obs, t)` (centre and radii in Moon radii in the `moonView` frame; `moon.ts` gained `moonSightAxes`, the same sight frame), `umbralCoverage`. **One change to the spec's formula:** the enlargement multiplies the Earth's radius only (`r_u = k Re - a tan(alpha_u)`), not the whole cone term. As first written (`k (Re - a tan alpha_u)`) the umbra comes out 17 km too small at the Moon and U2/U3 of the short total eclipses miss NASA by up to 134 s (2021-05-26); NASA's own statement of Danjon's rule puts the 1.01 on the Moon's parallax only, i.e. on the Earth's radius. With it, every contact of all 11 eclipses is within 60 s (largest 58 s, 2029-06-26) and the Sept 2025 figures match the 6.8.1 table. `lunar-eclipse.ts` (NASA's angular form of the rule) is kept as a second, separate implementation; the tests require the two to agree within 20 s.
+- Shadow on the Moon (acceptance): the centre's distance from the Moon's centre equals the Moon's offset from the axis (computed independently by a dot-product angle in `lunar-eclipse.ts`) to 0.01 Moon radii for four observers; the sight frame equals `moonView`'s (the Sun direction projected through it equals `moonView.sun` to 9 digits).
+- `src/core/selenelion.ts` + `selenelion-presets.ts` + `scripts/make-selenelion.ts` (K6b): `selenelionAt(obs, t)` returns every number for the explanation panel (centre altitude, refraction in arc-minutes, semi-diameter, geometric and apparent upper-limb altitude for the Sun and the Moon, the Moon's parallax, margin). Two stored presets per eclipse (22): "margin" (both limbs highest; always within minutes of U1 or U4) and "deepest" (largest umbral magnitude with both limbs at least 3 arc-minutes up; always high latitude: Antarctic summer, Sun skimming the horizon). The 2025-09-07 "margin" preset is 37.1 S 18.3 E at 16:27:02 UT (U1), margin +0.75 deg: it reproduces Vikram's Cape candidate (38 S 18 E, +0.74 deg), which is the same code, so still **unchecked against JPL Horizons (Siddharth's Q6)**. The stored values are recomputed by the tests.
+- `OBSERVER_PRESETS` (Hervey Bay, London, Quito, Calgary, Perth, Tokyo; coordinates from Wikipedia, IANA time zones) in `eclipses.ts`.
+- `src/demos/lunar-eclipse/methods.ts` (K6c): the Methods block (7 globe claims, 9 flat claims, 8 parameters, maths, limits, one disagreement: 1% vs 2%); `methods.html` rebuilt with a sixth section.
+- Tests: 830 in 57 files.
+
+## Not done yet
+
+- The module, panel, scene and inset row (Vikram or Rohan after D5; Aditya's layout).
+- The "shadow edge across eclipses" card: radius in Moon diameters is `shadowAt(greatest).umbraRadiusMoonRadii` for each catalogued eclipse (2.55 to 2.85 in the tests; the exact spread is in the Methods text once Vikram confirms). The photo predictions (stage and shadow circle for each photograph's eclipse and place) need a time, which the file pages do not state, so the card should show the eclipse's contact times, not an instant.
+- The Danjon L value per eclipse is not predicted by anything here (NASA says it depends on the atmosphere).
 - Penumbral eclipses and earlier ones (the 2011 Athens and 2018 Davao composites exist on Commons) are not in the catalogue.

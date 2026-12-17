@@ -187,3 +187,25 @@ export const contactMs = (e: LunarEclipse, c: ContactName): number | null => {
   return s ? Date.parse(s) : null;
 };
 export const greatestMs = (e: LunarEclipse): number => Date.parse(e.greatestUtc);
+
+/**
+ * Observer presets for the "who can see it" row (ARCHITECTURE 6.8.4). Coordinates are the ones Wikipedia prints for each city (read 2026-12-17: en.wikipedia.org, the coordinates
+ * of the city's article); the time zones are IANA names, for the local clock. Hervey Bay, London and Quito are the default three.
+ */
+export interface ObserverPreset {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  timezone: string;
+  region: string;
+}
+export const OBSERVER_PRESETS: readonly ObserverPreset[] = Object.freeze([
+  { id: "hervey-bay", name: "Hervey Bay", lat: -25.29, lon: 152.84, timezone: "Australia/Brisbane", region: "Queensland, Australia" },
+  { id: "london", name: "London", lat: 51.50722, lon: -0.1275, timezone: "Europe/London", region: "United Kingdom" },
+  { id: "quito", name: "Quito", lat: -0.22, lon: -78.5125, timezone: "America/Guayaquil", region: "Ecuador" },
+  { id: "calgary", name: "Calgary", lat: 51.0475, lon: -114.0625, timezone: "America/Edmonton", region: "Alberta, Canada" },
+  { id: "perth", name: "Perth", lat: -32, lon: 115.9, timezone: "Australia/Perth", region: "Western Australia" },
+  { id: "tokyo", name: "Tokyo", lat: 35.68972, lon: 139.69222, timezone: "Asia/Tokyo", region: "Japan" },
+]);
+export const DEFAULT_OBSERVERS: readonly string[] = Object.freeze(["hervey-bay", "london", "quito"]);

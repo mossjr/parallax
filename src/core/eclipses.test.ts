@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ECLIPSE_SOURCE, LUNAR_ECLIPSES, contactMs, eclipseById, greatestMs, type ContactName, type LunarEclipse } from "./eclipses";
+import { isValidTimeZone } from "./time";
+import { DEFAULT_OBSERVERS, ECLIPSE_SOURCE, LUNAR_ECLIPSES, OBSERVER_PRESETS, contactMs, eclipseById, greatestMs, type ContactName, type LunarEclipse } from "./eclipses";
 
 const secs = (iso: string, from: string): number => (Date.parse(iso) - Date.parse(from)) / 1000;
 const CONTACTS: ContactName[] = ["P1", "U1", "U2", "U3", "U4", "P4"];
@@ -119,5 +120,24 @@ describe("the eclipse photographs", () => {
     const k = photos.find((p) => p["id"] === "eclipse-2022-ksc-composite")!;
     expect(String(k["modifications"])).toContain("NASA/Joel Kowsky");
     expect(k["licenceUrl"]).toBe("https://www.nasa.gov/nasa-brand-center/images-and-media/");
+  });
+});
+
+describe("observer presets", () => {
+  it("six places with unique ids, valid coordinates and IANA time zones; the default three are among them", () => {
+    expect(OBSERVER_PRESETS).toHaveLength(6);
+    expect(new Set(OBSERVER_PRESETS.map((o) => o.id)).size).toBe(6);
+    for (const o of OBSERVER_PRESETS) {
+      expect(Math.abs(o.lat)).toBeLessThanOrEqual(90);
+      expect(Math.abs(o.lon)).toBeLessThanOrEqual(180);
+      expect(isValidTimeZone(o.timezone), o.id).toBe(true);
+    }
+    for (const id of DEFAULT_OBSERVERS) expect(OBSERVER_PRESETS.some((o) => o.id === id)).toBe(true);
+  });
+  it("the local clock at the 2025-09-07 greatest eclipse: Hervey Bay is after 4 am, London is after 7 pm", () => {
+    const g = Date.parse("2025-09-07T18:11:43Z");
+    const hour = (tz: string): number => Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hour12: false }).format(g));
+    expect(hour("Australia/Brisbane")).toBe(4);
+    expect(hour("Europe/London")).toBe(19);
   });
 });
