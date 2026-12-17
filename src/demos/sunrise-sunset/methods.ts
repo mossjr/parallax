@@ -1,0 +1,120 @@
+// Methods & sources text for Demo 2, Sunrise and sunset. Owner of the wording: Vikram. Pure data (no DOM, no three.js).
+// See star-trails/methods.ts for the rules on constants and source ids.
+import type { MethodsBlock } from "../../contracts/app";
+import { SUN_RISE_SET_ALT_DEG } from "../../core/astro";
+import { DEFAULT_FLAT_PARAMS } from "../../core/flat";
+import { FLAT_PARAM_RANGES, MAGNIFY_RANGES } from "../../core/ranges";
+
+export const methods: MethodsBlock = {
+  demoId: "sunrise-sunset",
+  summary:
+    "This demo follows the Sun through a day, or a year, for any place, in each model. It compares when the Sun rises and sets, how high it is, how big it looks, and how long the day is.",
+  globe: [
+    {
+      text: "The Earth is a sphere that orbits the Sun. At any moment the Sun is directly overhead at one point, and half the globe is lit. Where you are on that globe decides when the Sun is above your horizon.",
+      sources: ["meeus-aa"],
+    },
+    {
+      text: `Sunrise and sunset are the moments the top edge of the Sun crosses the horizon. Allowing for the Sun's radius and standard refraction, that is when its centre is ${Math.abs(SUN_RISE_SET_ALT_DEG)}° below the horizon.`,
+      sources: ["meeus-aa", "noaa-solar-calc"],
+    },
+    {
+      text: "The Sun's apparent diameter is about 0.53°, between 0.52° and 0.54° over the year.",
+      sources: ["nasa-sun-fact"],
+    },
+  ],
+  flat: [
+    {
+      text: "The Sun is a body about 32 miles (about 51 km) across, circling above the disc at about 3,000 miles (about 4,800 km). Between the tropics, its path over the ground follows the seasons.",
+      sources: ["fes-wiki-sun"],
+    },
+    {
+      text: "Daylight is where the Sun's light reaches: a lit area around the point beneath the Sun, like a spotlight.",
+      sources: ["fes-wiki-daynight"],
+    },
+  ],
+  params: [
+    {
+      label: "Sun height",
+      key: "sunHeightKm",
+      unit: "km",
+      default: DEFAULT_FLAT_PARAMS.sunHeightKm,
+      min: FLAT_PARAM_RANGES.sunHeightKm.min,
+      max: FLAT_PARAM_RANGES.sunHeightKm.max,
+      basis: "commonly-cited",
+      why: "The figure the Flat Earth Society's pages give for the model, about 3,000 miles, rounded. Raising it makes the Sun look smaller and higher at sunrise.",
+      sources: ["fes-wiki-sun"],
+    },
+    {
+      label: "Sun diameter",
+      key: "sunDiameterKm",
+      unit: "km",
+      default: DEFAULT_FLAT_PARAMS.sunDiameterKm,
+      min: FLAT_PARAM_RANGES.sunDiameterKm.min,
+      max: FLAT_PARAM_RANGES.sunDiameterKm.max,
+      basis: "commonly-cited",
+      why: "The figure the Flat Earth Society's pages give, about 32 miles, rounded. It sets how large the Sun looks from any place.",
+      sources: ["fes-wiki-sun"],
+    },
+    {
+      label: "Light radius (how far the Sun's light reaches)",
+      key: "lightRadiusKm",
+      unit: "km",
+      default: DEFAULT_FLAT_PARAMS.lightRadiusKm,
+      min: FLAT_PARAM_RANGES.lightRadiusKm.min,
+      max: FLAT_PARAM_RANGES.lightRadiusKm.max,
+      basis: "ours",
+      why: "The model describes a lit area but gives no radius. We chose the radius that gives a place on the equator a 12-hour day at the equinox, which is the generous reading for the model: a smaller circle shortens that day (10,007 km gives about 8 hours). This is the one place where we picked the number with an observation in mind, so we say so. Move it and watch the day length change.",
+    },
+    {
+      label: "Where the Sun is over the ground",
+      default: "Under the same point as the globe model's Sun",
+      basis: "ours",
+      why: "The flat model has the Sun circling between the tropics through the year. We use the same date and time as the globe model to decide which point of the disc is beneath it, so both models use one clock and one calendar.",
+    },
+    {
+      label: "Magnify Sun (drawing only)",
+      default: MAGNIFY_RANGES.sun.min,
+      min: MAGNIFY_RANGES.sun.min,
+      max: MAGNIFY_RANGES.sun.max,
+      basis: "ours",
+      why: "Draws the Sun larger so changes are easier to see. It changes the picture only, never a number or a calculation.",
+    },
+  ],
+  maths: {
+    plain:
+      "Globe: we compute where the Sun is for the date and time (Meeus's low-accuracy formulas, checked against an independent ephemeris), then its height and direction at your place, and find the moments it crosses the horizon. Flat: the Sun is at its stated height above a point of the disc; we measure the straight line from you to it, so its height above your horizon, its direction and its apparent size follow from simple geometry. You are in daylight when you are inside the lit area.",
+    formulas: [
+      { label: "Globe: height of the Sun", text: "sin(alt) = sin φ · sin δ + cos φ · cos δ · cos H", where: "φ latitude, δ the Sun's declination, H its hour angle" },
+      { label: "Globe: sunrise and sunset", text: `alt = ${SUN_RISE_SET_ALT_DEG}°`, where: "Sun's radius 16′ plus standard refraction 34′. Meeus, ch. 15" },
+      { label: "Flat: straight-line distance across the disc", text: "g = |P_you − P_sun| on the map, in km", where: "positions on the azimuthal equidistant map centred on the North Pole, true distances from the pole" },
+      { label: "Flat: the Sun's height above your horizon", text: "elevation = atan(h / g)", where: "h is the Sun's height above the disc, g the ground distance" },
+      { label: "Flat: distance to the Sun and apparent size", text: "s = √(g² + h²);   apparent diameter = 2 · atan(D / (2 s))", where: "D is the Sun's diameter" },
+      { label: "Flat: day or night", text: "daylight if g ≤ lightRadius", where: "with a soft 2% edge in the picture" },
+    ],
+  },
+  cameras: {
+    text: "Photographs of sunrises and sunsets from different places, each credited, with the place and time where we know them. They are listed below.",
+    photoDemo: "sunrise-sunset",
+  },
+  limits: [
+    "Straight-line geometry in the flat model. Atmospheric refraction and perspective convergence are not modelled there.",
+    "Globe: sunrise and sunset include standard refraction, but the height and direction readouts are geometric, so near the horizon they differ from what you see by up to about 0.6°.",
+    "The soft band at the day/night edge in the picture is a drawing aid, not a model of twilight.",
+    "No terrain, buildings, clouds or height above sea level. The horizon is level and the observer is on the ground.",
+    "Our check against an independent ephemeris (PyEphem) puts the Sun's position within about 0.01° and sunrise and sunset within about 15 seconds.",
+    "The light radius is our own choice (see above). It is adjustable, and every flat-model day length on this page depends on it.",
+  ],
+  disagreements: [
+    {
+      what: "Height of the Sun above the flat Earth",
+      values: [
+        { value: "about 3,000 miles (about 4,800 km)", source: "fes-wiki-sun" },
+        { value: "about 700 miles (about 1,100 km), third edition", source: "rowbotham-1881" },
+        { value: "about 6,000 miles (about 9,650 km), if light bends upwards", source: "fes-wiki-sun-bending" },
+      ],
+      chosen: "5,000 km (the 3,000 miles figure, rounded)",
+      why: "It is the figure the Flat Earth Society's own pages give for its current straight-line model, and the most commonly cited. The slider covers all three.",
+    },
+  ],
+};
