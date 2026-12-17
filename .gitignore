@@ -7,3 +7,6 @@ dist/
 .env.*
 !.env.example
 .DS_Store
+
+# Owner-private patterns for scripts/check-public-safe.sh (never commit)
+.public-safe-extra

@@ -1,6 +1,7 @@
 {
   "name": "parallax",
   "private": true,
+  "license": "MIT",
   "version": "0.1.0",
   "type": "module",
   "description": "Parallax: see the sky from both models. Vite + TypeScript + three.js, static site.",

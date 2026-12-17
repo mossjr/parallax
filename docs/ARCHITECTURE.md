@@ -569,7 +569,7 @@ Target: 60 fps on a 2020 integrated-GPU laptop (Apple M1 or Intel Iris Xe) at 14
 
 ## 10. Security, privacy and hosting
 
-- **Hosting**: a Cloudflare Worker with static assets, no Worker code, on the **mossjr** account (not PT's), named `parallax`, behind Cloudflare Access ([approved reviewer] and [approved reviewer]). Nothing public without Kyle's OK; the `*.workers.dev` route must also be behind Access (Rahul's R1). `assets.not_found_handling: "404-page"`.
+- **Hosting**: a Cloudflare Worker with static assets, no Worker code, named `parallax`, behind access control while private. Nothing public without the owner's OK; the `*.workers.dev` route must be covered too. `assets.not_found_handling: "404-page"`.
 - **Third-party requests**: only `geocoding-api.open-meteo.com`, and only the text the user types. Photos, data, fonts and audio are all same-origin. No analytics, no tag manager, no fonts CDN. The IP address is visible to Open-Meteo as with any request; the privacy page says so.
 - **Storage**: no cookies. `localStorage` holds volume, quality and the motion override only.
 - **Headers** (`public/_headers`, applies to static responses; Cloudflare adds its own):

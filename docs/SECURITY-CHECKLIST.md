@@ -10,15 +10,15 @@ supply chain (npm), third-party requests (Open-Meteo, photos), image licences, a
 and secrets in git. Place searches are the only user data that leaves the browser (the text typed goes to Open-Meteo).
 
 ## 1. Repo and secrets
-- [ ] Before every push: `curl https://api.github.com/repos/mossjr/parallax` returns 404 (private), and gitleaks passes on the full history (`gitleaks git`) and the tree (`gitleaks dir`).
+- [ ] Before every push: gitleaks passes on the full history (`gitleaks git`) and the tree (`gitleaks dir`), and `sh scripts/check-public-safe.sh` is clean (the repository is public).
 - [ ] Push only via `git@github-mossjr:mossjr/parallax.git`. No other remote.
-- [ ] `.gitignore` covers `.dev.vars*`, `.env*`, `node_modules`, `dist`, `.wrangler`. Nothing from `a local credentials file` is copied into this repo. CI secrets live in GitHub Actions secrets only.
+- [ ] `.gitignore` covers `.dev.vars*`, `.env*`, `node_modules`, `dist`, `.wrangler`. Nothing from any local credentials file is copied into this repo. CI secrets live in GitHub Actions secrets only.
 - [ ] The Cloudflare token reused from the PT Lead Triage folder is account-wide on mossjr. Ask Rahul to create a narrower, expiring token for Parallax CI, and to never echo it in logs.
 - [ ] No secrets in the client bundle (grep `dist/` for `key`, `token`, `secret`). The site needs none (Open-Meteo is keyless).
 - [ ] GitHub Actions pinned to commit SHAs, workflow `permissions: contents: read`, gitleaks in CI on full history.
 
 ## 2. Hosting and access (Rahul R1)
-- [ ] The Worker is deployed only behind Cloudflare Access with the two approved emails ([approved reviewer] and [approved reviewer]) and nothing else.
+- [ ] While the site is private, the Worker is deployed only behind access control with the approved reviewers ([approved reviewers]) and nothing else.
 - [ ] `workers_dev` and `preview_urls` are off unless the Access app protects that exact hostname.
 - [ ] Anonymous curl of `/`, `/index.html`, an asset path and `/robots.txt` all return 302 to the Access login. Forged `Cf-Access-Jwt-Assertion` header and forged `CF_Authorization` cookie also 302.
 - [ ] Nothing is public until Kyle approves. Record the approval in DECISIONS.md before any public switch-over.

@@ -1,5 +1,6 @@
 """Outside-view and sunset scenes for the Parallax mock-ups."""
 import math, random
+import os
 import numpy as np
 import geo, art, sky, sunmath
 from art import svg, grain_rect, starfield, globe_group, disc_group, IVORY, STEEL, CLAY, SUN, HB
@@ -199,6 +200,6 @@ def day_scene(alt, az, size_deg, mag=1, uid='dy', pitch=22.0, f=900, lit=True):
     return svg(W, H, ''.join(body) + grain_rect(W, H, .04), defs, 'scene', 'Observer view of the sky over the sea with the sun at the size the selected model predicts'), sp, hy
 
 if __name__ == '__main__':
-    out = './test/'
+    out = os.environ.get('PX_TEST_OUT', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'test-out')) + '/'
     for name, fn in [('o-gs', outside_globe_stars), ('o-fs', outside_flat_stars), ('o-gsun', outside_globe_sun), ('o-fsun', outside_flat_sun), ('o-sunset', sunset_scene)]:
         r = fn(); open(out + name + '.svg', 'w').write(r[0]); print(name, r[1:])
