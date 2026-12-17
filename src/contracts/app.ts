@@ -337,6 +337,16 @@ export interface DemoContext {
   overlayRoot: HTMLElement;
 }
 
+/** A body the Observer view can lock on to. Direction as seen by this observer, in the active model, degrees; altitude may be negative. */
+export interface LockTarget {
+  /** Short name on the chip, e.g. "Sun". */
+  label: string;
+  azDeg: number;
+  altDeg: number;
+  /** true: while the lock is on and the body is below the horizon, the shell ghosts the ground so the body can be seen through it (ARCHITECTURE 5.10). The Moon demo does its own ghosting and leaves this off. */
+  ghostGround?: boolean;
+}
+
 export interface DemoInstance {
   /** Demo-specific panel sections. The shell wraps them: Place, Model, View above; Photos, Parameters, Sound below. */
   sections(): PanelSection[];
@@ -348,6 +358,13 @@ export interface DemoInstance {
   onShared?(next: Readonly<SharedState>, prev: Readonly<SharedState>): void;
   /** For the photo card: what the camera is facing, if the demo knows. */
   photoQuery?(): { facingAzDeg?: number };
+  /**
+   * Round 3 item 1. A body the Observer view can lock on to (ARCHITECTURE 5.10): the demo returns where it is for the current observer,
+   * time and model, every frame. The shell adds a chip with `label` to the look bar; clicking it locks the look on the body, a drag or any
+   * look preset releases it. Return null when there is nothing to lock on to. No allocation in the common case is expected, but one
+   * small object per frame is acceptable.
+   */
+  lockTarget?(f: FrameInfo): LockTarget | null;
   /** Hide and pause. The shell calls dispose() right after; the split exists so a future "keep warm" is possible. */
   exit(): void;
   dispose(): void;

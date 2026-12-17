@@ -205,8 +205,8 @@ The rotation sign is verified: `rotation.y = −GMST` maps longitude λ to λ �
 
 | Parameter | Default | Where it comes from |
 |---|---|---|
-| `sunHeightKm` | 5000 | Arjun's decision (commonly cited ~3000 mi) |
-| `sunDiameterKm` | 52 | commonly cited ~32 mi; gives 0.596° overhead |
+| `sunHeightKm` | 4828.032 | FES wiki "Distance to the Sun", straight-line model: 3,000 miles (was 5000, rounded; D33) |
+| `sunDiameterKm` | 51.499 | FES wiki Sun page: 32 miles (was 52, rounded; D33). Gives about 0.611° overhead |
 | `lightRadiusKm` | 14153 | **My calibration, flagged D3**: the radius at which the equator has a 12-hour day at the equinox (`√2 · PI/2 · R`). Without a stated value any choice would be arbitrary; this one makes the model agree with observation at one anchor point, which is the generous reading. |
 | `starApexHeightKm` | 5000 | assumption (same as the sun); shown as such |
 | `starSurface` | `'dome'` | the brief's "dome above the disc" |
@@ -357,6 +357,18 @@ Both reach θ = h/2 at r = 1, so "62° horizontal" is true at every w. **Why a b
 5. **Continuity.** Dragging the slider from 100° to 135° produces no frame-to-frame jump larger than the centre-scale change (the blend), and the mark labels are true (the readout at the 14 mm mark says "like a 14 mm lens").
 6. **Perf.** The budget gate above, with `?perf=1`, on the reference laptop.
 
+### 5.10 Look lock-on (round 3, item 1)
+
+Built by Vikram, 2026-12-17: `src/app/lookLock.ts` (pure, 10 unit tests in `tests/look-lock.test.ts`), the `LockTarget` type and `DemoInstance.lockTarget?(f)` in `app.ts`, the chip in the HUD look bar, the per-frame hook in the shell, and the Sun's `lockTarget` in `sunrise-sunset`.
+
+- **Contract.** A demo with a body to follow returns its direction for the current observer, time and model every frame: `{ label, azDeg, altDeg, ghostGround? }` (altitude may be negative). The shell owns the rest. Demos never write the look themselves for this.
+- **Behaviour (Arjun's brief).** A chip with the body's name sits beside N, E, S, W and Up in the Observer view's look bar. It starts unlocked. Clicking it locks: the look is written to the body's direction every frame, so it stays on the Sun while time is scrubbed or playing. **Releasing:** the lock compares the store's look with what it wrote last frame, and releases if either axis differs by more than 0.3° (a drag, a look preset, anything else that moves the view), so the chip shows unlocked and the viewer's view is left alone. Clicking the chip locks again. The wheel (lens) does not release it.
+- **Below the horizon** it keeps tracking (the look altitude is clamped to the camera's −10° to 90°) and the chip reads "below horizon". With `ghostGround: true` the shell ghosts the ground so the body can be seen through it: `setEarthOpacity(1 − 0.78 × g)` with `g = smoothstep` over +0.5° down to −1.5°, the same recipe and eased by the stage as the Moon's, and restored to solid when the Sun rises or the lock is released.
+- **Both models.** The Sun demo supplies the globe's `sunAltAz` or, past half morph, the flat model's `flatSunView` (the local straight line to the Sun at its stated height), the same numbers as its readouts.
+- **Only in Observer view.** Outside, nothing is written or released; returning to Observer view re-locks if it was on.
+- **Reuse by the Moon.** The Moon demo today has its own toggle ("Keep the view on the Moon", `lockLook`) and writes the look itself, with its own release logic and ghosting. To reuse the shared lock, Rohan replaces that code with a `lockTarget` returning the Moon's `view.azDeg/altDeg` (label "Moon", `ghostGround: false` because it already ghosts through `earthOcclusion`) and keeps the panel toggle as a second way to call `lock()`; this is a cleanup, not a requirement.
+- **Not run in a browser by me.** Verified: `tsc` and 709 tests (10 new). Siddharth: in the Sunrise demo (Observer view) click Sun, scrub the clock through sunset (the view follows, the chip says "below horizon", the ground fades, the Sun is seen), drag (the chip unlocks), click Sun again (it re-locks); repeat in the flat model; check the chip is absent in Star trails and present in Moon only if Rohan adopts it.
+
 ## 6. The demos
 
 ### 6.1 Star trails
@@ -453,14 +465,16 @@ Globe values are geocentric (no parallax), from Horizons' RA/Dec; with parallax 
 
 Flat-model golden rows at the same instant (these use the explicit-ground-point function `flatMoonViewFor`, so Karan's Moon series does not matter; tolerance 0.01° for alt, az, roll, 0.05° for face offset, 0.1% for distance):
 
+**Updated 2026-12-17 (D33).** The flat defaults are now the Flat Earth Wiki's own figures, 32 miles across (51.499 km) and 3,000 miles up (4,828.032 km), for the Sun and the Moon, so these rows were recomputed from Karan's code (`flatMoonView` at the defaults). The earlier 52 km / 5,000 km values are superseded, and the drift table below uses them for its flat columns (about 1° different); Karan's tests are the reference for those.
+
 | Observer | Alt | Az | Distance | Ang. diameter | Roll `down` | Offset `down` | Offset `inward` |
 |---|---|---|---|---|---|---|---|
-| London | 29.11° | 51.03° | 10,277.6 km | 0.290° | −47.41° | 60.89° | 39.45° |
-| Reykjavik | 29.04° | 41.56° | 10,299.7 km | 0.289° | −29.82° | 60.96° | 32.62° |
-| Sydney | 24.99° | 329.34° | 11,833.5 km | 0.252° | +93.86° | 65.01° | 98.22° |
-| Hervey Bay | 26.32° | 326.42° | 11,278.2 km | 0.264° | +92.04° | 63.68° | 94.12° |
-| Quito | 16.26° | 0.24° | 17,855.6 km | 0.167° | −1.21° | 73.74° | 16.27° |
-| Santiago | 13.52° | 2.86° | 21,383.5 km | 0.139° | −22.46° | 76.48° | 14.59° |
+| London | 28.27° | 51.03° | 10,195 km | 0.289° | −48.18° | 61.73° | 38.88° |
+| Reykjavik | 28.20° | 41.56° | 10,217 km | 0.289° | −30.49° | 61.80° | 31.89° |
+| Sydney | 24.23° | 329.34° | 11,762 km | 0.251° | +93.75° | 65.77° | 98.27° |
+| Hervey Bay | 25.50° | 326.41° | 11,213 km | 0.263° | +91.95° | 64.50° | 94.07° |
+| Quito | 15.73° | 0.24° | 17,808 km | 0.166° | −1.26° | 74.27° | 15.73° |
+| Santiago | 13.07° | 2.86° | 21,344 km | 0.138° | −23.14° | 76.93° | 14.17° |
 
 `inward` roll is 0.00° for every observer (north is vertical, which is every observer's up). What the stated geometry gives, plainly: with `down`, the roll varies with where the observer stands (London −47°, Sydney +94°, a 141° spread); with `inward`, the roll is the same for everyone, but at Sydney and Hervey Bay the face axis points 94° to 98° from the line of sight, which means the face is turned away from them. The inset shows both effects directly (face seen near the limb, or not at all). The altitude is above 13° in every row because the Moon is above the disc plane. The demo shows these numbers and does not comment on them. The wording stays "Globe model predicts / Flat model predicts / What cameras record".
 
@@ -1028,7 +1042,7 @@ Order: Karan K5a to K5c and Aditya A5 start when they have capacity; Rohan build
 - **D30 (Moon, round 3). Flat Moon defaults stay 52 km at 5,000 km (the rounded figures, same as the flat Sun), cited to Wikipedia's "Modern flat Earth beliefs" (51 km across, 4,800 km up) and Shenton's 4,100 km for the Moon (Wikipedia).** The brief says about 51 km; I kept 52 for consistency with the approved Sun numbers. One constant to change if you prefer 51 and 4,800.
 - **D31 (Moon, round 3). On the flat model the true-scale button is replaced by an optional "Show the whole disc".** The default is already true scale, and at 52 km the Moon is a speck, so the locator ring and the height line carry it (6.3.11 B). Heads-up on what the numbers will show: the stated flat geometry gives the Moon an apparent size of about 0.17° to 0.30° for London, Sydney, Quito and Hervey Bay, against about 0.56° for the globe model and an observed 0.49° to 0.56°. It is a straight output of the stated parameters; the copy shows both and the observed range and says nothing more.
 - **D32 (Methods page). The principle "we never tune either model to fit or miss an observation" needs one honest exception, and the page states it.** The flat model's lit-circle radius (14,153 km) is not given by any source; I set it (D3) so the equator has a 12-hour day at the equinox, which is an anchor to an observation, chosen as the generous reading for the model. The approach text says "when we had to make a choice ourselves it is marked ours, with the reason", and the lit-circle row says exactly what it is. Alternative: keep the stronger wording and remove the 12-hour calibration, which would leave the lit radius with no defensible default. Tell me if you want that instead.
-- **D33 (Methods page). Align the flat defaults to the cited figures, if Karan confirms them on the FES wiki itself.** The secondary sources give 32 miles = 51.50 km across and 3,000 miles = 4,828 km up; we use 52 km and 5,000 km. The change itself is two constants, but it shifts the golden values (4.6 flat sun tables, 6.3.4 Moon table, Karan's flat tests, Siddharth's baselines); I will regenerate them. Two sub-decisions for you: the star dome height (follow the Sun at 4,828 km, or stay a separate "ours" value of 5,000 km), and the Moon height (4,828 km like the Sun, or Shenton's 4,100 km).
+- **D33 (Methods page). RESOLVED 2026-12-17: flat Sun and Moon defaults are now the Flat Earth Wiki figures: 32 miles (51.499 km) across, 3,000 miles (4,828.032 km) up.** Karan read the wiki: the Sun and Moon pages say 32 miles across and only "several thousand miles" up; the 3,000 miles figure is on its "Distance to the Sun" page (straight-line model; 6,000 miles if light curves), so it is cited there, not on the Sun page. The wiki gives no Moon height, so the Moon uses the Sun's figure and the page says so (Shenton's 2,550 miles is listed beside it). **My rulings on the sub-decisions:** the Moon height follows the Sun (4,828 km); the star dome stays a separate round 5,000 km, marked "ours" (no source gives a star height, so I will not borrow the Sun's); the lit radius (14,153 km) is unchanged. Original text: align the flat defaults to the cited figures, if Karan confirms them on the FES wiki itself. The secondary sources give 32 miles = 51.50 km across and 3,000 miles = 4,828 km up; we use 52 km and 5,000 km. The change itself is two constants, but it shifts the golden values (4.6 flat sun tables, 6.3.4 Moon table, Karan's flat tests, Siddharth's baselines); I will regenerate them. Two sub-decisions for you: the star dome height (follow the Sun at 4,828 km, or stay a separate "ours" value of 5,000 km), and the Moon height (4,828 km like the Sun, or Shenton's 4,100 km).
 - **D34 (Methods page). Pages generated from per-demo `methods.ts` data files, sources in `src/core/sources.ts`, a build check that fails on an unresolved source id.** The cost is that nothing can be added to the page without a source. If a flat-model statement cannot be sourced to a primary text, I delete the claim rather than soften it.
 
 - **D35 (Over the horizon). The observer's view is a true-scale perspective of the true geometry in both panels, and the size of the effect is made visible by honest means, not by exaggerating the picture.** The hidden part is a micron for a person at 100 m and 50 m for a tower at 30 km; at the default 400 mm lens that is 0 px and 27 px. The demo shows pixels next to metres, offers "Zoom to see it", and puts any exaggeration in a profile strip that prints "Vertical scale xN" whenever N is not 1. Alternative: an exaggerate toggle on the observer's view itself; I recommend against it, because a stretched picture of a measured effect invites the wrong argument in both directions.
