@@ -33,6 +33,11 @@ export interface SharedState {
   /** When true a click on the model picks a new place (disabled while morphing). */
   pickMode: boolean;
   /**
+   * Demo 5. Only meaningful when the open demo declares `compareModels`: true = "Side by side" (both models on screen at once).
+   * Absent or false: one model, as `model` says.
+   */
+  compare?: boolean;
+  /**
    * How a change of `place` is presented. 'fly' (default when absent): the eased fly-to. 'follow': the pin and observer frame
    * move immediately and the camera does not fly. Demo 3 sets 'follow' while the observer drifts, and restores 'fly' on stop and exit.
    */
@@ -218,6 +223,12 @@ export interface StageApi {
    * CPU twin: core `surfacePointScaled` (K4e; Karan's `discPointScaled` is the t = 1 case). Eased with the same time constant as setEarthOpacity.
    */
   setDiscScale?(k: number): void;
+  /**
+   * Demo 5. Optional until U5 lands, then required. false: the stage skips its own pass (Earth, sky, observer ground, labels) and only
+   * clears the canvas and draws insets, so a demo that owns its picture (no place, no Earth) renders through `addInset` rectangles
+   * (the split view uses two). Default true; the module sets it back to true on dispose.
+   */
+  setMainPassEnabled?(on: boolean): void;
 }
 
 export interface InsetSpec {
@@ -281,9 +292,31 @@ export interface DemoMeta {
   blurb: string;
   order: number;
   icon: IconName;
-  /** Which photo set the shared "What cameras record" card draws from. */
-  photoDemo: PhotoRecord['demo'];
+  /** Which photo set the shared "What cameras record" card draws from. Null for a demo with no photographs (it has its own card instead). */
+  photoDemo: PhotoRecord['demo'] | null;
   status: 'ready' | 'soon';
+  /**
+   * Demo 5 (round 3). Default true. false: the demo has no place on Earth (a controlled scene), so the shell hides the Place section
+   * and the pin, and does not run the fly-to. The demo owns what is drawn (see StageApi.setMainPassEnabled).
+   */
+  usesLocation?: boolean;
+  /**
+   * Demo 5. true: the Model switch gets a third option, "Side by side", before Globe and Flat. It writes SharedState.compare = true
+   * (and Globe or Flat write it false and set `model` as before). The demo draws one viewport per model.
+   */
+  compareModels?: boolean;
+  /** Demo 5. A different range for the global lens slider while this demo is open (see ARCHITECTURE 6.6.6). Absent: the global range. */
+  lens?: DemoLens;
+}
+
+/** Extra range and marks for the lens slider in one demo. The shell clamps the shared lens to this range on enter and restores the previous value on exit. */
+export interface DemoLens {
+  /** Smallest horizontal field of view allowed, degrees (the global minimum is 10). */
+  minDeg: number;
+  /** The lens value the demo starts with, degrees. */
+  defaultDeg: number;
+  /** Added to the six standard marks. focalMm is the full-frame equivalent; hFovDeg = 2 atan(18 / focalMm). */
+  extraMarks: { key: string; label: string; focalMm: number; hFovDeg: number }[];
 }
 
 export interface DemoContext {
@@ -330,6 +363,85 @@ export interface DemoEntry {
   meta: DemoMeta;
   /** Dynamic import so each demo is its own chunk: () => import('./star-trails'). Default export is the DemoModule. */
   load(): Promise<{ default: DemoModule }>;
+  /**
+   * The demo's "Methods & sources" text (ARCHITECTURE 6.5): () => import('./star-trails/methods').then((m) => m.methods).
+   * Optional until every demo has one, then required. The file is PURE DATA: no DOM, no three.js, no side effects, so the static
+   * `/methods` page can be generated at build time by importing it in Node.
+   */
+  methods?(): Promise<MethodsBlock>;
+}
+
+/* ------------------------------------------------------------------ methods and sources (round 3) */
+
+/** Key into `src/core/sources.ts` (Karan): one record per cited source, with its URL and the date it was read. */
+export type SourceId = string;
+
+/** One cited source. Short quotes only, always attributed (Kabir's rule). */
+export interface SourceEntry {
+  id: SourceId;
+  side: 'globe' | 'flat' | 'observation' | 'tool';
+  title: string;
+  author?: string;
+  year?: string;
+  publisher?: string;
+  /** https only. */
+  url: string;
+  /** YYYY-MM-DD the page was read. */
+  retrieved: string;
+  /** Page, chapter, section or table, so a reader can find the passage. */
+  locator?: string;
+  licence?: string;
+  /** A quotation of at most about 25 words, only where the figure is stated in words. */
+  quote?: string;
+  /** What this source is used for in the app. */
+  usedFor: string;
+}
+
+/** A statement of fact about a model or an observation, with the sources that support it. A claim with no resolvable source does not ship. */
+export interface MethodsClaim {
+  text: string;
+  sources: SourceId[];
+}
+
+export interface MethodsParam {
+  label: string;
+  /** The parameter's key in the app (e.g. 'sunHeightKm'), so a test can compare this row with the live control's default, min and max. */
+  key?: string;
+  unit?: string;
+  /** READ FROM THE SAME CONSTANT THE APP USES (e.g. core.DEFAULT_FLAT_PARAMS.sunHeightKm), never typed again, so page and app cannot disagree. */
+  default: number | string;
+  /** Adjustable range in the app, or omitted if fixed. */
+  min?: number;
+  max?: number;
+  /** stated-by-model: a model's own published number. commonly-cited: a model gives none, so this is its most commonly cited figure. ours: our own choice. measured: from an ephemeris or a catalogue. */
+  basis: 'stated-by-model' | 'commonly-cited' | 'ours' | 'measured';
+  /** One plain sentence: why this value, and what moves if it changes. */
+  why: string;
+  sources?: SourceId[];
+}
+
+/** Where cited flat-model sources give different values. Both are listed, and we say which we used and why. */
+export interface MethodsDisagreement {
+  what: string;
+  values: { value: string; source: SourceId }[];
+  chosen: string;
+  why: string;
+}
+
+export interface MethodsBlock {
+  demoId: string;
+  /** Two or three plain sentences: what this demo compares. */
+  summary: string;
+  globe: MethodsClaim[];
+  flat: MethodsClaim[];
+  params: MethodsParam[];
+  /** The idea in one or two plain sentences; the formulas sit under "Show the maths". */
+  maths: { plain: string; formulas: { label: string; text: string; where?: string }[] };
+  /** What cameras record: the page lists this demo's photographs and credits automatically from photos.json (photoDemo), so only the framing sentence goes here. */
+  cameras: { text: string; photoDemo: PhotoRecord['demo'] | null; sources?: SourceId[] };
+  /** What the demo leaves out or simplifies, one plain sentence each. */
+  limits: string[];
+  disagreements?: MethodsDisagreement[];
 }
 
 /* ------------------------------------------------------------------ routing */

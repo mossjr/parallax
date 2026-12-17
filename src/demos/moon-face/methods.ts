@@ -1,0 +1,120 @@
+// Methods & sources text for Demo 3, The Moon's face. Owner of the wording: Vikram. Pure data (no DOM, no three.js).
+// See star-trails/methods.ts for the rules on constants and source ids.
+import type { MethodsBlock } from "../../contracts/app";
+import { DEFAULT_FLAT_PARAMS } from "../../core/flat";
+import { DEFAULT_MOON_PARAMS, MOON_RADIUS_KM, OBSERVED_MOON_DIAMETER } from "../../core/moon";
+import { MAGNIFY_RANGES, MOON_PARAM_RANGES } from "../../core/ranges";
+
+const fmt = (n: number, digits = 2): string => n.toFixed(digits);
+
+export const methods: MethodsBlock = {
+  demoId: "moon-face",
+  summary:
+    "This demo compares how the Moon's face is tilted for observers in different places, in each model, and lets you drift from one city to another while keeping your eye on the Moon. It shows the tilt each model predicts next to photographs from the northern and southern hemispheres.",
+  globe: [
+    {
+      text: `The Moon orbits the Earth and always shows the same face to it. It is about ${Math.round(MOON_RADIUS_KM * 2).toLocaleString("en-AU")} km across, and its distance from Earth changes through the month.`,
+      sources: ["nasa-moon-fact"],
+    },
+    {
+      text: "The Moon's spin axis is tilted about 1.5° from the perpendicular to the plane of the Earth's orbit. Lunar north therefore points almost the same way for everyone on Earth, while each observer's own \"up\" depends on where they stand.",
+      sources: ["meeus-aa", "iau-wgccre"],
+    },
+  ],
+  flat: [
+    {
+      text: "The Moon is a body about 32 miles (about 51 km) across, circling above the disc at roughly the same height as the Sun, about 3,000 miles (about 4,800 km).",
+      sources: ["fes-wiki-moon"],
+    },
+    {
+      text: "Some writers give the Moon a lower height than the Sun, about 2,550 miles (about 4,100 km).",
+      sources: ["shenton-moon"],
+    },
+  ],
+  params: [
+    {
+      label: "Moon height above the disc",
+      key: "moonHeightKm",
+      unit: "km",
+      default: DEFAULT_MOON_PARAMS.moonHeightKm,
+      min: MOON_PARAM_RANGES.moonHeightKm.min,
+      max: MOON_PARAM_RANGES.moonHeightKm.max,
+      basis: "commonly-cited",
+      why: "About 3,000 miles, rounded, the same as the Sun. A lower Moon looks larger and its tilt changes more as you move.",
+      sources: ["fes-wiki-moon"],
+    },
+    {
+      label: "Moon diameter",
+      key: "moonDiameterKm",
+      unit: "km",
+      default: DEFAULT_MOON_PARAMS.moonDiameterKm,
+      min: MOON_PARAM_RANGES.moonDiameterKm.min,
+      max: MOON_PARAM_RANGES.moonDiameterKm.max,
+      basis: "commonly-cited",
+      why: "About 32 miles, rounded. With the height, it sets how big the Moon looks from each place.",
+      sources: ["fes-wiki-moon"],
+    },
+    {
+      label: "Which way the Moon's face points",
+      default: DEFAULT_MOON_PARAMS.moonFace === "down" ? "Faces down, towards the disc" : "Faces the centre of the disc",
+      basis: "ours",
+      why: "The flat model does not say which way the Moon's face points, so we show two readings you can switch between: \"Faces down\" (the default) and \"Faces the centre\". We did not choose either to match a photograph.",
+    },
+    {
+      label: "Where the Moon is over the ground",
+      default: "Above the place where the globe model has it overhead",
+      basis: "ours",
+      why: "Same rule as the stars: both models use one ephemeris and one clock.",
+    },
+    {
+      label: "Moon texture",
+      default: "NASA CGI Moon Kit colour map",
+      basis: "measured",
+      why: "A map of the Moon's surface built from the Lunar Reconnaissance Orbiter's images, so the pictures show the real markings.",
+      sources: ["nasa-svs-4720"],
+    },
+    {
+      label: "Magnify Moon (drawing only)",
+      default: MAGNIFY_RANGES.moon.min,
+      min: MAGNIFY_RANGES.moon.min,
+      max: MAGNIFY_RANGES.moon.max,
+      basis: "ours",
+      why: "Draws the Moon larger in the outside view so it is visible. It never changes the inset, a number or a calculation.",
+    },
+  ],
+  maths: {
+    plain:
+      "In both models we work out the direction from you to the Moon and the direction of the Moon's north pole, then measure the angle of lunar north from your \"up\" in the picture you would see. A tilt of 0° means north is at the top and 180° means it is upside down. The models differ in where the Moon is, which way its north points, and which way its face points. The small picture shows the Moon from your position, scaled to its apparent size in that model.",
+    formulas: [
+      { label: "The picture's axes", text: "m = unit vector from you to the Moon;  U′ = U − (U·m) m, normalised;  R = m × U′", where: "U is your zenith (straight up). x = R is right, y = U′ is up in the picture" },
+      { label: "Tilt of the Moon's face", text: "tilt = atan2( n·R , n·U′ )", where: "n is the unit vector of lunar north. Clockwise from your up" },
+      { label: "Same thing, in textbook form", text: "tilt = q − P", where: "q is the parallactic angle, P the position angle of the Moon's axis. Meeus, ch. 53" },
+      { label: "Lunar north", text: "n = (−sin I · sin Ω,  sin I · cos Ω,  cos I) in ecliptic coordinates, I = 1.5424°", where: "Ω is the longitude of the Moon's ascending node" },
+      { label: "Apparent size", text: "angle = 2 · atan( radius / distance )", where: "globe: from the ephemeris distance; flat: from the straight line to the Moon at its stated height" },
+      { label: "Flat: where the Moon is", text: "position = (point on the disc under the Moon) + height straight up", where: `defaults ${DEFAULT_FLAT_PARAMS.sunHeightKm.toLocaleString("en-AU")} km up` },
+    ],
+  },
+  cameras: {
+    text: "Photographs of the Moon taken from the northern and southern hemispheres, each credited, with the place and time where we know them. Where a photograph has both, we also show what each model predicts for that place and time. They are listed below.",
+    photoDemo: "moon-face",
+  },
+  limits: [
+    "Libration, the Moon's slow rocking of up to about 7°, is not modelled. We treat the middle of the Moon's face as the point directly facing you.",
+    "No atmospheric refraction, so a low Moon is drawn where geometry puts it, not where it is seen.",
+    "The flat model gives no rule for when the Moon drops out of view, so we apply none. The flat Moon is drawn above the disc whenever the clock puts it there.",
+    "In the flat model the phase comes from the flat Sun's position, with the straight-line geometry described for the Sun.",
+    `The apparent size of the real Moon ranges from about ${fmt(OBSERVED_MOON_DIAMETER.minDeg)}° to ${fmt(OBSERVED_MOON_DIAMETER.maxDeg)}° through the month; the average is about ${fmt(OBSERVED_MOON_DIAMETER.meanDeg)}°.`,
+    "Our check of the tilt maths against NASA's JPL Horizons service agreed to within about 0.03° for the 54 combinations of place and time we tried (six cities, 24 to 26 December 2026).",
+  ],
+  disagreements: [
+    {
+      what: "Height of the Moon above the flat Earth",
+      values: [
+        { value: "about 3,000 miles (about 4,800 km)", source: "fes-wiki-moon" },
+        { value: "about 2,550 miles (about 4,100 km)", source: "shenton-moon" },
+      ],
+      chosen: "5,000 km (the 3,000 miles figure, rounded)",
+      why: "It is the same height as the Sun, which is the most commonly cited. The height slider covers both.",
+    },
+  ],
+};

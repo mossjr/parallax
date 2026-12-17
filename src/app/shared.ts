@@ -516,13 +516,10 @@ export function soundSection(d: SharedDeps): PanelSection {
 }
 
 export function buildSections(d: SharedDeps, entry: DemoEntry, demoSections: PanelSection[], photos: readonly PhotoRecord[], facing: () => number | undefined): PanelSection[] {
-  const photoSection: PanelSection = {
-    id: "photos",
-    title: "What cameras record",
-    icon: "image",
-    collapsible: true,
-    defaultOpen: true,
-    controls: [photoControl(photos, d.core, d.state, entry.meta.photoDemo, facing)],
-  };
-  return [placeSection(d), modelSection(d), ...demoSections, photoSection, morePlacesSection(d), soundSection(d)];
+  const photoDemo = entry.meta.photoDemo;
+  // a demo with no photographs (photoDemo null) brings its own card in demoSections instead
+  const photoSection: PanelSection[] = photoDemo
+    ? [{ id: "photos", title: "What cameras record", icon: "image", collapsible: true, defaultOpen: true, controls: [photoControl(photos, d.core, d.state, photoDemo, facing)] }]
+    : [];
+  return [placeSection(d), modelSection(d), ...demoSections, ...photoSection, morePlacesSection(d), soundSection(d)];
 }

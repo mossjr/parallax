@@ -11,7 +11,7 @@ import { morphFrame, type MorphFrame } from "../../engine/morph";
 import { SunSprite } from "../../engine/sun";
 import { el } from "../../ui/dom";
 import { icon } from "../../ui/icons";
-import { bodyBasis, createMoonBall, loadMoonTexture, type MoonBall } from "./body";
+import { bodyBasis, createMoonBall, flatMoonRadius, loadMoonTexture, type MoonBall } from "./body";
 import { Drift, MAX_DRIFT_SECONDS, MIN_DRIFT_SECONDS } from "./drift";
 import { createInset, type InsetFrame } from "./inset";
 import { meta } from "./meta";
@@ -110,6 +110,12 @@ function create(ctx: DemoContext): DemoInstance {
   let sprG: SunSprite | null = null;
   let sprF: SunSprite | null = null;
   let inset: InsetFrame | null = null;
+  /** Flat model only: a 14 px ring that marks where the true-size Moon is (the ring is the marker, not the Moon), and the line up to it from the disc. */
+  let locator: THREE.Points | null = null;
+  let heightLine: THREE.Line | null = null;
+  let heightPos: Float32Array | null = null;
+  /** "Magnify Moon": draws the flat-model sphere this many times larger. Only the picture; the inset, the readouts and the maths never see it. */
+  let magnify = 1;
   let sight: THREE.Line | null = null;
   let sightPos: Float32Array | null = null;
   let upArrow: THREE.LineSegments | null = null;
@@ -153,6 +159,44 @@ function create(ctx: DemoContext): DemoInstance {
     scope.add(stage.layers.overlay, light);
     scope.add(stage.layers.overlay, light.target);
     scope.add(stage.layers.overlay, amb);
+
+    // the locator ring: one point, a constant 14 px on screen whatever the zoom
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d");
+    if (g) {
+      g.strokeStyle = "rgba(243,238,226,0.95)";
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(32, 32, 26, 0, Math.PI * 2);
+      g.stroke();
+    }
+    const ringTex = new THREE.CanvasTexture(c);
+    ringTex.colorSpace = THREE.SRGBColorSpace;
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3), 3));
+    locator = new THREE.Points(pg, new THREE.PointsMaterial({ size: 18, sizeAttenuation: false, map: ringTex, transparent: true, depthTest: false, depthWrite: false }));
+    locator.frustumCulled = false;
+    locator.renderOrder = 6;
+    locator.visible = false;
+    scope.add(stage.layers.overlay, locator);
+    scope.onDispose(() => {
+      pg.dispose();
+      ringTex.dispose();
+      (locator?.material as THREE.Material | undefined)?.dispose();
+    });
+    // the height line: from the point on the disc under the Moon up to it
+    heightPos = new Float32Array(6);
+    const hg = new THREE.BufferGeometry();
+    hg.setAttribute("position", new THREE.BufferAttribute(heightPos, 3));
+    heightLine = new THREE.Line(hg, new THREE.LineBasicMaterial({ color: 0xd8d6cf, transparent: true, opacity: 0.6 }));
+    heightLine.frustumCulled = false;
+    heightLine.visible = false;
+    scope.add(stage.layers.overlay, heightLine);
+    scope.onDispose(() => {
+      hg.dispose();
+      (heightLine?.material as THREE.Material | undefined)?.dispose();
+    });
 
     sprG = new SunSprite("far", stage.uniforms.uAlphaGlobe, true);
     sprF = new SunSprite("near", stage.uniforms.uAlphaFlat, true);
@@ -215,12 +259,18 @@ function create(ctx: DemoContext): DemoInstance {
         return true;
       },
     });
+    const flatMoonDetail = (): string => {
+      const mp = core.resolveMoonParams(state.get().flat);
+      const km = (v: number): string => Math.round(v).toLocaleString("en-AU");
+      const up = `${km(mp.moonHeightKm)} km up`;
+      return magnify > 1 ? `${km(mp.moonDiameterKm)} km across, drawn ×${magnify} larger, not to scale · ${up}` : `${km(mp.moonDiameterKm)} km across, drawn to scale · ${up}`;
+    };
     const refreshMoonDetail = (model: "globe" | "flat"): void => {
       const flat = model === "flat";
       labels.set({
         id: "moon-out",
         text: "Moon",
-        detail: flat ? `${Math.round(state.get().flat.moonHeightKm ?? 5000).toLocaleString("en-AU")} km up (assumed) · not to scale` : "Drawn nearer than it is · not to scale",
+        detail: flat ? flatMoonDetail() : "Drawn nearer than it is · not to scale",
         kind: "moon",
         anchor(out, f) {
           if (!currentSettings().labels.moon || !(f.mode === "outside" || f.mode === "transition")) return false;
@@ -460,6 +510,21 @@ function create(ctx: DemoContext): DemoInstance {
             onChange: (v) => setFlat({ moonDiameterKm: v }),
           },
           {
+            type: "slider",
+            id: "p-moon-magnify",
+            label: "Magnify Moon",
+            hint: "Draws the flat-model Moon this many times larger so it is easier to find. Only the picture changes: the numbers and the observer's view always use the true size.",
+            min: 1,
+            max: 100,
+            step: 1,
+            value: magnify,
+            format: (v) => (v <= 1 ? "×1, true size" : `×${Math.round(v)}, enlarged, not to scale`),
+            onChange: (v) => {
+              magnify = Math.max(1, Math.round(v));
+              state.set({ flat: { ...state.get().flat } }); // nudges the label text to refresh
+            },
+          },
+          {
             type: "segmented",
             id: "p-moon-face",
             label: "Which way the face points",
@@ -554,12 +619,34 @@ function create(ctx: DemoContext): DemoInstance {
     const m = f.morph;
     const view = m < 0.5 ? gView : fView;
     inset?.setObserverDock(f.mode === "observer");
-    inset?.show(view);
+    inset?.show(view, OBSERVED_MOON_DIAMETER_DEG);
 
     // ---- the drawn Moon, outside
     moonPositionFor(m, f.epochMs, moonPos);
     const camLen = stage.camera.position.length();
-    const radius = clamp(0.035 * camLen, 0.12, 0.6);
+    // The globe-model Moon is drawn pulled in and enlarged (the label says so). The flat-model Moon is drawn at the size the model states:
+    // diameter / 2 / Earth radius, times the Magnify slider (default x1). The two blend in log space through the morph.
+    const mp = core.resolveMoonParams(s.flat);
+    const rGlobe = clamp(0.035 * camLen, 0.12, 0.6);
+    const rFlat = flatMoonRadius(mp.moonDiameterKm, magnify);
+    const radius = Math.exp((1 - m) * Math.log(rGlobe) + m * Math.log(rFlat));
+    const outside = f.mode === "outside" || f.mode === "transition";
+    if (locator && heightLine && heightPos) {
+      const show = outside && m > 0.9;
+      locator.visible = show && magnify <= 1;
+      heightLine.visible = show;
+      if (show) {
+        (locator.geometry.getAttribute("position") as THREE.BufferAttribute).setXYZ(0, moonPos.x, moonPos.y, moonPos.z);
+        (locator.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+        heightPos[0] = moonPos.x;
+        heightPos[1] = 0;
+        heightPos[2] = moonPos.z;
+        heightPos[3] = moonPos.x;
+        heightPos[4] = moonPos.y;
+        heightPos[5] = moonPos.z;
+        (heightLine.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+      }
+    }
     if (ball) {
       ball.group.visible = f.mode === "outside" || f.mode === "transition";
       ball.group.position.copy(moonPos);
@@ -716,6 +803,9 @@ function create(ctx: DemoContext): DemoInstance {
     },
     get tickDeg() {
       return inset?.tickDeg() ?? null;
+    },
+    get telescope() {
+      return inset?.telescopeNow() ?? null;
     },
     get occlusion() {
       return occNow;
