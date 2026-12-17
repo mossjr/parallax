@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { stripJpegMetadata } from "./strip-jpeg-metadata.ts";
 
 const UA = "ParallaxPhotoBuild/0.1 (personal project; contact via github.com/mossjr/parallax)";
+const onlyPrefix = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
 const OUT = new URL("../public/photos/", import.meta.url).pathname;
 const MAX_BYTES = 200 * 1024;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -26,13 +27,17 @@ const strip = (s: unknown) =>
 interface Entry {
   id: string;
   title: string;
-  demo: "star-trails" | "sunrise-sunset";
-  kind: "trails-north" | "trails-south" | "trails-equator" | "sunset" | "sunrise";
+  demo: "star-trails" | "sunrise-sunset" | "moon-face";
+  kind: "trails-north" | "trails-south" | "trails-equator" | "sunset" | "sunrise" | "moon-north" | "moon-south" | "moon-equator";
   caption: string;
   place?: string;
   lat?: number;
   lon?: number;
   facingAzDeg?: number;
+  /** Moon photos: the time the file page states, as the page writes it (checked against the page), the zone we assume for it, and the result. */
+  pageTime?: string;
+  takenAtLocal?: string;
+  utcOffsetHours?: number;
   /** What we did to the file, beyond the resize that is always listed. */
   extraModifications?: string;
 }
@@ -50,7 +55,7 @@ async function getJson(url: string, tries = 6): Promise<any> {
   throw new Error(`Commons kept refusing: ${url.slice(0, 80)}`);
 }
 
-const entries = JSON.parse(readFileSync(new URL("./photo-list.json", import.meta.url), "utf8")) as Entry[];
+const entries = (JSON.parse(readFileSync(new URL("./photo-list.json", import.meta.url), "utf8")) as Entry[]).filter((e) => !onlyPrefix || e.id.startsWith(onlyPrefix));
 mkdirSync(OUT, { recursive: true });
 const now = new Date();
 const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; // local date
@@ -65,6 +70,12 @@ for (const e of entries) {
   const ii = page.imageinfo[0];
   const m = ii.extmetadata ?? {};
   const val = (k: string) => strip(m[k]?.value);
+  // Moon photos: the time we record must be the one the page states, and a flipped or composite image is refused by its own description.
+  if (e.demo === "moon-face") {
+    const pageText = `${val("ImageDescription")} ${val("ObjectName")} ${val("Categories")}`;
+    if (/\b(flipped|mirror(ed)?|rotated|composite|double exposure|montage|collage|HDR|stack(ed)?)\b/i.test(pageText)) throw new Error(`${e.id}: the page says it is edited (${pageText.slice(0, 120)})`);
+    if (e.pageTime && !val("DateTimeOriginal").includes(e.pageTime)) throw new Error(`${e.id}: page time is "${val("DateTimeOriginal")}", expected to contain "${e.pageTime}"`);
+  }
   const licence = val("LicenseShortName");
   const licenceUrl: string = m.LicenseUrl?.value ?? "";
   // The rules in ARCHITECTURE 8: no NC, no ND, nothing unclear.
@@ -110,6 +121,7 @@ for (const e of entries) {
     ...(e.place ? { place: e.place } : {}),
     ...(e.lat !== undefined ? { lat: e.lat, lon: e.lon } : {}),
     ...(e.facingAzDeg !== undefined ? { facingAzDeg: e.facingAzDeg } : {}),
+    ...(e.takenAtLocal !== undefined && e.utcOffsetHours !== undefined ? { takenAtUtc: new Date(Date.parse(`${e.takenAtLocal}Z`) - e.utcOffsetHours * 3_600_000).toISOString().replace(".000Z", "Z") } : {}),
     author,
     licence,
     licenceUrl,
@@ -120,6 +132,13 @@ for (const e of entries) {
   console.log(`${e.id}: ${licence}, ${w}x${h}, ${Math.round(size / 1024)} KB, by ${author.slice(0, 50)}`);
 }
 
-writeFileSync(`${OUT}photos.json`, JSON.stringify(records, null, 2) + "\n");
-console.log(`wrote ${records.length} records`);
+// With --only=<id prefix> only those entries are rebuilt and merged into the existing manifest (keeping the order: existing records first).
+let finalRecords: unknown[] = records;
+if (onlyPrefix) {
+  const existing = existsSync(`${OUT}photos.json`) ? (JSON.parse(readFileSync(`${OUT}photos.json`, "utf8")) as { id: string }[]) : [];
+  const replaced = new Set((records as { id: string }[]).map((r) => r.id));
+  finalRecords = [...existing.filter((r) => !replaced.has(r.id)), ...records];
+}
+writeFileSync(`${OUT}photos.json`, JSON.stringify(finalRecords, null, 2) + "\n");
+console.log(`wrote ${records.length} records (${finalRecords.length} in the manifest)`);
 if (!existsSync(`${OUT}photos.json`)) throw new Error("manifest not written");

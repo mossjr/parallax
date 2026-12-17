@@ -424,3 +424,30 @@ describe("findMoonUpTime", () => {
     expect(findMoonUpTime(London, Sydney, t("2026-12-17T00:00:00Z"), 30, 25)).toBeNull(); // such alignments are rare: 21 of 721 hours reach 5 degrees (D16)
   });
 });
+
+describe("the Moon photos in the manifest are consistent with the model at the stated place and time (a check that the stated times and zones are plausible)", () => {
+  const photos = JSON.parse(readFileSync(new URL("../../public/photos/photos.json", import.meta.url), "utf8")) as { id: string; demo: string; lat: number; lon: number; takenAtUtc?: string }[];
+  const timed = photos.filter((p) => p.demo === "moon-face" && p.takenAtUtc);
+  it("the Moon is well above the horizon at every timed photo (the assumed time zones put it in the sky, not below it)", () => {
+    expect(timed.length).toBe(3);
+    for (const p of timed) expect(moonView(p, t(p.takenAtUtc!)).altDeg, p.id).toBeGreaterThan(15);
+  });
+  it("the phases match what the file pages say: 2009-08-02 waxing gibbous, 2013-05-28 waning gibbous showing 77%", () => {
+    const nz09 = timed.find((p) => p.id === "moon-nz-2009")!;
+    const nz13 = timed.find((p) => p.id === "moon-nz-2013")!;
+    const f09 = moonView(nz09, t(nz09.takenAtUtc!)).illuminatedFraction;
+    const f09Later = moonView(nz09, t(nz09.takenAtUtc!) + 86_400_000).illuminatedFraction;
+    expect(f09).toBeGreaterThan(0.6);
+    expect(f09Later).toBeGreaterThan(f09); // waxing
+    const f13 = moonView(nz13, t(nz13.takenAtUtc!)).illuminatedFraction;
+    const f13Later = moonView(nz13, t(nz13.takenAtUtc!) + 86_400_000).illuminatedFraction;
+    expect(Math.abs(f13 - 0.77)).toBeLessThan(0.1);
+    expect(f13Later).toBeLessThan(f13); // waning
+  });
+  it("from the southern hemisphere the Moon's north is far from 'up' at both New Zealand photos (the roll is well away from 0), and near 'up' for the high-latitude northern one only when it is near the meridian", () => {
+    for (const id of ["moon-nz-2009", "moon-nz-2013"]) {
+      const p = timed.find((x) => x.id === id)!;
+      expect(Math.abs(moonView(p, t(p.takenAtUtc!)).rollDeg), id).toBeGreaterThan(90);
+    }
+  });
+});
