@@ -39,12 +39,11 @@ echo "  live bundle: $live_js | built bundle: $built_js"
 echo "3. deploy parallax-site with custom domain parallaxskylab.com"
 eval "$WRANGLER deploy -c wrangler.site.jsonc --assets '$WT/dist'"
 
-echo "4. wait for https on the apex (valid certificate, no -k), up to 6 minutes"
+echo "4. wait until the apex serves OUR site (security headers present; the imported Squarespace page has none), up to 6 minutes"
 ok=0
 for i in {1..36}; do
-  c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 $APEX/ || true)
-  [[ "$c" == "200" ]] && { ok=1; break; }
-  echo "  attempt $i: $c"; sleep 10
+  if curl -sI --max-time 10 $APEX/ | tr -d '\r' | tr 'A-Z' 'a-z' | grep -q '^content-security-policy:'; then ok=1; break; fi
+  echo "  attempt $i: not our site yet"; sleep 10
 done
 [[ $ok == 1 ]] || { echo "STOP: apex not serving. The old address still works (parallax Worker untouched). See docs/DOMAIN.md."; exit 1; }
 hdrs=$(curl -sI $APEX/ | tr -d '\r' | tr 'A-Z' 'a-z')
