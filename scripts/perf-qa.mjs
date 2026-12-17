@@ -58,6 +58,17 @@ try {
   await send("Page.bringToFront");
   const goto = async (url) => { await send("Page.navigate", { url }); await sleep(6000); };
 
+  if (process.env.CONTROL) {
+    // Control: a trivial canvas page in this same browser. If it is also ~24 fps, the numbers below are the test browser's limit, not the app's.
+    const html = `<canvas id=c width=1440 height=900></canvas><script>const x=document.getElementById('c').getContext('2d');let n=0;function f(){x.fillStyle='hsl('+(n++%360)+',50%,40%)';x.fillRect(0,0,1440,900);requestAnimationFrame(f)}requestAnimationFrame(f)</script>`;
+    await goto("data:text/html," + encodeURIComponent(html));
+    out.control_blank_canvas = stats(await frames(10000));
+    out.gpu = "not applicable (2D canvas)";
+    console.log(JSON.stringify(out, null, 1));
+    done(0);
+    await sleep(5000);
+  }
+
   for (const perf of ["off", "on"]) {
     await goto(`${BASE}?perf=${perf}`);
     out.gpu = await ev(`(()=>{const g=window.__parallax?.stage?.renderer?.getContext?.();if(!g)return 'no renderer yet';const e=g.getExtension('WEBGL_debug_renderer_info');return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'n/a'})()`);
