@@ -14,6 +14,8 @@ import { DEFAULT_CRUISE_KMH, clampCruiseKmh, flatDistanceKm, haversineKm, hoursA
 export interface RouteFileRecord extends RouteRecord {
   typicalMin?: number;
   typicalSource?: SourceRef;
+  /** A cross-check against the airline's own page (a general route figure, not a dated timetable); absent where no airline page could be read. */
+  airlineCheck?: { minutes: number; differenceMin: number; source: SourceRef };
 }
 
 export const ROUTES_URL = "/data/routes.json";
@@ -42,6 +44,10 @@ export function isValidRoute(r: unknown): r is RouteFileRecord {
   if (!(typeof x.blockMin === "number" && x.blockMin > 0 && x.blockMin < 48 * 60) || !goodRef(x.blockSource)) return false;
   if (x.airborneMin !== undefined && (!(typeof x.airborneMin === "number" && x.airborneMin > 0) || !goodRef(x.airborneSource))) return false;
   if (x.typicalMin !== undefined && (!(typeof x.typicalMin === "number" && x.typicalMin > 0) || !goodRef(x.typicalSource))) return false;
+  if (x.airlineCheck !== undefined) {
+    const a = x.airlineCheck;
+    if (!(typeof a.minutes === "number" && a.minutes > 0) || a.differenceMin !== x.blockMin - a.minutes || !goodRef(a.source)) return false;
+  }
   return true;
 }
 
