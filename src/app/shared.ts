@@ -4,19 +4,11 @@ import { clear, el, nextId } from "../ui/dom";
 import { icon } from "../ui/icons";
 import type { Settings } from "./settings";
 import { photoControl } from "./photo";
+import { quickPlaceAt, quickPlaceGroups } from "./places";
 
 /** The panel sections every demo gets. Demos supply only their own. Order on screen: place, model, view, (demo), photos, parameters, sound. */
 
-export const HERVEY_BAY: Place = { name: "Hervey Bay", region: "Queensland", country: "Australia", lat: -25.2882, lon: 152.8531, timezone: "Australia/Brisbane" };
-
-export const PRESETS: readonly Place[] = [
-  HERVEY_BAY,
-  { name: "Quito", country: "Ecuador", lat: -0.1807, lon: -78.4678, timezone: "America/Guayaquil" },
-  { name: "Singapore", country: "Singapore", lat: 1.3521, lon: 103.8198, timezone: "Asia/Singapore" },
-  { name: "London", country: "United Kingdom", lat: 51.5072, lon: -0.1276, timezone: "Europe/London" },
-  { name: "Tromsø", country: "Norway", lat: 69.6492, lon: 18.9553, timezone: "Europe/Oslo" },
-  { name: "Punta Arenas", country: "Chile", lat: -53.1638, lon: -70.9171, timezone: "America/Punta_Arenas" },
-];
+// The quick places (and the start place, Hervey Bay) live in ./places, one list for every demo.
 
 /** A clicked point has no name or zone. Whole-hour zones from longitude give a clock that is close enough (labelled "approximate" in the UI). */
 export function pickedPlace(lat: number, lon: number): Place {
@@ -178,19 +170,40 @@ export function presetsControl(state: Store<SharedState>, audio: AudioApi): Cont
   return {
     type: "custom",
     id: "place-presets",
-    label: "Example places",
+    label: "Quick places",
     mount(host) {
-      const presets = el("div", { class: "chips", role: "group", "aria-label": "Example places" });
-      for (const p of PRESETS) {
-        const b = el("button", { class: "chip-btn", type: "button", text: p.name });
-        b.addEventListener("click", () => {
-          audio.sfx("select");
-          state.set({ place: p });
-        });
-        presets.append(b);
+      const buttons = new Map<string, HTMLButtonElement>();
+      const note = el("p", { class: "hint place-note", role: "status", "aria-live": "polite" });
+      for (const g of quickPlaceGroups()) {
+        const gid = nextId("pg");
+        host.append(el("p", { class: "chips-title", id: gid, text: g.label }));
+        const row = el("div", { class: "chips", role: "group", "aria-labelledby": gid });
+        for (const { quick, place } of g.places) {
+          const b = el("button", { class: "chip-btn place-chip", type: "button", "aria-pressed": "false", "aria-label": quick.label, text: place.name });
+          b.title = quick.label;
+          b.addEventListener("click", () => {
+            audio.sfx("select");
+            state.set({ place });
+          });
+          buttons.set(quick.id, b);
+          row.append(b);
+        }
+        host.append(row);
       }
-      host.append(presets);
-      return { dispose() {} };
+      host.append(note);
+      // the chip for the current place is marked, and its one neutral line shows underneath
+      const mark = (): void => {
+        const p = state.get().place;
+        const q = quickPlaceAt(p.lat, p.lon);
+        for (const [id, b] of buttons) b.setAttribute("aria-pressed", String(q?.id === id));
+        note.textContent = q ? [q.label, q.note].filter(Boolean).join(". ") : "";
+        note.hidden = !q;
+      };
+      mark();
+      const off = state.subscribe((n, p) => {
+        if (n.place !== p.place) mark();
+      });
+      return { dispose: off };
     },
   };
 }
@@ -219,7 +232,7 @@ export function placeSection(d: SharedDeps): PanelSection {
     title: "Place",
     icon: "pin",
     defaultOpen: true,
-    controls: [searchControl(d.core, d.state, d.audio)],
+    controls: [searchControl(d.core, d.state, d.audio), presetsControl(d.state, d.audio)],
   };
 }
 
@@ -227,12 +240,11 @@ export function morePlacesSection(d: SharedDeps): PanelSection {
   const s = d.state.get();
   return {
     id: "more-places",
-    title: "Example places",
+    title: "Observer position",
     icon: "compass",
     collapsible: true,
     defaultOpen: false,
     controls: [
-      presetsControl(d.state, d.audio),
       { type: "readout", id: "place-readout", label: "Observer", value: s.place.name, tone: "observed" },
       { type: "readout", id: "place-coords", label: "Position", value: fmtPlaceLine(s.place) },
       { type: "toggle", id: "pick-mode", label: "Click the model to choose a place", hint: "Works in the outside view when the model is fully globe or fully flat.", value: s.pickMode, onChange: (v) => d.state.set({ pickMode: v }) },

@@ -5,7 +5,7 @@
 #        scripts/deploy.sh --skip-build   (deploy the existing dist/, for a placeholder or a pre-built tree)
 set -e
 cd "${0:A:h}/.." || exit 1
-HOST="https://parallax.mossjr.workers.dev"
+HOST="${PARALLAX_HOST:-https://parallax.mossjr.workers.dev}"   # becomes https://parallaxskylab.com at cutover (docs/DOMAIN.md)
 WRANGLER="npx --yes wrangler@4.155.0"
 
 echo "1. GitHub repo must be private (public API must answer 404)"

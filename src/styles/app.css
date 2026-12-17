@@ -334,3 +334,10 @@ html.reduced-motion .title-block { transform: none; }
 .chip-toggle[aria-pressed="true"] .chip-check { opacity: 1; }
 .chip-toggle[aria-pressed="false"] { color: var(--ivory-300); border-color: var(--line-2); }
 .chip-toggle:hover { background: rgba(243, 238, 226, 0.08); }
+/* quick places: the chip for the current place is filled; the group names sit close to their chips */
+.place-chip[aria-pressed="true"] { background: var(--ivory-100); color: var(--ink-900, #0b0c0f); border-color: transparent; }
+.place-chip[aria-pressed="true"]:hover { background: var(--ivory-100); }
+.custom:has(.place-chip) .chips-title { margin: var(--s-2) 0 0; }
+.custom:has(.place-chip) .chips-title:first-child { margin-top: 0; }
+.custom:has(.place-chip) .chips { margin-top: 0; }
+.place-note { margin-top: var(--s-2); }
