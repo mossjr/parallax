@@ -6,7 +6,6 @@
 import type { RouteFileRecord } from "../../core/flight-routes";
 import type { SourceRef } from "../../core/flights-types";
 import { CRUISE_REFERENCES, DEFAULT_CRUISE_KMH } from "../../core/flights";
-import { greatCircle } from "../../core/geo";
 import { timeOf, type TableRow, type TimeBasis } from "./model";
 
 export type CompareMode = "airline-time" | "cruise-speed";
@@ -40,24 +39,32 @@ export const GENERAL_CRUISE: Readonly<CruiseRef> = Object.freeze({
 
 export type Hemisphere = "southern" | "northern" | "cross";
 export const HEMISPHERES: readonly { id: Hemisphere; label: string }[] = Object.freeze([
-  { id: "southern", label: "Southern hemisphere" },
-  { id: "northern", label: "Northern hemisphere" },
+  { id: "southern", label: "Southern hemisphere routes" },
+  { id: "northern", label: "Northern hemisphere routes" },
   { id: "cross", label: "Crossing the equator" },
 ]);
 
-/** Both ends south, both ends north, or one of each. An airport exactly on the equator counts with the other end's side. */
+/** ARCHITECTURE 6.4.10: both latitudes below 0 is southern, both above 0 is northern, anything else (one of each, or an end exactly on the equator) crosses it. Derived from the endpoints, never from the file's old `group` field. */
 export function hemisphereOf(fromLat: number, toLat: number): Hemisphere {
-  const s = (v: number): number => (v < 0 ? -1 : v > 0 ? 1 : 0);
-  const a = s(fromLat);
-  const b = s(toLat);
-  if (a === 0 && b === 0) return "northern";
-  if (a === 0) return b < 0 ? "southern" : "northern";
-  if (b === 0) return a < 0 ? "southern" : "northern";
-  return a === b ? (a < 0 ? "southern" : "northern") : "cross";
+  if (fromLat < 0 && toLat < 0) return "southern";
+  if (fromLat > 0 && toLat > 0) return "northern";
+  return "cross";
 }
 
-/** The latitude of the great-circle midpoint of the route: the x of the chart. */
-export const midLatitude = (a: { lat: number; lon: number }, b: { lat: number; lon: number }): number => greatCircle(a, b, 0.5).lat;
+/** The latitude of the route's midpoint, the x of the chart: the latitude of normalise(uA + uB), u the unit vector of each end. The same for both models and for the return flight; the date line needs no special case. */
+export function midLatitude(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  const u = (p: { lat: number; lon: number }): [number, number, number] => {
+    const la = (p.lat * Math.PI) / 180;
+    const lo = (p.lon * Math.PI) / 180;
+    return [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
+  };
+  const x = u(a);
+  const y = u(b);
+  const s: [number, number, number] = [x[0] + y[0], x[1] + y[1], x[2] + y[2]];
+  const n = Math.hypot(s[0], s[1], s[2]);
+  if (n < 1e-12) return 0; // exactly opposite ends: every great circle through them has a midpoint, none is chosen here
+  return (Math.asin(Math.max(-1, Math.min(1, s[2] / n))) * 180) / Math.PI;
+}
 
 export interface ModelNumbers {
   km: number;
@@ -123,7 +130,7 @@ export function compareRows(rows: readonly TableRow[], basis: TimeBasis, cruiseF
 
 // ---------------------------------------------------------------- sorting and grouping
 
-export type SortKey = "route" | "midLat" | "globeKm" | "flatKm" | "airline" | "globeKey" | "flatKey" | "globeDev" | "flatDev";
+export type SortKey = "route" | "midLat" | "globeKm" | "flatKm" | "airline" | "cruise" | "globeKey" | "flatKey" | "globeDev" | "flatDev";
 export type SortDir = "asc" | "desc";
 
 /** The number a column sorts on, for this mode. Rows without it (no airline time) sort last in either direction. */
@@ -140,6 +147,8 @@ export function sortValue(c: RouteCompare, key: SortKey, mode: CompareMode): num
       return c.flat.km;
     case "airline":
       return c.airline?.minutes ?? null;
+    case "cruise":
+      return c.cruise.kmh;
     case "globeKey":
       return m ? c.globe.speedNeededKmh : c.globe.timeMin;
     case "flatKey":
@@ -173,6 +182,17 @@ export interface RouteGroup {
 /** Rows split by hemisphere in a fixed order (southern, northern, crossing), each sorted; an empty group is left out. */
 export function groupRows(rows: readonly RouteCompare[], key: SortKey, dir: SortDir, mode: CompareMode): RouteGroup[] {
   return HEMISPHERES.map((h) => ({ id: h.id, label: h.label, rows: sortRows(rows.filter((r) => r.hemisphere === h.id), key, dir, mode) })).filter((g) => g.rows.length > 0);
+}
+/** "One list": every row in one group, sorted. */
+export const oneList = (rows: readonly RouteCompare[], key: SortKey, dir: SortDir, mode: CompareMode): RouteGroup[] => (rows.length ? [{ id: "southern", label: "All routes", rows: sortRows(rows, key, dir, mode) }] : []);
+
+/** The sentence the chart carries for a screen reader, from the data (6.4.10). Ranges and nothing else. */
+export function chartSummary(pts: readonly ChartPoint[], cruise: CruiseRef, fmt: (kmh: number) => string): string {
+  if (pts.length === 0) return "No route has an airline time to plot.";
+  const g = pts.map((p) => p.globeKmh);
+  const f = pts.map((p) => p.flatKmh);
+  const r = (v: number[]): string => `${fmt(Math.min(...v))} to ${fmt(Math.max(...v))}`;
+  return `Speed needed on the globe model ranges from ${r(g)}; on the flat model from ${r(f)}; typical cruise is ${fmt(cruise.minKmh)} to ${fmt(cruise.maxKmh)}.`;
 }
 
 // ---------------------------------------------------------------- chart

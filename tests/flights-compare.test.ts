@@ -69,8 +69,10 @@ describe("hemispheres", () => {
     expect(hemisphereOf(-33.9, -33.4)).toBe("southern");
     expect(hemisphereOf(51.5, 40.6)).toBe("northern");
     expect(hemisphereOf(-33.9, 33.9)).toBe("cross");
-    expect(hemisphereOf(0, -10)).toBe("southern");
-    expect(hemisphereOf(0, 10)).toBe("northern");
+    // 6.4.10: anything that is not both-below or both-above crosses, including an end exactly on the equator
+    expect(hemisphereOf(0, -10)).toBe("cross");
+    expect(hemisphereOf(10, 0)).toBe("cross");
+    expect(hemisphereOf(0, 0)).toBe("cross");
   });
   it("every listed route lands in one group and the groups cover all of them", () => {
     const g = groupRows(all, "route", "asc", "airline-time");
@@ -87,6 +89,24 @@ describe("hemispheres", () => {
     const jfk = byIata.get("JFK")!;
     expect(midLatitude(lhr, jfk)).toBeGreaterThan((lhr.lat + jfk.lat) / 2);
     expect(midLatitude(lhr, jfk)).toBeCloseTo(52.3, 0);
+    // Vikram's worked example: SYD to SCL, midpoint -61.7 against an endpoint mean of -33.7
+    expect(midLatitude(byIata.get("SYD")!, byIata.get("SCL")!)).toBeCloseTo(-61.7, 1);
+  });
+  it("the midpoint is the same for the return flight, and right across the date line (against an independent slerp)", () => {
+    const a = byIata.get("LAX")!;
+    const b = byIata.get("HND")!;
+    expect(midLatitude(a, b)).toBeCloseTo(midLatitude(b, a), 12);
+    const slerp = (p: { lat: number; lon: number }, q: { lat: number; lon: number }): number => {
+      const R = Math.PI / 180;
+      const v = (x: { lat: number; lon: number }): number[] => [Math.cos(x.lat * R) * Math.cos(x.lon * R), Math.cos(x.lat * R) * Math.sin(x.lon * R), Math.sin(x.lat * R)];
+      const P = v(p);
+      const Q = v(q);
+      const om = Math.acos(P[0]! * Q[0]! + P[1]! * Q[1]! + P[2]! * Q[2]!);
+      const f = (i: number): number => (Math.sin(0.5 * om) * P[i]! + Math.sin(0.5 * om) * Q[i]!) / Math.sin(om);
+      return Math.asin(f(2)) / R;
+    };
+    expect(midLatitude(a, b)).toBeCloseTo(slerp(a, b), 2);
+    expect(midLatitude(byIata.get("SYD")!, byIata.get("SCL")!)).toBeCloseTo(slerp(byIata.get("SYD")!, byIata.get("SCL")!), 2);
   });
 });
 
@@ -155,12 +175,80 @@ describe("the words on the numbers (compareView)", () => {
     expect(keyText("airline-time", m)).toBe("1,000 km/h");
     expect(keyText("cruise-speed", modelNumbers(900, 90, GENERAL_CRUISE))).toBe("1 h");
     expect(keyLabel("airline-time", "Flat")).toBe("Speed needed on the flat model");
-    expect(devLabel("airline-time")).toBe("Deviation from typical cruise");
-    expect(devLabel("cruise-speed")).toBe("Deviation from the airline's time");
+    expect(devLabel("airline-time", "Flat")).toBe("Difference from typical cruise, flat");
+    expect(devLabel("cruise-speed", "Globe")).toBe("Difference from airline time, globe");
+    expect(keyLabel("cruise-speed", "Globe")).toBe("Time at cruise on the globe model");
   });
   it("uses neutral wording only", () => {
     const src = readFileSync("src/demos/flights/compareView.ts", "utf8") + readFileSync("src/demos/flights/compare.ts", "utf8");
     expect(src).not.toMatch(/\b(impossible|fake|hoax|lies?|lying|proves?|debunk|wrong)\b/i);
     expect(src).not.toMatch(/innerHTML/);
+  });
+});
+
+describe("the two views give the same percentage (6.4.10: tX / T = vX / c)", () => {
+  it("for every route and both models, to 1e-9", () => {
+    for (const c of all) {
+      for (const m of [c.globe, c.flat]) {
+        if (m.speedDevPct === null || m.timeDevPct === null) continue;
+        expect(m.timeDevPct).toBeCloseTo(m.speedDevPct, 9);
+      }
+    }
+  });
+  it("round trip: distance over (distance over time) is the time", () => {
+    for (const c of all) if (c.airline) expect(c.globe.km / (c.globe.speedNeededKmh! / 60)).toBeCloseTo(c.airline.minutes, 9);
+  });
+  it("the panel says so", async () => {
+    const { SAME_PERCENTAGE } = await import("../src/demos/flights/compareView");
+    expect(SAME_PERCENTAGE).toMatch(/same percentage/);
+  });
+});
+
+describe("the chart's sentence and the default order", () => {
+  it("the summary is ranges and nothing else", async () => {
+    const { chartSummary } = await import("../src/demos/flights/compare");
+    const text = chartSummary(chartPoints(all), GENERAL_CRUISE, (v) => `${Math.round(v)} km/h`);
+    expect(text).toMatch(/^Speed needed on the globe model ranges from \d+ km\/h to \d+ km\/h; on the flat model from \d+ km\/h to \d+ km\/h; typical cruise is 839 km\/h to 903 km\/h\.$/);
+  });
+  it("the sheet opens sorted by the route's midpoint latitude, south to north", () => {
+    expect(readFileSync("src/demos/flights/compareView.ts", "utf8")).toMatch(/let sortKey: SortKey = "midLat";\s*let sortDir: SortDir = "asc";/);
+  });
+  it("uses the fixed column and group names", () => {
+    const v = readFileSync("src/demos/flights/compareView.ts", "utf8");
+    for (const w of ["Globe model distance", "Flat model distance", "Typical cruise speed", "Speed needed on the", "Time at cruise on the", "Difference from typical cruise", "Difference from airline time", "Group by hemisphere", "One list"]) expect(v).toContain(w);
+    expect(readFileSync("src/demos/flights/compare.ts", "utf8")).toMatch(/Southern hemisphere routes/);
+  });
+});
+
+describe("Vikram's computed check (6.4.10): matching circle at the equator, typical times, c = 902.9 km/h", () => {
+  const c = { ...GENERAL_CRUISE, kmh: 0.85 * 295.07 * 3.6 };
+  const comp = compareRows(rows0, "typical", () => c);
+  const range = (list: typeof comp, pick: (x: (typeof comp)[number]) => number): [number, number] => [Math.min(...list.map(pick)), Math.max(...list.map(pick))];
+  const group = (h: string) => comp.filter((x) => x.hemisphere === h);
+  it("13 southern, 4 northern and the two crossing flights (QF11 and QF12)", () => {
+    expect(group("southern").length).toBe(13);
+    expect(group("northern").length).toBe(4);
+    expect(group("cross").map((x) => x.row.record.id).sort()).toEqual(["qf11-syd-lax", "qf12-lax-syd"]);
+  });
+  it("speed needed on each model, by group, within 1 km/h of the design note", () => {
+    const near = (got: [number, number], want: [number, number]): void => {
+      expect(Math.abs(got[0] - want[0])).toBeLessThan(1.01);
+      expect(Math.abs(got[1] - want[1])).toBeLessThan(1.01);
+    };
+    near(range(group("southern"), (x) => x.globe.speedNeededKmh!), [779, 980]);
+    near(range(group("southern"), (x) => x.flat.speedNeededKmh!), [1047, 1419]);
+    near(range(group("cross"), (x) => x.globe.speedNeededKmh!), [846, 940]);
+    near(range(group("cross"), (x) => x.flat.speedNeededKmh!), [678, 752]);
+    near(range(group("northern"), (x) => x.globe.speedNeededKmh!), [747, 998]);
+    near(range(group("northern"), (x) => x.flat.speedNeededKmh!), [508, 687]);
+  });
+  it("and the percentages from typical cruise", () => {
+    const pct = (got: [number, number], want: [number, number]): void => {
+      expect(Math.abs(got[0] - want[0])).toBeLessThan(1.01);
+      expect(Math.abs(got[1] - want[1])).toBeLessThan(1.01);
+    };
+    pct(range(group("southern"), (x) => x.globe.speedDevPct!), [-14, 9]);
+    pct(range(group("southern"), (x) => x.flat.speedDevPct!), [16, 57]);
+    pct(range(group("northern"), (x) => x.flat.speedDevPct!), [-44, -24]);
   });
 });

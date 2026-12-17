@@ -107,6 +107,8 @@ function create(ctx: DemoContext): DemoInstance {
     },
   });
 
+  let chartHover = false;
+  const ptr = { x: 0, y: 0, over: false, type: "mouse", down: false, dx: 0, dy: 0, moved: false };
   const sheet = compareView({
     onPick: (row) => {
       audio.sfx("select");
@@ -118,6 +120,23 @@ function create(ctx: DemoContext): DemoInstance {
       paintPanel();
     },
     onClose: () => audio.sfx("back"),
+    onMarker: (id, x, y) => {
+      // a marker on the chart shows the same card as a route on the picture (and lights that route there)
+      chartHover = id !== null;
+      if (id === null) {
+        if (!scene.hovered || ptr.type === "touch") return;
+        card.hide();
+        scene.setHover(null);
+        return;
+      }
+      const row = rowsNow.find((r) => r.record.id === id);
+      if (!row) return;
+      ptr.x = x;
+      ptr.y = y;
+      scene.setHover(id);
+      if (card.id !== id) card.show(compareRow(row, basis), compareMode, x, y, false);
+      else card.move(x, y);
+    },
   });
   const k = (): number => matchScale(clampMatchLat(matchLat));
   const midPlace = (): Place => {
@@ -217,7 +236,7 @@ function create(ctx: DemoContext): DemoInstance {
     panel.update("fl-match-reset", { disabled: Math.abs(matchLat - MATCH_LAT_DEFAULT_DEG) < 1e-9 });
     panel.update("fl-basis", { value: basis });
     panel.update("fl-mode", { value: compareMode });
-    sheet.update({ rows: rowsNow, basis, mode: compareMode, matchLatDeg: matchLat, ...(sel.record ? { selectedId: sel.record.id } : {}) });
+    sheet.update({ rows: rowsNow, basis, mode: compareMode, matchLatDeg: matchLat, discScale: k(), ...(sel.record ? { selectedId: sel.record.id } : {}) });
     renderTable(tableHost, rowsNow, sel.record?.id, matchLat, (r) => {
       audio.sfx("select");
       setRoute({ from: r.from, to: r.to, record: r.record });
@@ -374,7 +393,6 @@ function create(ctx: DemoContext): DemoInstance {
   };
 
   // ---- hovering and tapping a flight path
-  const ptr = { x: 0, y: 0, over: false, type: "mouse", down: false, dx: 0, dy: 0, moved: false };
   const tmpV = new THREE.Vector3();
   const project = (p: THREE.Vector3, out: { x: number; y: number }): boolean => {
     tmpV.copy(p).project(stage.camera);
@@ -389,7 +407,7 @@ function create(ctx: DemoContext): DemoInstance {
     return segmentHidesBehindSphere(c.x, c.y, c.z, p.x, p.y, p.z, 1);
   };
   const pickRoute = (): string | null => {
-    const hit = scene.pick(ptr.x, ptr.y, ptr.type === "touch" ? 16 : 7, stage.morph, stage.discScale ?? 1, project, hiddenByGlobe);
+    const hit = scene.pick(ptr.x, ptr.y, ptr.type === "touch" ? 10 : 6, stage.morph, stage.discScale ?? 1, project, hiddenByGlobe);
     return hit ? hit.id : null;
   };
   const cardFor = (id: string, touch: boolean): void => {
@@ -402,6 +420,7 @@ function create(ctx: DemoContext): DemoInstance {
     if (canvasEl) canvasEl.style.cursor = on ? "pointer" : "";
   };
   const hoverMouse = (): void => {
+    if (chartHover) return; // the pointer is on a marker in the compare sheet: that already lit the route and showed the card
     if (!ptr.over || ptr.type === "touch" || ptr.down) {
       if (scene.hovered && !(ptr.type === "touch")) scene.setHover(null);
       if (ptr.type !== "touch") card.hide();

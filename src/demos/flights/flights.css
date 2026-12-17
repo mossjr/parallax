@@ -162,3 +162,18 @@ html.reduced-motion .fl-bead, html.reduced-motion .fl-bead.is-shown { transition
 .fl-hover-select { width: 100%; min-height: 44px; }
 /* on a phone the sheet takes the whole screen, so the panel steps aside while it is open (it keeps its place) */
 @media (max-width: 760px) { .screen:has(.fl-compare:not([hidden])) .panel { visibility: hidden; } }
+
+/* round 2 additions: two-line differences, the controls row, the setting line under the table's controls, the chart's hit target, and the reduced-motion bead */
+.fl-cmp-controls { display: flex; gap: var(--s-3); flex-wrap: wrap; align-items: center; }
+.fl-cmp-setting { margin: 0; font: 500 12px/1.4 var(--font-ui); color: var(--ivory-100); }
+.fl-dev-abs, .fl-dev-pct { display: block; }
+.fl-dev-pct { color: var(--ivory-300); }
+.fl-cmp-table thead th { vertical-align: bottom; }
+.fl-cmp-table thead .fl-sort { text-align: left; line-height: 1.2; min-height: 36px; align-items: flex-end; }
+.fl-cmp-table { min-width: 1080px; }
+.fl-chart-hit { fill: transparent; stroke: none; }
+@media (prefers-reduced-motion: reduce) {
+  .fl-clock.is-collapsed { transform: none; }
+  .fl-bead, .fl-bead.is-shown { transform: none; }
+}
+html.reduced-motion .fl-clock.is-collapsed, html.reduced-motion .fl-bead, html.reduced-motion .fl-bead.is-shown { transform: none; }

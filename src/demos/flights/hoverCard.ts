@@ -47,8 +47,8 @@ export function hoverCard(onSelect: (id: string) => void): HoverCard {
       id = c.row.record.id;
       clear(root);
       const r = c.row.record;
-      const label = mode === "airline-time" ? "Speed needed" : "Time predicted";
-      const dev = mode === "airline-time" ? "From typical cruise" : "From the airline's time";
+      const label = mode === "airline-time" ? "Speed needed" : "Time at cruise";
+      const dev = mode === "airline-time" ? "Difference from typical cruise" : "Difference from airline time";
       root.append(
         el("div", { class: "fl-hover-title" }, el("strong", { text: `${r.from} → ${r.to}` }), el("span", { text: `${r.flightNumber} · ${r.airline}` })),
         el(

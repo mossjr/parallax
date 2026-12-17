@@ -95,7 +95,7 @@ describe("the wiring (source checks: the DOM and WebGL are not in this test run)
   it("a tap shows the card with a button, a click chooses the route, and a drag does neither", () => {
     expect(index).toMatch(/ptr\.type === "touch"/);
     expect(index).toMatch(/ptr\.moved/);
-    expect(index).toMatch(/16 : 7/);
+    expect(index).toMatch(/10 : 6/);
     expect(card).toMatch(/Show this route/);
   });
   it("shows the card's text as text, with no verdicts", () => {
