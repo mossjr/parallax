@@ -32,6 +32,18 @@ def flat_sun(lat, lon, sub_lat, sub_lon, h=H_SUN, R=R_KM, diam=SUN_DIAM_KM_FLAT)
     return dict(alt=math.atan2(h, d) / D2R, az=(az / D2R) % 360, dist_ground=d, slant=slant, size_deg=2 * math.atan(diam / 2 / slant) / D2R,
                 lit=d <= LIT_RADIUS_KM, sun_xy=(sx, sy), r_s=r_s)
 
+def day_curve(lat=-25.29, lon=152.85, sub_lat=-23.2, tz=10.0, step=0.25, diam=SUN_DIAM_KM_FLAT, h=H_SUN):
+    """Flat-model sun angular size across one local day (mock-up numbers; the app uses Karan's core).
+    Returns list of (local_hour, size_deg, lit). sub_lon is 55.05 at 18.35 h local (6:21 pm), then 15 deg per hour."""
+    out = []; n = int(24 / step) + 1
+    for i in range(n):
+        t = i * step
+        utc = t - tz
+        sub_lon = ((12 - utc) * 15 + 0.3 + 180) % 360 - 180
+        f = flat_sun(lat, lon, sub_lat, sub_lon, h=h, diam=diam)
+        out.append((t, f['size_deg'], f['lit']))
+    return out
+
 if __name__ == '__main__':
     lat, lon = -25.29, 152.85
     sub_lat = -23.2
