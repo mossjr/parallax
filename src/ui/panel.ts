@@ -347,20 +347,16 @@ export class Panel implements PanelHandle {
       return b;
     });
     group.append(...buttons);
-    const layout = () => {
-      const sel = buttons.find((b) => b.dataset.value === value);
-      if (!sel || sel.offsetWidth === 0) return;
-      pill.style.setProperty("--x", `${sel.offsetLeft}px`);
-      pill.style.setProperty("--w", `${sel.offsetWidth}px`);
-      pill.classList.add("is-placed");
-    };
+    // The pill is placed by CSS alone: the options are equal columns, so it is one column wide (--n columns) and shifts by whole
+    // widths of itself (--i). Nothing is measured, so it cannot be wrong after a collapse, a resize, a font load or a hidden section.
+    group.style.setProperty("--n", String(c.options.length));
     const paint = () => {
       buttons.forEach((b) => {
         const on = b.dataset.value === value;
         b.setAttribute("aria-checked", String(on));
         b.tabIndex = on ? 0 : -1;
       });
-      layout();
+      group.style.setProperty("--i", String(Math.max(0, c.options.findIndex((o) => o.value === value))));
     };
     const select = (v: string, user: boolean) => {
       if (v === value) return;
@@ -380,14 +376,13 @@ export class Panel implements PanelHandle {
       }
     });
     paint();
-    this.layoutFns.add(layout);
     const { root } = this.field(c, group, el("div", { class: "field-label", text: c.label }));
     const apply = (p: Patch) => {
       if (typeof p.value === "string") select(p.value, false);
       if (p.disabled !== undefined) buttons.forEach((b) => (b.disabled = !!p.disabled));
     };
     if (c.disabled) apply({ disabled: true });
-    return { control: c, root, apply, dispose: () => this.layoutFns.delete(layout) };
+    return { control: c, root, apply };
   }
 
   private slider(c: Extract<Control, { type: "slider" }>): Bound {

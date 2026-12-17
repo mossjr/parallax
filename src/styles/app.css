@@ -124,9 +124,10 @@ h1, h2, h3, p { margin: 0; }
 .input { min-height: var(--control-h); padding: 0 var(--s-3); border-radius: var(--r-control); background: var(--inset-fill); border: 1px solid var(--line-3); color-scheme: dark; }
 
 /* segmented control with a pill that slides between options */
-.seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; border-radius: var(--r-full); background: var(--inset-fill); border: 1px solid var(--line-2); }
-.seg-pill { position: absolute; top: 4px; bottom: 4px; left: 0; width: var(--w, 0); transform: translateX(var(--x, 0)); border-radius: var(--r-full); background: var(--pill-active-fill); box-shadow: var(--pill-active-shadow); opacity: 0; transition: transform var(--d-panel) var(--ease-out), width var(--d-panel) var(--ease-out); }
-.seg-pill.is-placed { opacity: 1; }
+.seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 4px; border-radius: var(--r-full); background: var(--inset-fill); border: 1px solid var(--line-2); }
+.seg { --n: 2; --i: 0; }
+/* the active pill: one equal column wide, moved by whole pill widths (100% here is the pill's own width), so it is never measured */
+.seg-pill { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n)); transform: translateX(calc(100% * var(--i))); border-radius: var(--r-full); background: var(--pill-active-fill); box-shadow: var(--pill-active-shadow); transition: transform var(--d-panel) var(--ease-out); }
 .seg-opt { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 36px; padding: 0 var(--s-3); background: none; border: 0; border-radius: var(--r-full); color: var(--ivory-300); font: var(--t-label); font-family: var(--font-ui); white-space: nowrap; transition: color var(--d-fast) ease-out; }
 .seg-opt[aria-checked="true"] { color: var(--pill-active-ink); font-weight: 600; }
 .seg-opt:hover:not([aria-checked="true"]):not(:disabled) { color: var(--ivory-100); }
