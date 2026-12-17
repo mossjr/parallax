@@ -340,7 +340,7 @@ function create(ctx: DemoContext): DemoInstance {
       const before = state.get();
       scope.onDispose(() => {
         stage.setPinVisible?.(true);
-        state.set({ compare: before.compare ?? false });
+        state.set({ compare: before.compare ?? false, view: before.view, placeMotion: before.placeMotion ?? "fly" });
       });
       state.set({ compare: true, view: "outside", pickMode: false });
       scene.attach({ stage, overlayRoot: ctx.overlayRoot, scope });
