@@ -155,9 +155,9 @@ export const methods: MethodsBlock = {
     { text: "The water is a flat plane. Light travels in straight lines, so there is no horizon distance: the water meets the sky at eye level, and a distant object looks smaller with distance because of perspective until it is too small to see.", sources: ["fes-wiki-horizon"] },
   ],
   params: [
-    { label: "Eye height", unit: "m", default: 1.7, basis: "ours", why: "A standing person. Range 0.5 m to 1,000 m. The horizon distance grows with its square root." },
-    { label: "Distance to the target", unit: "km", default: 10, basis: "ours", why: "Range 0.1 km to 200 km." },
-    { label: "Refraction coefficient k", default: 0.13, basis: "measured", why: "The usual average over the sea; presets 0, 0.13, 0.143 and 0.25, or your own. Applied to the globe view only. Mirages and ducting are not modelled.", sources: ["refraction-coefficient", "radio-4-3-earth"] },
+    { label: "Eye height", unit: "m", default: 2, basis: "ours", why: "About a standing person's eye height, rounded. Range 0.5 m to 1,000 m. The horizon distance grows with its square root." },
+    { label: "Distance to the target (along the water)", unit: "km", default: 20, basis: "ours", why: "Range 0.1 km to 200 km." },
+    { label: "Refraction coefficient k", default: 1 / 7, basis: "measured", why: "The standard value (7/6 Earth). Presets: none 0, surveyors' 0.13, standard 1/7, sea level 0.17, and a strong 0.25 that is our own illustration; or your own. Applied to the globe view only. Mirages and ducting are not modelled.", sources: ["refraction-coefficient", "radio-4-3-earth"] },
     { label: "Earth radius", unit: "km", default: "6,371.0088", basis: "measured", why: "The IUGG mean radius. Adjustable, so you can try another size.", sources: ["iugg-mean-radius"] },
     { label: "Wave height", unit: "m", default: 0, basis: "ours", why: "Raises the waterline of both models by half the wave height and ripples the water. A simplification." },
     { label: "What the unaided eye can resolve", unit: "arcminutes", default: 1, basis: "measured", why: "About one arcminute for normal vision. A camera lens has no such limit until its pixel size.", sources: ["eye-resolution"] },
@@ -183,7 +183,7 @@ export const methods: MethodsBlock = {
     "The flat view uses straight light. We did not apply refraction to it because the flat model states no rule for it; applying the same bending to a flat plane would put the horizon where a horizontal ray meets the water (about 13 km for a 1.7 m eye at k = 0.13).",
     "The globe is a sphere of one radius; we do not model its slight flattening, which changes distances by up to about 0.3%.",
     "Objects are simple shapes built from their published dimensions, not detailed models.",
-    "Waves are a simplification (half the wave height raises the waterline) and do not move the horizon.",
+    "Waves are a simplification: the sea is treated as a surface one crest height higher everywhere, which changes the globe view only.",
   ],
 };
 ```
