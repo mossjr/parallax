@@ -7,7 +7,7 @@ Only deploy finished work: anyone can see it. Bar per deploy: no console errors,
 ## Where it lives
 - Code: GitHub `mossjr/parallax` (PRIVATE). Push only with `git@github-mossjr:mossjr/parallax.git`. Before every push:
   `curl -s -o /dev/null -w '%{http_code}' https://api.github.com/repos/mossjr/parallax` must print `404`, and `gitleaks git --redact --no-banner .` must be clean.
-- Site: Cloudflare Worker `parallax` with static assets (the `dist/` folder), URL `https://parallax.mossjr.workers.dev`.
+- Site: Cloudflare Worker `parallax` with static assets (the `dist/` folder), URL `https://parallaxskylab.com` (the workers.dev address and `www` redirect to it; Worker `parallax-site` serves it, Worker `parallax` is the redirect Worker; see DOMAIN.md).
 - Access: NONE now. The Access app "Parallax (private preview)" (id 5e3c41f7-beea-42fa-acd8-72ac90177f6f) was deleted when Kyle approved going public.
   Before that it allowed [approved reviewer] and [approved reviewer]. To make the site private again: set `workers_dev: false` and
   redeploy (instant, no login needed), or recreate an Access app on the hostname. Preview URLs stay off (`preview_urls: false`).
