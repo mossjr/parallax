@@ -19,6 +19,11 @@ import { drawProfile, fitExaggeration, formatHeight } from "./profile";
 import "./scene.css";
 
 const DEG = Math.PI / 180;
+// scratch matrices for the per-frame target placement while sailing (nothing is allocated per frame)
+const M_A = new THREE.Matrix4();
+const M_B = new THREE.Matrix4();
+const M_C = new THREE.Matrix4();
+const M_D = new THREE.Matrix4();
 
 /** Everything the picture needs, from one place: the HorizonView is the same object the readout card uses, so the two cannot disagree. */
 export interface SceneInput {
@@ -380,11 +385,7 @@ export class HorizonScene {
       p.meshKey = key;
     }
     // T(foot) . Rx(lean) . Ry(pi) . T(0, -submerge, 0): built in doubles, uploaded as float32 (the foot is at most about 250 km from the eye)
-    const m = new THREE.Matrix4()
-      .makeTranslation(f.foot[0], f.foot[1], f.foot[2])
-      .multiply(new THREE.Matrix4().makeRotationX(f.leanRad))
-      .multiply(new THREE.Matrix4().makeRotationY(Math.PI))
-      .multiply(new THREE.Matrix4().makeTranslation(0, -f.submergeM, 0));
+    const m = M_A.makeTranslation(f.foot[0], f.foot[1], f.foot[2]).multiply(M_B.makeRotationX(f.leanRad)).multiply(M_C.makeRotationY(Math.PI)).multiply(M_D.makeTranslation(0, -f.submergeM, 0));
     p.mesh.matrix.copy(m);
     p.mesh.matrixWorldNeedsUpdate = true;
     const u = p.objMat.uniforms;
