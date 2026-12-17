@@ -3,7 +3,7 @@
  * Pure sky maths lives behind SkyCoreApi in ./core and is imported by demos through ctx.core.
  * Only type imports from three here, so this file costs nothing at runtime.
  */
-import type { Group, IUniform, PerspectiveCamera, Vector3, Vector4 } from 'three';
+import type { Group, IUniform, PerspectiveCamera, Scene, Vector3, Vector4 } from 'three';
 import type { FlatParams, LatLon, ModelKind, PhotoRecord, Place, SkyCoreApi, Vec3 } from './core';
 
 /* ------------------------------------------------------------------ shared state */
@@ -28,6 +28,11 @@ export interface SharedState {
   reducedMotion: boolean;
   /** When true a click on the model picks a new place (disabled while morphing). */
   pickMode: boolean;
+  /**
+   * How a change of `place` is presented. 'fly' (default when absent): the eased fly-to. 'follow': the pin and observer frame
+   * move immediately and the camera does not fly. Demo 3 sets 'follow' while the observer drifts, and restores 'fly' on stop and exit.
+   */
+  placeMotion?: 'fly' | 'follow';
 }
 
 export interface Store<T> {
@@ -89,6 +94,13 @@ export type Control =
   /** Escape hatch for things like the photo card. Must build DOM with textContent, never innerHTML. */
   | (ControlBase & { type: 'custom'; mount(el: HTMLElement): Disposable });
 
+/**
+ * Demo 3 (U3). Place search combobox (same component and the same debounced search as the shell's Place section) plus optional one-click presets.
+ * NOT in the Control union yet, because adding a member breaks the exhaustive switch in ui/panel.ts. Rohan adds `| PlaceControl` to `Control`
+ * and the renderer case in the same commit.
+ */
+export type PlaceControl = ControlBase & { type: 'place'; value: Place | null; presets?: Place[]; onChange(p: Place): void };
+
 export interface PanelSection {
   id: string;
   title: string;
@@ -133,7 +145,7 @@ export interface LabelSpec {
   text: string;
   /** Second line, smaller, e.g. "South Star (faint)". */
   detail?: string;
-  kind: 'star' | 'pole' | 'compass' | 'sun' | 'place';
+  kind: 'star' | 'pole' | 'compass' | 'sun' | 'moon' | 'place';
   /**
    * Write the label's anchor in the SAME space the camera renders in (observer space when in observer view,
    * world space when outside). Return false to hide this frame. Called once per frame per visible label.
@@ -160,6 +172,29 @@ export interface StageApi {
   /** Cast a ray from normalised device coordinates onto the current surface. null while morphing or off the model. */
   pick(ndcX: number, ndcY: number): LatLon | null;
   requestRender(): void;
+  /**
+   * Demo 3. Optional until Rohan implements them (U3); the moon-face demo refuses to start without them.
+   * Eases the opacity of the Earth surface (1 = opaque). Time constant about 0.3 s (0.12 s with reduced motion). Does not touch the sky layers.
+   */
+  setEarthOpacity?(alpha01: number): void;
+  /** Draws an extra scene through its own camera into a rectangle of the canvas (scissor viewport), after the main pass. */
+  addInset?(spec: InsetSpec): InsetHandle;
+  /**
+   * Eases the outside camera so a bounding sphere fills the view (target and distance only; yaw and pitch are the user's).
+   * Instant with reduced motion. Never called every frame: only on enter, on a change of cities, and on a model change.
+   */
+  frameBounds?(center: Vec3, radius: number): void;
+}
+
+export interface InsetSpec {
+  scene: Scene;
+  camera: PerspectiveCamera;
+  /** CSS-pixel rectangle on the canvas, origin top-left. Read every frame (the panel can move). null = skip this frame. */
+  rect(): { x: number; y: number; w: number; h: number } | null;
+}
+export interface InsetHandle extends Disposable {
+  /** Ask for a repaint after the demo changed the inset scene (render on demand). */
+  invalidate(): void;
 }
 
 /* ------------------------------------------------------------------ audio (owned by Rohan) */
@@ -224,6 +259,11 @@ export interface DemoContext {
   photos: readonly PhotoRecord[];
   /** Aborted when the user leaves the demo. Pass it to fetch and long awaits. */
   signal: AbortSignal;
+  /**
+   * Demo 3. A positioned div above the canvas and below the panel (pointer-events: none; children may opt in), emptied on exit.
+   * Home of the inset frame, which must NOT sit inside the glass panel (backdrop-filter would blur the inset). Optional until U3.
+   */
+  overlayRoot?: HTMLElement;
 }
 
 export interface DemoInstance {
