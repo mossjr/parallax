@@ -1,7 +1,7 @@
 import { createStore } from "./app/store";
 import { AudioManager } from "./app/audio";
 import { applyMotion, Shell } from "./app/shell";
-import { HERVEY_BAY } from "./app/shared";
+import { HERVEY_BAY } from "./app/places";
 import { currentSettings, updateSettings, type Settings } from "./app/settings";
 import type { SharedState } from "./contracts/app";
 import * as core from "./core";

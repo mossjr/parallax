@@ -6,3 +6,4 @@ export * from "./flat";
 export * from "./stars";
 export * from "./geocode";
 export * from "./photos";
+export * from "./places";
