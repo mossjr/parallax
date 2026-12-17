@@ -18,7 +18,15 @@
       "retrieved": "2026-12-17",
       "note": "Typical Duration 12:10: median flight time of recent flights that landed (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
     },
-    "period": "As listed on 17 Dec 2026; the source does not state a season"
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "aircraft": {
+      "typeId": "b789",
+      "source": {
+        "url": "https://www.airportia.com/flights/la810/sydney/santiago/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Boeing 787-9"
+      }
+    }
   },
   {
     "id": "qf27-syd-scl",
@@ -48,6 +56,14 @@
         "retrieved": "2026-12-17",
         "note": "Qantas: \"The time for direct Qantas flights from Sydney to Santiago is approximately 12 hours and 20 minutes\". A general figure for the route on the airline's own page, not a dated timetable."
       }
+    },
+    "aircraft": {
+      "typeId": "b789",
+      "source": {
+        "url": "https://www.flightradar24.com/data/flights/qf27",
+        "retrieved": "2026-12-17",
+        "note": "Flight schedule table, Aircraft type code: B789 (Boeing 787-9) for the listed QF27 flights; Airportia's page left the aircraft blank"
+      }
     }
   },
   {
@@ -69,7 +85,15 @@
       "retrieved": "2026-12-17",
       "note": "Typical Duration 13:50 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
     },
-    "period": "As listed on 17 Dec 2026; the source does not state a season"
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "aircraft": {
+      "typeId": "b789",
+      "source": {
+        "url": "https://www.airportia.com/flights/la809/santiago/sydney/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Boeing 787-9"
+      }
+    }
   },
   {
     "id": "qf28-scl-syd",
@@ -84,7 +108,15 @@
       "retrieved": "2026-12-17",
       "note": "QF28 SCL-SYD: Scheduled Duration 14:10 (the timetable allows 14 h 10 min); the page gives no typical time"
     },
-    "period": "As listed on 17 Dec 2026; the source does not state a season"
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "aircraft": {
+      "typeId": "b789",
+      "source": {
+        "url": "https://www.airportia.com/flights/qf28/santiago/sydney/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Boeing 787-9"
+      }
+    }
   },
   {
     "id": "la804-mel-scl",
@@ -114,6 +146,14 @@
         "retrieved": "2026-12-17",
         "note": "LATAM: \"Flight duration MEL - SCL: 12 hours and 45 minutes\". A general figure for the route on the airline's own page, not a dated timetable."
       }
+    },
+    "aircraft": {
+      "typeId": "b789",
+      "source": {
+        "url": "https://www.airportia.com/flights/la804/melbourne/santiago/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Boeing 787-9"
+      }
     }
   },
   {
@@ -135,7 +175,15 @@
       "retrieved": "2026-12-17",
       "note": "Typical flight time 13 h 15 min (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
     },
-    "period": "As listed on 17 Dec 2026; the source does not state a season"
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "aircraft": {
+      "typeId": "b789",
+      "source": {
+        "url": "https://www.airportia.com/flights/la805/santiago/melbourne/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Boeing 787-9"
+      }
+    }
   },
   {
     "id": "la800-akl-scl",
@@ -164,6 +212,14 @@
         "url": "https://www.latamairlines.com/nz/en/destinations/chile/flights-from-auckland-to-santiago",
         "retrieved": "2026-12-17",
         "note": "LATAM: \"Flight duration AKL - SCL: 11 hours\". A general figure for the route on the airline's own page, not a dated timetable."
+      }
+    },
+    "aircraft": {
+      "typeId": "b789",
+      "source": {
+        "url": "https://www.airportia.com/flights/la800/auckland/santiago/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Boeing 787-9"
       }
     }
   },
@@ -195,6 +251,14 @@
         "retrieved": "2026-12-17",
         "note": "Qantas: \"The approximate time for a direct flight from Sydney to Johannesburg is 14 hours and 40 minutes\". A general figure for the route on the airline's own page, not a dated timetable."
       }
+    },
+    "aircraft": {
+      "typeId": "a388",
+      "source": {
+        "url": "https://www.airportia.com/flights/qf63/sydney/johannesburg/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Airbus A380-800"
+      }
     }
   },
   {
@@ -216,7 +280,15 @@
       "retrieved": "2026-12-17",
       "note": "Typical Duration 11:15 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
     },
-    "period": "As listed on 17 Dec 2026; the source does not state a season"
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "aircraft": {
+      "typeId": "a388",
+      "source": {
+        "url": "https://www.airportia.com/flights/qf64/johannesburg/sydney/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Airbus A380-800"
+      }
+    }
   },
   {
     "id": "sa281-per-jnb",
@@ -237,7 +309,15 @@
       "retrieved": "2026-12-17",
       "note": "Typical Duration 10:40 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
     },
-    "period": "As listed on 17 Dec 2026; the source does not state a season"
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "aircraft": {
+      "typeId": "a343",
+      "source": {
+        "url": "https://www.airportia.com/flights/sa281/perth/johannesburg/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Airbus A340-300"
+      }
+    }
   },
   {
     "id": "qf66-jnb-per",
@@ -258,7 +338,15 @@
       "retrieved": "2026-12-17",
       "note": "Typical flight time 8 h 55 min (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
     },
-    "period": "As listed on 17 Dec 2026; the source does not state a season"
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "aircraft": {
+      "typeId": "a332",
+      "source": {
+        "url": "https://www.airportia.com/flights/qf66/johannesburg/perth/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Airbus A330-200"
+      }
+    }
   },
   {
     "id": "jj8059-jnb-gru",
@@ -279,7 +367,15 @@
       "retrieved": "2026-12-17",
       "note": "Typical flight time 9 h 25 min (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
     },
-    "period": "As listed on 17 Dec 2026; the source does not state a season"
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "aircraft": {
+      "typeId": "b789",
+      "source": {
+        "url": "https://www.airportia.com/flights/jj8059/johannesburg/sao-paulo/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Boeing 787-9"
+      }
+    }
   },
   {
     "id": "jj8058-gru-jnb",
@@ -300,7 +396,15 @@
       "retrieved": "2026-12-17",
       "note": "Typical flight time 8 h 15 min (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
     },
-    "period": "As listed on 17 Dec 2026; the source does not state a season"
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "aircraft": {
+      "typeId": "b789",
+      "source": {
+        "url": "https://www.airportia.com/flights/jj8058/sao-paulo/johannesburg/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Boeing 787-9"
+      }
+    }
   },
   {
     "id": "ba175-lhr-jfk",
@@ -330,6 +434,14 @@
         "retrieved": "2026-12-17",
         "note": "British Airways: \"A flight from London to New York takes around 8 hours\" (rounded to the hour; the page does not say which airport pair). A general figure for the route on the airline's own page, not a dated timetable."
       }
+    },
+    "aircraft": {
+      "typeId": "b772",
+      "source": {
+        "url": "https://www.airportia.com/flights/ba175/london/new-york/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Boeing 777-200"
+      }
     }
   },
   {
@@ -351,7 +463,15 @@
       "retrieved": "2026-12-17",
       "note": "Typical Duration 06:05 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
     },
-    "period": "As listed on 17 Dec 2026; the source does not state a season"
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "aircraft": {
+      "typeId": "b772",
+      "source": {
+        "url": "https://www.airportia.com/flights/ba182/new-york/london/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Boeing 777-200"
+      }
+    }
   },
   {
     "id": "jl15-lax-hnd",
@@ -372,7 +492,15 @@
       "retrieved": "2026-12-17",
       "note": "Typical Duration 11:30 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
     },
-    "period": "As listed on 17 Dec 2026; the source does not state a season"
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "aircraft": {
+      "typeId": "a35k",
+      "source": {
+        "url": "https://www.flightradar24.com/data/flights/jl15",
+        "retrieved": "2026-12-17",
+        "note": "Flight schedule table, Aircraft type code: A35K (Airbus A350-1000) for the listed JL15 flights; Airportia's page left the aircraft blank"
+      }
+    }
   },
   {
     "id": "jl16-hnd-lax",
@@ -393,7 +521,15 @@
       "retrieved": "2026-12-17",
       "note": "Typical Duration 08:50 (Airportia; departure to arrival as listed, not wheels-up to wheels-down)"
     },
-    "period": "As listed on 17 Dec 2026; the source does not state a season"
+    "period": "As listed on 17 Dec 2026; the source does not state a season",
+    "aircraft": {
+      "typeId": "a35k",
+      "source": {
+        "url": "https://www.airportia.com/flights/jl16/tokyo/los-angeles/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Airbus A350-1000"
+      }
+    }
   },
   {
     "id": "qf11-syd-lax",
@@ -422,6 +558,14 @@
         "url": "https://www.qantas.com/en-au/fragments/flight-offers/unique/us/lax/from-au/sydlax",
         "retrieved": "2026-12-17",
         "note": "Qantas: \"The time for direct Qantas flights from Sydney to Los Angeles is around 13 hours and 45 minutes\". A general figure for the route on the airline's own page, not a dated timetable."
+      }
+    },
+    "aircraft": {
+      "typeId": "a388",
+      "source": {
+        "url": "https://www.airportia.com/flights/qf11/sydney/los-angeles/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Airbus A380-800"
       }
     }
   },
@@ -452,6 +596,14 @@
         "url": "https://www.qantas.com/en-au/fragments/flight-offers/unique/au/syd/from-us/laxsyd",
         "retrieved": "2026-12-17",
         "note": "Qantas: \"The approximate time for a direct flight from Los Angeles to Sydney is 15 hours and 25 minutes\". A general figure for the route on the airline's own page, not a dated timetable."
+      }
+    },
+    "aircraft": {
+      "typeId": "a388",
+      "source": {
+        "url": "https://www.airportia.com/flights/qf12/los-angeles/sydney/",
+        "retrieved": "2026-12-17",
+        "note": "Flight status header, 'Aircraft': Airbus A380-800"
       }
     }
   }

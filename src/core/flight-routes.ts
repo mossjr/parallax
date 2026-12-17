@@ -8,6 +8,7 @@
 //               ACTUAL departure and arrival times, so this is typical actual departure-to-arrival time, not wheels-up to wheels-down.
 // These are third-party aggregator figures and they move day to day (LA810's typical time read 12 h 5 min and then 12 h 10 min within one afternoon).
 import type { Airport, RouteRecord, RouteTimeBasis, SourceRef } from "./flights-types";
+import { aircraftTypeById, type RouteAircraft } from "./flight-cruise";
 import { DEFAULT_CRUISE_KMH, clampCruiseKmh, flatDistanceKm, haversineKm, hoursAtSpeed, matchScale, speedNeededKmh } from "./flights";
 
 /** The contract's RouteRecord plus Airportia's typical time (see the header: not wheels-up to wheels-down). */
@@ -16,6 +17,8 @@ export interface RouteFileRecord extends RouteRecord {
   typicalSource?: SourceRef;
   /** A cross-check against the airline's own page (a general route figure, not a dated timetable); absent where no airline page could be read. */
   airlineCheck?: { minutes: number; differenceMin: number; source: SourceRef };
+  /** The aircraft type a flight-information page listed for this flight, with that page and the words used; it sets the typical cruise speed in the comparison (flight-cruise.ts). Absent: the general figure. */
+  aircraft?: RouteAircraft;
 }
 
 export const ROUTES_URL = "/data/routes.json";
@@ -44,6 +47,7 @@ export function isValidRoute(r: unknown): r is RouteFileRecord {
   if (!(typeof x.blockMin === "number" && x.blockMin > 0 && x.blockMin < 48 * 60) || !goodRef(x.blockSource)) return false;
   if (x.airborneMin !== undefined && (!(typeof x.airborneMin === "number" && x.airborneMin > 0) || !goodRef(x.airborneSource))) return false;
   if (x.typicalMin !== undefined && (!(typeof x.typicalMin === "number" && x.typicalMin > 0) || !goodRef(x.typicalSource))) return false;
+  if (x.aircraft !== undefined && !(aircraftTypeById(x.aircraft.typeId) && goodRef(x.aircraft.source))) return false; // a type we hold no cited cruise Mach for, or an uncited listing, drops the record
   if (x.airlineCheck !== undefined) {
     const a = x.airlineCheck;
     if (!(typeof a.minutes === "number" && a.minutes > 0) || a.differenceMin !== x.blockMin - a.minutes || !goodRef(a.source)) return false;

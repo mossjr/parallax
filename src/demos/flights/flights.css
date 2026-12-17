@@ -57,7 +57,7 @@
 .fl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* the flight clock, over the picture, to the left of the panel */
-.fl-clock { position: absolute; left: calc(var(--panel-margin) + var(--bead) + var(--s-3)); right: calc(var(--panel-w-expanded) + var(--panel-margin) * 2); bottom: var(--panel-margin); max-width: 640px; display: grid; gap: var(--s-2); padding: var(--s-3) var(--s-4); border-radius: var(--r-card); }
+.fl-clock { transform-origin: left bottom; transition: transform var(--d-panel) var(--ease-out), opacity var(--d-panel) var(--ease-out), visibility 0s linear 0s; position: absolute; left: calc(var(--panel-margin) + (var(--bead) + 12px) * 2 + var(--s-3)); right: calc(var(--panel-w-expanded) + var(--panel-margin) * 2); bottom: var(--panel-margin); max-width: 640px; display: grid; gap: var(--s-2); padding: var(--s-3) var(--s-4); border-radius: var(--r-card); }
 .screen.rail .fl-clock { right: calc(var(--panel-w-collapsed) + var(--panel-margin) * 2); }
 .fl-clock-row { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
 .fl-clock .fl-scrub { flex: 1 1 140px; min-width: 120px; }
@@ -88,3 +88,94 @@
   .fl-card-row > .fl-card-label { grid-column: 1 / -1; }
   .fl-card-head > :first-child { display: none; }
 }
+
+/* the player folds into a plane bead beside the mute bead: it shrinks toward the bead's corner as the bead springs in; the panel's own timing and easing */
+.fl-fold { flex: none; margin-left: auto; }
+.fl-fold svg { transform: rotate(0deg); }
+.fl-clock.is-collapsed { transform: scale(0.14); opacity: 0; visibility: hidden; pointer-events: none; transition: transform var(--d-panel) var(--ease-out), opacity var(--d-panel) var(--ease-out), visibility 0s linear var(--d-panel); }
+.fl-bead { position: absolute; left: calc(var(--panel-margin) + (var(--bead) + 12px) * 2); bottom: var(--panel-margin); z-index: 70; cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); opacity: 0; transform: scale(0.4); visibility: hidden; pointer-events: none; transition: transform var(--d-panel) cubic-bezier(0.34, 1.56, 0.64, 1), opacity var(--d-panel) var(--ease-out), visibility 0s linear var(--d-panel); }
+.fl-bead.is-shown { opacity: 1; transform: scale(1); visibility: visible; pointer-events: auto; transition: transform var(--d-panel) cubic-bezier(0.34, 1.56, 0.64, 1) 60ms, opacity var(--d-panel) var(--ease-out) 60ms, visibility 0s; }
+.fl-bead.is-playing::after { content: ""; position: absolute; inset: -3px; border-radius: var(--r-full); border: 1px solid var(--ivory-100); opacity: 0.55; }
+@media (prefers-reduced-motion: reduce) { .fl-bead, .fl-bead.is-shown { transition-timing-function: linear; } }
+html.reduced-motion .fl-bead, html.reduced-motion .fl-bead.is-shown { transition-timing-function: linear; }
+/* a phone has a sheet over the bottom-left corner, and the mute bead moves to the top left, so the plane bead goes next to it */
+@media (max-width: 640px) { .fl-bead { bottom: auto; top: var(--panel-margin); left: calc(var(--panel-margin) + (var(--bead) + 12px) * 2); position: fixed; } }
+
+/* Compare every route: a sheet to the left of the panel, wide enough for both models side by side; the whole width on a phone */
+.fl-compare > * { flex: none; }
+.fl-compare { position: absolute; z-index: 20; top: var(--panel-margin); bottom: calc(var(--panel-margin) + var(--bead) + 12px); left: var(--panel-margin); right: calc(var(--panel-w-expanded) + var(--panel-margin) * 2); display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4); border-radius: var(--r-card); overflow-y: auto; overscroll-behavior: contain; }
+.fl-compare[hidden] { display: none; }
+.screen.rail .fl-compare { right: calc(var(--panel-w-collapsed) + var(--panel-margin) * 2); }
+.fl-cmp-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.fl-cmp-title { margin: 0; font: var(--t-h3); font-family: var(--font-ui); }
+.fl-cmp-sub { margin: var(--s-2) 0 0; font: 500 14px/1.3 var(--font-ui); }
+.fl-cmp-hint { margin: 0; font: 400 12px/1.45 var(--font-ui); color: var(--ivory-300); }
+.fl-modes { display: inline-flex; gap: 4px; padding: 4px; border-radius: var(--r-full); background: var(--bead-fill); border: var(--bead-rim); align-self: start; flex-wrap: wrap; }
+.fl-mode-btn { min-height: 36px; padding: 0 var(--s-4); border-radius: var(--r-full); background: none; border: 0; color: var(--ivory-100); font: 500 13px/1 var(--font-ui); cursor: pointer; }
+.fl-mode-btn[aria-pressed="true"] { background: var(--ivory-100); color: var(--ink-900, #07090d); }
+.fl-cmp-scroll { overflow: auto; max-width: 100%; max-height: 56vh; border-radius: var(--r-control); }
+.fl-cmp-table { width: 100%; min-width: 860px; border-collapse: collapse; font: 400 12px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; }
+.fl-cmp-table th, .fl-cmp-table td { padding: 6px var(--s-2); border-top: 1px solid var(--line-1, rgba(243, 238, 226, 0.12)); text-align: left; vertical-align: middle; }
+.fl-cmp-table .num { text-align: right; }
+.fl-cmp-table thead th { border-top: 0; font-weight: 500; color: var(--ivory-300); position: sticky; top: 0; background: var(--glass-fill-solid, rgba(12, 15, 22, 0.94)); z-index: 1; }
+.fl-cmp-groups th { text-align: center; font: 500 12px/1.2 var(--font-ui); border-bottom: 1px solid var(--line-2, rgba(243, 238, 226, 0.2)); }
+.fl-cmp-groups th.fl-tone-globe { color: var(--model-globe); }
+.fl-cmp-groups th.fl-tone-flat { color: var(--model-flat); }
+.fl-cmp-grouprow th { padding-top: var(--s-4); font: 500 12px/1.2 var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ivory-300); border-top: 0; }
+.fl-cmp-table tr.is-selected th, .fl-cmp-table tr.is-selected td { background: rgba(243, 238, 226, 0.08); }
+.fl-cmp-table .fl-table-pick { min-height: 40px; }
+.fl-sort { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 2px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; border-radius: 6px; }
+.fl-sort:hover { color: var(--ivory-100); }
+.fl-sort-mark { font-style: normal; font-size: 9px; min-width: 9px; }
+.fl-cmp-chart { width: 100%; max-width: 720px; }
+.fl-chart { width: 100%; height: auto; display: block; }
+.fl-chart-band { fill: rgba(243, 238, 226, 0.1); stroke: rgba(243, 238, 226, 0.25); stroke-width: 1; stroke-dasharray: 3 3; }
+.fl-chart-bandlabel, .fl-chart-tick, .fl-chart-axis { fill: var(--ivory-300); font: 400 11px var(--font-ui); }
+.fl-chart-grid { stroke: rgba(243, 238, 226, 0.1); stroke-width: 1; }
+.fl-chart-eq { stroke: rgba(243, 238, 226, 0.35); stroke-width: 1; }
+.fl-chart-pair { stroke: rgba(243, 238, 226, 0.28); stroke-width: 1; }
+.fl-chart-globe { fill: var(--model-globe); stroke: var(--ink-900, #07090d); stroke-width: 1.5; }
+.fl-chart-flat { fill: var(--model-flat); stroke: var(--ink-900, #07090d); stroke-width: 1.5; }
+.fl-chart-pt { cursor: pointer; outline: none; }
+.fl-chart-pt:focus-visible .fl-chart-globe, .fl-chart-pt:focus-visible .fl-chart-flat, .fl-chart-pt.is-selected .fl-chart-globe, .fl-chart-pt.is-selected .fl-chart-flat { stroke: var(--ivory-100); stroke-width: 2.5; }
+.fl-cmp-legend { margin: 0; display: flex; gap: var(--s-4); flex-wrap: wrap; }
+.fl-dot-flat { border-radius: 2px; transform: rotate(45deg); }
+.fl-dot-band { background: rgba(243, 238, 226, 0.25); border-radius: 2px; }
+.fl-cmp-notes { display: grid; gap: var(--s-2); }
+.fl-cmp-notes p { margin: 0; font: 400 12px/1.5 var(--font-ui); color: var(--ivory-300); }
+@media (max-width: 760px) {
+  .fl-compare, .screen.rail .fl-compare { left: var(--s-2); right: var(--s-2); top: calc(var(--panel-margin) + var(--bead) + 12px); bottom: var(--s-2); padding: var(--s-3); z-index: 80; }
+}
+
+/* the card that follows the pointer over a flight path (it never takes the pointer, except the touch card's button) */
+.fl-hover { position: fixed; z-index: 40; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: var(--s-3); border-radius: var(--r-control); display: grid; gap: var(--s-2); pointer-events: none; }
+.fl-hover[hidden] { display: none; }
+.fl-hover.is-touch { pointer-events: auto; }
+.fl-hover-title { display: grid; gap: 1px; }
+.fl-hover-title strong { font: 500 15px/1.2 var(--font-ui); letter-spacing: 0.03em; }
+.fl-hover-title span { font: 400 11px/1.3 var(--font-ui); color: var(--ivory-300); }
+.fl-hover-grid { margin: 0; display: grid; grid-template-columns: auto auto auto; gap: 3px var(--s-3); font: 400 12px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; }
+.fl-hover-grid dt { color: var(--ivory-300); }
+.fl-hover-grid dd { margin: 0; text-align: right; }
+.fl-hover-grid dd.fl-tone-globe { color: var(--model-globe); font-weight: 500; }
+.fl-hover-grid dd.fl-tone-flat { color: var(--model-flat); font-weight: 500; }
+.fl-hover-select { width: 100%; min-height: 44px; }
+/* on a phone the sheet takes the whole screen, so the panel steps aside while it is open (it keeps its place) */
+@media (max-width: 760px) { .screen:has(.fl-compare:not([hidden])) .panel { visibility: hidden; } }
+
+/* round 2 additions: two-line differences, the controls row, the setting line under the table's controls, the chart's hit target, and the reduced-motion bead */
+.fl-cmp-controls { display: flex; gap: var(--s-3); flex-wrap: wrap; align-items: center; }
+.fl-cmp-setting { margin: 0; font: 500 12px/1.4 var(--font-ui); color: var(--ivory-100); }
+.fl-dev-abs, .fl-dev-pct { display: block; }
+.fl-dev-pct { color: var(--ivory-300); }
+.fl-cmp-table thead th { vertical-align: bottom; }
+.fl-cmp-table thead .fl-sort { text-align: left; line-height: 1.2; min-height: 36px; align-items: flex-end; }
+.fl-cmp-table { min-width: 1080px; }
+.fl-chart-hit { fill: transparent; stroke: none; }
+@media (prefers-reduced-motion: reduce) {
+  .fl-clock.is-collapsed { transform: none; }
+  .fl-bead, .fl-bead.is-shown { transform: none; }
+}
+html.reduced-motion .fl-clock.is-collapsed, html.reduced-motion .fl-bead, html.reduced-motion .fl-bead.is-shown { transform: none; }
+/* while the compare sheet is open the flight clock steps aside (it keeps its place and its time) so its bottom edge does not peek out from under the sheet */
+.screen:has(.fl-compare:not([hidden])) .fl-clock { visibility: hidden; }
