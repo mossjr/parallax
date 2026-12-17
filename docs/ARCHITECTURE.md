@@ -357,6 +357,18 @@ Both reach θ = h/2 at r = 1, so "62° horizontal" is true at every w. **Why a b
 5. **Continuity.** Dragging the slider from 100° to 135° produces no frame-to-frame jump larger than the centre-scale change (the blend), and the mark labels are true (the readout at the 14 mm mark says "like a 14 mm lens").
 6. **Perf.** The budget gate above, with `?perf=1`, on the reference laptop.
 
+### 5.10 Look lock-on (round 3, item 1)
+
+Built by Vikram, 2026-12-17: `src/app/lookLock.ts` (pure, 10 unit tests in `tests/look-lock.test.ts`), the `LockTarget` type and `DemoInstance.lockTarget?(f)` in `app.ts`, the chip in the HUD look bar, the per-frame hook in the shell, and the Sun's `lockTarget` in `sunrise-sunset`.
+
+- **Contract.** A demo with a body to follow returns its direction for the current observer, time and model every frame: `{ label, azDeg, altDeg, ghostGround? }` (altitude may be negative). The shell owns the rest. Demos never write the look themselves for this.
+- **Behaviour (Arjun's brief).** A chip with the body's name sits beside N, E, S, W and Up in the Observer view's look bar. It starts unlocked. Clicking it locks: the look is written to the body's direction every frame, so it stays on the Sun while time is scrubbed or playing. **Releasing:** the lock compares the store's look with what it wrote last frame, and releases if either axis differs by more than 0.3° (a drag, a look preset, anything else that moves the view), so the chip shows unlocked and the viewer's view is left alone. Clicking the chip locks again. The wheel (lens) does not release it.
+- **Below the horizon** it keeps tracking (the look altitude is clamped to the camera's −10° to 90°) and the chip reads "below horizon". With `ghostGround: true` the shell ghosts the ground so the body can be seen through it: `setEarthOpacity(1 − 0.78 × g)` with `g = smoothstep` over +0.5° down to −1.5°, the same recipe and eased by the stage as the Moon's, and restored to solid when the Sun rises or the lock is released.
+- **Both models.** The Sun demo supplies the globe's `sunAltAz` or, past half morph, the flat model's `flatSunView` (the local straight line to the Sun at its stated height), the same numbers as its readouts.
+- **Only in Observer view.** Outside, nothing is written or released; returning to Observer view re-locks if it was on.
+- **Reuse by the Moon.** The Moon demo today has its own toggle ("Keep the view on the Moon", `lockLook`) and writes the look itself, with its own release logic and ghosting. To reuse the shared lock, Rohan replaces that code with a `lockTarget` returning the Moon's `view.azDeg/altDeg` (label "Moon", `ghostGround: false` because it already ghosts through `earthOcclusion`) and keeps the panel toggle as a second way to call `lock()`; this is a cleanup, not a requirement.
+- **Not run in a browser by me.** Verified: `tsc` and 709 tests (10 new). Siddharth: in the Sunrise demo (Observer view) click Sun, scrub the clock through sunset (the view follows, the chip says "below horizon", the ground fades, the Sun is seen), drag (the chip unlocks), click Sun again (it re-locks); repeat in the flat model; check the chip is absent in Star trails and present in Moon only if Rohan adopts it.
+
 ## 6. The demos
 
 ### 6.1 Star trails

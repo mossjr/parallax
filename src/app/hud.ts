@@ -6,6 +6,7 @@ import { el } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { centrePxPerDeg } from "../core/lens";
 import { fmtLocal } from "./shared";
+import type { LookLock } from "./lookLock";
 
 // The observer HUD (Aditya's frames): a compass tape along the top, an altitude ruler down the left that follows the real lens, a card that
 // says where you are looking, and a look bar for jumping to N, E, S, W and straight up. All plain HTML over the canvas; text goes in
@@ -23,7 +24,7 @@ export interface Hud {
   update(f: FrameInfo): void;
 }
 
-export function buildHud(opts: { title: string; stage: Stage; state: Store<SharedState>; core: SkyCoreApi; onBack(): void }): Hud {
+export function buildHud(opts: { title: string; stage: Stage; state: Store<SharedState>; core: SkyCoreApi; lock?: LookLock; onBack(): void }): Hud {
   const { stage, state, core } = opts;
 
   // ---- top-left: back and the place
@@ -120,6 +121,15 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
     bar.append(b);
     btns.push({ az, node: b });
   }
+  // the lock-on chip (round 3 item 1): shown only when the open demo has a body to lock on to; a drag or any preset above releases it
+  const lock = opts.lock;
+  const lockLabel = el("span", { class: "lookbar-label" });
+  const lockSub = el("span", { class: "lookbar-sub" });
+  const lockBtn = el("button", { class: "lookbar-btn lookbar-lock", type: "button", "aria-pressed": "false" }, el("span", { class: "lookbar-arrow", "aria-hidden": "true", text: "\u25CE" }), lockLabel, lockSub);
+  lockBtn.hidden = true;
+  lockBtn.addEventListener("click", () => lock?.lock());
+  bar.append(lockBtn);
+  let lockKey = "";
   bar.hidden = true;
   const hint = el("p", { class: "hud-hint", text: "Drag to look around · Scroll to zoom" });
   hint.hidden = true;
@@ -138,6 +148,19 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
       const now = performance.now();
       const isObs = f.mode === "observer";
       for (const n of [tape, ruler, card, bar, hint]) n.hidden = !isObs;
+      if (lock) {
+        const key = `${lock.available}|${lock.label}|${lock.engaged}|${lock.belowHorizon}`;
+        if (key !== lockKey) {
+          lockKey = key;
+          lockBtn.hidden = !lock.available;
+          lockLabel.textContent = lock.label;
+          lockSub.textContent = lock.engaged ? (lock.belowHorizon ? "below horizon" : "locked") : "";
+          lockBtn.setAttribute("aria-pressed", String(lock.engaged));
+          lockBtn.classList.toggle("is-on", lock.engaged);
+          lockBtn.classList.toggle("is-below", lock.engaged && lock.belowHorizon);
+          lockBtn.setAttribute("aria-label", lock.engaged ? `${lock.label}: view locked on it${lock.belowHorizon ? ", below the horizon" : ""}. Drag to look elsewhere.` : `Lock the view on the ${lock.label}`);
+        }
+      }
       if (now - last > 100) {
         last = now;
         const flat = f.morph >= 0.5;
