@@ -319,19 +319,20 @@ def build_sun():
 
 # ---------------------------------------------------------------- title, settings
 def title_block(alt):
-    return (f'<div class="title-block" style="bottom:128px"><span class="eyebrow fade-in" style="animation-delay:600ms">Two models · One sky</span>'
+    return (f'<div class="title-block" style="bottom:140px"><span class="eyebrow fade-in" style="animation-delay:600ms">Two models · One sky</span>'
             f'<h1 class="fade-in" style="animation-delay:0ms">Parallax</h1>'
             f'<p class="fade-in" style="animation-delay:900ms">See what the stars and the sun do from anywhere on Earth, and what each model of the Earth predicts you would see.</p>'
             f'<div class="menu-list fade-in" style="animation-delay:1200ms"><button class="btn primary">Explore the demos</button><button class="btn ghost">Settings</button><button class="btn quiet">Sources and credits</button></div></div>')
 
-def title_frame(which='globe', settings=False, muted=False, support=False):
+def title_frame(which='globe', settings=False, muted=False, support=False, bubble=False):
     sv = art.title_globe() if which == 'globe' else art.title_disc()
     nm = ('Globe model', 'globe') if which == 'globe' else ('Flat model', 'flat')
     snd = ''
     cap_ = f'<div class="alt-dots"><span class="key" style="width:10px;height:10px;border-radius:50%;background:var(--model-{nm[1]})"></span>Showing the {nm[0].lower()}. The view alternates.</div>'
     dlg = settings_dialog(muted) if settings else ''
     credit = title_foot(support)
-    return stage(sv, title_block(which) + snd + cap_ + credit + dlg, label=f'Title screen, {nm[0]}', muted=muted)
+    out = stage(sv, title_block(which) + snd + cap_ + credit + dlg, label=f'Title screen, {nm[0]}', muted=muted)
+    return add_bubble(out, 'above') if bubble else out
 
 def project_credit():
     return '<p class="studio-credit project-credit"><i>A project by</i><b>Kyle Davis</b></p>'
@@ -358,18 +359,18 @@ def settings_dialog(muted=False):
             f'<div class="panel-foot" style="display:flex;justify-content:space-between;align-items:center"><button class="btn quiet">Reset</button><button class="btn primary">Done</button></div></section>')
 
 def build_title():
-    b = cap('1 · Title screen, Globe hero', 'A slow orbit. Wordmark first, then the line, then the menu (staggered fade-in below).') + '<div class="row-of">' + title_frame('globe') + '</div>'
-    b += cap('2 · Title screen, Flat hero', 'The hero alternates between the two models, with a plain caption naming which one is showing. Same layout.') + '<div class="row-of">' + title_frame('disc') + '</div>'
+    b = cap('1 · Title screen, Globe hero', 'A slow orbit. Wordmark first, then the line, then the menu (staggered fade-in below). First visit: the sound bead shows muted from the first frame.') + '<div class="row-of">' + title_frame('globe', muted=True) + '</div>'
+    b += cap('2 · Title screen, Flat hero', 'The hero alternates between the two models, with a plain caption naming which one is showing. Same layout.') + '<div class="row-of">' + title_frame('disc', muted=True) + '</div>'
     b += cap('3 · Settings', 'Music, effects, motion, quality. Opens over any screen.') + '<div class="row-of">' + title_frame('globe', settings=True) + '</div>'
-    b += cap('4 · The "Support the project" slot, switched on', 'Not part of the live design. This is how the title screen looks once Kyle confirms a platform and the link is switched on. Until then the link is hidden and the screen is exactly frame 1: nothing shifts when it appears.') + '<div class="row-of">' + title_frame('globe', support=True) + '</div>'
+    b += cap('4 · The "Support the project" slot, switched on', 'Not part of the live design. This is how the title screen looks once Kyle confirms a platform and the link is switched on. Until then the link is hidden and the screen is exactly frame 1: nothing shifts when it appears.') + '<div class="row-of">' + title_frame('globe', support=True, muted=True) + '</div>'
     tl = [('0 ms', 'Hero already orbiting (camera drifts 4° per second, never stops)'), ('0 ms', 'Wordmark fades up (900 ms, ease-out)'), ('600 ms', 'Eyebrow line'), ('900 ms', 'Supporting line'), ('1,200 ms', 'Menu buttons (primary, then ghost, then quiet, 90 ms apart)'), ('4,000 ms', 'Hero swaps to the other model: 1.2 s cross-fade, then continues orbiting (first load picks at random)')]
     b += spec('Title screen: build notes', [(t, d) for t, d in tl] + [
         ('One primary action', '"Explore the demos". Settings is ghost, "Sources and credits" is quiet. No other filled button on this screen.'),
         ('Why a serif wordmark', 'Instrument Serif at 144 px, tracking -0.03em, line-height 0.92. The only place the display size is used.'),
         ('Reduced motion', 'No orbit drift (static hero), no fade-up translation: all items fade in over 120 ms, no stagger.'),
-        ('Score', 'A low ambient bed (placeholder generated in the browser until Kyle\'s music arrives). Starts on the first click (browsers block autoplay), so the title is silent until then. The global mute bead (bottom left, every screen) shows whether sound is wanted; see Mute.'),
+        ('Score', 'Sound is off until the visitor turns it on with the speaker bead (bottom left, every screen). "Explore the demos" does nothing to sound. Unmuting plays the Main Title on the title and menu; see Mute for every case.'),
         ('Hero caption', 'Bottom right: "Showing the globe model. The view alternates." It names the model without picking one.'),
-        ('Safe area', 'Text block sits on a 96 px margin and a left-to-right dark wash (78% to 0%) so ivory text stays above 10:1 against the globe. With the two-line credit the block\'s bottom edge is 128 px from the bottom (was 96), which leaves about 46 px between the buttons and the credit.')])
+        ('Safe area', 'Text block sits on a 96 px margin and a left-to-right dark wash (78% to 0%) so ivory text stays above 10:1 against the globe. With the two-line credit the block\'s bottom edge is 140 px from the bottom (was 96), which leaves about 58 px between the buttons and the credit, room for the first-visit sound prompt (see Mute).')])
     return b
 
 def build_menu():
@@ -838,18 +839,21 @@ def mute_specimens():
     s += lab('Hover: tooltip, muted', card(bead_at(True, tip=True)))
     s += lab('Keyboard focus', card(bead_at(False, focus=True)))
     s += lab('Just toggled (400 ms ring)', card(bead_at(True, pulse=True)))
+    s += lab('First visit: prompt beside the bead', card(bead_at(True) + mute_bubble().replace('bottom: 26px', 'bottom:40px'), w=330).replace('<div class="mute-bubble right"', '<div style="bottom:40px" class="mute-bubble right"'))
+    s += lab('Phone: prompt under the bead', f'<div style="position:relative;width:330px;height:130px;border-radius:16px;background:var(--ink-900);border:1px solid var(--line-2)"><button style="right:68px;top:12px;left:auto;bottom:auto" class="mute-bead" aria-pressed="true" aria-label="Mute">{ico("volume-x")}</button><div class="mute-bubble below"><span>Want to listen to the music?</span></div></div>')
     s += lab('On a bright backdrop (white)', card(bead_at(False), bg='#FFFFFF'))
     s += lab('On a bright backdrop, muted', card(bead_at(True), bg='#FFFFFF'))
     return s
 
 def mute_matrix():
     rows = [
-        ('First visit, nothing pressed yet', 'Speaker', 'Silent (the browser blocks audio until a click)', 'Music starts when Explore the demos is pressed'),
-        ('Pressed mute before Begin', 'Slash', 'Silent', 'Stays silent. Begin does not unmute.'),
-        ('Left muted last time (remembered)', 'Slash from the first frame', 'Silent', 'Stays silent. Begin does not unmute.'),
-        ('Muted, then pressed unmute before Begin', 'Speaker', 'Music starts at once (the press is the click the browser needs)', 'Begin does nothing extra.'),
+        ('First visit, any screen (title, menu or a link straight into a demo)', 'Slash from the first frame', 'Silent', 'About 1.5 s after load the prompt appears once (see frame 1). Begin and every other button leave sound alone.'),
+        ('First visit, visitor presses the bead (or M)', 'Speaker', 'The track for this screen fades in over about 1 s to the slider levels: Main Title on the title and menu, a shuffled track in a demo', 'The press is the click the browser needs, so the audio context starts here.'),
+        ('Pressed again', 'Slash', 'Fades out in 150 ms; the track keeps its place', 'Unmute carries on from that place.'),
+        ('Moving between screens while sound is on', 'Speaker', 'The track for the new screen takes over', 'Title and menu share Main Title, so it carries on across them.'),
+        ('Returning visitor who left sound ON', 'Speaker from the first frame', 'Silent until the first click or key press anywhere (Begin counts), then the track fades in over about 1 s', 'No prompt. Pressing M or the bead first mutes instead of starting the music. If the browser still will not start audio, the bead flips to the slash.'),
+        ('Returning visitor who left it muted', 'Slash from the first frame', 'Silent', 'No prompt. Stays muted until they press the bead.'),
         ('Sound on, in a demo', 'Speaker', 'Music and effects at their slider levels', 'Mute fades to silence in 150 ms.'),
-        ('Muted, in a demo', 'Slash', 'Silent (music keeps its place at zero volume)', 'Unmute fades back up in 150 ms to the slider levels.'),
     ]
     tr = ''.join(f'<tr><td>{a}</td><td>{b}</td><td>{c}</td><td>{d}</td></tr>' for a, b, c, d in rows)
     return f'<section class="spec"><h3>What the bead shows, and what you hear</h3><table><tr><th>Situation</th><th>Bead</th><th>Output</th><th>Then</th></tr>{tr}</table></section>'
@@ -858,8 +862,8 @@ def build_mute():
     global RESP
     build_responsive()
     RESP = RESP_FRAMES
-    b = cap('1 · Title screen, before Begin', 'The bead is bottom-left, 24 px from each edge. It shows the speaker because sound is wanted; the title is silent only because the browser blocks audio until the first click. The studio credit at 96 px keeps 28 px clear of it.') + '<div class="row-of">' + title_frame('globe') + '</div>'
-    b += cap('2 · Title screen, left muted last time', 'Slash icon from the first frame. Begin does not unmute.') + '<div class="row-of">' + title_frame('disc', muted=True) + '</div>'
+    b = cap('1 · Title screen, first visit', 'The bead is bottom-left, 24 px from each edge, and shows the slash from the first frame: nothing is playing. About 1.5 s after load a small glass prompt appears above it, once only: "Want to listen to the music?" with an arrow down to the bead. It hides itself after about 6 s or on any click, and never shows again on this device. On this screen it sits above the bead, in the gap between the menu buttons and the credit, so it covers nothing.') + '<div class="row-of">' + title_frame('globe', muted=True, bubble=True) + '</div>'
+    b += cap('2 · Title screen, returning visitor who left sound on', 'The speaker shows from the first frame, though nothing is audible until their first click or key press anywhere on the page (Begin counts); the browser does not allow sound before that. No prompt.') + '<div class="row-of">' + title_frame('disc', muted=False) + '</div>'
     b += cap('3 · Settings over any screen, muted', 'The bead stays above the scrim. The Music and Effects sliders keep their values, dim to 50%, and a line says why and how to turn sound back on.') + '<div class="row-of">' + title_frame('globe', settings=True, muted=True) + '</div>'
     b += cap('4 · The crowded corner: The Moon\'s face, outside view', 'The Moon inset, the HUD cards and the hint all sit in the bottom-left. They moved up and right to clear the bead (inset and HUD columns end 80 px above the bottom, the hint starts at 80 px from the left).') + '<div class="row-of">' + ms.frame_outside('globe', 0.36, True) + '</div>'
     b += cap('5 · Observer view with the HUD card and look bar', 'The look bar is centred, the compass is at the top, and the readout card ends 84 px above the bottom.') + '<div class="row-of">' + observer_stars('globe', 180, 28, True, 'S') + '</div>'
@@ -872,15 +876,19 @@ def build_mute():
         ('Phone (under 700 px)', 'Top right, 68 px from the right edge and 12 px from the top, immediately left of the Back button. The bottom sheet (peek, half and full) would cover a bottom-left bead and break "always visible". At 375 px the model chip ends near x = 150 and the bead starts at x = 263, so nothing collides. Tablet (700 to 1,199 px) keeps the bottom-left bead with the 300 px panel on the right.'),
         ('Icon and state', 'Lucide volume-2 (speaker with waves) when sound is on; Lucide volume-x (speaker with a cross) when muted, in Ivory 300. The element is a toggle button: aria-pressed is true when muted, and the accessible name stays "Mute". The tooltip reads "Mute (M)" while sound is on and "Unmute (M)" while muted (a small change from "Mute (M)" in the brief, so the hover text always says what the click will do; say if you want it fixed).'),
         ('What it controls', 'The master gain for all audio: music and effects. It never changes the Music and Effects slider values. Moving a slider while muted does not unmute.'),
-        ('Fade', 'Mute and unmute ramp the master gain over 150 ms (a ramp such as setTargetAtTime with a 50 ms constant, then set to exactly 0 or 1 at the end) so there is no click. The music keeps playing at zero volume while muted so unmute carries on where it was; nothing restarts.'),
-        ('Intent, not output', 'The bead shows whether the user wants sound, not whether the speakers are making any. That is why it shows a speaker on the title before Begin, when nothing is audible yet: the browser blocks audio until the first click, which the user cannot fix. See the table above for every case, including Begin respecting a mute pressed earlier or remembered from a previous visit.'),
-        ('Unmute before Begin', 'If the user left it muted and presses the bead before Begin, that press is the click the browser needs: audio is unlocked and the title track starts straight away at its slider level. Begin then only navigates. (My proposal; the brief does not cover it.)'),
-        ('Remembered', 'Stored with the other settings in localStorage (music, effects, motion, quality, and now muted). Default: not muted. A later visit that finds muted = true shows the slash at once and Begin keeps it silent.'),
+        ('Fade', 'Mute ramps the master gain to zero over 150 ms (a ramp such as setTargetAtTime with a 50 ms constant, then exactly 0 at the end) so there is no click. Unmute ramps up over about 1 s. The music keeps its place while muted.'),
+        ('Intent, not output', 'The bead shows whether sound is wanted, with one honest exception handled by design: a returning visitor who left sound on sees the speaker before the browser lets anything play. On a first visit the bead shows the slash, because the visitor has not asked for sound. If a returning visitor\'s first gesture still cannot start audio, the bead flips to the slash so it never claims sound that is not there.'),
+        ('Begin and sound', 'Begin (Explore the demos) and every other button have no effect on sound. The bead is the only on/off control. This replaces the earlier rule that Begin started or respected the music.'),
+        ('First-visit prompt', 'A dark glass bubble (same fill as the panels, 94%), 15 px Geist 500 in Ivory 100, one line: "Want to listen to the music?". Bottom-left placement: on the title screen above the bead (24 px from the left, 80 px from the bottom, arrow pointing down at the bead), because the credit sits to the right of the bead; on every other screen to the right of the bead, vertically centred on it, 10 px gap, arrow on its left edge pointing at the bead. Phone (bead at the top right): under the bead, right edge 20 px from the screen edge, arrow pointing up at the bead. Appears about 1.5 s after load, fades in over 240 ms (120 ms fade only with reduced motion), hides after about 6 s or on any click or key press, and is shown once only: a localStorage flag is set when it appears, not when it is dismissed, so a quick reload does not show it twice. Not shown to returning visitors, whichever state they left. The bubble has pointer-events none, so it never blocks a click.'),
+        ('Prompt accessibility', 'It lives in a polite live region that exists before the text is inserted, so screen readers announce it once without moving focus. No close button: it is not interactive. The bead\'s own label, pressed state and "Mute (M)" or "Unmute (M)" tooltip are unchanged.'),
+        ('Prompt and the corner', 'The bubble sits over whatever is bottom-left to the right of the bead outside the title screen, normally the hint line (starting at 80 px). That is for at most six seconds and only on a first visit, and the hint is a helper, not an instrument. Nothing else in the corner is touched: the HUD columns and the Moon inset end 80 px above the bottom, clear of the bead and the bubble.'),
+        ('Unmute fade', 'Unmuting fades the track in over about 1 s (so a first visit never begins with a jolt) and muting fades out over 150 ms. The track keeps its place across mute and unmute.'),
+        ('Remembered', 'Stored with the other settings in localStorage: muted, plus a "prompt shown" flag. Default on a first visit: muted. Whatever the visitor leaves is what the next visit starts with, as in the table.'),
         ('M key', 'M toggles mute from anywhere, including while Settings is open, but not while a text field has focus (Place search, From and To). It gives the bead a 400 ms ring pulse so the change is visible even though the pointer is elsewhere. Reduced motion: no pulse; the icon still changes at once. The screen-reader announcement is the button\'s pressed state ("Mute, toggle button, pressed"), no extra live region.'),
         ('Dialogs', 'The bead is the only element outside a dialog that stays in the focus order: Settings, the photo lightbox and the place list all put it last in their Tab loop, so the keyboard can mute without closing anything.'),
         ('Keyboard and focus', 'Tab order: last on every screen. A 2 px focus ring in the focus colour with a 2 px offset. Target 44 px, no smaller hit area anywhere.'),
         ('Settings and panel sliders when muted', 'The Music and Effects rows keep their numbers and dim to 50%. One line replaces the usual note: "Sound is off. Your levels are kept. Press M or the speaker, bottom left, to turn it back on." This appears in both the Settings dialog and the panel\'s sound card.'),
-        ('Tests Siddharth can run', 'Visible and unobstructed on every screen at 375, 768 and 1440 px; survives a demo change and a view change with its state; M toggles and does nothing inside a text field; pressing it never changes the slider values; reload keeps the choice; Begin respects a mute pressed before it; fade is audible as a ramp, not a click.'),
+        ('Tests Siddharth can run', 'Visible and unobstructed on every screen at 375, 768 and 1440 px; survives a demo change and a view change with its state; M toggles and does nothing inside a text field; pressing it never changes the slider values; reload keeps the choice; Begin never changes sound; a first visit shows the slash and the prompt once; the prompt hides after about 6 s or on a click and never returns; unmuting starts the track for the current screen with a fade of about 1 s; mute then unmute resumes in the same place; a returning "on" visitor gets music on their first click or key press; no autoplay errors in the console.'),
     ])
     return b
 

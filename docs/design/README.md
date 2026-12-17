@@ -56,7 +56,7 @@ Numbers in these frames come from the mock-up geometry, not Karan's core. Wherev
 Page: `mute.html` (new). Every other page now shows the bead too (it is in all 58 frames).
 
 - **Placement.** One 44 px dark-glass bead, bottom-left, 24 px from each edge, on every screen. On a phone (under 700 px) it moves to the top right, left of Back, because the bottom sheet covers the bottom-left at every snap height. Everything that lived in that corner moved: hints start at 80 px from the left, HUD columns and the Moon inset end 80 px above the bottom, the menu copy sits 96 px up. An automated overlap test over all 58 frames reports no collisions; it cannot see scene art in the SVG.
-- **Behaviour.** Master gain for all audio, sliders untouched, 150 ms fade, remembered in settings, M key (not in text fields). The bead shows what the user wants, not what is audible, so before Begin it shows the speaker even though the browser keeps the title silent. Begin respects a mute pressed earlier or remembered from last time. Full table on the page.
+- **Behaviour.** Master gain for all audio, sliders untouched, 150 ms fade, remembered in settings, M key (not in text fields). Superseded in part by item 13b below: Begin no longer touches sound, and the bead starts muted on a first visit. Full table on the `mute.html` page.
 - **Sliders when muted.** Settings and the panel's sound card dim to 50% and say "Sound is off. Your levels are kept…". The speaker icons beside the sliders are now plain icons, so there is exactly one mute control.
 
 ### Open decisions for item 13 (for Arjun)
@@ -66,11 +66,19 @@ Page: `mute.html` (new). Every other page now shows the bead too (it is in all 5
 3. **Muted music keeps playing at zero volume**, so unmute carries on rather than restarting.
 4. **Phone placement** is top-right, not bottom-left, for the reason above. Say if you would rather have it riding above the sheet and hiding when the sheet is full.
 
+### Item 13b: the bead is the only sound switch (Kyle's change)
+
+- **First visit is muted** from the first frame, on every screen. About 1.5 s after load a small glass prompt appears once: "Want to listen to the music?" with an arrow to the bead. On the title it sits above the bead (the credit is to its right); elsewhere to its right; on a phone under the top-right bead. It hides after about 6 s or on any click and never returns on that device. Polite live region, no close button, no pointer events.
+- **Begin does nothing to sound.** Unmuting (bead or M) is the browser gesture: the track for the screen fades in over about 1 s; muting fades out in 150 ms and keeps its place.
+- **Returning visitor, left on:** speaker shown, silent until the first click or key press (Begin counts), then it fades in; if the browser still refuses, the bead flips to the slash. **Left muted:** stays muted. No prompt for returning visitors.
+- **Title layout:** the title text block moved up another 12 px (bottom edge 128 to 140) to leave room for the prompt above the bead. The title gallery frames now show the muted first-visit state.
+- Old decisions 1 to 4 above still stand except 2 and 3, which this replaces (there is no "before Begin" case any more, and the track is no longer left playing at zero volume).
+
 ## Round 2 (more from Kyle): project credit and support slot (item C)
 
 Page: `title.html` (frame 4) and `pages.html` (spec "Project credit and support slot").
 
-- **Credit.** "A project by Kyle Davis" sits directly above "A Serious Goose Media app", same studio-credit type, stacked 8 px apart. On the title screen (bottom-left, 96 px line) and on the Credits page under the title. The title text block moved up 32 px (bottom edge 96 to 128) to keep 46 px clear of the buttons. The demos' panel footer and the 404, Privacy and Terms footers keep the studio line only; say if Kyle wants his name there too.
+- **Credit.** "A project by Kyle Davis" sits directly above "A Serious Goose Media app", same studio-credit type, stacked 8 px apart. On the title screen (bottom-left, 96 px line) and on the Credits page under the title. The title text block moved up 32 px (bottom edge 96 to 140, since extended for the sound prompt, see item 13b) to keep about 58 px clear of the buttons. The demos' panel footer and the 404, Privacy and Terms footers keep the studio line only; say if Kyle wants his name there too.
 - **Support slot.** A hidden link, "Support the project", reserved in the title footer (right of the credit, same baseline) and as the last item in the page-footer navigation. Hidden with the `hidden` attribute until Kyle confirms the platform; switching it on moves nothing. Frame 4 shows it on.
 - **Credits page copy** now lists Open-Meteo as CC BY 4.0, three.js (MIT), Music: Kyle Davis [licence wording to confirm] and "Source code: MIT licence [link when public]". The two bracketed items are placeholders for Kyle and Rahul.
 - **Open-source prep.** The generators in `gen/` no longer contain absolute paths (they find their files relative to themselves) and the two source textures are included, so `cd docs/design/gen && python3 build.py` rebuilds the pages from a fresh clone. I checked it on four pages (title, pages, fov, demo-stars): the rebuilt HTML is byte-identical.

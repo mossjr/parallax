@@ -56,6 +56,16 @@ def mute_bead(muted=False, tip=False, focus=False, pulse=False, extra_cls=''):
     return (f'<button class="mute-bead{" pulse" if pulse else ""} {extra_cls}" aria-pressed="{"true" if muted else "false"}" aria-label="Mute" aria-keyshortcuts="M" title="{label}"{st}>'
             f'{ico(icon)}{tp}</button>')
 
+def mute_bubble(side='right'):
+    """First-visit prompt beside the mute bead. 'right' for the bottom-left bead (arrow points left at it), 'below' for the phone bead (top right, arrow points up)."""
+    return f'<div class="mute-bubble {side}" role="status" aria-live="polite"><span>Want to listen to the music?</span></div>'
+
+def add_bubble(html, side='right'):
+    """put the bubble just after the first mute bead inside already-built stage markup"""
+    i = html.index('class="mute-bead')
+    j = html.index('</button>', i) + len('</button>')
+    return html[:j] + mute_bubble(side) + html[j:]
+
 def sound_card(muted=False):
     def row(icon, v, val):
         return f'<div class="slider-row"><span style="color:var(--ivory-300);display:flex" aria-hidden="true">{ico(icon)}</span>{slider(v)}<span class="num">{val}</span></div>'

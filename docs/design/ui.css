@@ -265,6 +265,15 @@ kbd { font: 600 12px/1 var(--font-ui); display: inline-flex; align-items: center
 @keyframes mutepulse { from { box-shadow: var(--glass-shadow), 0 0 0 0 rgba(243,238,226,.5); } to { box-shadow: var(--glass-shadow), 0 0 0 14px rgba(243,238,226,0); } }
 @media (prefers-reduced-motion: no-preference) { .mute-bead.toggled { animation: mutepulse 400ms var(--ease-out); } }
 .stage.phone .mute-bead { left: auto; right: 68px; bottom: auto; top: 12px; }
+/* first-visit prompt beside the mute bead: dark glass bubble with an arrow to the bead; never takes the pointer */
+.mute-bubble { position: absolute; z-index: 10; pointer-events: none; padding: 11px 16px; border-radius: 14px; background: rgba(12, 15, 22, .94); border: var(--glass-rim); box-shadow: var(--glass-shadow); font: 500 15px/1.2 var(--font-ui); color: var(--ivory-100); white-space: nowrap; }
+.mute-bubble.right { left: 80px; bottom: 26px; }
+.mute-bubble.above { left: 24px; bottom: 80px; }
+.mute-bubble.above::before { content: ""; position: absolute; left: 16px; bottom: -6px; width: 11px; height: 11px; transform: rotate(45deg); background: rgba(12, 15, 22, .94); border-right: 1px solid var(--line-3); border-bottom: 1px solid var(--line-3); }
+.mute-bubble.right::before { content: ""; position: absolute; left: -6px; top: 50%; width: 11px; height: 11px; margin-top: -6px; transform: rotate(45deg); background: rgba(12, 15, 22, .94); border-left: 1px solid var(--line-3); border-bottom: 1px solid var(--line-3); }
+.mute-bubble.below { right: 20px; top: 66px; }
+.mute-bubble.below::before { content: ""; position: absolute; right: 64px; top: -6px; width: 11px; height: 11px; transform: rotate(45deg); background: rgba(12, 15, 22, .94); border-left: 1px solid var(--line-3); border-top: 1px solid var(--line-3); }
+@media (prefers-reduced-motion: no-preference) { .mute-bubble { animation: bubblein 240ms var(--ease-out) both; } @keyframes bubblein { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } } .mute-bubble.below { animation-name: bubblein-down; } @keyframes bubblein-down { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } } }
 
 /* field of view (lens) slider: log scale, six snap marks with names, hatched fisheye zone */
 .fov { position: relative; }
