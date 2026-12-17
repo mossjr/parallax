@@ -46,6 +46,7 @@ const FRAG = /* glsl */ `
   uniform vec4 uFlat;          // x sun height, y lit-circle radius, z star apex, w dome
   uniform float uLimb;         // 1 = soft atmospheric limb on the globe (title and outside views)
   uniform float uSat;          // 1 = satellite map (real colours, so the lighting is gentler)
+  uniform float uOpacity;      // 1 = opaque; the Moon demo ghosts the Earth when it would hide the Moon
   varying vec2 vUv;
   varying vec3 vN;
   varying vec3 vNGlobe;
@@ -71,7 +72,7 @@ const FRAG = /* glsl */ `
 
     float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * (1.0 - uMorph) * uLimb;
     col += rim * vec3(0.10, 0.14, 0.2) * mix(0.55, 1.0, mix(dayGlobe, 1.0, 1.0 - uDayNight));
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(col, uOpacity);
     #include <colorspace_fragment>
   }
 `;
@@ -161,6 +162,7 @@ export class EarthMesh {
         uNight: { value: 0.82 },
         uLimb: { value: 1 },
         uSat: { value: 0 },
+        uOpacity: { value: 1 },
       },
     });
     this.mesh = new THREE.Mesh(buildGeometry(q.lon, q.lat), this.material);
@@ -194,6 +196,19 @@ export class EarthMesh {
 
   setDayNight(on: boolean): void {
     this.material.uniforms.uDayNight!.value = on ? 1 : 0;
+  }
+
+  /** 1 = opaque. Below 1 the surface blends and stops writing depth, so what is behind it (the Moon, a sightline) shows through. */
+  setOpacity(a: number): void {
+    const o = Math.max(0, Math.min(1, a));
+    this.material.uniforms.uOpacity!.value = o;
+    const solid = o >= 0.999;
+    if (this.material.transparent === solid) {
+      this.material.transparent = !solid;
+      this.material.depthWrite = solid;
+      this.material.needsUpdate = true;
+    }
+    this.mesh.renderOrder = solid ? 0 : -5;
   }
 
   get mapStyle(): MapStyle {

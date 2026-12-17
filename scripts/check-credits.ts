@@ -23,8 +23,8 @@ const problems: string[] = [];
 const bad = (id: string, msg: string) => problems.push(`${id}: ${msg}`);
 
 const REQUIRED = ["id", "demo", "kind", "file", "width", "height", "caption", "author", "licence", "licenceUrl", "sourceUrl", "verifiedOn", "modifications"];
-const DEMOS = new Set(["star-trails", "sunrise-sunset"]);
-const KINDS = new Set(["trails-north", "trails-south", "trails-equator", "sunset", "sunrise"]);
+const DEMOS = new Set(["star-trails", "sunrise-sunset", "moon-face"]);
+const KINDS = new Set(["trails-north", "trails-south", "trails-equator", "sunset", "sunrise", "moon-north", "moon-south", "moon-equator"]);
 const ALLOWED_LICENCE = /^(CC BY(-SA)? [0-9.]+|CC0( 1\.0)?|Public domain( \(NASA\))?)$/;
 const SOURCE_HOSTS = ["commons.wikimedia.org", "www.nasa.gov", "images.nasa.gov", "www.eso.org"];
 
@@ -53,6 +53,15 @@ for (const r of manifest) {
   if (r.lat !== undefined && (typeof r.lat !== "number" || Math.abs(r.lat) > 90)) bad(id, "lat out of range");
   if (r.lon !== undefined && (typeof r.lon !== "number" || Math.abs(r.lon) > 180)) bad(id, "lon out of range");
   if (r.facingAzDeg !== undefined && (typeof r.facingAzDeg !== "number" || r.facingAzDeg < 0 || r.facingAzDeg >= 360)) bad(id, "facingAzDeg out of range");
+  if (String(r.demo) === "moon-face") {
+    if (!String(r.kind).startsWith("moon-")) bad(id, "a moon-face photo needs a moon-* kind");
+    if (r.lat === undefined || r.lon === undefined) bad(id, "a moon photo needs lat and lon (the hemisphere claim)");
+    if (r.takenAtUtc !== undefined && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(String(r.takenAtUtc))) bad(id, "takenAtUtc must be ISO 8601 UTC");
+    // the hemisphere in the kind must match the latitude (equatorial photos are free)
+    if (r.kind === "moon-north" && Number(r.lat) <= 0) bad(id, "moon-north but lat is not north");
+    if (r.kind === "moon-south" && Number(r.lat) >= 0) bad(id, "moon-south but lat is not south");
+    if (r.moonRollDeg !== undefined && (typeof r.moonRollDeg !== "number" || r.moonRollDeg < -180 || r.moonRollDeg > 180)) bad(id, "moonRollDeg out of range");
+  } else if (r.takenAtUtc !== undefined || r.moonRollDeg !== undefined) bad(id, "takenAtUtc and moonRollDeg are for moon photos only");
   if (/\b(flat earth|globe earth|hoax|proves?|debunk|fake)\b/i.test(String(r.caption))) bad(id, "caption is not neutral");
   const file = String(r.file);
   if (!/^[a-z0-9-]+\.(jpg|webp)$/.test(file)) {
@@ -90,6 +99,24 @@ for (const f of files) if (!manifest.some((r) => r.file === f)) bad(f, "file has
     if (metadataSegments(bytes).length) bad("earth", "blue-marble.jpg still carries metadata");
   } catch {
     bad("earth", "public/earth/blue-marble.json or its image is missing or unreadable");
+  }
+}
+
+// The Moon map for Demo 3: public/moon/moon-color.jpg with its credit record (500 KB at most, the R1 guard's limit for public/moon/).
+{
+  const moonDir = new URL("../public/moon/", import.meta.url).pathname;
+  try {
+    const e = JSON.parse(readFileSync(`${moonDir}moon-color.json`, "utf8")) as Record<string, unknown>;
+    for (const k of ["file", "title", "credit", "creditLine", "sourceUrl", "licence", "licenceUrl", "verifiedOn", "modifications"]) if (typeof e[k] !== "string" || e[k] === "") bad("moon", `moon-color.json missing ${k}`);
+    if (/public domain/i.test(String(e.licence))) bad("moon", "licence text must be NASA's wording, not a public domain claim");
+    if (!/NASA's Scientific Visualization Studio/.test(String(e.credit))) bad("moon", "credit must say NASA's Scientific Visualization Studio");
+    const bytes = readFileSync(`${moonDir}${String(e.file)}`);
+    if (bytes.length > 500 * 1024) bad("moon", `${String(e.file)} is ${Math.round(bytes.length / 1024)} KB, over 500 KB`);
+    const dims = jpegSize(bytes);
+    if (!dims || dims.w !== e.width || dims.h !== e.height || dims.w !== 2 * dims.h) bad("moon", "size mismatch or not 2:1 equirectangular");
+    if (metadataSegments(bytes).length) bad("moon", "moon-color.jpg still carries metadata");
+  } catch {
+    bad("moon", "public/moon/moon-color.json or its image is missing or unreadable");
   }
 }
 

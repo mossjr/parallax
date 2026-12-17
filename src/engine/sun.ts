@@ -73,7 +73,9 @@ export class SunSprite {
     this.object.frustumCulled = false;
     this.object.renderOrder = mode === "far" ? -4 : 6;
     this.object.onBeforeRender = (r) => {
-      this.mat.uniforms.uHeight!.value = r.getDrawingBufferSize(tmp).y;
+      // drawing into a cube face (fisheye path): the face's own height, not the canvas's
+      const rt = r.getRenderTarget();
+      this.mat.uniforms.uHeight!.value = rt ? rt.height : r.getDrawingBufferSize(tmp).y;
     };
   }
 
@@ -83,6 +85,10 @@ export class SunSprite {
   }
   setAngularDiameterRad(a: number): void {
     this.mat.uniforms.uAng!.value = a;
+  }
+  /** A different tint for the same disc and glow (the Moon is pale, not amber). */
+  setColor(hex: number): void {
+    (this.mat.uniforms.uColor!.value as THREE.Color).set(hex);
   }
   setMinPx(px: number): void {
     this.mat.uniforms.uMinPx!.value = px;

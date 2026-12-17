@@ -45,15 +45,16 @@ export class LabelLayer implements LabelApi {
     this.entries.clear();
   }
 
-  update(camera: THREE.PerspectiveCamera, f: FrameInfo, width: number, height: number): void {
+  /** `project` is the stage's one mapping from the scene to the picture (it follows the lens, fisheye included): true when the point is in front. */
+  update(project: (p: THREE.Vector3, out: THREE.Vector3) => boolean, f: FrameInfo, width: number, height: number): void {
     for (const e of this.entries.values()) {
       const ok = e.spec.anchor(this.v, f);
       let show = ok;
       let x = 0;
       let y = 0;
       if (ok) {
-        this.v.project(camera);
-        show = this.v.z > -1 && this.v.z < 1 && Math.abs(this.v.x) < 1.05 && Math.abs(this.v.y) < 1.05;
+        const front = project(this.v, this.v);
+        show = front && Math.abs(this.v.x) < 1.05 && Math.abs(this.v.y) < 1.05;
         x = (this.v.x * 0.5 + 0.5) * width;
         y = (-this.v.y * 0.5 + 0.5) * height;
       }

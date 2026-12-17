@@ -4,6 +4,7 @@ import type { SkyCoreApi } from "../contracts/core";
 import type { Stage } from "../engine/stage";
 import { el } from "../ui/dom";
 import { icon } from "../ui/icons";
+import { centrePxPerDeg } from "../core/lens";
 import { fmtLocal } from "./shared";
 
 // The observer HUD (Aditya's frames): a compass tape along the top, an altitude ruler down the left that follows the real lens, a card that
@@ -11,7 +12,6 @@ import { fmtLocal } from "./shared";
 // through textContent only. Positions come from the active camera each frame, so the ruler is true to the picture.
 
 const DEG = Math.PI / 180;
-const PX_PER_DEG = 9.5;
 const CARD = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const cardinal = (az: number): string => CARD[Math.round((((az % 360) + 360) % 360) / 45) % 8]!;
 const WORDS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
@@ -36,19 +36,50 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
   const placeText = place.querySelector(".chip-text") as HTMLElement;
 
   // ---- compass tape
+  // The scale is the lens's own: pixels per degree at the centre of the picture (core/lens.ts centrePxPerDeg), so a degree on the tape is a
+  // degree in the picture at every lens. A small pool of ticks is laid out round the facing direction each frame; the spacing of ticks and
+  // labels follows the scale, so there are always readable numbers whether the lens is 10 or 180 degrees wide.
   const track = el("div", { class: "tape-track", "aria-hidden": "true" });
-  for (let d = -360; d <= 720; d += 5) {
-    const n = ((d % 360) + 360) % 360;
-    const major = n % 15 === 0;
-    const tick = el("span", { class: `tape-tick${major ? " is-major" : ""}${n % 90 === 0 ? " is-card" : ""}` });
-    tick.style.setProperty("--x", `${d * PX_PER_DEG}px`);
-    track.append(tick);
-    if (major) {
-      const label = el("span", { class: `tape-label${n % 45 === 0 ? " is-card" : ""}`, text: n % 45 === 0 ? CARD[n / 45]! : String(n) });
-      label.style.setProperty("--x", `${d * PX_PER_DEG}px`);
-      track.append(label);
-    }
+  const POOL = 96;
+  const pool: Array<{ tick: HTMLElement; label: HTMLElement }> = [];
+  for (let i = 0; i < POOL; i++) {
+    const tick = el("span", { class: "tape-tick" });
+    const label = el("span", { class: "tape-label" });
+    tick.hidden = true;
+    label.hidden = true;
+    track.append(tick, label);
+    pool.push({ tick, label });
   }
+  const STEPS = [1, 5, 15, 45, 90];
+  let tapeW = 560;
+  const layoutTape = (az: number, ppd: number): void => {
+    const tickStep = STEPS.find((st) => st * ppd >= 14) ?? 90;
+    const labelStep = STEPS.find((st) => st >= tickStep && st * ppd >= 56) ?? 90;
+    const half = tapeW / 2 / ppd + labelStep;
+    const first = Math.ceil((az - half) / tickStep) * tickStep;
+    let i = 0;
+    for (let d = first; d <= az + half && i < POOL; d += tickStep, i++) {
+      const n = ((Math.round(d) % 360) + 360) % 360;
+      const { tick, label } = pool[i]!;
+      const x = `${((d - az) * ppd).toFixed(1)}px`;
+      const isLabel = n % labelStep === 0;
+      const card = n % 90 === 0;
+      tick.hidden = false;
+      tick.className = `tape-tick${isLabel ? " is-major" : ""}${card ? " is-card" : ""}`;
+      tick.style.setProperty("--x", x);
+      label.hidden = !isLabel;
+      if (isLabel) {
+        label.className = `tape-label${n % 45 === 0 ? " is-card" : ""}`;
+        label.style.setProperty("--x", x);
+        const text = n % 45 === 0 ? CARD[n / 45]! : String(n);
+        if (label.textContent !== text) label.textContent = text;
+      }
+    }
+    for (; i < POOL; i++) {
+      pool[i]!.tick.hidden = true;
+      pool[i]!.label.hidden = true;
+    }
+  };
   const tape = el("div", { class: "tape glass", role: "img", "aria-label": "Compass" }, track, el("span", { class: "tape-needle", "aria-hidden": "true" }));
   tape.hidden = true;
 
@@ -98,6 +129,7 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
   const v = new THREE.Vector3();
   let last = 0;
   let lastKey = "";
+  let lastMeasure = 0;
   return {
     top,
     observer,
@@ -130,19 +162,22 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
         }
       }
       if (!isObs) return;
-      // tape: slide the strip so the facing direction sits under the needle
+      // tape: laid out round the facing direction, at the lens's own scale
       const az = stage.cam.look.az;
-      track.style.transform = `translateX(${(-az * PX_PER_DEG).toFixed(1)}px)`;
+      if (now - lastMeasure > 500) {
+        lastMeasure = now;
+        tapeW = tape.clientWidth || tapeW;
+      }
+      layoutTape(az, centrePxPerDeg(stage.lensHFov, window.innerWidth));
       // ruler: each altitude is placed where the lens really draws it, looking along the current azimuth
-      const cam = stage.camera as THREE.PerspectiveCamera;
-      cam.updateMatrixWorld();
       const H = window.innerHeight;
       const azr = stage.cam.look.az * DEG;
       const place1 = (alt: number, node: HTMLElement): boolean => {
         const a = alt * DEG;
-        v.set(Math.sin(azr) * Math.cos(a), Math.sin(a), -Math.cos(azr) * Math.cos(a)).multiplyScalar(10).project(cam);
+        v.set(Math.sin(azr) * Math.cos(a), Math.sin(a), -Math.cos(azr) * Math.cos(a)).multiplyScalar(10);
+        const front = stage.projectToNdc(v, v); // the lens's own mapping, fisheye included
         const y = (-v.y * 0.5 + 0.5) * H;
-        const ok = v.z < 1 && y > 84 && y < H - 190;
+        const ok = front && y > 84 && y < H - 190;
         node.hidden = !ok;
         if (ok) node.style.transform = `translateY(${y.toFixed(1)}px)`;
         return ok;

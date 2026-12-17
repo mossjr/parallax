@@ -7,3 +7,6 @@ export * from "./stars";
 export * from "./geocode";
 export * from "./photos";
 export * from "./places";
+export * from "./moon";
+export * from "./lens";
+export * from "./exposure";

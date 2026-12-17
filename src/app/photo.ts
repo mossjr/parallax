@@ -37,7 +37,9 @@ export function photoControl(photos: readonly PhotoRecord[], core: SkyCoreApi, s
       const frame = el("div", { class: "photo-frame" }, img, badge, expand, pager);
       const cap = el("p", { class: "photo-cap" });
       const credit = el("p", { class: "photo-credit" });
-      const card = el("figure", { class: "photo-card" }, frame, el("figcaption", { class: "photo-meta" }, cap, credit));
+      const pred = el("p", { class: "photo-pred" });
+      pred.hidden = true;
+      const card = el("figure", { class: "photo-card" }, frame, el("figcaption", { class: "photo-meta" }, cap, pred, credit));
       const empty = el("p", { class: "note", text: "No photo matches this place yet." });
       host.append(card, empty);
 
@@ -144,6 +146,18 @@ export function photoControl(photos: readonly PhotoRecord[], core: SkyCoreApi, s
         img.src = photoUrl(p);
         img.alt = p.caption;
         cap.textContent = captionOf(p);
+        // Moon photos that say when and where they were taken: what each model predicts for that moment, next to what the photo shows
+        const t = p.takenAtUtc ? Date.parse(p.takenAtUtc) : NaN;
+        if (p.demo === "moon-face" && Number.isFinite(t) && p.lat !== undefined && p.lon !== undefined) {
+          const at = { lat: p.lat, lon: p.lon };
+          const g = core.moonView(at, t).rollDeg;
+          const fl = core.flatMoonView(at, t, state.get().flat).rollDeg;
+          const sg = (v: number): string => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(0)}°`;
+          pred.textContent =
+            `At the time and place of this photo: Globe model predicts ${sg(g)}, Flat model predicts ${sg(fl)}` +
+            (p.moonRollDeg !== undefined ? `, photo shows about ${sg(p.moonRollDeg)} (our estimate from the image, ±10°).` : ".");
+          pred.hidden = false;
+        } else pred.hidden = true;
         fillCredit(credit, p, false);
         label.textContent = `${i + 1} of ${list.length}`;
         prev.disabled = next.disabled = list.length < 2;
@@ -156,8 +170,12 @@ export function photoControl(photos: readonly PhotoRecord[], core: SkyCoreApi, s
         const f = facing();
         const k = `${s.place.lat.toFixed(1)},${s.place.lon.toFixed(1)},${f === undefined ? "" : Math.round(f / 45)}`;
         if (k === key) return;
+        const had = key !== "";
         key = k;
-        list = core.selectPhotos(photos, demo, s.place, f);
+        const nextList = core.selectPhotos(photos, demo, s.place, f);
+        // the observer may be drifting along a path: only start over when the photos on offer really change
+        if (had && nextList.length === list.length && nextList.every((q, n) => q.id === list[n]!.id)) return;
+        list = nextList;
         i = 0;
         show();
       };

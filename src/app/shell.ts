@@ -6,7 +6,7 @@ import { Panel } from "../ui/panel";
 import { el, safeLink } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { demoById, demos } from "../demos/registry";
-import { buildSections, fmtDeg, pickedPlace, type SharedDeps } from "./shared";
+import { buildSections, fmtDeg, lensStateText, mountPlaceSearch, pickedPlace, type SharedDeps } from "./shared";
 import { buildHud } from "./hud";
 import type { Settings } from "./settings";
 import * as THREE from "three";
@@ -23,7 +23,7 @@ export function parsePhotos(json: unknown): PhotoRecord[] {
     if (typeof r !== "object" || r === null) continue;
     const o = r as Record<string, unknown>;
     if (!PHOTO_FIELDS.every((k) => typeof o[k] === "string" && (o[k] as string).length > 0)) continue;
-    if (o["demo"] !== "star-trails" && o["demo"] !== "sunrise-sunset") continue;
+    if (o["demo"] !== "star-trails" && o["demo"] !== "sunrise-sunset" && o["demo"] !== "moon-face") continue;
     if (typeof o["file"] === "string" && /(^|\/)\.\.(\/|$)|^[a-z]+:|^\//i.test(o["file"] as string)) continue;
     out.push(o as unknown as PhotoRecord);
   }
@@ -85,13 +85,14 @@ export class Shell {
   private photosLoaded: Promise<void> | null = null;
   private routeSeq = 0;
   private sheet: HTMLElement | null = null;
-  private defaultLook = { azDeg: 180, altDeg: 28, fovDeg: 75 };
+  private defaultLook = { azDeg: 180, altDeg: 20, fovDeg: 39.6 };
 
   /** Reset view: Outside goes back to the pin head-on with the whole model in frame; Observer to a level horizon, facing the demo's starting direction. */
   private resetView(): void {
     const d = this.d;
     d.audio.sfx("select");
-    if (d.state.get().view === "observer") d.state.set({ look: { ...this.defaultLook } });
+    // the direction goes back to the demo's start; the lens is the viewer's own setting and stays where they put it
+    if (d.state.get().view === "observer") d.state.set({ look: { ...this.defaultLook, fovDeg: d.state.get().look.fovDeg } });
     else d.stage.resetOutside();
   }
 
@@ -132,8 +133,11 @@ export class Shell {
   private async route(): Promise<void> {
     const my = ++this.routeSeq;
     const h = location.hash.replace(/^#\/?/, "");
-    const [a, b] = h.split("/");
-    if (a === "demo" && b && demoById(b)) await this.showDemo(b, my);
+    const [a, b0] = h.split("/");
+    const b = b0?.split("?")[0]; // a demo may take parameters after a "?" (Demo 3: a, b, u, t, face)
+    const wanted = new URLSearchParams(location.search).get("demo");
+    if (!a && !b && wanted && demoById(wanted)) await this.showDemo(wanted, my);
+    else if (a === "demo" && b && demoById(b)) await this.showDemo(b, my);
     else if (a === "menu") this.showMenu();
     else this.showTitle();
   }
@@ -168,6 +172,9 @@ export class Shell {
     this.d.stage.layers.earth.userData["dayNight"] = false;
     this.d.stage.layers.earth.userData["observerSky"] = null;
     this.d.stage.layers.earth.userData["noBackdrop"] = false;
+    this.d.stage.setEarthOpacity(1);
+    this.d.stage.releaseFraming();
+    if (this.d.state.get().placeMotion) this.d.state.set({ placeMotion: "fly" });
     dm.panel.clearAll();
     this.d.state.set({ time: { ...this.d.state.get().time, playing: false } });
   }
@@ -305,10 +312,12 @@ export class Shell {
     }
 
     const panel = new Panel(entry.meta.title);
+    panel.mountPlaceSearch = (host, o) => mountPlaceSearch(host, core, audio, o);
     const scope = new Scope();
     const abort = new AbortController();
     const unsub: Array<() => void> = [];
-    const ctx: DemoContext = { state, core, stage, panel, labels: stage.labels, audio, scope, photos: this.photos, signal: abort.signal };
+    const overlayRoot = el("div", { class: "overlay-root" });
+    const ctx: DemoContext = { state, core, stage, panel, labels: stage.labels, audio, scope, photos: this.photos, signal: abort.signal, overlayRoot };
     const instance = mod.create(ctx);
     this.demo = { entry, instance, scope, abort, panel, unsub };
 
@@ -368,7 +377,7 @@ export class Shell {
     panel.update("map-style", { hidden: state.get().view === "observer" });
     if (stage.earth.mapStyle === "satellite") panel.update("map-style", { hint: "Imagery: NASA Blue Marble, public domain." });
     const hud = buildHud({ title: entry.meta.title, stage, state, core, onBack: () => this.go("menu") });
-    const screen = el("section", { class: "screen demo-screen", "aria-label": entry.meta.title }, hud.top, hud.observer, panel.root);
+    const screen = el("section", { class: "screen demo-screen", "aria-label": entry.meta.title }, hud.top, hud.observer, overlayRoot, panel.root);
     panel.setBack(() => this.go("menu"));
     panel.onCollapseChange = (c) => screen.classList.toggle("rail", c);
     loading.remove();
@@ -387,6 +396,8 @@ export class Shell {
           panel.update("place-readout", { value: next.place.name });
           panel.update("place-coords", { value: `${fmtDeg(next.place.lat, "N", "S")}, ${fmtDeg(next.place.lon, "E", "W")}` });
         }
+        if (next.look.fovDeg !== prev.look.fovDeg) panel.update("lens", { value: next.look.fovDeg }); // the wheel moves it too
+        if (next.look.fovDeg !== prev.look.fovDeg || next.view !== prev.view) panel.update("lens", { hint: lensStateText(next.look.fovDeg, next.view) });
         if (next.pickMode !== prev.pickMode) panel.update("pick-mode", { value: next.pickMode });
         if (next.flat !== prev.flat) {
           panel.update("p-sun-h", { value: next.flat.sunHeightKm });
@@ -500,6 +511,11 @@ export class Shell {
         const sun = el("li");
         sun.append("Observed size of the sun: ", safeLink("https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html", "NASA Sun Fact Sheet"), " (NSSDCA), apparent diameter from Earth.");
         ul.append(bm, sun);
+        const moon = el("li");
+        moon.append("Moon map: ", safeLink("https://svs.gsfc.nasa.gov/4720/", "CGI Moon Kit (SVS 4720)"), ", NASA's Scientific Visualization Studio. Visualizer: Ernie Wright (USRA). Data: Lunar Reconnaissance Orbiter Camera (LROC), Arizona State University, with a laser-albedo fill beyond 70° latitude. NASA content is generally not subject to copyright in the United States (", safeLink("https://www.nasa.gov/nasa-brand-center/images-and-media/", "NASA Images and Media Usage Guidelines"), "). Metadata removed; picture unchanged. Made for looks, not for science. NASA does not endorse this site.");
+        const moonSize = el("li");
+        moonSize.append("Observed size of the Moon: ", safeLink("https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html", "NASA Moon Fact Sheet"), " (NSSDCA).");
+        ul.append(moon, moonSize);
         return ul;
       })(),
       this.photos.length ? el("h3", { text: "Photographs" }) : null,

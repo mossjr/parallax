@@ -5,11 +5,14 @@
 #        scripts/deploy.sh --skip-build   (deploy the existing dist/, for a placeholder or a pre-built tree)
 set -e
 cd "${0:A:h}/.." || exit 1
-HOST="${PARALLAX_HOST:-https://parallax.mossjr.workers.dev}"   # becomes https://parallaxskylab.com at cutover (docs/DOMAIN.md)
+HOST="${PARALLAX_HOST:-https://parallaxskylab.com}"
+# While public resolvers still cache the old nameservers, reach Cloudflare directly:
+#   PARALLAX_RESOLVE="--resolve parallaxskylab.com:443:104.21.57.226" zsh scripts/deploy.sh
+cv() { curl ${=PARALLAX_RESOLVE} "$@"; }
 WRANGLER="npx --yes wrangler@4.155.0"
 
 echo "1. GitHub repo must be private (public API must answer 404)"
-code=$(curl -s -o /dev/null -w '%{http_code}' https://api.github.com/repos/mossjr/parallax)
+code=$(cv -s -o /dev/null -w '%{http_code}' https://api.github.com/repos/mossjr/parallax)
 [[ "$code" == "404" ]] || { echo "STOP: the repo answers $code from outside, expected 404 (private)."; exit 1; }
 
 echo "2. gitleaks on full history"
@@ -37,16 +40,16 @@ eval "$WRANGLER deploy"
 
 echo "7. The site is PUBLIC (Kyle's OK, logged in DECISIONS.md). Anonymous / must be 200 with the security headers, /nope must be 404"
 fail=0
-c=$(curl -s -o /dev/null -w '%{http_code}' "$HOST/"); echo "  / -> $c"; [[ "$c" == "200" ]] || fail=1
-c=$(curl -s -o /dev/null -w '%{http_code}' "$HOST/nope-$RANDOM"); echo "  /nope -> $c (want 404)"; [[ "$c" == "404" ]] || fail=1
-hdrs=$(curl -sI "$HOST/" | tr -d '\r' | tr 'A-Z' 'a-z')
+c=$(cv -s -o /dev/null -w '%{http_code}' "$HOST/"); echo "  / -> $c"; [[ "$c" == "200" ]] || fail=1
+c=$(cv -s -o /dev/null -w '%{http_code}' "$HOST/nope-$RANDOM"); echo "  /nope -> $c (want 404)"; [[ "$c" == "404" ]] || fail=1
+hdrs=$(cv -sI "$HOST/" | tr -d '\r' | tr 'A-Z' 'a-z')
 for h in content-security-policy x-content-type-options referrer-policy permissions-policy cross-origin-opener-policy; do
   if echo "$hdrs" | grep -q "^$h:"; then echo "  header $h: present"; else echo "  header $h: MISSING"; fail=1; fi
 done
 echo "$hdrs" | grep "^x-robots-tag:" || echo "  x-robots-tag: absent (indexing allowed)"
 for p in /privacy /terms /audio/soundtrack.json; do
-  c=$(curl -s -o /dev/null -w '%{http_code}' "$HOST$p"); echo "  $p -> $c"; [[ "$c" == "200" ]] || fail=1
+  c=$(cv -s -o /dev/null -w '%{http_code}' "$HOST$p"); echo "  $p -> $c"; [[ "$c" == "200" ]] || fail=1
 done
-c=$(curl -s -r 0-99 -o /dev/null -w '%{http_code} %{size_download}' "$HOST/audio/main-title.mp3"); echo "  mp3 Range 0-99 -> $c (want 206 100)"; [[ "$c" == "206 100" ]] || fail=1
+c=$(cv -s -r 0-99 -o /dev/null -w '%{http_code} %{size_download}' "$HOST/audio/main-title.mp3"); echo "  mp3 Range 0-99 -> $c (want 206 100)"; [[ "$c" == "206 100" ]] || fail=1
 [[ $fail == 0 ]] || { echo "STOP: live check failed. Roll back: npx wrangler rollback"; exit 1; }
 echo "Deployed and verified. The site is public."
