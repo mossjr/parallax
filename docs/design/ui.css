@@ -94,6 +94,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .chip[aria-pressed="true"] { background: rgba(243,238,226,.16); border-color: var(--ivory-100); }
 .chip .ico { width: 16px; height: 16px; }
 .chip.static { pointer-events: none; }
+.chip.pick { height: 44px; padding: 0 14px; font-size: 14px; }
 
 /* look-direction presets */
 .looks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
@@ -141,7 +142,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .chip-glass .key { width: 10px; height: 10px; border-radius: 50%; }
 .chip-glass .key.globe { background: var(--model-globe); } .chip-glass .key.flat { background: var(--model-flat); }
 .chip-glass small { color: var(--ivory-300); font-weight: 400; font-size: 13px; }
-.hint { position: absolute; z-index: 4; left: 24px; bottom: 24px; font-size: 13px; color: var(--ivory-300); display: flex; align-items: center; gap: 8px; }
+.hint { position: absolute; z-index: 4; left: 24px; bottom: 24px; max-width: 400px; font-size: 13px; line-height: 1.5; color: var(--ivory-300); display: flex; align-items: flex-start; gap: 8px; }
+.hint .ico { margin-top: 2px; flex: none; }
 kbd { font: 600 12px/1 var(--font-ui); display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; margin-left: 8px; border-radius: 6px; border: 1px solid var(--line-3); border-bottom-width: 2px; color: var(--ivory-300); background: rgba(243, 238, 226, 0.06); }
 .btn.quiet kbd, .btn.ghost kbd { margin-left: 10px; }
 .hint kbd { margin: 0 2px; }
@@ -241,3 +243,5 @@ kbd { font: 600 12px/1 var(--font-ui); display: inline-flex; align-items: center
 .lookbar button:hover { color: var(--ivory-100); background: rgba(243,238,226,.10); }
 .lookbar button[aria-pressed="true"] { background: var(--ivory-100); color: var(--ink-900); }
 .lookbar .ico { width: 16px; height: 16px; }
+
+.lookbar.compactlabels button { padding: 0 10px; min-width: 48px; }

@@ -5,7 +5,7 @@ from ui_parts import *
 
 OUT = './'
 LAT, LON = -25.29, 152.85
-PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('outside-camera.html', 'Outside camera'), ('demo-sun.html', 'Sunrise and sunset'), ('map-style.html', 'Map style'), ('demo-moon.html', 'The Moon\'s face'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
+PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('outside-camera.html', 'Outside camera'), ('places.html', 'Quick picks'), ('demo-sun.html', 'Sunrise and sunset'), ('map-style.html', 'Map style'), ('demo-moon.html', 'The Moon\'s face'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
 
 SCRIPT = '<script>document.querySelectorAll("[data-scroll]").forEach(function(e){e.scrollTop=e.scrollHeight});document.querySelectorAll(".panel-body").forEach(function(e){if(e.scrollHeight>e.clientHeight+4&&e.scrollTop+e.clientHeight<e.scrollHeight-4)e.setAttribute("data-more","")})</script>'
 
@@ -38,9 +38,9 @@ def photo(p, n='1 of 6'):
     return photo_card(p['src'], p['kind'], p['title'], p['credit'], n, p['alt'])
 
 # ---------------------------------------------------------------- star trails panel
-def stars_panel(model='globe', view='outside', running=False, search_val='', results_=None, three=False, photo_open=True, look='S', exposure='1 h 40 m', mapstyle='line', open_params=False, reset='quiet', place='Hervey Bay, Australia'):
+def stars_panel(model='globe', view='outside', running=False, search_val='', results_=None, three=False, photo_open=True, look='S', exposure='1 h 40 m', mapstyle='line', open_params=False, reset='quiet', place='Hervey Bay, Australia', qp='closed', qsel='Hervey Bay'):
     s = search(search_val, focus=True) if results_ else search(place)
-    s += results(results_) if results_ else ''
+    s += results(results_) if results_ else quick_picks(qsel, qp == 'open', model)
     start = (f'<button class="btn ghost wide" style="height:48px">{ico("square")}Stop trails<span class="num" style="margin-left:auto;font-weight:500;color:var(--ivory-300)">{exposure}</span></button>' if running
              else f'<button class="btn ghost wide" style="height:48px">{ico("play")}Start trails</button>')
     speed = f'<div>{field_label("Speed", "1 hour per second")}{slider(46, ticks=(0,25,50,75,100))}</div>'
@@ -243,8 +243,8 @@ def sun_facts(model, h=SUN_H_NOW, observer=False):
         return sun_times_card() + f'<div class="hud-card" style="left:24px;bottom:56px;width:320px">{readout(rows, title)}</div>'
     return f'<div class="hud-col">{sun_times_card()}{sun_size_card(model, h)}<div class="hud-card push" style="width:320px">{readout(rows, title)}</div></div>'
 
-def sun_panel(model='globe', view='outside', open_params=False, photo_open=True, hour=SUN_H_NOW, playing=False, scrolled=False, mapstyle='line', mag=1, labels=None):
-    s = search('Hervey Bay, Australia')
+def sun_panel(model='globe', view='outside', open_params=False, photo_open=True, hour=SUN_H_NOW, playing=False, scrolled=False, mapstyle='line', mag=1, labels=None, qp='closed', qsel='Hervey Bay'):
+    s = search('Hervey Bay, Australia') + quick_picks(qsel, qp == 'open', model)
     date = (f'<div>{field_label("Date")}<div style="display:flex;gap:8px;align-items:center"><button class="bead" style="width:40px;height:40px" aria-label="Previous day">{ico("chevron-left")}</button>'
             f'<div class="field" style="flex:1;height:44px;font-size:15px"><span style="display:flex;gap:8px;align-items:center">{ico("calendar","sm")}Mon 14 Dec 2026</span></div><button class="bead" style="width:40px;height:40px" aria-label="Next day">{ico("chevron-right")}</button></div></div>')
     sr, ss = (20.3, 77.4) if model == 'globe' else (30.0, 67.6)
@@ -492,7 +492,7 @@ def build_responsive():
     p_peek = stage(pscene, topbar + sheet_peek, 'phone', 'Phone, sheet peeking')
     full_sheet = (f'<div class="panel" style="left:0;right:0;top:140px;bottom:0;width:auto;border-radius:28px 28px 0 0"><div style="height:20px;display:flex;justify-content:center;padding-top:8px;flex:none"><span style="width:36px;height:4px;border-radius:2px;background:var(--line-3)"></span></div>'
                   f'<div class="panel-head" style="padding-top:4px"><h1>Star trails</h1><button class="bead" aria-label="Collapse">{ico("chevron-down")}</button></div><div class="panel-body">'
-                  f'<div>{search()}</div>{model_view("globe","outside")}<div class="section"><button class="btn ghost wide">{ico("play")}Start trails</button><div>{field_label("Speed","1 hour per second")}{slider(46)}</div><div>{field_label("Stars shown","about 1,400")}{slider(62)}</div></div>{accordion("What cameras record", photo(GEMINI), open_=False)}</div></div>')
+                  f'<div>{search("Hervey Bay, Australia")}{quick_picks("Hervey Bay", False)}</div>{model_view("globe","outside")}<div class="section"><button class="btn ghost wide">{ico("play")}Start trails</button><div>{field_label("Speed","1 hour per second")}{slider(46)}</div><div>{field_label("Stars shown","about 1,400")}{slider(62)}</div></div>{accordion("What cameras record", photo(GEMINI), open_=False)}</div></div>')
     p_open = stage(pscene, topbar + full_sheet, 'phone', 'Phone, sheet open')
     b = cap('Tablet (820 px)', 'Same panel, 300 px wide. HUD cards shrink; the compass tape narrows to 420 px.') + f'<div class="row-of">{tablet}</div>'
     b += cap('Phone (390 px)', 'Simplified: the panel becomes a bottom sheet with three snap heights (peek, half, full). Model and View stay in the peek. Observer view hides the altitude ruler.') + f'<div class="row-of">{p_peek}{p_open}</div>'
@@ -651,7 +651,7 @@ def cam_hint(extra=''):
 
 def pin_frame(model, loc, view='profile', turned=None, uid='cx', sig_theta=None, label=''):
     lat, lon, name = loc
-    place = f'{name}, {"Canada" if lat > 0 else "Australia"}'
+    place = FULL.get(name, f'{name}, {"Canada" if lat > 0 else "Australia"}')
     if model == 'globe':
         kw = {}
         if view == 'default': kw = dict(lon0=lon, lat0=min(lat, 38) if lat > 0 else max(lat, -38), R=265, cx=500, cy=440, angle=False)
@@ -665,7 +665,7 @@ def pin_frame(model, loc, view='profile', turned=None, uid='cx', sig_theta=None,
     if turned:
         tc = turned_chip(turned)
         reset = 'turned'
-    panel = stars_panel(model, 'outside', False, '', None, False, False, reset=reset, place=place)
+    panel = stars_panel(model, 'outside', False, '', None, False, False, reset=reset, place=place, qsel=name)
     return stage(sv, chip + tc + cam_hint(' · Click the model to move the observer' if False else '') + panel, label=label or f'{model} outside view, {name}, with sightlines to Polaris and Sigma Octantis')
 
 def storyboard():
@@ -736,6 +736,59 @@ def build_camera():
     ])
     return b
 
+# ---------------------------------------------------------------- Round 2, item 12: quick-pick places (shared by every demo)
+def places_frames():
+    cal = (51.05, -114.07, 'Calgary')
+    sv, _ = rz.globe_pin_scene(*cal, lon0=cal[1], lat0=36, R=265, cx=500, cy=440, angle=False, uid='q1')
+    f1 = stage(sv, model_chip('globe', 'what it predicts') + cam_hint() + stars_panel('globe', 'outside', False, '', None, False, False, qp='open', qsel='Calgary', place='Calgary, Alberta, Canada'), label='Star trails, quick picks open, Calgary selected')
+    sg, pg = sc.outside_globe_sun()
+    day = '<div class="chip-glass" style="top:24px;left:24px"><span class="key globe"></span>Globe model<small>· what it predicts</small></div>'
+    hint = cam_hint()
+    f2 = stage(sg, day + sun_facts('globe') + hint + sun_panel('globe', 'outside', False, False, qp='open', qsel='Hervey Bay'), label='Sunrise and sunset, quick picks open, same list')
+    sp, _ = rz.flat_pin_scene(-90.0, 0.0, 'South Pole', rays=('polaris',), uid='q3')
+    f3 = stage(sp, model_chip('flat', 'what it predicts') + cam_hint() + stars_panel('flat', 'outside', False, '', None, False, False, qp='closed', qsel='South Pole', place='South Pole, Amundsen–Scott Station'), label='Flat model, South Pole: the pin is on the rim')
+    return f1, f2, f3
+
+def places_states():
+    s = ''
+    s += lab('North Pole picked', st_card(quick_picks('North Pole', True)))
+    s += lab('Equator picked (the note names the model)', st_card(quick_picks('Equator · Quito', True)))
+    s += lab('Alert picked', st_card(quick_picks('Alert, Nunavut', True)))
+    s += lab('Closed: the header shows where you are', st_card(search('Hervey Bay, Australia') + quick_picks('Hervey Bay', False)))
+    s += lab('On a phone (358 px wide panel)', st_card(quick_picks('Paranal', True), w=358))
+    pick = st_card(f'{field_label("From")}{search("", "Search for a place, or pick one", focus=True)}{place_menu("London")}')
+    s += lab('Moon demo: the From and To fields open the same list', pick)
+    pole = ('<div style="width:340px;padding:16px;border-radius:24px;background:var(--glass-fill);border:var(--glass-rim);box-shadow:var(--glass-shadow);display:flex;flex-direction:column;gap:12px">'
+            '<span class="eyebrow">Observer at the North Pole: look presets</span>' + look_bar_pole('0°') +
+            '<div class="note">At the North Pole every direction is south, so N, E, S and W would mean nothing. The buttons point along meridians instead, starting with the one toward Greenwich. The same at the South Pole, where every direction is north.</div></div>')
+    s += lab('Observer view at a pole', pole)
+    return s
+
+def build_places():
+    f1, f2, f3 = places_frames()
+    b = cap('1 · Star trails: Quick picks open, Calgary selected', 'The Place block is the search field with a "Quick picks" row under it. Open on the first visit, then it remembers how you left it. One tap flies there with the same ease out, fly and ease in as a search result.') + '<div class="row-of">' + f1 + '</div>'
+    b += cap('2 · The same list in Sunrise and sunset', 'One app-level list, so every demo shows exactly the same picks in the same order. Here Hervey Bay is selected, the start place in every demo.') + '<div class="row-of">' + f2 + '</div>'
+    b += cap('3 · Flat model at the South Pole', 'The disc has no single south pole: latitude 90° S is the whole rim. The pin sits on the rim at the longitude the data file gives (this mock-up uses 0°), and the label says so.') + '<div class="row-of">' + f3 + '</div>'
+    b += cap('4 · States and places it appears', 'Notes, the closed header, a phone, the Moon demo\'s city fields, and the look presets at a pole.') + '<div class="row-of" style="align-items:flex-start;gap:24px">' + places_states() + '</div>'
+    b += spec('Quick picks (item 12)', [
+        ('Where it sits', 'Directly under the Place search field, as a "Quick picks" row in the same accordion style as Model parameters. Closed, it shows the current place on the right ("Hervey Bay"). Open on the first visit, then remembered on this device. Typing in the search field replaces the quick picks with search results; clearing it brings them back.'),
+        ('One list', 'One typed list at app level (src/app/places.ts) used by every demo, including the Moon demo\'s From and To fields. No demo has its own. Coordinates and sources live in Karan\'s data file; this page shows labels only and takes no coordinates from the design.'),
+        ('Groups and order', 'Three labelled groups. Poles & equator: North Pole, Alert (Nunavut), South Pole, Equator (Quito). Cities: Calgary, Hervey Bay, London. Observatories: Paranal, Mauna Kea, Siding Spring, Roque de los Muchachos. This keeps Kyle\'s order (poles and equator, then Calgary, Hervey Bay, London, then the four observatories) and slots Alert in next to the North Pole.'),
+        ('Chip labels (short) and full names', 'North Pole = "North Pole (90° N)"; Alert, Nunavut = "Alert, Nunavut, Canada"; South Pole = "South Pole, Amundsen–Scott Station (90° S)"; Equator · Quito = "Quito, Ecuador (on the equator)"; Calgary = "Calgary, Alberta, Canada"; Hervey Bay = "Hervey Bay, Queensland, Australia"; London = "London, United Kingdom"; Paranal = "Paranal Observatory, Atacama, Chile"; Mauna Kea = "Mauna Kea Observatories, Hawaii"; Siding Spring = "Siding Spring Observatory, New South Wales, Australia"; Roque de los Muchachos = "Roque de los Muchachos, La Palma, Canary Islands". Chips show the short label; the full name fills the search field and the note card.'),
+        ('Chip', '44 px high, 14 px text, round, 8 px gaps, wraps to the panel width. Same look as the other chips; the picked one has the tick and the lighter fill. One is always picked unless the place came from a search (no chip is lit then).'),
+        ('Note card', 'Under the chips, only when the place has a note: the full place name, then the note. Notes: North Pole: "Polaris is overhead." Alert: "The northernmost permanently inhabited place." Equator: see the next row. Paranal: "The Very Large Telescope." No note for the rest. The latitude is not repeated here, because the search field and the HUD already show it.'),
+        ('Neutral wording (needs Arjun\'s OK)', 'Two of the notes as supplied are Globe-model statements. "Both celestial poles on the horizon" at the equator is true only in the Globe model; in the Flat model with the assumed 5,000 km dome, Polaris is about 27° up from Quito (the same geometry as the other demos, mock-up number, the core supplies the real one). So the equator note reads "Globe model predicts: both celestial poles on the horizon. Flat model predicts: Polaris about 27° up." Same style for any note that depends on the model. "Polaris overhead" at the North Pole holds in both models, so it reads "Both models predict".'),
+        ('Fly-to', 'Click a chip: the camera does the same ease out, fly and ease in as search (700 ms out, 900 ms in, same curve; reduced motion: a 150 ms cross-fade). In the Observer view it stays in the Observer view. While flying, chips stay enabled, and a second click re-aims the flight from where the camera is. The picked chip lights at once, not on arrival.'),
+        ('Default', 'Hervey Bay is the start place in every demo. The Quick picks row shows it picked.'),
+        ('Keyboard and screen readers', 'The group is a set of toggle buttons with aria-pressed. Tab enters the row; arrow keys move between chips within a group; Enter or Space picks. The accordion header is a button with aria-expanded. The picked place is announced as "Place: Paranal Observatory, Atacama, Chile".'),
+        ('Moon demo', 'The From and To fields keep their search. When a field is focused and empty it opens the same grouped list as a dropdown (rows 44 px, three group headings, scrolls inside 380 px). Typing replaces it with search results. The Moon presets (London to Sydney and so on) stay as they are.'),
+        ('At the poles: look presets', 'N, E, S and W do not exist at a pole (at the North Pole every direction is south). Within 0.5° of either pole the look buttons are relabelled 0°, 90°E, 180°, 90°W (meridians, 0° toward Greenwich), with "Up" unchanged, and a one-line note says why. The default look at the North Pole is 0°. The HUD compass reads the meridian heading, not N/E/S/W.'),
+        ('Flat model and the South Pole', 'Latitude 90° S is the rim of the disc, not a point. The pin sits on the rim at the longitude the data file gives (any longitude is valid at the pole; one needs to be chosen, and the label says "on the rim"). The Flat model\'s answer at the South Pole is whatever its geometry gives; nothing is hidden.'),
+        ('Journeys that start or end at a pole', 'The Moon demo\'s great-circle drift is undefined between two opposite points (North Pole to South Pole): every meridian is as short as the others. The core should pick one (the 0° meridian) and the panel says "Straight down the 0° meridian". Karan to confirm; no preset uses it.'),
+        ('Stays out of the way', 'Quick picks never move the scene by themselves: nothing flies until a chip is clicked. Choosing the same place that is already picked does nothing.'),
+    ])
+    return b
+
 # ---------------------------------------------------------------- 404, legal
 def build_pages():
     gv = art.title_globe(1440, 900, 420, 1100, 760, 'p4')
@@ -773,6 +826,7 @@ def build_index():
              ('menu.html', 'Demo menu', 'Three full-height panels, hover widening, one primary button.'),
              ('demo-stars.html', 'Star trails', 'Outside and observer views in both models, HUD, search, compare, enlarged photo.'),
              ('demo-sun.html', 'Sunrise and sunset', 'Terminator and spotlight sun, time scrubber, model parameters.'),
+             ('places.html', 'Quick picks', 'The shared list of places: poles, equator, cities and observatories, as chips and as a list in the Moon demo.'),
              ('outside-camera.html', 'Outside camera', 'Free orbit and roll, Reset view, switch behaviour, and the Polaris and Sigma Octantis sightlines from the pin.'),
              ('demo-moon.html', 'The Moon\'s face', 'Demo 3: travel between two cities with the camera on the Moon. Inset, fade, flat-model parameters, photos.'),
              ('map-style.html', 'Map style', 'Line art or Satellite: where the switch sits, loading and failure, night side, light radius and graticule over real imagery.'),
@@ -796,6 +850,7 @@ def build_all():
         'menu.html': page('Demo menu', 'menu.html', 'Choose a demo.', build_menu()),
         'demo-stars.html': page('Demo: Star trails', 'demo-stars.html', 'The panel layout here is the standard for every demo.', build_stars()),
         'demo-sun.html': page('Demo: Sunrise and sunset', 'demo-sun.html', 'Same panel, different middle section.', build_sun()),
+        'places.html': page('Quick-pick places', 'places.html', 'Round 2, item 12: one list of places shared by every demo, with a grouped layout under Place search.', build_places()),
         'outside-camera.html': page('Outside camera and pole sightlines', 'outside-camera.html', 'Round 2: free orbit, Reset view, a predictable Outside and Observer switch, and lines from the pin toward Polaris and Sigma Octantis.', build_camera()),
         'demo-moon.html': page('Demo: The Moon\'s face', 'demo-moon.html', 'Demo 3. Same panel, a journey instead of a clock.', build_moon()),
         'map-style.html': page('Map style: line art and satellite', 'map-style.html', 'A Map switch in the panel. Line art stays the default; Satellite shows real Earth colours on the globe and the disc.', build_map()),

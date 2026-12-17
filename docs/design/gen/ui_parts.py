@@ -144,3 +144,74 @@ def readout(rows, title='Where you are looking'):
 def look_bar(sel='S'):
     def b(k, ic): return f'<button aria-pressed="{"true" if k == sel else "false"}" aria-label="Look {k}">{ico(ic)}{k}</button>'
     return f'<div class="lookbar" role="group" aria-label="Look direction">{b("N","arrow-up")}{b("E","arrow-right")}{b("S","arrow-down")}{b("W","arrow-left")}{b("Up","chevron-up")}</div>'
+
+
+# ---------------------------------------------------------------- quick picks (one app-level list, shared by every demo)
+# Labels only. Coordinates come from Karan's verified data file (src/app/places.ts or the core data file), never from the design.
+QUICK = [
+    ('Poles & equator', [
+        ('North Pole', 'North Pole (90° N)', ''),
+        ('Alert, Nunavut', 'Alert, Nunavut, Canada', ''),
+        ('South Pole', 'South Pole, Amundsen–Scott Station (90° S)', ''),
+        ('Equator · Quito', 'Quito, Ecuador (on the equator)', ''),
+    ]),
+    ('Cities', [
+        ('Calgary', 'Calgary, Alberta, Canada', ''),
+        ('Hervey Bay', 'Hervey Bay, Queensland, Australia', ''),
+        ('London', 'London, United Kingdom', ''),
+    ]),
+    ('Observatories', [
+        ('Paranal', 'Paranal Observatory, Atacama, Chile', ''),
+        ('Mauna Kea', 'Mauna Kea Observatories, Hawaii', ''),
+        ('Siding Spring', 'Siding Spring Observatory, New South Wales, Australia', ''),
+        ('Roque de los Muchachos', 'Roque de los Muchachos, La Palma, Canary Islands', ''),
+    ]),
+]
+FULL = {a: b for _, items in QUICK for a, b, _n in items}
+SHORT_BY_FULL = {b: a for a, b in FULL.items()}
+
+def place_note(sel, model='globe'):
+    """The one-line notes from Arjun's list. Two of them are model-dependent, so they are attributed (neutrality rule)."""
+    if sel == 'North Pole':
+        return [('Both models predict', 'Polaris is overhead.')]
+    if sel == 'Equator · Quito':
+        return [('Globe model predicts', 'both celestial poles on the horizon.'), ('Flat model predicts', 'Polaris about 27° up (with the assumed 5,000 km dome).')]
+    if sel == 'Alert, Nunavut':
+        return [('', 'The northernmost permanently inhabited place.')]
+    if sel == 'Paranal':
+        return [('', 'The Very Large Telescope.')]
+    return []
+
+def quick_picks(sel='Hervey Bay', open_=True, model='globe', cols_note=True, w_note=True):
+    groups = ''
+    for title, items in QUICK:
+        ch = ''.join(f'<button class="chip pick" aria-pressed="{"true" if s == sel else "false"}">{ico("check") if s == sel else ""}{s}</button>' for s, _f, _n in items)
+        groups += f'<div><div class="field-label"><span class="eyebrow">{title}</span></div><div class="chips">{ch}</div></div>'
+    notes = place_note(sel, model)
+    if sel in FULL and notes:
+        nl = ''.join(f'<div>{("<b style=\"color:var(--ivory-100);font-weight:600\">" + a + "</b> ") if a else ""}{b}</div>' for a, b in notes)
+        card = (f'<div class="note" style="display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--inset-fill);border:1px solid var(--line-1)">{ico("map-pin","sm")}'
+                f'<div><div style="color:var(--ivory-100);font-weight:600;font-size:14px;line-height:1.35">{FULL[sel]}</div>{nl}</div></div>')
+    else:
+        card = ''
+    return accordion('Quick picks', groups + card, open_=open_, right=f'<span class="caption">{sel}</span>')
+
+SUB = {'North Pole': 'The geographic pole', 'Alert, Nunavut': 'Nunavut, Canada', 'South Pole': 'Amundsen–Scott Station', 'Equator · Quito': 'Ecuador, on the equator',
+       'Calgary': 'Alberta, Canada', 'Hervey Bay': 'Queensland, Australia', 'London': 'United Kingdom', 'Paranal': 'Atacama, Chile',
+       'Mauna Kea': 'Hawaii', 'Siding Spring': 'New South Wales, Australia', 'Roque de los Muchachos': 'La Palma, Canary Islands'}
+
+def place_menu(focus_sel=None, typed=''):
+    """Grouped list shown under a city field in the Moon demo (same list). Rows are 44 px."""
+    rows = ''
+    for title, items in QUICK:
+        rows += f'<li class="grp" style="display:block;padding:10px 10px 4px;font:600 12px/1 var(--font-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--ivory-300)">{title}</li>'
+        for s, f, _n in items:
+            on = (s == focus_sel)
+            rows += (f'<li class="{"hl" if on else ""}" style="min-height:52px;padding:6px 10px">{ico("map-pin")}<span class="t" style="font-size:15px">{s}<small>{SUB[s]}</small></span></li>')
+    return f'<ul class="results" role="listbox" aria-label="Quick picks" style="margin-top:8px;max-height:380px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)">{rows}</ul>'
+
+def look_bar_pole(sel='0°', pole='N'):
+    def b(k, aria, ic=None):
+        return f'<button aria-pressed="{"true" if k == sel else "false"}" aria-label="{aria}">{ico(ic) if ic else ""}{k}</button>'
+    return (f'<div class="lookbar compactlabels" role="group" aria-label="Look direction (along a meridian)" style="position:static;transform:none;white-space:nowrap;justify-content:space-between">{b("0°","Look along the 0 degree meridian (toward Greenwich)")}{b("90°E","Look along the 90 degrees east meridian")}'
+            f'{b("180°","Look along the 180 degree meridian")}{b("90°W","Look along the 90 degrees west meridian")}{b("Up","Look up","chevron-up")}</div>')

@@ -51,6 +51,22 @@ Pages: `map-style.html` (new), `demo-sun.html` and `demo-stars.html` (updated). 
 
 Numbers in these frames come from the mock-up geometry, not Karan's core. Wherever the two differ, the core wins.
 
+## Round 2 (more from Kyle): quick-pick places (item 12)
+
+Page: `places.html` (new). Labels and layout only; the design takes no coordinates (Karan's verified data file supplies them).
+
+- **Layout.** A "Quick picks" accordion directly under Place search, in every demo (one app-level list). Three groups of 44 px chips: Poles & equator (North Pole, Alert Nunavut, South Pole, Equator · Quito), Cities (Calgary, Hervey Bay, London), Observatories (Paranal, Mauna Kea, Siding Spring, Roque de los Muchachos). Closed, the header shows the current place. Open on the first visit, then remembered. Typing in the search field replaces it with results. The Moon demo's From and To fields open the same list as a dropdown when focused and empty.
+- **Trade-off.** Open, it adds about 375 px to the panel (about 500 px with the longest note) and pushes Model and View down. That is why it closes and remembers. The gallery frames on the other pages show it closed.
+- **Notes.** A note card appears under the chips only for places with a note.
+
+### Open decisions for item 12 (for Arjun)
+
+1. **Two of the supplied notes are Globe-model claims.** "Both celestial poles on the horizon" at Quito is what the Globe model predicts. With the Flat model's assumed 5,000 km dome, Polaris is about 27° up from the equator (same mock-up geometry as the other demos; the core supplies the real figure). To keep the neutrality rule, the equator note names both models. "Polaris overhead" at the North Pole holds in both, so it says "Both models predict". Say if you want the notes dropped instead.
+2. **The Flat model has no single south pole.** Latitude 90° S is the whole rim. The pin sits on the rim at a longitude the data file must choose; any is valid. Karan to confirm.
+3. **Look presets at a pole.** N, E, S and W do not exist at a pole. My proposal: within 0.5° of a pole, relabel the buttons 0°, 90°E, 180°, 90°W (meridians, 0° toward Greenwich).
+4. **North Pole to South Pole in the Moon demo** has no unique shortest path. Core to pick the 0° meridian, and the panel says so. No preset uses it.
+5. **Does the chosen place carry over when you switch demos?** I assumed yes, within a session. Not decided.
+
 ## Round 2 (more from Kyle): free camera, Reset view, pole sightlines
 
 Page: `outside-camera.html` (new). The Outside frames of the other demos now also show the Reset view button and the longer hint.

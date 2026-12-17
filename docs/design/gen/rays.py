@@ -186,6 +186,7 @@ def flat_pin_scene(lat, lon, name, R=480, cx=530, cy=600, sq=0.46, rot=-120, uid
     if 'sigma' in info:
         e, el = info['sigma']
         out.append(label_at((e[0], ys['sigma']), f'Sigma Octantis · about {max(el,1):.0f}° up, near the rim', CLAY))
-    out.append(tag(px_ + 22, py_ + 30, f'{name} · {abs(lat):.1f}° {"N" if lat >= 0 else "S"}', IVORY))
+    on_rim = lat <= -80
+    out.append(tag(px_ + 22, py_ - 34 if on_rim else py_ + 30, f'{name} · {abs(lat):.1f}° {"N" if lat >= 0 else "S"}', IVORY))
     out.append(tag(cx - 22, cy - 24, 'North pole (centre)', IVORY, 'end'))
     return svg(W_, H_, ''.join(out), d, 'scene', f'Flat disc from outside with sightlines from {name} toward Polaris and Sigma Octantis'), info
