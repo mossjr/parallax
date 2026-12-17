@@ -15,5 +15,7 @@
 | Q1 | Test plan + acceptance (both models, both demos, 375/768/1440, reduced motion, GPU perf) | Siddharth |
 | S1 | Review: CSP, third-party requests (geocoding, photos), dependencies, no secrets | Kabir |
 | L1 | Launch checklist (meta/OG, 404, favicon, privacy/terms drafts) | Rohan + Arjun |
+| D3 | Demo 3, The Moon's face: orientation by location, "Keep your eye on the Moon" drift (after round 2 ships) | Vikram (design note), Karan (core, texture, photos), Aditya (panel, inset), Rohan (module), Siddharth (QA) |
+| D4 | Demo 4, Flight paths: curated routes + any two airports, globe vs flat distance, matching-circle scale slider (default equator), cruise time vs scheduled time, required speed. Flight-number lookup = phase 2 (paid API, Kyle to choose) | Vikram (design + API shortlist), Karan (maths, airports, cited routes), Aditya (panel), Rohan (after D3), Siddharth (QA) |
 
 ## Done

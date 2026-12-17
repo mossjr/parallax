@@ -1,0 +1,145 @@
+[
+  {
+    "id": "trails-paranal-both-poles",
+    "title": "File:Trailing stars above Paranal.jpg",
+    "demo": "star-trails",
+    "kind": "trails-equator",
+    "caption": "A long exposure at Paranal Observatory, Chile, among the Very Large Telescope enclosures. The file page describes trails around both celestial poles and a straight path along the celestial equator; in this crop the arcs sweep across the frame.",
+    "place": "Paranal Observatory, Chile (coordinates approximate)",
+    "lat": -24.63,
+    "lon": -70.4
+  },
+  {
+    "id": "trails-paranal-equator",
+    "title": "File:Celestial equator above Paranal (img 2189-cc).jpg",
+    "demo": "star-trails",
+    "kind": "trails-equator",
+    "caption": "Paranal Observatory, Chile. The file page says stars on the celestial equator form a straight line in the centre, with the trails starting to curve into circles on either side, one set for each hemisphere.",
+    "place": "Paranal Observatory, Chile (coordinates approximate)",
+    "lat": -24.63,
+    "lon": -70.4
+  },
+  {
+    "id": "trails-polaris-45n",
+    "title": "File:Star trails Polaris.JPG",
+    "demo": "star-trails",
+    "kind": "trails-north",
+    "caption": "A composite of two 20 minute exposures showing star trails about the north celestial pole, photographed at about 45 degrees north.",
+    "place": "About 45 degrees north (approximate position from the file page)",
+    "lat": 45,
+    "lon": -79,
+    "facingAzDeg": 0
+  },
+  {
+    "id": "trails-maunakea-polaris",
+    "title": "File:Star Trails Above Gemini North (iotw2506a).jpg",
+    "demo": "star-trails",
+    "kind": "trails-north",
+    "caption": "Circular star trails above Gemini North on Maunakea, Hawai'i. The file page says Polaris sits at the centre of the arcs.",
+    "place": "Maunakea, Hawai'i (coordinates approximate)",
+    "lat": 19.82,
+    "lon": -155.47,
+    "facingAzDeg": 0
+  },
+  {
+    "id": "trails-atacama-south-pole",
+    "title": "File:All In A Spin Star trail.jpg",
+    "demo": "star-trails",
+    "kind": "trails-south",
+    "caption": "The camera was pointed at the south celestial pole, the centre of the arcs, in Chile's Atacama Desert. Every star traces a circle about that point over several hours.",
+    "place": "Atacama Desert, Chile (latitude approximate)",
+    "lat": -23.5,
+    "lon": -68.5,
+    "facingAzDeg": 180
+  },
+  {
+    "id": "trails-crux-taranaki",
+    "title": "File:Star trails of the crux and pointer stars (12019407863).jpg",
+    "demo": "star-trails",
+    "kind": "trails-south",
+    "caption": "A 43 minute exposure of the Southern Cross and the Pointer stars (Alpha and Beta Centauri) above Mount Taranaki, New Zealand.",
+    "place": "Near Mount Taranaki, New Zealand",
+    "lat": -39.19,
+    "lon": 173.88,
+    "facingAzDeg": 180
+  },
+  {
+    "id": "sunset-hervey-bay",
+    "title": "File:Hervey Bay Sunset - Flickr - GregTheBusker.jpg",
+    "demo": "sunrise-sunset",
+    "kind": "sunset",
+    "caption": "A sunset over the water at Hervey Bay, Queensland, in a wide panorama.",
+    "place": "Hervey Bay, Queensland, Australia",
+    "lat": -25.283,
+    "lon": 152.874
+  },
+  {
+    "id": "sunset-urangan-pier",
+    "title": "File:UranganPierSunset.JPG",
+    "demo": "sunrise-sunset",
+    "kind": "sunset",
+    "caption": "Sunset at the Urangan Pier, Hervey Bay, Queensland.",
+    "place": "Urangan Pier, Hervey Bay, Queensland, Australia (approximate)",
+    "lat": -25.288,
+    "lon": 152.9
+  },
+  {
+    "id": "sunset-la-silla-pacific",
+    "title": "File:Curious distortion of the Sun light over the Pacific Ocean (sunset 3-cc).jpg",
+    "demo": "sunrise-sunset",
+    "kind": "sunset",
+    "caption": "A sunset seen from La Silla, Chile, towards the Pacific. The sun's disc appears as a bright slice with duplicated red slices through the hazy horizon. The photographer attributes this to atmospheric conditions.",
+    "place": "La Silla Observatory, Chile (coordinates approximate)",
+    "lat": -29.26,
+    "lon": -70.73
+  },
+  {
+    "id": "moon-nz-2009",
+    "title": "File:Luna - waxing gibbous moon (3779922157).jpg",
+    "demo": "moon-face",
+    "kind": "moon-south",
+    "caption": "A waxing gibbous Moon \"as observed from New Zealand (Southern Hemisphere)\" on 2 August 2009, in the photographer's words on the file page, four hours after sunset. The page names the craters Tycho, Copernicus and Plato. It gives 20:47 with no time zone; we read it as New Zealand Standard Time (UTC+12).",
+    "place": "North Island, New Zealand (position from the file page)",
+    "lat": -39.1911,
+    "lon": 173.8799,
+    "pageTime": "2009-08-02 20:47",
+    "takenAtLocal": "2009-08-02T20:47:00",
+    "utcOffsetHours": 12
+  },
+  {
+    "id": "moon-nz-2013",
+    "title": "File:Luna - 28.05.13 (8866076262).jpg",
+    "demo": "moon-face",
+    "kind": "moon-south",
+    "caption": "A waning gibbous Moon showing 77% of its disc, \"as observed from New Zealand (Southern Hemisphere)\" on 28 May 2013, six hours after sunset, in the photographer's words on the file page. It gives 23:10 with no time zone; we read it as New Zealand Standard Time (UTC+12).",
+    "place": "North Island, New Zealand (position from the file page)",
+    "lat": -39.1911,
+    "lon": 173.8801,
+    "pageTime": "2013-05-28 23:10",
+    "takenAtLocal": "2013-05-28T23:10:00",
+    "utcOffsetHours": 12
+  },
+  {
+    "id": "moon-sussex-2025",
+    "title": "File:Moon resting in a pale blue sky.jpg",
+    "demo": "moon-face",
+    "kind": "moon-north",
+    "caption": "The Moon in a pale blue morning sky behind thin cloud, West Sussex, England, on 12 September 2025. The file page gives the time as 07:23:34 with no time zone; we read it as British Summer Time (UTC+1).",
+    "place": "Near Chichester, West Sussex, England (position from the file page)",
+    "lat": 50.8575,
+    "lon": -0.729,
+    "pageTime": "12 September 2025, 07:23:34",
+    "takenAtLocal": "2025-09-12T07:23:34",
+    "utcOffsetHours": 1
+  },
+  {
+    "id": "moon-canada-2004",
+    "title": "File:Moon - Flickr - Martin Cathrae.jpg",
+    "demo": "moon-face",
+    "kind": "moon-north",
+    "caption": "A waxing half Moon photographed in Canada on 17 December 2004 (the file page's date and category; the photographer is listed as from Charlottetown, Prince Edward Island, and the page gives no position, so the position here is approximate). The page gives 16:45 with no time zone, so no time is recorded.",
+    "place": "Canada (the file page gives no position; Charlottetown, Prince Edward Island is the photographer's listed home town, used here as an approximation)",
+    "lat": 46.2,
+    "lon": -63.1
+  }
+]

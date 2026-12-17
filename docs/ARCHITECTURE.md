@@ -1,0 +1,884 @@
+# Architecture: Parallax
+
+Author: @vikram. Status: V1 draft for Arjun's review. Date: 2026-12-17.
+Inputs: `BRIEF.md`, `DECISIONS.md`, `BOARD.md`, `design-inputs/` (liquid-glass spec, frontend standards).
+The contracts this document describes are real, type-checked TypeScript on main: `src/contracts/core.ts`, `src/contracts/app.ts`, `src/demos/registry.ts`, `src/demos/_template/`.
+
+Planning only. Nothing is built or deployed. Where I ran something, the result is stated.
+
+## 0. What I checked
+
+| Check | Result | Effect |
+|---|---|---|
+| **Maths script** (`verify_maths.py`, stdlib Python, kept in my scratch folder, not in the repo) | The globe⇄disc morph hits the sphere at t=0 and the disc at t=1 to 1e-12. The pole-to-rim arc length is exactly PI at every t. The analytic normal and north tangent match numerical derivatives to 1e-8. The east/north/up frames are right-handed on both models. **A star at (RA, Dec) placed at longitude = RA − GMST gives altitude and azimuth that agree with the textbook formulas to 1e-9 degrees** (500 random cases). | The conventions in section 4 are safe to implement as written, and the golden values in 4.6 are real outputs. |
+| **Contracts type-check** | `tsc` (strict) passes on `src/contracts/**` and `src/demos/**` against three 0.187.0 types, in a scratch project. The demo template compiles against the contract. | Karan and Rohan can build to these files today. |
+| **Open-Meteo geocoding** | `GET geocoding-api.open-meteo.com/v1/search?name=Hervey Bay` returns latitude, longitude, elevation, timezone, country, admin1 (id 6354957, -25.28762, 152.76936, Australia/Brisbane). **Terms: the free API is non-commercial only (no ads, no subscriptions), under 10,000 calls a day, and the data (GeoNames) is CC BY 4.0, so in-app credit is required.** | Credits entry is mandatory (task R-credits). A personal, ad-free site qualifies. Going commercial later needs their paid plan. |
+| **Star catalogue licence** | The Yale Bright Star Catalogue 5th edition (Hoffleit & Warren 1991) is distributed through CDS/VizieR (V/50) and NASA. **I could not find an explicit "public domain" statement for it.** Third-party repos claim public domain; VizieR labels it "scientific use". | Karan builds from the primary source where reachable and credits it in-app regardless. **Update:** CDS V/50 was unreachable from the build machine, so Karan built from the Harvard TDC copy of the same 9,110-record BSC5 file (the build script says so). Credit line: "freely distributed". Flagged for Kabir (decision D5). |
+| **Cloudflare Workers static assets** | `_headers` and `_redirects` are supported for static responses; `not_found_handling: "404-page"` serves `404.html`; with no Worker script, assets are served directly. Header rules apply only to static responses. | CSP and security headers go in `public/_headers`. The Access redirect is Rahul's (it happens before assets). |
+| **Disk** | 9.8 GB free. A scratch install of three + TypeScript is 66 MB and lives outside the repo. | No large downloads. All assets in section 8 are small by design. |
+
+**Not verified** (needs a browser, a GPU or an account): any rendering, the shader code below, float precision on a real GPU, iOS Safari audio unlock, the Cloudflare Access flow, and image licences (Karan verifies each file page).
+
+## 1. System at a glance
+
+```
+ Browser (desktop first, tablet, simplified phone layout)
+ ┌────────────────────────────────────────────────────────────────────────────────────────────────────┐
+ │ src/app     main · router · Store<SharedState> · url-state · settings(localStorage) · adaptive quality │
+ │ src/ui      title · menu · glass panel renderer (schema → DOM) · labels (DOM) · credits · toasts       │
+ │ src/engine  ONE WebGLRenderer · Stage · EarthMorph mesh · CameraRig · Flight · ObserverPass · sky      │
+ │             layers (starfield, dome, sun, trails) · picking · shared uniforms                         │
+ │ src/audio   AudioManager (music bus, sfx bus, generated ambience, soundtrack manifest)                 │
+ │ src/demos   registry.ts → star-trails/ · sunrise-sunset/ · _template/   (lazy chunk per demo)         │
+ │ src/core    PURE TS: geo · astro · flat · stars · geocode · photos   (no three, no DOM)               │
+ │ src/contracts   types only                                                                            │
+ └───────────────┬───────────────────────────────────────────────────┬────────────────────────────────┘
+                 │ same-origin static files                          │ only third-party call
+                 ▼                                                   ▼
+   Cloudflare Worker (static assets only, mossjr account)     geocoding-api.open-meteo.com (search text only)
+   behind Access (2 emails). No backend, no cookies, no analytics.
+```
+
+Dependency rules (ESLint `no-restricted-imports`, CI-enforced): the folder names below are guidance (Rohan's branch uses `src/scene` and `src/geo`; that is fine), but the rules apply to whatever the folders are called. `core` imports nothing but `contracts`. `engine` may import `core` and `contracts`. `ui` may import `core`, `contracts`, `app` types. `demos` import only `contracts`, `three`, and the barrel `engine/public.ts` (shader chunks and helpers), never engine internals. `app` wires everything. `core` additionally cannot use `window`, `document`, `navigator`, `localStorage` (`no-restricted-globals`).
+
+### 1.1 Stack
+
+| Choice | Why | Rejected |
+|---|---|---|
+| Vite + TypeScript (strict) + three.js, pinned exact version | Decided by Arjun. Boring and well supported. | A game engine (needless weight). |
+| **No UI framework.** Vanilla TS with a 40-line `el()` helper; the panel is rendered from a declarative schema (`PanelSection[]`) | The panel is small and schema-driven. The heavy part is WebGL. Saves about 40 KB gz and a dependency to review. If Rohan strongly prefers Preact (3 KB), it is allowed as long as no contract changes. | React (needless weight for this UI). |
+| Vitest for `core` and for state/router logic; Playwright for smoke and screenshots (Siddharth) | Same tools as the other projects. | |
+| Plain CSS with custom properties from Aditya's tokens; self-hosted WOFF2 fonts, at most 2 families, subset | Standards doc: 2 families max, 8pt grid, contrast. No Google Fonts request (privacy, CSP). | Tailwind (spec gives Tailwind classes only as a reference). |
+| Inline SVG icon sprite from Aditya's set | One stroke weight and family (standards: icons). No emoji. | Icon fonts. |
+| Cloudflare Worker with static assets, no Worker code | Decided. Nothing to run server-side. | Pages (not needed; no external DNS constraint here). |
+
+### 1.2 Repo layout
+
+```
+src/contracts/   core.ts  app.ts                                  (Vikram; frozen unless I change it)
+src/core/        geo.ts astro.ts flat.ts stars.ts geocode.ts photos.ts index.ts api.check.ts  + *.test.ts   (Karan)
+src/engine/      stage.ts earth/{mesh.ts,shaders.ts} camera.ts flight.ts observer.ts sky/{stars.ts,dome.ts,sun.ts,trails.ts}
+                 picking.ts labels.ts quality.ts public.ts                                                     (Rohan)
+src/ui/          title.ts menu.ts panel/ icons.ts credits.ts styles/{tokens.css,glass.css,...}                 (Rohan, tokens by Aditya)
+src/audio/       manager.ts sfx.ts ambience.ts soundtrack.ts                                                   (Rohan)
+src/app/         main.ts router.ts store.ts url-state.ts settings.ts                                           (Rohan)
+src/demos/       registry.ts  star-trails/  sunrise-sunset/  _template/
+public/          data/stars.bin|json  photos/*.jpg + photos.json  earth/  audio/soundtrack.json  fonts/  _headers
+                 404.html  privacy.html  terms.html  robots.txt  favicon.*  og.png
+scripts/         build-stars.ts  build-earth.ts  check-credits.ts  check-bundle.ts
+```
+
+## 2. Shell, state and routing
+
+### 2.1 One store
+
+`Store<SharedState>` (contract in `app.ts`) is the single source of truth for the observation point, model, view, look direction, simulated clock, flat parameters, quality and reduced motion. A tiny implementation (about 40 lines): `get`, `set(patch)`, `subscribe`, listeners batched to one microtask. The **stage reacts to the store**; controls and demos write to it.
+
+| Store change | Stage reaction |
+|---|---|
+| `place` | eased fly-to (5.4), in both models, along the same great-circle route |
+| `model` | morph to 0 or 1 over 1.6 s (outside view), or a 0.6 s sky cross-fade (observer view) |
+| `view` | dive in or pull out (5.5) |
+| `look` | the observer camera eases toward it |
+| `time` | uniforms updated each frame; `epochMs` advances by `dt * rate` while `playing` |
+| `flat` | uniforms and the flat sun/dome rebuild; the "Model parameters" readouts update |
+| `quality` | rebuild instanced buffers (star count, trail segments), set pixel ratio |
+
+`morph` is **not** in the store: it is an animated value owned by the stage and exposed read-only (`stage.morph`, `FrameInfo.morph`).
+
+### 2.2 Screens and routing
+
+Three screens, one `Stage` instance reused throughout (one WebGL context, no re-upload of the Earth): `title` → `menu` → `demo(id)`. Routing is state, not URLs; the deep-link form is the query string below.
+
+**Shareable URL state** (read on load, written with `history.replaceState`, debounced 300 ms). All values are validated and clamped; unknown keys ignored; `name` is displayed only through `textContent`, max 80 chars.
+
+```
+/?demo=star-trails&lat=-25.2876&lon=152.7694&name=Hervey%20Bay&model=flat&view=observer&az=180&alt=30&fov=40&t=2026-12-21T10:00:00Z&rate=1800&hero=disc
+```
+
+`demo` skips the title and menu, `hero=globe|disc` fixes the title hero (otherwise random, alternating on each return to the title), `t` pins the simulated clock. This is also the test hook for Siddharth (section 11) and how Kyle's success scenario ("fly to Hervey Bay, start a star trail, flip models") can be a link.
+
+### 2.3 Shared panel sections (owned by the shell, not by demos)
+
+Order, top to bottom (rail icons in the same order when collapsed): **Place** (search with debounced suggestions, current place, "Pick on the model" toggle, recentre button) → **Model** (Globe | Flat segmented) → **View** (Outside | Observer segmented; in observer view the look presets North/East/South/West/Up and a field-of-view slider) → **demo sections** (`DemoInstance.sections()`) → **What cameras record** (photo card with credit line) → **Model parameters** (collapsible; the `FlatParams`, each with its default shown and a reset) → **Sound** (music and SFX sliders). Settings from the title screen (quality, motion) reuse the same sound and quality controls in a dialog.
+
+Rules the renderer enforces in dev builds: at most one `primary` button per panel; every control has a label and a keyboard path; readouts use `font-variant-numeric: tabular-nums` and update at most 10 times a second.
+
+## 3. Demo-module contract and the core boundary
+
+The full types are in `src/contracts/app.ts`. The shape:
+
+```ts
+export interface DemoModule   { meta: DemoMeta; create(ctx: DemoContext): DemoInstance }
+export interface DemoInstance {
+  sections(): PanelSection[];          // demo-specific panel sections
+  enter(): Promise<void>;              // load data, build objects through ctx.scope, set demo defaults on the store
+  update(f: FrameInfo): void;          // per frame, no allocation
+  onShared?(next, prev): void;         // optional reaction to place/model/view/flat changes
+  photoQuery?(): { facingAzDeg?: number };
+  exit(): void;  dispose(): void;
+}
+export interface DemoEntry { meta: DemoMeta; load(): Promise<{ default: DemoModule }> }   // registry.ts, the only place demos are listed
+```
+
+**Register**: add `{ meta, load: () => import('./my-demo') }` to `src/demos/registry.ts`. `meta` (id, title, blurb, order, icon, photoDemo, status) is imported eagerly so the menu renders without loading any demo code; the module is a lazy chunk. A demo with `status: 'soon'` shows as a disabled card, so the later ideas in the brief can appear on the menu as teasers if Arjun wants them.
+
+**Enter/exit** (the shell does this, in order): `load()` → `create(ctx)` → show a quiet loading state while `enter()` runs → build the panel from `[shared sections, instance.sections(), shared tail]` → frames. On leave: abort `ctx.signal` → `instance.exit()` → `instance.dispose()` → `scope.dispose()`.
+
+**Leak-proofing**: everything a demo creates goes through `ctx.scope`. `scope.add(layer, object)` adds it to a stage layer and, on dispose, removes it and frees geometry, materials and textures by traversal. `scope.onDispose(fn)` covers listeners, timers and DOM nodes. The dev harness asserts that after enter → exit the renderer's `info.memory` returns to its baseline (Siddharth's check, task Q1).
+
+**Shared controls come for free**: a demo does not implement search, model switch, view switch, photos or sound. It reads `ctx.state`, and reacts in `update` or `onShared`.
+
+**Core boundary**: `src/core` implements `SkyCoreApi` (in `contracts/core.ts`) and nothing else is public. `src/core/api.check.ts` contains `import * as core from './index'; export const _check: SkyCoreApi = core;`, so a missing or mistyped function fails `tsc`. Rohan codes against `ctx.core` (the same object), and stubs it until Karan lands.
+
+## 4. Geometry and sky: one set of conventions for both models
+
+### 4.1 Units and axes
+
+- **Scene unit = one Earth radius** R = 6371.0088 km. The globe has radius 1. The disc has radius PI (20,015 km); the south pole is the whole rim.
+- **Axes (right-handed, three.js)**: +Y is north (the north pole, and the centre of the disc). Longitude 0 faces +Z; longitude 90°E faces +X. Longitude is east-positive.
+- **Azimuth** is from north through east, 0 to 360. **Altitude** is above the horizon.
+- Angles are degrees at every public boundary, radians only inside shaders and math internals. Time is UTC epoch milliseconds.
+
+### 4.2 The two surfaces
+
+For a place at latitude φ and longitude λ, with colatitude c = PI/2 − φ, and r̂(λ) = (sin λ, 0, cos λ):
+
+| Model | Position | Notes |
+|---|---|---|
+| Globe | `(cos φ · r̂, sin φ)` = `(sin c · r̂, cos c)` | unit sphere |
+| Flat disc | `(c · r̂, 0)` | **azimuthal equidistant from the north pole**: radial distance = arc length from the pole. Same λ gives the same direction from the axis in both models. |
+
+The same equirectangular land texture is mapped by (λ, φ) to both. Antarctica is therefore the outer rim of the disc with no special casing.
+
+### 4.3 The morph (GPU, meridian-length-preserving)
+
+The earth mesh is a latitude/longitude grid whose only vertex attributes are `(c, λ)`. The vertex shader computes the position from the morph value `t` (0 globe, 1 disc). The sphere "unrolls" like an umbrella opening: each meridian keeps its length c (arc length from the pole) at every moment, with curvature `(1 − t)/R` falling to zero.
+
+```
+a    = (1 − t) · c                       // turning angle of the meridian at this point
+ρ    = c · sinc(a)                       // radial distance from the Y axis        (sinc(a) = sin a / a, 1 when |a| < 1e-6)
+yRel = c · (1 − cos a) / a               // drop below the pole point              ((1 − cos a)/a → a/2 when |a| < 1e-6)
+pos  = ( ρ · r̂(λ),  (1 − t) − yRel )      // pole at height (1 − t); t = 0 gives the unit sphere centred on the origin
+n    = ( sin a · r̂(λ),  cos a )          // outward normal, analytic (no derivatives in the shader)
+N    = ( −cos a · r̂(λ),  sin a )         // local "north" (toward the pole) on the morphed surface
+E    = ( cos λ, 0, −sin λ )              // local east, unchanged by the morph
+```
+
+Verified (section 0): t = 0 is exactly the sphere, t = 1 is exactly the disc, meridian arc length is PI pole-to-rim for every t, the normal and north tangent match numerical derivatives. `core.surfacePoint / surfaceNormal / surfaceFrame` implement the same formulas on the CPU (observer pin, picking, framing) and `morphBounds(t)` gives the bounding sphere for camera framing. The shader and the CPU functions must agree; Karan's golden vectors (4.6) are the reference for both, and Rohan adds a dev-only check that reads back three vertices.
+
+Morph timing: 1.6 s, `easeInOutCubic`; the camera reframes using `morphBounds(t)` while it runs. **In observer view there is no Earth to see, so the model switch is a 0.6 s sky cross-fade instead.**
+
+### 4.4 Observer frame (both models)
+
+Right-handed: east × north = up. The same ENU basis feeds the observer camera and the HUD.
+
+| | Globe | Flat |
+|---|---|---|
+| origin P | `(cos φ · r̂, sin φ)` | `(c · r̂, 0)` |
+| up U | the sphere normal = P | `(0, 1, 0)` |
+| east E | `(cos λ, 0, −sin λ)` | `(cos λ, 0, −sin λ)` |
+| north N | `U × E` (toward the north pole along the surface) | `−r̂(λ)` (toward the centre of the disc) |
+
+At the pole itself both formulas stay defined through λ (the observer's meridian), which is a convention, not a physical statement. A look direction `(az, alt)` in the frame is `E · cos(alt) sin(az) + U · sin(alt) + N · cos(alt) cos(az)`.
+
+### 4.5 The sky in each model
+
+**Principle (neutral and checkable):** a star with right ascension α and declination δ is directly overhead at one point on Earth: latitude δ, longitude `α − GMST`. Both models agree on that. They differ only on what the star *is*: the globe puts it at infinite distance in that direction; the flat model puts it at a finite height above that ground point. This is the mapping, with no further assumptions.
+
+Precession is applied (J2000 catalogue positions to the date, a 3×3 matrix uniform in **scene axes**, applied to `d(α, δ) = (cos δ sin α, sin δ, cos δ cos α)`) so Polaris sits where it really is (0.62° from the pole in 2026, declination +89.377°; Air Almanac 2026).
+
+| | Globe sky | Flat sky |
+|---|---|---|
+| Object | unit direction `d(α, δ) = (cos δ · r̂(α), sin δ)` | `b = (ρ · r̂(α), h(ρ))` with ρ = PI/2 − δ (scene units) |
+| Height | infinite | `h(ρ)` = dome: `apex · √(1 − (ρ/PI)²)`; or plane: `apex`. Default dome, apex 5000 km. |
+| Rendering | **camera-centred skybox** (direction only; no parallax, so no error from the observer standing 1 unit from the centre) | real world-space geometry, drawn with parallax |
+| Rotation | whole sphere rotated about +Y by `−GMST` (`object.rotation.y = −uGmst`) | the same rotation about +Y through the disc centre, by `−GMST` |
+| South celestial pole | a point, δ = −90° | **a ring at the rim** (ρ = PI). This is what the geometry gives. The UI labels it "δ = −90° (rim)", and does not hide it. |
+| North celestial pole | a point | the centre of the dome, at the apex height |
+
+The rotation sign is verified: `rotation.y = −GMST` maps longitude λ to λ − GMST, which is `α − GMST` for a star at base longitude α. Viewed from above the north pole the stars therefore turn clockwise, as they should.
+
+**Sun.** The sun's ground point is `discPoint(subsolarPoint(t))` in the flat model and its direction is the sub-solar direction in the globe model, so both models use the same ephemeris. Flat sun position = ground point + `sunHeightKm` up. Day or night on the flat disc = whether a place is inside the lit circle of radius `lightRadiusKm` around the sun's ground point (soft 2% edge). Globe day or night = the sign of `dot(normal, sunDir)` with civil twilight smoothing.
+
+**Flat-model parameters (all stated, all adjustable, all shown with their defaults):**
+
+| Parameter | Default | Where it comes from |
+|---|---|---|
+| `sunHeightKm` | 5000 | Arjun's decision (commonly cited ~3000 mi) |
+| `sunDiameterKm` | 52 | commonly cited ~32 mi; gives 0.596° overhead |
+| `lightRadiusKm` | 14153 | **My calibration, flagged D3**: the radius at which the equator has a 12-hour day at the equinox (`√2 · PI/2 · R`). Without a stated value any choice would be arbitrary; this one makes the model agree with observation at one anchor point, which is the generous reading. |
+| `starApexHeightKm` | 5000 | assumption (same as the sun); shown as such |
+| `starSurface` | `'dome'` | the brief's "dome above the disc" |
+
+### 4.6 Golden values (from the verification script; Karan's tests must reproduce these)
+
+Hervey Bay (-25.2876, 152.7694):
+
+| t | `surfacePoint` | normal |
+|---|---|---|
+| 0 | (0.413726, −0.427162, −0.803967) | (0.413726, −0.427162, −0.803967) |
+| 0.5 | (0.773058, −0.429638, −1.502234) | (0.386529, 0.535181, −0.751117) |
+| 1 | (0.920704, 0, −1.789146) | (0, 1, 0) |
+
+Hervey Bay is 12,819 km from the disc centre. Disc radius 20,015 km, rim circumference 125,759 km. Radius about the origin of the whole surface at t = 0, 0.25, 0.5, 0.75, 1 is 1.000, 1.794, 2.500, 2.975, 3.142 (so `morphBounds(t).radius` must be at most those and must contain every point).
+
+Flat model, apex 5000 km: where the rotation axis (the pivot of the trails) appears, and where the equinox sun appears (subsolar point at latitude 0, longitude 0; sun 5000 km up; globe pole altitude = latitude for comparison):
+
+| Observer | Flat: axis pivot (alt, az, distance) | Globe: celestial pole altitude |
+|---|---|---|
+| Hervey Bay | 21.31°, 0°, 13,760 km | south pole 25.29° up, north pole below the horizon |
+| Sydney (−33.87, 151.21) | 19.95°, 0°, 14,653 km | south pole 33.87° up |
+| Equator (0, 0) | 26.55°, 0°, 11,187 km | both poles on the horizon (0°) |
+| London (51.5, −0.12) | 49.43°, 0°, 6,582 km | north pole 51.50° up |
+
+| Observer (equinox, sun under 0°N 0°E) | Flat sun: alt, az, distance, angular diameter, ground distance |
+|---|---|
+| directly under the sun | 90°, —, 5,000 km, 0.596°, 0 |
+| London | 41.12°, 179.79°, 7,602 km, 0.392°, 5,727 km |
+| Equator, 90°E | 19.46°, 315.00°, 15,010 km, 0.198°, 14,153 km |
+| Hervey Bay | 12.70°, 348.09°, 22,752 km, 0.131°, 22,195 km |
+
+With `lightRadiusKm` = 14153: the lit-circle edge is at 19.45° straight-line elevation (`atan(5000/14153)`); Equator 90°E sits exactly on the edge, matching the globe's sunrise at 90° from the sub-solar point.
+
+These are outputs of the stated geometry. The app presents them next to the globe values and the photographs without comment on which is "right". **Copy is Arjun's and Kyle's to review** (D2), including any "observed" figure (each needs a cited source in Credits, for example the NASA Sun Fact Sheet for the sun's observed angular diameter).
+
+### 4.7 Time and the ephemeris (Karan's, for reference)
+
+GMST by the IAU 1982 polynomial; sun by a Meeus low-precision series (about 0.01°); sunrise/sunset at altitude −0.833° for the local solar day containing the instant, with polar day and night reported as states; precession by the IAU 1976 three-angle rotation. The sunrise test compares Hervey Bay to a **named, published table** (Geoscience Australia or timeanddate) to within ±2 minutes on at least four dates spread across the year.
+
+## 5. Stage, camera and the three render paths
+
+### 5.1 Stage and layers
+
+One `WebGLRenderer` (antialias on `high`, off otherwise), one `Scene`, owned by `engine/stage.ts`. Layers are `Group`s: `earth` (the morph mesh plus graticule and coastline detail, stage-owned), `skyGlobe`, `skyFlat`, `overlay` (outside-view markers, rings, the sun's light cone). `SkyUniforms` (in `app.ts`) are shared by reference by every sky material and updated once a frame: `uGmst`, `uMorph`, `uSunDir`, `uSunPos`, `uFlat`, `uAlphaGlobe`, `uAlphaFlat`, `uTime`.
+
+During a morph, sky layers cross-fade: globe sky alpha `1 − smoothstep(0, 0.4, t)`, flat sky alpha `smoothstep(0.6, 1, t)`. The Earth geometry carries the visual continuity; the sky objects only fade.
+
+### 5.2 Camera modes
+
+| Mode | Camera |
+|---|---|
+| `title` | autonomous orbit: yaw 2.2°/s, elevation 12° to 18° breathing, narrow lens (FOV 35°), the hero model (globe or disc) from a low, cinematic angle; the menu fades in after 2.5 s. Reduced motion: 10% speed. |
+| `outside` | **orbit camera** `(target, distance, yaw, pitch)` with world +Y up, pitch clamped ±85°, damped (critically damped spring, ω ≈ 12). Left-drag orbits, wheel zooms (distance 1.15 to about 9), click picks (if pick mode). The target blends between the model centre (far) and the pin (near): `target = lerp(centre, P(pin, t), w)` with `w = 1 − smoothstep(0.8, 2.5, distance)`, so close zoom stays on the pin and far zoom frames the model. |
+| `observer` | camera at the observer origin, looking `(az, alt)` with up = local up. Drag looks (degrees per pixel = horizontal FOV / canvas width, so the sky follows the cursor at the centre), wheel changes the lens (10° to 180° horizontal, default 39.6°, see 5.9). Eased by a critically damped spring toward `state.look`. |
+| `transition` | a `Flight` (below). Input is ignored except Esc/back. |
+
+`camera.near/far` are adaptive in `outside`: `near = clamp(0.05 · height above the surface, 1e-3, 0.1)`, `far = distance + 8`.
+
+### 5.3 Pin and look cone
+
+The observation point is a thin glowing pin attached to the surface; its position and frame come from `core.surfaceFrame(lat, lon, morph)` every frame, so it rides the surface through the morph. In outside view a small horizon disc and a faint wedge show the direction the observer faces. The pin is the only place the demos' compass appears in 3D; labels are DOM (5.7).
+
+### 5.4 Fly-to (ease out, travel, ease in)
+
+Triggered by any `place` change. A flight interpolates a camera state, never snaps. With `arc` the great-circle angle in radians (0 to PI):
+
+```
+T      = 1.1 + 1.5 · smoothstep(0, PI, arc)                  // 1.1 s to 2.6 s; reduced motion: 0.25 s cross-fade, no travel
+route  = greatCircle(from, to, p(u))                         // the SAME route in both models; the camera target = surfacePoint(route, morph)
+p(u)   = easeInOutCubic( clamp((u − 0.12) / 0.76) )          // hold, travel, settle
+peak   = d0 + 2.4 · smoothstep(0.02, 1.2, arc)               // pull back further for long trips, not at all under ~1°
+dist(u)= u < 0.45 ? mix(d0, peak, easeOutCubic(u/0.45))      // ease OUT
+                  : mix(peak, d1, easeInOutCubic((u − 0.45)/0.55))   // ease IN
+yaw, pitch: shortest-angle ease from the current pose to the arrival pose
+```
+
+**Arrival pose** (both models): camera at distance d1 = 0.55, tilted 38° from vertical, on the south side of the pin looking north: `dir = normalize(cos 38° · U − sin 38° · N)` converted to world yaw/pitch. On the disc that is "outside the pin, looking in toward the pole"; on the globe it keeps north at the top of the screen. If a new place is chosen mid-flight, the new flight starts from the current camera state (no snap). Fly-to emits `sfx('flyStart')` and `sfx('flyEnd')`.
+
+### 5.5 Outside ⇄ observer (the dive)
+
+Outside to observer is a flight along the pin's up axis: distance falls to 0.02 over 1.1 s while the pitch comes level to the horizon facing `state.look.az`. At distance ≤ 0.02 the stage switches to the observer render path and fades the local ground in over 150 ms. Observer to outside runs it in reverse. Reduced motion: 200 ms cross-fade.
+
+### 5.6 Why observer view is its own render path (precision)
+
+Standing on the Earth, the eye is about 1e-7 scene units above the surface. A single camera spanning 1e-7 to 10 units gets depth and vertex jitter in float32. The observer path avoids it entirely and is also cheaper:
+
+1. **Observer space.** Compute, in JS doubles, a matrix `observerFromWorld` = basis(E, U, N)ᵀ · translate(−P) from `core.surfaceFrame(lat, lon, morph)`. Apply it as the **model matrix of the sky layers** (`skyFlat` objects live in world space; the matrix moves them into observer space). three.js composes model-view in doubles on the CPU, so only well-scaled numbers reach the GPU (world positions are at most about 3 units; the error is far below one pixel).
+2. **Pass 1, sky** (camera at the origin, near 0.01, far 100): `skyGlobe` (a skybox, so it needs only the rotation part, with `uGmst`) and `skyFlat` (translated). Depth testing off for stars, sun and dome; `renderOrder` decides.
+3. **Pass 2, local ground** (depth cleared, its own metre-scale camera, near 0.1, far 5000): a dark matte ground disc with a faint polar grid, horizon haze and cardinal ticks. It is the same for both models on purpose: the demos are about the sky, and the ground does not claim a model.
+4. **Pass 3, HUD** is DOM (compass strip, alt/az readouts, labels).
+
+In `outside` mode there is a single pass with the adaptive near/far above.
+
+### 5.7 Labels, picking, input
+
+- **Labels** are DOM nodes (crisp text), at most about 30, positioned each frame by projecting an anchor the demo supplies (`LabelSpec.anchor`). Labelled stars stay visible at any complexity (their markers ignore the magnitude cutoff).
+- **Picking**: `stage.pick(ndcX, ndcY)` ray-casts analytically (no mesh raycast): sphere intersection at t = 0, plane intersection inside radius PI at t = 1, then `fromGlobePoint / fromDiscPoint`. **Disabled while the morph is between 0.001 and 0.999**; the pick toggle shows a disabled state then.
+- **Input** is mouse first; every control and the camera have keyboard paths (arrows orbit or look, `+`/`-` zoom, Esc back). Touch maps drag/pinch to the same actions. Phones get the simplified layout: bottom sheet instead of the right panel, no "Model parameters".
+
+### 5.8 Title screen
+
+Same stage, `title` camera mode, hero model chosen at random (alternating on each return). Globe hero: slow rotation, atmosphere rim (fresnel in the surface shader), a sun-lit limb, the camera-centred starfield behind. Disc hero: low-angle orbit, the rim lit, the dome faintly visible with stars, the sun circling above. A restrained wordmark and the menu fade in; `audio.playScene('title')` starts on the first click (browsers need a gesture). The look is Aditya's (A1); the engine requirement is only that the hero shot costs less than the demo scenes.
+
+### 5.9 The lens: one field-of-view control for every demo (round 2, item 14)
+
+Design note (Vikram, 2026-12-17). Contracts on main, additive, `tsc` and 224 tests green: `LensApi` and `LensMark` in `core.ts`; slider `marks`, `marksEvenly`, `snapWithin` in `app.ts`; the meaning of `SharedState.look.fovDeg` is documented there.
+
+**What changes in meaning.** `look.fovDeg` is now the **horizontal** FOV of the lens (the slider's unit). The code today treats it as the vertical angle (`cam.fov = look.fov`, camera.ts and stage.ts), so every place that sets `camera.fov` converts with `vFovFromHFov(h, aspect) = 2·atan(tan(h/2)/aspect)`. Anything saved or linked with the old meaning (`fov=` in the URL, the 75° and 70° defaults in shell.ts and camera.ts) is reset to the new default rather than reinterpreted.
+
+**Range, marks, default.** Range 10° to 180°. Marks (full-frame, `h = 2·atan(36 / 2f)`; I recomputed each): telephoto 200 mm = 10.3°, portrait 85 mm = 23.9°, **50 mm = 39.6° (default)**, phone ~26 mm = 69.4°, wide 14 mm = 104.25°, fisheye = 180°. The marks are equally spaced on the track with the value piecewise-linear between them (`marksEvenly`), because spacing by degrees would crowd the first three into the left fifth. Snap is magnetic within 1.5° (Alt bypasses it); arrow keys step 1°, PageUp and PageDown jump between marks. The wheel in Observer view multiplies the FOV (`exp(delta × 0.0012)`, as now) over the new range and writes the same state, so the slider follows. It is stored in settings as `lensFovDeg` (additive to `parallax.settings.v1`; a missing or out-of-range value means the default), shared by all demos, and `fov=` in the URL overrides it for that visit.
+
+**Readout.** Computed live from `focalMmFromHFov`: for example "40° horizontal · like a 50 mm lens". Above 104.25° it reads "Fisheye projection". One check on the brief's example: 62° is about 30 mm, not 28 mm (28 mm is 65.5°), so do not hard-code the sentence. The info note (full human vision about 200° incl. peripheral, cannot be shown flat) is a `note` control under the slider; Karan cites the eye figures. One wording flag for Arjun (D17).
+
+**Projection (this is the part that matters).** One function pair, in `core`, is the single source of truth:
+
+```
+r      = distance from the screen centre / half the width     (1 at the left and right edges)
+rectilinear:  tan θ = r · tan(h/2)          (what a normal camera does; three.js perspective)
+equidistant:  θ = r · (h/2)                 (the fisheye the brief asks for)
+θ(r) = (1 − w) · atan(r · tan(h/2)) + w · r · (h/2),   w = smoothstep(104.25°, 130°, h)
+```
+
+Both reach θ = h/2 at r = 1, so "62° horizontal" is true at every w. **Why a blend and not a switch at 110°:** at a hard switch the centre of the picture jumps 49% (at 110° the centre is 8.8 px per degree rectilinear and 13.1 px per degree equidistant, 1440 px wide); the blend moves the centre smoothly. It still bumps about 20% somewhere in 104° to 130° (the centre scale is not monotonic there, a property of equidistant with a fixed edge angle), which I judge acceptable over a pop. The 14 mm mark stays purely rectilinear, so that label is honest. "Fisheye projection" appears as soon as w > 0.
+
+**Rendering.**
+- **Up to 104.25° (w = 0): one pass, a normal `PerspectiveCamera`.** No extra cost at all. This covers 5 of the 6 marks.
+- **Above it: render the same passes into a cube render target and resample it.** Per frame: for each cube face that the screen actually needs, render the current path (observer: sky pass then ground pass) with a 90°, aspect 1 camera whose axes are the look camera's own, into the face; then one full-screen quad does the pixel → angle → direction → cube sample. The faces needed are found once per FOV or size change by sampling a 161×161 grid of screen points. **I computed this for 1440×900: 3 faces (front, left, right) at 104° to 120°, 5 faces (adding up and down) at 130° and above (not sampled in between); the back face is never needed.** Do not use a vertex-shader fisheye: the dome and ground are large triangles and would bend wrongly.
+- **Cube face size** 1024 (high), 768 (balanced), 512 (low), **no depth buffer** (the sky pass already draws with depth test off and `renderOrder`; the ground pass is ordered after it). Memory: about 25, 14 and 6 MB (RGBA8, 6 faces); on high that sits close to the 32 MB texture budget, so Rohan measures it and drops to 768 if the satellite map is loaded. No MSAA on the cube; stars are soft points, so the cost is a slightly softer horizon edge. Cap the device pixel ratio at 1 for the fisheye output (the picture is resampled anyway). Verify the cube handedness with the compass test below before trusting any look: three's `CubeCamera` and a `samplerCube` follow a flipped convention.
+- **Cost estimate (not measured; Siddharth measures):** fill is 3 to 5 faces at up to 1024² (3 to 5 Mpx, against 1.3 Mpx for a normal frame) of cheap sky shaders, plus one full-screen quad. The heavy item is star trails: the instanced ribbons are drawn once per face, so at 5 faces on `high` (640k triangles each) that is 3.2M triangles, far over the 700k budget. **Rule: while the fisheye path is active, trails use the `low` tier (16 segments, about 152k triangles per face, so about 0.46M with 3 faces and 0.76M with 5) and the star cap of the current tier.** The existing adaptive resolution (`autoPerf`) and quality drop still apply on top. Budget gate: the fisheye path must hold 60 fps on the reference laptop at 3 faces and at least 45 fps at 5 faces on `balanced`; if not, cube size goes down a step first.
+- **Outside view: perspective only.** The Outside view applies the same horizontal FOV up to 104.25° (re-framing with `frameBounds` and `farDistance(morph, fov)` so the model stays in frame; the distance already takes a fov argument). Above that the Outside view stays at 104.25° and the slider note says "Fisheye is shown in Observer view". Reason: Outside has a sideways view offset for the panel, a morphing Earth shader, adaptive near and far, and click picking, and a fisheye there needs all four to learn the new mapping for no gain; the brief asks for Observer first. If Kyle wants it later it is the same wrapper plus an inverse mapping for picking (`radiusFromAngle` exists for this).
+
+**Everything that turns an angle into a pixel must use the one mapping.** Today `labels.ts` and `hud.ts` call `Vector3.project(camera)`, which is rectilinear only. Replace both with a `Projection` object owned by the stage (`project(dirInCameraSpace, out)` and `unproject`) that is a thin wrapper over `LensApi.radiusFromAngle` in fisheye and over the camera matrix otherwise. Specifically:
+- **Altitude ruler:** already placed by projecting each altitude's direction (hud.ts line 143), so it is angle-true in perspective; it only needs the new `Projection`.
+- **Compass tape:** `translateX(-az × PX_PER_DEG)` uses a constant scale, so it is correct only if that constant equals the lens's centre scale. Use `centrePxPerDeg(h, width)` instead of the constant (for 1440 px: 143.6 px/deg at 10°, 34.9 at 39.6°, 18.2 at 69.4°, 9.8 at 104.25°, 8.0 at 180°). The tape is exact at the centre of the picture, which is what a heading needle is.
+- **Look-drag sensitivity** is `fov / 900` now (a vertical-angle assumption); make it `h / width` so the sky follows the cursor at the centre in every projection.
+- **Labels** (kind star, pole, sun, moon, place) project through the same object and hide when θ > 90° or outside the viewport.
+- **Sun and Moon sizes are angles, not pixels.** In the Observer view the Sun and the Moon are drawn at their true angular diameter (core values; 0.53° and about 0.52°) and shrink as the lens widens: about 76 px at 10°, 18.5 px at 39.6°, 9.6 px at 69.4°, 5.2 px at 104.25° and 4.2 px at 180° across a 1440 px canvas (centre scale times 0.53°; computed, not measured). The readouts come from core and never read the lens, so they cannot change with it. The "not to scale" minimum size and the optional magnify toggle (round 2) are the only pixel-based sizes, stay labelled, and must not be on by default in Observer view. In the flat model the Sun is world geometry and gets its size from the projection for free. The globe model's camera-centred disc must be a true angular size: build it as a camera-facing disc of radius `tan(α)` at unit distance, which a rectilinear lens stretches at the edges exactly as a real lens would; the fisheye samples it from cube faces.
+- **The Moon demo's inset is not affected**: it is a fixed camera with its own field of view (6.3.8). Its main view, `frameBounds` and the look-lock use the global lens.
+
+**Defaults.** Observer default becomes 39.6°. Vertical extent at 16:10 is then only 25.6°, so the demos' default look altitude must be chosen so the features in 6.1 and 6.2 are in frame: facing the south celestial pole from Hervey Bay (pole at 25.3°) needs a look altitude of about 20°, and at the equator about 8°. The shell's current default look is `alt: 28, fov: 75` (shell.ts); change both together.
+
+**Tests (Siddharth), measured on screenshots with `?t=`, `?fov=`, frozen clock, reduced motion.**
+1. **Angles from pixels.** For two catalogue stars with known separation (`core.separationDeg`; for example Acrux and Gacrux, and Alpha and Beta Centauri) near the centre, convert each pixel to a ray with `angleFromRadius` and compare the angle between rays to the catalogue value. Within 0.3° at 10°, 39.6°, 69.4°, 104.25°, 140° and 180°.
+2. **Sun and Moon.** The Sun and Moon readout text is identical across 10°, 39.6°, 104.25° and 180°, and the drawn disc diameter at the centre matches `0.53° × centrePxPerDeg` within 1 px.
+3. **Ruler and tape.** Altitude ruler ticks sit on the projected positions of their directions (within 2 px at the centre line); tape scale equals `centrePxPerDeg`.
+4. **Compass handedness in fisheye.** At 180° facing north, a star known to be east of the centre appears on the right, and one above the horizon appears above it; same as at 39.6°.
+5. **Continuity.** Dragging the slider from 100° to 135° produces no frame-to-frame jump larger than the centre-scale change (the blend), and the mark labels are true (the readout at the 14 mm mark says "like a 14 mm lens").
+6. **Perf.** The budget gate above, with `?perf=1`, on the reference laptop.
+
+## 6. The demos
+
+### 6.1 Star trails
+
+**Technique: analytic arcs, not frame accumulation.** A star's trail over an exposure is an arc of a circle about the vertical axis. Frame-feedback accumulation breaks the moment the camera moves; analytic arcs are exact, resolution-independent, and free to restart.
+
+- One instanced ribbon per star (screen-space width about 1.5 CSS px), `N` segments per trail (64 high, 32 balanced, 16 low). Vertex `k` of star `i` sits at the star's base position (4.5) rotated about +Y by `−(GMST0 + (k/(N−1)) · ΔG)`, with `ΔG = min(GMST(now) − GMST0, 2π)`. Past a full turn the window slides (the trail never exceeds 24 sidereal hours).
+- **Both models use the same trail shader**; only the base position differs (unit direction for the globe, `(ρ r̂, h(ρ))` for the flat dome). The same instance attributes `(ra, dec, mag, bv)` feed both, and `uAlphaGlobe / uAlphaFlat` choose which is visible, so there is one buffer and no rebuild when the model switches.
+- **Brightness** from magnitude (`10^(−0.4 (m − 1))`, clamped, with an exposure gain), additive blending, no depth write, colour from B−V (desaturated). Stars themselves are `gl_POINTS` with a soft round falloff, sized by magnitude, with a cap.
+- **Complexity slider 0..1**: `magLimit = core.magnitudeLimitFor(c)` (about 2.0 at 0, 6.0 at 1). Because the catalogue is sorted brightest first, `n = core.countBrighterThan(cat, magLimit)` and the slider only sets `geometry.instanceCount = n`. No rebuilds. Tier names for the label (measured by Karan from the catalogue): Few (mag 2.9, 214 stars), Some (4.15, 620), Many (5.15, about 2,000), All (5,080); `core.COMPLEXITY_TIERS`.
+- **Polaris and Sigma Octantis** are `named` stars from the catalogue, always drawn and labelled ("Polaris · North Star", "Sigma Octantis · South Star (faint)"), as are Acrux, Mimosa, Gacrux, Imai and the pointers Alpha and Beta Centauri (the Southern Cross and its pointer stars). The two celestial poles get `pole` labels. In the flat model the south pole label reads "δ = −90° (rim)" and sits on the rim ring.
+- **Controls** (all in a `PanelSection`): Start / Stop exposure (the single primary button), Speed (sim minutes per second, 1 to 240, default 30, stored as `time.rateSecPerSec`), Complexity, Trail length readout ("exposure 3 h 12 min"), Reset. Look presets (North, East, South, West, Up) are shell-owned (View section).
+- **Side-by-side prediction readouts** (the "clever" moment): for the current observer and exposure, a small table computed by `core` for both models at once: pole altitude (globe) vs axis pivot altitude and azimuth (flat), and which direction the trails turn when looking south. Always both columns, whichever model is on screen. The photo card shows "What cameras record" for this latitude and facing.
+
+### 6.2 Sunrise and sunset
+
+- **Scrubber**: date and time (`datetime` control, with the place's IANA time zone), play/pause day, rate 1 min/s to 1 h/s, "Today" and "Solstices and equinoxes" quick buttons.
+- **Globe**: day/night terminator drawn in the surface shader (smooth, with a civil-twilight band), sun as a camera-centred disc in observer view. Readouts: azimuth, altitude, sunrise, sunset, day length.
+- **Flat**: the sun object (a sprite with a minimum on-screen size in outside view, flagged "not to scale" in the label, plus the true-size value in the readouts), its circular path over the year, the **light cone** (translucent cone to the lit circle of radius `lightRadiusKm`), and the soft lit circle on the disc. Readouts: straight-line elevation, azimuth, distance, apparent diameter, "inside the lit circle".
+- **Comparison table** (always both columns): Globe predicts / Flat predicts / What cameras record, for sun altitude at the lit-edge moment, apparent diameter at sunrise vs noon, and day length. The "What cameras record" column carries only values with a cited source; otherwise it shows the photo card instead.
+- Flat-model note that is displayed in the Model parameters section and is part of neutrality, not a rebuttal: *"Straight-line geometry. Effects such as atmospheric refraction or perspective convergence are not modelled."* Copy to be reviewed by Arjun (D2).
+
+### 6.3 The Moon's face (Demo 3)
+
+Design note (Vikram, 2026-12-17). Module: `src/demos/moon-face/`, one `registry.ts` line, `photoDemo: 'moon-face'`. The contracts are on main and `tsc` plus the 165 existing tests still pass: in `core.ts` `MoonView`, `MoonParams`, `MoonFaceRule`, `MoonCoreApi` and optional `FlatParams` Moon fields; in `app.ts` `InsetSpec`, `PlaceControl`, `placeMotion`, `overlayRoot`, the `'moon'` label kind, and optional `setEarthOpacity`, `addInset`, `frameBounds` on the stage. All of it is additive, so nothing on main broke. Each optional hook becomes required when Rohan's U3 lands.
+
+**What I ran.** Stdlib Python against **JPL Horizons** (DE441, queried live today; the script is not in the repo):
+- 54 topocentric rows (London, Sydney, Quito, Hervey Bay, Reykjavik, Santiago; 24 to 26 Dec 2026, 6-hourly). With Horizons' apparent RA/Dec as input, my frame maths gives altitude within 0.002° and azimuth within 0.008° of Horizons. This checks the frame, not Karan's Moon series.
+- The pole model in 6.3.2 gives a position angle within 0.022° of Horizons' `NP.ang`, and a pole direction within 0.031° of Horizons' pole RA/Dec. A wrong sign on the tilt would be about 3° out, so the sign is right.
+- The vector form of the roll and the textbook form `q − P` agree exactly on all 54 rows.
+- The London to Sydney drift and the flat-model numbers in 6.3.4 come from the same script, with Horizons' geocentric RA/Dec for 2026-12-24 18:00 UT.
+- **Not verified:** shaders, texture orientation, the inset's look, Karan's own Moon series, photo licences.
+
+#### 6.3.1 What the demo shows
+
+One quantity, **the tilt of the Moon's face** (`rollDeg`: the clockwise angle of lunar north from "your up" in the image, 0 = north up, 180 = upside down), computed from each model's own geometry, shown for both models side by side next to real photographs. The drift ("Keep your eye on the Moon") moves the observer along a path at a frozen instant and the tilt changes continuously.
+
+#### 6.3.2 Globe model
+
+Everything is dot products in one frame, so there is no sign juggling. Use scene axes for the engine and equatorial of date for the tests; the vectors are the same either way.
+
+- `m` = unit vector from the observer to the Moon. `U` = the observer's zenith. `U' = normalise(U − (U·m) m)`. `R = m × U'`. This is the sight frame: x = R (right), y = U' (up), z = −m (toward the observer). Check: facing north, `N × Up = East`, so east is on the right.
+- `n` = unit vector of lunar north. **`rollDeg = atan2(n·R, n·U')`.**
+- **Lunar north (Cassini state):** in ecliptic coordinates `n = (−sin I sin Ω, sin I cos Ω, cos I)`, with `I = 1.5424°` and `Ω` the mean longitude of the Moon's ascending node, `125.0445479° − 1934.1362891° T + 0.0020754° T²` (T in Julian centuries from J2000). Rotate to the equator about x by the obliquity of date, `23.4392911° − 0.0130042° T`. The tilt of 1.54° is toward ecliptic longitude `Ω + 90°`. Accuracy against Horizons is 0.03° (see above), far better than the ±2° Arjun allowed.
+- **Equivalent closed form, for the test:** `rollDeg = q − P`, where `q` is the parallactic angle (`tan q = sin H / (tan φ cos δ − sin δ cos H)`) and `P` is the position angle of the lunar axis east of north (Horizons' `NP.ang`, Meeus ch. 53). Code the vector form as the reference and assert the closed form agrees to 0.01°.
+- **Face centre = the sub-observer point.** Libration (the Moon's rocking, up to about 7°) is ignored and stated as such. So `face = (0, 0, 1)` and `faceOffsetDeg = 0`.
+- **Sun for the phase:** unit vector from the Moon to the sun, in the sight frame. Illuminated fraction `(1 + cos i) / 2`, where `i` is the angle between that vector and `+z`.
+- **Altitude** is topocentric (geocentric altitude minus horizontal parallax times `cos alt`, parallax about 0.95° at the horizon); the roll uses the geocentric direction (error under 1°). Azimuth is from north through east, as everywhere else.
+- **Singularity.** When the Moon is exactly at the zenith (or nadir) `U'` is undefined. It is a real property of the sky, not a bug: the image spins fast as the Moon passes near the zenith, but continuously. Guard `|U·m| > 0.999999` by keeping the previous frame's `U'`.
+
+Plain-language sanity, all reproduced in the Horizons rows below: from the northern hemisphere with the Moon near the meridian, north is up (about 0°); from the southern hemisphere with the Moon in the northern sky, about 180°; near the equator with the Moon rising, about −90°, and setting, about +90°. The "upside down in the south" reading holds when the Moon is north of the observer's zenith. South of about 29°S the Moon always transits north of the zenith; nearer the tropics it can transit south of the zenith, where north is up again.
+
+#### 6.3.3 Flat model
+
+- **Position.** The ground point under the Moon is `discPoint(dec, ra − GMST)` (the same rule as the stars, §4.5, so no new assumption). The Moon is at that point plus `moonHeightKm` straight up. Defaults mirror the sun's stated numbers: **height 5,000 km, diameter 52 km**, both adjustable.
+- **Observer.** `O = discPoint(observer)`, frame from §4.4 (up = +Y, north = toward the disc centre). `m = unit(M − O)`; altitude `asin(m_y)`; azimuth from north through east; distance `|M − O|`; angular diameter `2 atan((D/2) / distance)`.
+- **Body axes.** The geometry alone does not say which way the Moon's face points or which way is "up" on the face, so these are stated assumptions (`moonFace`), shown in Model parameters:
+
+| Rule | Face axis | Lunar north | Notes |
+|---|---|---|---|
+| **`'down'` (default, Arjun's)** | straight down, −Y | horizontal, toward the disc centre (as north is on the map) | The "toward the centre" half is my addition, because a down-facing face has no "up" until one is stated. |
+| `'inward'` | horizontal, toward the disc centre (as if locked to its circuit, like the real Moon around the Earth) | +Y (vertical) | A single orientation by construction. |
+
+- Then exactly the same sight-frame code as the globe: `north`, `face` expressed in (R, U', −m); `rollDeg = atan2(north.x, north.y)`; `faceOffsetDeg = acos(face.z)`. **One function, two models, no special cases.**
+- **Phase** is lit by the flat model's own sun at its stated height and size: `sun = unit(flatSunPosition − Moon)` in the sight frame. Nothing is added for the Moon; the geometry that is already stated decides the lit side.
+- **Not modelled and said so:** libration, atmospheric refraction, and any rule for when the Moon drops out of view (the model as stated gives none; see D13).
+
+#### 6.3.4 Numbers the tests must reproduce
+
+Horizons topocentric rows (alt and az are Horizons'; P is `NP.ang`; roll is from the vector form with the Cassini pole):
+
+| Observer | UT | Alt | Az | P | Roll |
+|---|---|---|---|---|---|
+| London | 2026-12-24 00:00 | 65.4° | 182.1° | 359.6° | **+1.8°** (north up) |
+| Reykjavik | 2026-12-24 00:00 | 50.2° | 149.9° | 359.7° | −13.9° |
+| Sydney | 2026-12-24 12:00 | 19.7° | 34.0° | 3.1° | −151.6° |
+| Santiago | 2026-12-24 06:00 | 26.6° | 343.6° | 1.2° | **+163.3°** (nearly upside down) |
+| Quito | 2026-12-24 00:00 | 10.1° | 62.0° | 0.1° | **−95.6°** (rising, on its side) |
+| Quito | 2026-12-25 12:00 | 9.0° | 294.0° | 8.5° | **+85.7°** (setting, on its side) |
+
+Karan's test tolerances (his Moon series is independent of mine): altitude and azimuth 0.15°, P 0.2°, roll 0.5° (skip cases above 80° altitude, where roll is ill-conditioned), distance 0.5%.
+
+**The drift, London to Sydney, at 2026-12-24 18:00 UT.** Horizons geocentric apparent RA 104.227493°, Dec +26.023691°, distance 356,802 km, GMST 3.27621°, so the point under the Moon is 26.0237°N, 100.9513°E. The globe-model Moon is above the horizon along the whole path (minimum 13.4°); this is a rare alignment (21 of 721 hours in the next 30 days reach 5° at every point, see D16).
+
+| u | Place on the path | Globe: alt, az, roll | Flat `down`: alt, az, roll, face offset | Flat `inward`: roll, face offset |
+|---|---|---|---|---|
+| 0 | London | 13.6°, 65.2°, **−43.4°** | 29.1°, 51.0°, **−47.4°**, 60.9° | 0.0°, 39.4° |
+| 0.25 | 53.5°N 64.8°E | 51.7°, 121.3°, −39.0° | 47.9°, 111.8°, −40.1°, 42.1° | 0.0°, 55.4° |
+| 0.5 | 28.7°N 104.8°E | 85.7°, 233.1°, +46.9° | 83.7°, 239.7°, +56.0°, 6.3° | 0.0°, 86.5° |
+| 0.75 | 2.8°S 127.3°E | 51.5°, 320.1°, +130.1° | 44.7°, 321.3°, +108.1°, 45.3° | 0.0°, 107.5° |
+| 1 | Sydney | 13.4°, 314.7°, **+134.5°** | 25.0°, 329.3°, **+93.9°**, 65.0° | 0.0°, 98.2° |
+
+Globe values are geocentric (no parallax), from Horizons' RA/Dec; with parallax the altitudes drop by up to about 0.9°. The total change in roll from London to Sydney is **+177.9° (globe)**, **+141.3° (flat `down`)** and **0° (flat `inward`)**. The largest roll step is 1.41° per 1/1440 of the path on the globe (at u ≈ 0.5, where the Moon passes 4° from the zenith) and 1.37° on the flat model. With a 30 s drift and the eased profile (peak speed 3 times the mean) that is at most about 3.4° per frame at 60 fps. The "roughly 180° apart" reading is true for London and Sydney at this instant (178°). It is not a universal constant: it depends on where the Moon is.
+
+Flat-model golden rows at the same instant (these use the explicit-ground-point function `flatMoonViewFor`, so Karan's Moon series does not matter; tolerance 0.01° for alt, az, roll, 0.05° for face offset, 0.1% for distance):
+
+| Observer | Alt | Az | Distance | Ang. diameter | Roll `down` | Offset `down` | Offset `inward` |
+|---|---|---|---|---|---|---|---|
+| London | 29.11° | 51.03° | 10,277.6 km | 0.290° | −47.41° | 60.89° | 39.45° |
+| Reykjavik | 29.04° | 41.56° | 10,299.7 km | 0.289° | −29.82° | 60.96° | 32.62° |
+| Sydney | 24.99° | 329.34° | 11,833.5 km | 0.252° | +93.86° | 65.01° | 98.22° |
+| Hervey Bay | 26.32° | 326.42° | 11,278.2 km | 0.264° | +92.04° | 63.68° | 94.12° |
+| Quito | 16.26° | 0.24° | 17,855.6 km | 0.167° | −1.21° | 73.74° | 16.27° |
+| Santiago | 13.52° | 2.86° | 21,383.5 km | 0.139° | −22.46° | 76.48° | 14.59° |
+
+`inward` roll is 0.00° for every observer (north is vertical, which is every observer's up). What the stated geometry gives, plainly: with `down`, the roll varies with where the observer stands (London −47°, Sydney +94°, a 141° spread); with `inward`, the roll is the same for everyone, but at Sydney and Hervey Bay the face axis points 94° to 98° from the line of sight, which means the face is turned away from them. The inset shows both effects directly (face seen near the limb, or not at all). The altitude is above 13° in every row because the Moon is above the disc plane. The demo shows these numbers and does not comment on them. The wording stays "Globe model predicts / Flat model predicts / What cameras record".
+
+#### 6.3.5 Drift
+
+- **Path:** `core.greatCircle(a, b, u)` samples, in both models: the same lat/lon path, drawn on the surface with `surfacePoint(lat, lon, morph)` (so on the disc it is the azimuthal-equidistant image of the great circle, a curve; the same fraction `u` is used in both). The path line is 200 points, updated into a reused `Float32Array` when the morph changes.
+- **Time is frozen** while drifting: `time.playing = false` is set on enter, so the only thing that changes is where the observer stands. The shared date-time control still works and the Moon updates when it is moved.
+- **Motion:** `p = easeInOutCubic(τ)`, `τ = elapsed / T`, default `T = 30 s` (slider 10 to 90 s). A scrubber (0 to 1) shows and sets `p`; the primary button toggles start, pause and resume; at the end the observer stays at B and the button offers "Replay". `sfx('flyStart')` and `sfx('flyEnd')` fire at the ends.
+- **Writing the observer:** each frame the demo writes `state.place` with `placeMotion = 'follow'` (so the stage does not run the eased fly-to every frame) and the name "On the way". It restores `'fly'` on pause, end and exit. The shell's Place section is disabled while a drift runs.
+- **Reduced motion:** nothing autoplays; the user presses the button or uses the scrubber. Camera reframing becomes a cross-fade. The roll itself is never smoothed: it is the physical value.
+
+#### 6.3.6 Camera
+
+- **Outside view (the main view of this demo).** The globe Moon is drawn at a **display distance** of 5 Earth radii along `moonSceneDirection` (a real Moon at 60 radii would not fit in frame; the label says "not to scale"). The flat Moon is at its real stated position. In both, the drawn Moon is a sphere of radius `clamp(0.035 × camera distance, 0.12, 0.6)` so it is always visible, with the same texture and the body orientation from 6.3.3 (globe: near side toward the Earth's centre, pole = `moonScenePole` made perpendicular to that axis).
+- **Framing:** `stage.frameBounds(center, radius)` with the union of `morphBounds(t)` and the drawn Moon's bounding sphere. It runs on enter, on a change of cities, and when the model changes (once, eased; during a morph the stage follows `morphBounds` as it already does). It does not run per frame, so the user can orbit freely. This is "the camera stays locked on the Moon" for the outside view: the Moon is always in frame.
+- **Sightline:** a thin line from the pin to the Moon's drawn position. On the globe the display Moon is nearer than the real one, so the line is illustrative; the exact directions are in the readouts and the inset. The pin also carries a short "your up" arrow along the local up vector (`surfaceFrame.up`), which is what visibly swings as the observer travels.
+- **Observer view (shared View switch).** A toggle "Keep the view on the Moon" (default on) writes `state.look` to the Moon's `(az, alt)` every frame, with the observer camera's own easing. With the Moon below the horizon the local ground is faded as well (below).
+
+#### 6.3.7 Occlusion fade (the Moon is never hidden)
+
+Each frame the demo computes `occ = max(core.earthOcclusion(cameraPos, moonDrawn, morph), occSight)`, where `occSight` is the sightline test: on the globe `smoothstep(0.5°, −1.5°, alt)` (the Moon is below the horizon, so the line runs through the Earth), on the flat model 0 (the Moon is above the plane), blended by `morph`. Then `stage.setEarthOpacity(1 − 0.78 × occ)`: the Earth ghosts to 22% (the stage eases it, about 0.3 s, so a Moon crossing the limb does not flicker). In observer view the same value fades the local ground. The sightline turns dashed while `occ > 0.5` ("seen through the Earth"). The Moon sphere itself keeps normal depth testing; the ghosted Earth is what lets it show. The Earth surface material must stop writing depth when it is below full opacity.
+
+#### 6.3.8 The inset ("what the observer sees")
+
+- A second scene drawn into a rectangle of the same canvas by `stage.addInset` (scissor viewport, one extra render). **No second WebGL context.** Size 220 CSS px square (168 on narrow screens), docked bottom-left of the stage in `ctx.overlayRoot`, **not** inside the glass panel.
+- **The inset camera is fixed** at `(0, 0, d)` looking down −z with up +y, because the sight frame already has y = zenith. Only the Moon moves: it is a textured sphere (64×32), radius 1, oriented by the basis `(X = Y × Z, Y = north orthogonalised against face, Z = face)` taken from `MoonView.north` and `.face`. For the globe that is exactly a roll about the view axis by `rollDeg`; for the flat model the same code also shows the face turned away. `d` is chosen so the Moon fills 78% of the height (the true angular size is about 0.5°, so it is enlarged; the frame says "Enlarged. Your view of the Moon, not to scale").
+- **Lighting:** one directional light along `MoonView.sun` plus a 6% ambient (earthshine). The phase comes out right for the globe and as stated for the flat model (6.3.3).
+- **DOM in the frame** (built with `textContent`): an **"Your up" arrow** at the top; a **horizon band** at the bottom labelled with the Moon's altitude ("13.6° above the horizon", or "Below the horizon: seen through the Earth"); a small **"N" tick on the Moon's limb** at the lunar-north direction (its screen position is `(north.x, north.y)` normalised, which is also the dev read-back check for `rollDeg`); and, when `faceOffsetDeg > 5°`, "Face turned 61° away". The roll is also a number in the panel.
+- Updates only when the view changed (`InsetHandle.invalidate()`), so render-on-demand still works.
+- **Texture orientation test (Rohan, before anything else):** with roll 0 and the face toward the viewer, **Mare Crisium is a small round mare at the upper right and Tycho (with its rays) is near the bottom centre-left**, as in the naked-eye northern view. London in 6.3.4 (roll +1.8°) must look like that, and Santiago (roll +163°) must have Tycho near the top. The NASA map is centred on 0° longitude (SVS page); whether three's sphere UVs run east or west is exactly what this test settles.
+
+#### 6.3.9 Panel, parameters, photos
+
+1. **Keep your eye on the Moon** (demo section): Place A and Place B (`PlaceControl`, with presets London → Sydney, New York → Buenos Aires, Reykjavik → Cape Town; Aditya may change the set), **one primary button** (Keep your eye on the Moon / Pause / Resume / Replay), the drift scrubber, the duration slider, "Keep the view on the Moon", and a secondary "Find a good time" (6.3.10). A readout shows the Moon time (the simulated instant, in UTC and the observer's zone).
+2. **What each model predicts** (always both columns, whichever model is on screen): tilt of the Moon's face (clockwise from your up); height of the Moon above the horizon; apparent size (with "observed about 0.52°" as an `observed`-toned readout, source cited by Karan, as for the sun); and "face turned away by" for the flat model.
+3. **Model parameters (this demo only; no sun or star parameters here, per round 2):** flat Moon height, flat Moon diameter, and the face rule as a segmented control ("Faces down", "Faces the centre"), each with its default and a reset. Globe values are readouts: distance and diameter from the ephemeris. Notes: "Libration (the Moon's rocking, up to about 7°) is not modelled." and the straight-line-geometry note from 6.2.
+4. **What cameras record:** the shell's photo card with `photoDemo: 'moon-face'`. `selectPhotos` ranks by hemisphere (and shows an equatorial photo near the equator). When a photo has `takenAtUtc` and `lat`/`lon`, the card also shows "At the time and place of this photo: Globe model predicts N°, Flat model predicts M°, photo shows about K° (our estimate from the image, ±10°)". Both predictions come from the same functions; an estimate we are not sure of is omitted rather than guessed.
+5. The shared Labels toggle governs the Moon label (kind `'moon'`) and the A and B city labels.
+
+#### 6.3.10 Assets, budget, security
+
+- **Moon texture:** NASA SVS "CGI Moon Kit" (SVS 4720), `lroc_color_poles_1k.jpg` (1024×512, about 136 KB per the page; the 2025 map `lroc_color_2k.jpg` is 2048×1024, about 447 KB, but its source data covers only 70°N to 70°S). Start with the 1k poles map (the lunar north pole is visible when the roll is large). If it looks soft at 2× pixel ratio, Karan converts `lroc_color_poles_2k.tif` to JPEG under 500 KB (not tested). Lives in `public/moon/` (the R1 guard already allows 500 KB there). Credit "NASA's Scientific Visualization Studio" (the page asks for it); Karan verifies the licence statement on the page and records the date. Loaded when the demo is entered and disposed with the scope, so it costs no GPU memory elsewhere (about 2.8 MB at 1k, about 11 MB at 2k, inside the 32 MB budget).
+- **Photos:** 2 to 4 Moon photos from Commons, NASA or ESO, taken from the northern and southern hemispheres (at least one of each; a near-equatorial one if it exists), same rules as 8 (verified on the file page, no NC or ND, EXIF stripped, 200 KB each). `kind` is `moon-north`, `moon-south` or `moon-equator`. Record `takenAtUtc` and `lat`/`lon` when the file page states them.
+- **Perf:** +2 draw calls for the Moon (main scene) and +3 for the inset (sphere, two lines); one extra scissor render, only when something changed. Total stays under the 40 draw-call budget. The Earth ghost makes one transparent pass.
+- **Third-party calls:** none new. Horizons was used at design time only and is never called by the app. Place search is the same Open-Meteo call as everywhere.
+- **Security:** the inset DOM and all labels use `textContent`. City names from search are untrusted text as before. No new CSP entries.
+
+### 6.4 Flight paths (Demo 4)
+
+Design note (Vikram, 2026-12-17). Karan's core landed on branch `core` (54aaf66) before this note; I checked his maths against my independent script (below) and **bound the design to his code instead of a parallel contract**. There is no Demo 4 block in `contracts/core.ts`: like the other extras it is core-only (`src/core/flights.ts`, `airports.ts`, `flight-routes.ts`), and the one cross-boundary hook is `StageApi.setDiscScale?` in `app.ts`. Names in this note map to his: `matchScale` = `discScaleForMatchLat`, `matchLatForScale` = `matchLatForDiscScale`, `flatDistanceKm` = `flatLineKm`, `fromDiscPointK` = `fromDiscPointScaled`, `breakEvenMatchLat` = `matchLatForEqualDistance`, `flightRoute` = `mapRouteToDisc` + `greatCirclePath` + `flatLinePoints`, `positionAlong` = `playbackAt`, the card = `compareRoute`, `speedNeededKmh(km, minutes)`. Still to add (K4e): `surfacePointScaled(lat, lon, t, k)`, the morph-and-scale twin of the shader. Build order: round 2, then the Moon, then this.
+
+**Check of Karan's core against my script** (same OurAirports coordinates, R = 6371.0088 km): globe and flat-line distances agree exactly to the km for SYD–SCL, MEL–SCL, PER–JNB, JNB–GRU, LHR–JFK and LAX–NRT (for example SYD–SCL 11,340 and 16,347 km); break-even latitudes agree to 0.1° (26.3°S, 28.5°S, 24.8°S, 21.2°S, 54.3°N, 50.7°N); the mapped-route length differs by 1 to 2 km only because his polyline has 128 segments and mine had 4,000. I ran his module through vite-node; I did not run his test suite.
+
+**What it shows.** A route (curated, or any two airports) drawn on both models, the distance on each, the time at a cruise speed, the speed each model needs to match a published scheduled time, and a red circle that says where the two models' circumferences are made equal. The Outside view only; there is no Observer view in this demo.
+
+#### 6.4.1 The matching circle and the scale k
+
+The flat model in the other demos is the azimuthal equidistant map centred on the north pole with **true meridian distances**: disc radius ρ = R·c, c = colatitude in radians. That is the same as k = 1 below. This demo makes the scale a stated, adjustable choice: ρ(c) = k·R·c.
+
+A circle of latitude φ₀ (colatitude c₀ = π/2 − φ₀) has circumference 2πR·sin c₀ on the globe and 2π·k·R·c₀ on the disc. Setting them equal:
+
+```
+k = sin(c₀) / c₀                                   (c₀ in radians; sinc, with k = 1 at c₀ = 0)
+```
+
+| Matching latitude | k | Disc radius k·π·R | Matched circumference 2πR·cos φ₀ |
+|---|---|---|---|
+| North Pole (90°N) | 1 | 20,015 km | a point |
+| **Equator (default)** | **2/π = 0.6366** | **12,742 km (= 2R)** | **40,030 km** |
+| 60°S (the cap) | 0.1910 | 3,823 km | 20,015 km |
+
+(R = 6371.0088 km, so the equator is 40,030 km here; the 40,075 km figure belongs to the ellipsoid. Say so on the card.) Every point of the disc keeps its direction (longitude) and its radial order; only the overall size changes, so land shapes on the disc do not change with k. Distances scale linearly: **flat distance at k = k × flat distance at k = 1**, for every pair of places. The red ring is the parallel at φ₀ drawn on both models, and the same circle has the same length on both by construction. At the two ends of the morph its radius is the same too (R·cos φ₀), so at the equator a ring of radius R is drawn in the same place on the globe and on the disc (it moves a little in between).
+
+**Slider range.** +85° to −75° (Karan's limits; I had proposed +90° to −60°, and his are as good). The north end stops short of the pole because the ring there has radius zero. As c₀ → π the factor sin c₀/c₀ → 0, so the whole disc collapses to a point and every distance goes to zero: a degenerate case, not a useful model. At the −75° end k = 0.0899 and the disc radius is 1,800 km (0.28 scene units), so Rohan's framing must cope with a disc much smaller than the globe; 60°S gives k = 0.191 and 3,823 km. The covered routes (Sydney, Perth, Johannesburg, Santiago, Melbourne, São Paulo) all lie north of 40°S. The readout (`describeDiscScale`) shows the matching latitude, k, the disc radius and the ring's circumference, and the card says why the slider stops. At +85° the ring is a small circle near the centre. South of the equator the ring's radius shrinks again (R·sin c₀) while the disc keeps shrinking faster, so the ring appears to drift towards the rim: that is correct, it is not a bug.
+
+**A matching latitude is a choice, not a measurement.** The flat model does not say which circle to match. So the demo also shows the one scale at which this route's flat distance would equal its globe distance (`breakEvenMatchLat`). It is a fact about the geometry, not a verdict. See the table below: it differs from route to route.
+
+**Golden values** (independent script, OurAirports coordinates, R = 6371.0088 km, great circle by the dot-product form; Karan's tests must reproduce these to 1 km, and published figures to the tolerance in 6.4.7):
+
+| Route | Globe km | Flat straight km at k = 1 / 2/π / 60°S | Globe's route on the disc, km, k = 1 / 2/π | Scale k* at which flat = globe | Matching latitude for k* |
+|---|---|---|---|---|---|
+| SYD–SCL | 11,340 | 25,678 / 16,347 / 4,904 | 39,438 / 25,107 | 0.442 | 26.3°S |
+| MEL–SCL | 11,296 | 26,578 / 16,920 / 5,076 | 42,782 / 27,236 | 0.425 | 28.5°S |
+| SYD–JNB | 11,024 | 23,457 / 14,933 / 4,480 | 32,556 / 20,726 | 0.470 | 22.6°S |
+| PER–JNB | 8,310 | 18,349 / 11,682 / 3,504 | 21,387 / 13,616 | 0.453 | 24.8°S |
+| JNB–GRU | 7,439 | 15,492 / 9,862 / 2,959 | 17,226 / 10,966 | 0.480 | 21.2°S |
+| LHR–JFK | 5,540 | 5,914 / 3,765 / 1,130 | 5,949 / 3,787 | 0.937 | 54.3°N |
+| LAX–NRT | 8,753 | 9,478 / 6,034 / 1,810 | 9,666 / 6,153 | 0.924 | 50.7°N |
+| SYD–LAX | 12,061 | 15,167 / 9,656 / 2,897 | 17,622 / 11,219 | 0.795 | 24.4°N |
+| LHR–SYD | 17,021 | 17,670 / 11,249 / 3,375 | 20,080 / 12,783 | 0.963 | 62.9°N |
+| JFK–HND | 10,875 | 11,053 / 7,036 / 2,111 | 11,136 / 7,089 | 0.984 | 72.2°N |
+
+These are outputs of the stated geometry and are shown next to the schedule data. With the default (equator) scale the flat distance is longer than the globe's for the Southern routes and shorter for the Northern ones; no single scale gives equality for all of them. Copy says exactly that and nothing more: "Flat model predicts / Globe model predicts / What airlines schedule".
+
+#### 6.4.2 Is k applied to the whole disc? **Yes, the whole disc mesh, in this demo only.**
+
+Options:
+- **(A) Scale the disc mesh, the paths, the ring and everything drawn on it (recommended).** The picture is the map the numbers measure: a 16,347 km line is drawn 16,347 km long. The card's disc radius is the drawn radius.
+- (B) Scale only the distance maths and draw the k = 1 disc. Then the drawn line and its stated length disagree, and the red ring cannot sit where it says. Rejected.
+- (C) Apply k to every demo through `SharedState.flat`. It would silently change Demos 1 to 3: `lightRadiusKm` = 14,153 km is calibrated for the k = 1 disc (D3), and the Moon and star-dome heights are fixed km above a k = 1 disc. Rejected; the other demos are untouched.
+
+Implementation: the Earth vertex shader gets one uniform `uDiscScale` (default 1) and does `pos.xz *= mix(1.0, uDiscScale, t)` after the morph formula in 4.3, so the globe (t = 0) never changes and at t = 1 the disc radius is k·π. The normal is `(n.x / s, n.y, n.z / s)` renormalised, s = mix(1, k, t) (it is exactly (0,1,0) at t = 1). CPU twin `FlightsCoreApi.surfacePointK` is the same formula, and the shader read-back check gains a k case. `StageApi.setDiscScale(k)` eases `uDiscScale` (same time constant as `setEarthOpacity`); picking and labels divide by it (`fromDiscPointK`); `frameBounds` takes the larger of the globe sphere and a disc of radius kπ. The module sets k on enter and resets it to 1 on dispose, which Siddharth checks by entering Demo 4, leaving, and comparing a Demo 1 screenshot with the baseline. The matching latitude is stored per demo as `flightsMatchLat` in `parallax.settings.v1` (additive) and in the URL as `ml=`. The Demos 1 to 3 flat disc is therefore pole-matched (k = 1) while Demo 4 defaults to the equator; a "Disc scale" line in Demo 4's Model parameters and a one-line note in the others' Model parameters say so (D23).
+
+#### 6.4.3 What is drawn, and the two route styles
+
+Both routes are polylines in lat/lon space, pushed through `surfacePointK(lat, lon, t, k)` for the current morph `t` and `k` (CPU, whenever `t` or `k` changes; about 800 vertices in all, a trivial cost, no custom shader). That gives one picture on both models:
+
+| Line | Defined as | On the globe | On the disc | Style (Aditya) |
+|---|---|---|---|---|
+| **Great-circle route** | Equal steps along the globe's shortest path | the shortest path | the globe's route mapped onto the disc: a curve | solid |
+| **Straight line on the disc** | The chord between the two disc points, mapped back to lat/lon (radius ÷ k), equal steps on the disc | a curve | the disc's shortest path: a straight line | dashed |
+
+Neither line is called wrong or impossible; each is the shortest path on its own surface. Colours come from the existing model tones (globe and flat), not from the red used by the ring. The red **matching ring** is the circle of latitude at φ₀ (181 samples), constant width, red with AA contrast against both the map and the satellite map (Aditya, A4). Endpoints get airport pins and IATA labels (the existing label system; the Labels toggle applies). Paths float 0.004 scene units above the surface. The chord never leaves the disc (it is convex) and no antimeridian handling is needed: Δλ is an angle on the disc, so the chord is the same whichever way round the longitude difference is taken.
+
+#### 6.4.4 Playback: two planes, one speed, one clock
+
+- **Plane G** flies the great-circle route; **plane F** flies the straight disc line. Each moves at the same cruise speed v (km/h) along its own path, using `positionAlong(path, totalKm, v·t)`. Both are visible on both models (they are lat/lon positions through the same morph), tinted with the model tones, so the picture is the same on either surface and only the arrival times differ. A "show only this model's plane" toggle is Aditya's choice.
+- **Optional third plane (off by default): "Also fly the globe's route on the disc"** moves along the mapped route at v using `positionAlongCumulative`. Its time is `mappedKm / v`. Default stays two planes (the brief); this is for people who ask "what if the plane follows the great circle on the flat map".
+- **Clock.** One simulated flight clock (hh:mm) shared by the planes. At 1×, the longer of the two flights takes 20 s of real time; 0.5×, 2×, 4× available. Each plane stops at its arrival and shows its own arrival time ("Arrived 12 h 36 min"). Start, pause, restart, scrub bar. Reduced motion: no animation; the scrub bar and readouts remain. Eased start and stop as in the Moon demo drift.
+- Nothing in the playback depends on a real date or time zone.
+
+#### 6.4.5 The comparison card (copy is neutral and fixed)
+
+| Row | Globe model predicts | Flat model predicts |
+|---|---|---|
+| Distance | great-circle km | straight-line km at the current scale |
+| Time at cruise speed | globeKm / v | flatKm / v |
+| Speed needed to match the scheduled time | globeKm / T | flatKm / T |
+| This route's matching latitude | (not applicable) | latitude where flat = globe (`breakEvenMatchLat`) |
+
+Then **"What airlines schedule"**: flight number, airline, scheduled time, typical time (the median of recent actual times), the source link with the date it was read, and Karan's one-line note where something needs saying (for example a one-stop flight). A basis toggle chooses which time the "speed needed" lines use (default: typical, since it is what recent flights actually took; both are always shown and labelled). Beneath the card, one fixed note: "Scheduled times include taxi, winds, routing and traffic, which neither model includes. The speeds are distance divided by time, not measured speeds." Cruise speed slider: 500 to 1,100 km/h (Karan's range), default 900 (a Mach 0.85 airliner at cruise altitude is about 900 km/h; cited in `CRUISE_REFERENCES`). In "any two airports" mode there is no schedule data, so the card shows distances and times at cruise only and says "No published time loaded for this pair".
+
+**Label (D26).** Arjun's brief heads the schedule data "What cameras record". A published schedule is not a camera record or an observation of the ground, so I propose "What airlines schedule" for it and keep "What cameras record" for photographs. If actual flown tracks are added in phase 2 they would be "What was recorded (ADS-B)".
+
+Optional but recommended (D27): an **"All routes at this scale"** table (route, globe km, flat km, scheduled time, speed needed by each) so the effect of one scale on all routes can be seen at once. It is pure computation over `routes.json`, and it is what makes the matching-latitude slider informative rather than a dial for one route.
+
+#### 6.4.6 Data (Karan)
+
+- **`public/data/airports.json`** (built, `core` 54aaf66): OurAirports (public domain, no guarantee of accuracy, per ourairports.com/data), `large_airport` and `medium_airport` with `scheduled_service = yes` and an IATA code: **3,244 airports, 268 KB raw, 108 KB gzip** (it carries ICAO codes and a size flag as well, so it is bigger than my 85 KB estimate; fine). Row format `[iata, icao, name, city, country, lat, lon, L|M]`. Fetched on first picker use from the same origin. Credit "Airport data: OurAirports (ourairports.com), public domain." (`AIRPORTS_CREDIT`) goes in Credits and THIRD_PARTY.md.
+- **Routes** (built, `FLIGHT_ROUTES` in `flight-routes.ts`, a TypeScript constant rather than a JSON file): 10 nonstop routes, groups `southern`, `northern` and `crossing` (one end each side of the equator, e.g. QF11 Sydney–Los Angeles), each with `scheduledMin`, `typicalMin` (the median of recent actual times), the distance the source published, and citations with retrieval dates. Sources are two **aggregators** (Airportia for the times, Air Miles Calculator for distances), not airline timetables. They are a snapshot: Karan notes one flight's typical time read 12 h 5 min and 12 h 10 min within one afternoon. The card therefore shows the source and the date next to every time (already required), and the times are labelled "scheduled" and "typical (recent actual)", not "airborne". Karan found that LATAM LA800 from Sydney is not nonstop (it stops in Auckland) and listed only the Auckland–Santiago leg. Southern list: LA810 and QF27 SYD–SCL, LA804 MEL–SCL, LA800 AKL–SCL, QF63 SYD–JNB, SA281 PER–JNB, JJ8059 JNB–GRU. Crossing: QF11 SYD–LAX. Northern: BA175 LHR–JFK, JL15 LAX–HND. Return directions are not listed, so the "reverse" button shows distances only.
+- **Cruise speed** default 900 km/h (Mach 0.85 at 11 km, speed of sound 295.07 m/s), range 500 to 1,100, with three cited references (`CRUISE_REFERENCES`). Great-circle distances were checked against 9 published values (Karan's note); my independent figure for LA810 SYD–SCL, 11,340 km, equals the published 11,340.4 km.
+- No third-party requests at run time in v1. The CSP does not change.
+
+#### 6.4.7 Tests
+
+1. `matchScale`: 1 at 90°, 2/π at 0° (to 1e-12), 0.1910 at −60°; `matchLatForScale` inverts it to 1e-9; `discRadiusKm(2/π)` = 12,742 km.
+2. Ring invariant: for every matching latitude, the disc ring radius `k·R·c₀` equals `R·cos φ₀`, and `ringCircumferenceKm` is the same number both ways.
+3. `flatDistanceKm(a, b, k) = k × flatDistanceKm(a, b, 1)` for 20 random pairs; golden rows above to 1 km.
+4. Great-circle distances against published values (Karan names the source; GCMap or similar): within **0.5%** if the source uses an ellipsoid (WGS84 differs from a sphere by up to about 0.3%), within 0.05% if it uses a sphere of the same radius. Antipodal pair and identical pair do not return NaN.
+5. Path sampling: `flightRoute` samples are equally spaced in km on their own surface (to 0.1%); both paths start and end exactly at the airports; `mappedCumKm` is monotone and ends at `mappedKm`.
+6. CPU/shader: `surfacePointK` read-back at three vertices for k = 1, 2/π and 0.19 at t = 0, 0.5, 1; at t = 0 it equals `surfacePoint`.
+7. UI (Siddharth, screenshots with `?t=`-style hooks): slider moves the ring on both models and the readouts change; defaults to the equator; both route styles are visible on both models; the planes arrive at globeKm/v and flatKm/v (within 1 s of the shown clock); Demo 1 is unchanged after visiting Demo 4; the "airlines schedule" card always shows a source link and a date.
+
+#### 6.4.8 Cost, security
+
+About 8 extra draw calls (2 route lines, ring, 2 planes, 3 airport pins or fewer, optional third plane) and about 800 CPU-computed vertices when `t` or `k` changes. No frame-by-frame cost. No new third party. Inputs are limited to a chosen airport pair, a cruise speed and a latitude, all clamped; `routes.json` strings are rendered as text only (no `innerHTML`), and its URLs are shown only if `https:`.
+
+#### 6.4.9 Phase 2: real flight-number lookup (shortlist and recommendation)
+
+Why it needs a Worker: every provider below needs a secret key, which cannot be in the browser. The Worker (`/api/flight?number=QF27&date=2026-12-18`) validates the input (`^[A-Z0-9]{2,3}[0-9]{1,4}[A-Z]?$`, a date window), looks up its cache (KV, keyed by number + date), calls the provider only on a miss, and returns a trimmed JSON (airports, scheduled and actual times, status). The key is a Worker secret. Per-IP rate limiting and a monthly spend ceiling protect the quota. Same origin, so no CORS and no CSP change (`connect-src 'self'` already). Kabir reviews it.
+
+What I read on the official pages today (2026-12-17):
+
+| Provider | Free tier | Paid / cost | Terms that matter | What it returns | Fits? |
+|---|---|---|---|---|---|
+| **AeroDataBox** (aerodatabox.com/pricing; sold direct, via API.Market, via RapidAPI) | Marketplace "Basic": 400 API units a month (a flight-status call costs about 2 units, so roughly 200 lookups; third-party summary, unverified). **Commercial use: Not allowed; attribution required.** | Pro about $7.50 to $8 a month (5,000 units); direct Starter $19 a month (40,000 units; per their comparison table commercial use allowed on every paid plan); overage about $0.0004 a unit | Free plan is non-commercial with a visible credit; **caching of API responses is limited to 7 days unless the plan or response headers allow more** (official FAQ); sublicensing to businesses needs a special plan (not our case) | Flight status by number and date: scheduled and actual/estimated times, airports, status, aircraft. Flight plans only for mainland US flights. **No flown track** (my reading of the pricing page; unverified). Coverage is "extensive but not worldwide". | **Best fit for the question asked**: it gives the real times, which is what the "speed needed" lines use |
+| **FlightAware AeroAPI** (flightaware.com/commercial/aeroapi) | Personal tier: no minimum, per-query fees, about $5 a month free ($10 for ADS-B feeders), 10 result sets a minute | Standard from $100 a month minimum, Premium $1,000 | **Personal tier is for personal or academic use only** (official wording: storage and distribution of derivative works for personal or academic purposes only); Historical data is Standard and above; Aireon space-based ADS-B is Premium only | Status, times, **the actual track flown** (positions, speed, altitude); history from 2011 | Best data, wrong terms and price for a public POC; tracks over oceans may have gaps without the Premium feed (unverified) |
+| **OpenSky Network** (openskynetwork.github.io/opensky-api) | Free with an account: 4,000 credits a day per endpoint family (anonymous 400) | Licensed users 14,400 an hour (price not published here) | **REST API is for non-profit research and education only; any for-profit or commercial entity needs a written licence** (their terms, section on the REST API); flights are updated nightly, tracks are "experimental" and limited to 30 days back | ADS-B state vectors and tracks **by aircraft ICAO24**, not by flight number; departure and arrival airports are estimated | Tracks, but no flight-number lookup, short history, non-commercial terms, and terrestrial coverage (oceanic gaps; my reading, unverified). Not a fit |
+| **Aviationstack** (aviationstack.com/pricing) | 100 requests a month; the pricing page says "Personal use", "Non-commercial use" (the sign-up page lists a commercial licence on the free plan: the two pages disagree, so ask them) | Basic $49.99 a month (10,000 requests, historical flights, commercial) | Free plan quota is tiny | Flight status and schedules by number; live position of airborne flights only, no full tracks (my reading; unverified) | Works, but dearer per call than AeroDataBox; tiny free tier |
+
+**Recommendation: AeroDataBox through the Worker, on the direct Starter plan ($19 a month, commercial use allowed, about 20,000 flight-status lookups a month at 2 units each), with a 7-day KV cache.** Develop on the free marketplace Basic plan (non-commercial, with attribution) and keep it off the public site until Kyle approves the monthly cost. The reason: the demo's question is "what time did real flights take", not "which track did they fly"; flown tracks add cost and licence risk (FlightAware at $100 a month, or OpenSky's non-commercial terms) for a polyline we already draw from the two airports. The honest caveat for the demo: a flight's real route is not exactly a great circle (winds, airspace); a flown track would show that, and if Kyle wants it later, FlightAware Standard is the supported way, at $100 a month. All provider terms above are from the providers' public pages as of today; Kabir and Karan read the full terms of use before any key is created. Needs from Kyle: provider and budget, and an account in his name.
+
+## 7. Audio manager
+
+Web Audio API graph (`src/audio/manager.ts`):
+
+```
+ musicTrack(s) ─┐                                       ┌─ master gain ─ DynamicsCompressor (limiter) ─ destination
+ ambience (gen)─┼─ music bus gain ──────────────────────┤
+ sfx synth ─────┴─ sfx bus gain ────────────────────────┘
+```
+
+- **Unlock**: the `AudioContext` is created on the first user gesture (the title screen's first click). State `locked → running`. `visibilitychange` suspends and resumes. All calls before unlock are silently queued or dropped (never throw).
+- **Volume**: sliders are 0 to 1, mapped to gain by `v²` and applied with `setTargetAtTime(…, 0.03)` (no clicks). Persisted in `localStorage` (`parallax.settings.v1`: music, sfx, quality, motion override). This is functional storage, not a cookie and not tracking; flagged for Kabir (D6).
+- **SFX are synthesised** (no files, no licences): `hover` (a 3 ms filtered tick), `tick`, `select`, `toggle`, `back`, `flyStart` (band-passed noise sweep up), `flyEnd` (soft low sine settle), `morph` (a slow low swell). All under 120 ms except the two flight sounds and the morph. Rate-limited to avoid machine-gunning on fast mouse movement.
+- **Ambience**: a generated, very quiet pad (3 detuned sines, slow LFO on a low-pass, long reverb-free tail) plays whenever the manifest has no track for the scene. It is the "silence/placeholder ambience" Arjun asked for.
+- **Soundtrack manifest** `public/audio/soundtrack.json` (`SoundtrackManifest` in `app.ts`): `{ version: 1, tracks: [{ id, title, artist, licence, file, scene: 'title'|'demo'|'any', loop, gainDb, fadeMs }] }`. An empty `tracks` array is valid. When Kyle adds music: drop the files into `public/audio/`, add entries, done. Tracks stream through an `HTMLAudioElement` + `MediaElementAudioSourceNode` (no big decode into memory), with a 1.5 s cross-fade between scenes and `gainDb` to level-match. Every track needs a `licence`, and Credits is generated from the manifest.
+- **Reduced motion does not mute audio**; the volume sliders are the control. Default music volume 0.5, SFX 0.6.
+
+## 8. Data, photos, credits, assets
+
+| Asset | Source | Budget | Owner |
+|---|---|---|---|
+| Star catalogue | YBSC5 (Harvard TDC copy of the same BSC5 file; CDS V/50 was unreachable), magnitude ≤ 6.0 (5,080 stars) plus the named stars (even if fainter). Sorted brightest first. Built: 55 KB gzip. | ≤ 120 KB gzip, loaded when a demo that needs it is entered | Karan (`scripts/build-stars.ts`) |
+| Earth surface | A stylised raster from **Natural Earth** (public domain) land polygons (1:50m or 1:110m), rendered at build time to an equirectangular 4096×2048 land/sea mask (R8 PNG) with a graticule; **or** NASA Blue Marble (public domain) at 2048×1024. Rohan picks whichever looks better on the disc, both credited. | ≤ 600 KB total, mipmapped on the GPU | Rohan (`scripts/build-earth.ts`) |
+| Photos | Wikimedia Commons, NASA, ESO only. 4 to 8 star-trail photos (north-facing, south-facing, at least one equatorial if one exists) and sunset photos, plus sunrise if available. | ≤ 200 KB each, JPEG or WebP, lazy-loaded when the card shows them | Karan |
+| Fonts | Aditya's choice, self-hosted WOFF2, subset | ≤ 80 KB total | Aditya / Rohan |
+| Moon texture (Demo 3) | NASA SVS CGI Moon Kit (SVS 4720), 1k poles map to start | ≤ 500 KB, in `public/moon/` (guard exception exists), loaded on entering the demo | Karan |
+| Moon photos (Demo 3) | Commons, NASA or ESO, 2 to 4, northern and southern hemisphere | ≤ 200 KB each, EXIF stripped | Karan |
+
+**Photo manifest** `public/photos/photos.json` is an array of `PhotoRecord` (in `contracts/core.ts`): `id, demo, kind, file, width, height, caption, place, lat, lon, facingAzDeg, author, licence, licenceUrl, sourceUrl, verifiedOn, modifications`. Rules: the licence text, author and URL are copied from the **file page** at the time, with the date; CC BY and CC BY-SA need author and licence in the credit line and a note of changes (we resize and crop); non-commercial and "no derivatives" licences are not allowed; anything with unclear rights is dropped. `scripts/check-credits.ts` (CI) fails if any file in `public/photos/` has no manifest entry or any entry misses a field. `core.selectPhotos` ranks by same hemisphere, then closest latitude, then facing.
+
+**Credits** are generated, not hand-written: a `/credits` view (opened from the panel footer and the title screen) lists photos, the star catalogue, Natural Earth/NASA surface data, **Open-Meteo / GeoNames (CC BY 4.0), required**, the soundtrack manifest, fonts, and three.js (MIT).
+
+## 9. Performance budget
+
+Target: 60 fps on a 2020 integrated-GPU laptop (Apple M1 or Intel Iris Xe) at 1440×900, DPR capped. Measured by Siddharth (Q1) with the in-app frame-time overlay (`?perf=1`, dev and test builds only).
+
+| Budget | Limit |
+|---|---|
+| Frame | 16.6 ms; JS per frame ≤ 3 ms; **no allocations in `update`/render loops** (reuse vectors); panel readouts ≤ 10 Hz |
+| Draw calls | ≤ 40 per frame |
+| Triangles | ≤ 700k (star trails at 5,080 stars × 63 segments × 2 triangles is 640k on `high`) |
+| Textures | ≤ 32 MB of GPU memory |
+| Download | initial JS ≤ 300 KB gzip (shell, three tree-shaken); each demo chunk ≤ 60 KB gzip; first interactive title ≤ 1.2 MB transferred |
+| Renderer | `powerPreference: 'high-performance'`, no post-processing pass, no bloom (glow is in shaders and sprites), no shadow maps |
+
+**Quality tiers** (`state.quality`, also chosen automatically):
+
+| | high | balanced | low |
+|---|---|---|---|
+| Pixel ratio cap | 2 | 1.5 | 1 |
+| MSAA | on | off | off |
+| Earth mesh | 256×128 | 192×96 | 128×64 |
+| Trail segments per star | 64 | 32 | 16 |
+| Star cap | 5,080 (all) | 3,000 | 1,500 |
+
+**Adaptive quality**: the p95 frame time over a rolling 3 s window above 20 ms drops one tier (never auto-raises, and never during a flight). **Render on demand**: when the camera, time and uniforms are unchanged (time paused, no input) the stage skips frames (`requestRender()` wakes it); the title screen always animates. The tab pausing (`document.hidden`) stops the loop.
+
+**Reduced motion** (OS setting, overridable in Settings): title orbit at 10%; morph, fly-to and dive become 200 to 250 ms cross-fades; the trail demo starts paused and shows a static full-exposure arc on Start unless the user sets a speed; panel animations become 120 ms opacity fades. **Reduced transparency** or no `backdrop-filter`: the glass panel falls back to a 92% opaque surface (per the spec).
+
+## 10. Security, privacy and hosting
+
+- **Hosting**: a Cloudflare Worker with static assets, no Worker code, on Kyle's personal Cloudflare account, named `parallax`. It was behind Cloudflare Access during the build and is now public with `noindex` until Kyle says otherwise. `assets.not_found_handling: "404-page"`.
+- **Third-party requests**: only `geocoding-api.open-meteo.com`, and only the text the user types. Photos, data, fonts and audio are all same-origin. No analytics, no tag manager, no fonts CDN. The IP address is visible to Open-Meteo as with any request; the privacy page says so.
+- **Storage**: no cookies. `localStorage` holds volume, quality and the motion override only.
+- **Headers** (`public/_headers`, applies to static responses; Cloudflare adds its own):
+
+```
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' https://geocoding-api.open-meteo.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  X-Robots-Tag: noindex, nofollow
+```
+
+  The app must run under this CSP with no inline script and no inline `style=` attributes in markup. Setting CSS custom properties and styles from JS (`el.style.setProperty`) is allowed by `style-src 'self'`. Shaders are strings compiled by WebGL (not `eval`). External credit links open with `rel="noopener noreferrer"`. Rohan must keep `three` the only runtime dependency; Kabir reviews the lockfile (S1).
+- **Indexing**: `noindex` and `Disallow: /` until Kyle approves going public; the launch checklist's sitemap/robots/OG items are built but the switch to indexable is a one-line change at go-live (Arjun/Kyle). The cookie banner in the standards doc is not needed while no cookies are set; Arjun already decided to hold the analytics and legal-name items.
+- **User input**: place names from the API and from `?name=` are inserted only with `textContent`. The panel's `custom` controls must not use `innerHTML`.
+
+## 11. Testing hooks
+
+- `src/core`: Vitest, golden vectors from 4.6, the textbook alt/az comparison (the verification script's logic ported), sunrise tables, precession (Polaris declination +89.377° in 2026, 0.62° from the pole, per the Air Almanac 2026 table), geocode debounce/cache/supersede with an injected `fetch`.
+- Dev and test builds (not production) expose `window.__parallax = { getState, setState, advance(ms), freezeClock, renderOnce, pick(x, y), info }`, and honour the URL state in 2.2 plus `?hero=`, `?seed=`, `?perf=1`. Production builds do not include it (checked by `check-bundle.ts`).
+- Deterministic screenshots: fixed `t`, fixed `hero`, frozen clock, reduced motion on. Siddharth's visual baselines at 375, 768 and 1440 widths use these.
+- Memory check: enter and exit each demo ten times; `renderer.info.memory` geometries and textures return to the baseline.
+
+## 12. Task breakdown
+
+Dependencies: R1 and K1 start now; U1 builds against the contracts with a stubbed core, then swaps to Karan's core; A1 sends tokens early.
+
+### Karan: K1, the sky core (`src/core`, pure, tested)
+
+| ID | Task | Accept |
+|---|---|---|
+| K1a | `geo.ts` + `astro.ts`: everything under "geometry shared" and "time and sky" in `SkyCoreApi`, including `precessionMatrix` and `morphBounds` | Every golden value in 4.6 reproduces (tolerance 1e-6 for geometry). `starAltAz` equals the textbook formula to 1e-6° on 1,000 random inputs. Precessed Polaris declination in Dec 2026 is within 0.01° of a published value (cite it in the test). `sunEvents` for Hervey Bay matches a **named published table** within ±2 min on at least four dates across the year, and reports polar day and night correctly at 80°S and 80°N. |
+| K1b | `flat.ts`: all flat functions, `DEFAULT_FLAT_PARAMS` | The flat tables in 4.6 reproduce to 0.01°. `flatSunView.inLight` is true when the ground distance is at most `lightRadiusKm`. With defaults the equator at equinox has a 12 h lit day (±1 min, tested). The unit test file states each formula in a comment. |
+| K1c | `stars.ts` + `scripts/build-stars.ts`: catalogue from CDS VizieR V/50, magnitude ≤ 6.0 plus named stars, sorted brightest first; `magnitudeLimitFor`, `countBrighterThan` | `loadStars` resolves in under 50 ms on a laptop after fetch; file ≤ 120 KB gzip; Polaris, Sigma Octantis, Acrux, Mimosa, Gacrux, Imai, Alpha and Beta Centauri are in `named` with correct roles; `countBrighterThan` is monotonic; counts at the four tiers are reported in the PR. The build script's source and licence statement go in `docs/DATA.md`. |
+| K1d | `geocode.ts`: `createPlaceSearch` | With an injected `fetch`: 250 ms debounce, newer call supersedes older (older rejects `AbortError`), LRU cache of 50, under 2 characters gives `[]`, a network error rejects with a short message that includes no URL. One live smoke test (Hervey Bay returns lat -25.29, lon 152.77) in `scripts/`, not in CI. Credit string for Open-Meteo/GeoNames exported for the Credits view. |
+| K1e | Photos: 4 to 8 star-trail photos (north-facing, south-facing, an equatorial one if one exists) and sunset photos, `public/photos/` + `photos.json`, `selectPhotos`, `scripts/check-credits.ts` | Every record's author, licence, licence URL and source URL verified **on the file page** with the date; files ≤ 200 KB with a `modifications` note; no NC/ND; the licence list is posted for Kabir. `selectPhotos` returns a southern-hemisphere trail photo first for a southern observer (test). |
+| K1f | `api.check.ts` and `index.ts` | `tsc` passes with `const _check: SkyCoreApi = core`; ESLint core restrictions pass. |
+
+### Rohan: U1, the app (`src/app`, `src/engine`, `src/ui`, `src/audio`, `src/demos`)
+
+| ID | Task | Accept |
+|---|---|---|
+| U1a | Scaffold: Vite, strict TS, ESLint dependency rules (section 1), Vitest, `Store`, router, URL state, settings, quality, `_headers`, build-size check | `npm run build` produces the budget in section 9; the CSP in section 10 produces no violations on the title screen; a wrong import direction fails lint. |
+| U1b | Engine: Stage, EarthMorph (shader per 4.3), CameraRig, Flight, picking, labels, shared uniforms, quality tiers, render on demand, title camera | Morph visually correct at t = 0, 0.5, 1 against the golden vertex values (dev read-back check); fly-to Sydney → Hervey Bay → Santiago has ease-out, travel and ease-in with no snap on mid-flight retarget; 60 fps on the reference laptop on `high`. |
+| U1c | Observer path (5.6) and the star-trails demo (6.1) | Observer at Hervey Bay facing south shows trails circling the south celestial pole at 25.3° altitude in the globe model, and switching to Flat cross-fades to trails pivoting at about 21.3° altitude to the north. Equator observer shows both poles on the horizon in the globe model. Complexity slider changes the star count with no hitch (no rebuild). |
+| U1d | Sunrise/sunset demo (6.2) | Terminator follows the sub-solar point across a day; flat light cone and lit circle appear; the comparison table fills both columns for any place and time; values match K1 for the golden cases. |
+| U1e | Panel renderer (schema → DOM) to Aditya's tokens; shared sections; photo card with credit line; Credits view; title and menu screens; audio manager and manifest | Every control keyboard-reachable with a 2 px solid focus ring; contrast AA (checked); reduced motion and reduced transparency behave per section 9; a manifest with one track plays and crossfades, an empty manifest plays the generated ambience; credits list every photo, Open-Meteo/GeoNames and three.js. |
+| U1f | Test hooks (section 11) and the demo template check | `window.__parallax` present in test builds and absent in production; enter and exit each demo ten times returns the GPU resource counts to baseline. |
+
+### Aditya: A1, visual direction (design branch)
+
+| ID | Task | Accept |
+|---|---|---|
+| A1 | Tokens first (colour roles, type scale, spacing on an 8pt grid, radii, shadow, motion durations and curves, glass materials from the spec mirrored to the right), then HTML mock-ups: title screen, demo menu, right-hand glass panel (collapsed rail and expanded), observer HUD (compass, alt/az readouts), photo card, and the model-comparison table | Tokens delivered to Rohan before mock-ups. Palette avoids neon cyan, purple gradients, orb/blob backgrounds and Orbitron-style type (standards 1). Body text AA contrast over the glass **with a scrim over a bright globe limb and over a bright photo**. Not more than one primary button per view. Panel specified at 1440, 768 (narrower rail) and 375 (bottom sheet). A short note on how the neutral labelling ("Globe model predicts", "Flat model predicts", "What cameras record") is styled so neither model looks like the "default" or the "other". Honest sign-off that Hallmark, Astryx, 21st.dev, Hairline and Unslop are not connected and that their written rules were followed. |
+
+### Rahul: R1 (and one addition)
+
+| ID | Task | Accept |
+|---|---|---|
+| R1 | As briefed: repo `mossjr/parallax` private (check 404 before every push, gitleaks, push only via `git@github-mossjr:mossjr/parallax.git`), CI (typecheck, lint with dependency rules, test, build, gitleaks on full history), Worker `parallax` with static assets on the mossjr account, Access for the two emails, deploy on main after the UI merges | Anonymous requests to `/`, the `*.workers.dev` URL and any asset path 302 to Access. `public/_headers` is served (checked with `curl -I` on an allowed session or in `wrangler dev`). Nothing public. |
+| R1+ | CI additions: `check-credits.ts`, `check-bundle.ts` (budgets in section 9, and `__parallax` absent in production), a guard that no file over 500 KB is committed outside `public/earth` and `public/photos` | CI fails on each violation (shown with a test PR). |
+
+### Siddharth (Q1) and Kabir (S1)
+
+Q1 covers: both models, both demos, deep links, golden values against the UI readouts, 375/768/1440, reduced motion and transparency, frame time on the reference laptop with `?perf=1`, the enter/exit memory check, keyboard-only use, and Kyle's success scenario end to end by mouse. S1 covers: the CSP in section 10 against the built output, the only third-party call, no `innerHTML` on external strings (including `?name=`), photo and data licences against the manifest, dependency list and lockfile, `localStorage` contents, the production bundle without test hooks, and Access in front of every route.
+
+### Demo 3 tasks (The Moon's face; design in 6.3)
+
+Order: Karan K3a/K3b and Rohan U3a start together (U3a needs nothing from core); Rohan stubs `MoonCoreApi` from the contract until K3 lands. Aditya's A3 comes first for Rohan's panel work.
+
+**Karan: K3 (`src/core/moon.ts`, pure, tested, plus assets)**
+
+| ID | Task | Accept |
+|---|---|---|
+| K3a | `moonEquatorial` (Meeus ch. 47 or better), `moonPoleEquatorial` (Cassini pole, 6.3.2), `moonSceneDirection`, `moonScenePole`, `moonView` (globe: sight frame, roll by the vector form, topocentric altitude, phase) | The six Horizons rows in 6.3.4 within: altitude and azimuth 0.15°, P 0.2°, roll 0.5° (not above 80° altitude), distance 0.5%. The closed form `q − P` agrees with the vector form to 0.01° on all of them. Zenith guard tested (exactly at the zenith: no NaN and the previous `U'` is kept; a real, fast but continuous spin on either side is expected, not a bug). The test file cites **JPL Horizons (DE441), the query parameters and the date** for Siddharth. |
+| K3b | `DEFAULT_MOON_PARAMS`, `resolveMoonParams`, `flatMoonPosition`, `flatMoonView`, `flatMoonViewFor` (both face rules; one shared sight-frame function with the globe) | The flat golden table in 6.3.4 to 0.01° (alt, az, roll), 0.05° (face offset), 0.1% (distance); `inward` roll is 0 for every observer; `down` roll continuous along London to Sydney (largest step per 1/1440 of the path under 1.5°). |
+| K3c | `earthOcclusion(a, b, morph)`, `findMoonUpTime(a, b, fromMs, spanDays, minAltDeg)` | Occlusion: a segment through the sphere is 1 at morph 0 and 0 at morph 1 if it misses the disc (and the reverse), continuous between; a segment from outside that misses the sphere is 0. `findMoonUpTime(London, Sydney, 2026-12-17T00:00Z, 30, 5)` returns an hour within ±1 h of **2026-12-17 13:00 UT** (my check: first hour with at least 5° at every path point, with parallax). Runs in under 50 ms. |
+| K3d | Assets: `public/moon/` texture (6.3.10) and 2 to 4 Moon photos with `moon-*` kinds, `takenAtUtc`, `lat`/`lon` where stated; `selectPhotos` handles `'moon-face'` | Texture 500 KB or less, credit line and licence verified on the SVS 4720 page with the date; photos verified on the file page, no NC or ND, EXIF stripped (say how), 200 KB each, at least one from each hemisphere; `check-credits.ts` passes; `selectPhotos` returns a southern photo first for a southern observer (test). Where Kyle's brief says "openly licensed", the licence list goes to Kabir. |
+| K3e | `api.check.ts`: make `SkyCoreApi extends MoonCoreApi` and check both; export `OBSERVED_MOON_DIAMETER_DEG` with its cited source (for example the NASA Moon Fact Sheet) | `tsc` passes on main with the stricter check. |
+
+**Rohan: U3 (`src/demos/moon-face/` and the stage hooks)**
+
+| ID | Task | Accept |
+|---|---|---|
+| U3a | Stage and shell hooks: `setEarthOpacity`, `addInset`, `frameBounds`, `placeMotion: 'follow'` (no fly-to), `overlayRoot`, `PlaceControl` added to the `Control` union with its renderer case, the `'moon'` label kind; then make the optional hooks required in the contract | Each hook has a unit or dev-harness test; `tsc` and the existing tests stay green; an existing demo is unaffected (screenshot unchanged). |
+| U3b | The module: meta (id `moon-face`, order 3, `photoDemo: 'moon-face'`), one registry line, Moon object (texture, body orientation, not-to-scale radius), pin up-arrow, path line, sightline, drift controller (pure, unit-tested: easing, scrub, pause, replay, restores `placeMotion`) | After entering and leaving the demo ten times the renderer's geometry and texture counts return to the baseline. The drift reaches B exactly at `u = 1` and `p` is monotonic. |
+| U3c | Inset (6.3.8), Earth ghost (6.3.7), Moon-look lock (6.3.6) | **Texture orientation test first** (Crisium upper right, Tycho lower left of centre at roll 0). The dev read-back of the "N" tick agrees with `MoonView.rollDeg` to 1°. At 2026-12-24 18:00 UT London → Sydney the Moon is visible in the outside view and the inset at every `u` and in both models; with the Moon at 2026-12-21 12:00 UT (below London's horizon) the Earth ghosts to about 22% within 0.5 s. |
+| U3d | Panel: sections 1 to 5 of 6.3.9 built to Aditya's design; Moon photo card, including the "at the time and place of this photo" line when the data exists; URL state `?demo=moon-face&a=lat,lon&b=lat,lon&u=0.5&t=…&face=down|inward` (validated, additive) | All controls keyboard-reachable; one primary button; both model columns always shown; "Find a good time" jumps the clock to `findMoonUpTime` and says so; reduced motion honoured; 60 fps on the reference laptop (`?perf=1`), draw calls under 40 (expected: the Moon adds about 5). |
+
+**Aditya: A3**
+
+| ID | Task | Accept |
+|---|---|---|
+| A3 | Panel (A and B pickers with presets, the primary "Keep your eye on the Moon" button and its pause, resume and replay states, scrubber, duration, the two-column "What each model predicts" table), the inset frame ("Your up" arrow, horizon band, "N" tick, "Face turned N° away" and "Below the horizon" states), the Earth ghost look, Moon label style | Mock-ups at 1440, 768 and 375 (inset docks bottom-left; at 375 it sits above the bottom sheet). Neutral styling: Globe and Flat columns look equal; "What cameras record" distinct from both. Contrast AA over the glass and over a bright Moon. Anti-slop rules respected (no neon cyan, no purple gradient, no Orbitron). |
+
+**Siddharth: Q3 and Kabir/Rahul**
+
+Q3 adds a Moon section to the plan, using the golden values in 6.3.4 as the oracle (not a guess of "about 180°"): London and Sydney at 2026-12-24 18:00 UT are 178° apart on the globe; the equator rows show about −96° and +86°; the flat rows match the table for each face rule. Also: the drift has no jump (consecutive samples differ by less than 4° of roll at 60 fps with the default 30 s), the Moon is never hidden (pixel check in the outside view and the inset, both models, a time with the Moon below the horizon), photos are credited in the card and in Credits, the roll shown in the panel equals the inset's "N" tick. S3 (Kabir): texture and photo licences, EXIF stripped, `textContent` only in the inset and labels, no new third-party calls. R3 (Rahul): none beyond the existing `public/moon/*` guard exception; deploy after Siddharth passes.
+
+### Lens tasks (round 2, item 14; design in 5.9)
+
+| Owner | ID | Task | Accept |
+|---|---|---|---|
+| Karan | L1 | `src/core/lens.ts` implementing `LensApi`; `SkyCoreApi extends LensApi` and the check in `api.check.ts`; cite the human-vision figures for the info note (and say what the "50 mm is the natural view" claim rests on: it is a photographic convention for the normal lens, not a measured eye property) | Marks equal 10.29°, 23.91°, 39.60°, 69.39°, 104.25°, 180° to 0.01°; `angleFromRadius(1, h) = h/2` for every h; `radiusFromAngle` inverts it to 1e-6; `fisheyeBlend` is 0 at 104.25° and 1 at 130°; `centrePxPerDeg(h, 1440)` equals 143.63, 34.90, 18.15, 9.77, 8.00 at 10°, 39.6°, 69.4°, 104.25°, 180° (my values, 0.01); `focalMmFromHFov(65.47) = 28.0`. |
+| Rohan | L2a | Lens control: slider in the shell's View section with `marks`, `marksEvenly`, `snapWithin`; live readout; the info note; wheel in Observer view; settings `lensFovDeg`; `look.fovDeg` becomes horizontal everywhere (`vFovFromHFov`), new defaults, URL `fov` | Marks and snap behave as in 5.9; keyboard works; the stored value survives a reload; an old stored value or URL is reset to 39.6°, not misread; all demos share one value. |
+| Rohan | L2b | `Projection` object; labels, altitude ruler, compass tape (centre scale) and look-drag all use it | With the lens at 10°, 39.6° and 104.25° the existing HUD tests pass unchanged apart from the new numbers; the Siddharth tests 1 and 3 in 5.9 pass. |
+| Rohan | L2c | Fisheye path above 104.25°: cube render target with only the needed faces, no depth buffer, equidistant blend shader, trails on the `low` tier while it is active, device pixel ratio 1 | The compass test (5.9 test 4) first; test 1 passes at 140° and 180°; 60 fps on the reference laptop at 3 faces, 45 fps at 5 faces on `balanced`; leaving the fisheye range releases the targets; Outside view stays rectilinear and says so. |
+| Aditya | L3 | The lens slider with six labelled ticks in the glass panel style (equal spacing, the 50 mm mark emphasised as the default, "Fisheye" at the end), the readout line, the info note, and the two small states "Fisheye projection" and "Fisheye is shown in Observer view" | Mock-ups at 1440, 768 and 375; labels do not collide at 375 (abbreviate to "200 mm", "85", "50", "26", "14", "Fisheye" if needed); contrast AA; one primary button rule unaffected. |
+| Siddharth | L4 | The six tests in 5.9 | Reported with numbers; Sun and Moon readouts unchanged across 10°, 39.6°, 104.25°, 180°. |
+
+### Demo 4 tasks (Flight paths; design in 6.4)
+
+Order: Karan's K4a to K4d are done on branch `core` (54aaf66, 365 tests, not yet merged to main); K4e is one function. Aditya A4 starts now; Rohan builds after the Moon module against Karan's core directly (no stub, no contract block). Phase 2 (flight numbers) is not scheduled until Kyle picks a provider and a budget.
+
+| Owner | ID | Task | Accept |
+|---|---|---|---|
+| Karan | K4a | DONE. `src/core/flights.ts`: `discScaleForMatchLat`, `matchLatForDiscScale`, `describeDiscScale`, `discPointScaled`, `fromDiscPointScaled`, `flatLineKm`, `flatLinePoints`, `greatCirclePath`, `mapRouteToDisc`, `matchLatForEqualDistance`, `playbackAt`, `compareRoute`, `speedNeededKmh`, `haversineKm`, `vincentyKm` | Verified by me against the golden table in 6.4.1 (agrees to the km) and against the published LA810 distance. |
+| Karan | K4b | DONE. `public/data/airports.json` (3,244 airports, 108 KB gzip), `airports.ts` (`loadAirports`, `searchAirports`, `AIRPORTS_CREDIT`) | Credit line still to be added to Credits and THIRD_PARTY.md by Rohan and Rahul. |
+| Karan | K4c | DONE. `flight-routes.ts` (`FLIGHT_ROUTES`, 10 cited routes, `CRUISE_REFERENCES`) | Open item for Karan: the times come from aggregators; if an airline or airport timetable page can be read for any of them, add it as a second citation. |
+| Karan | K4d | Done in the file header of `flight-routes.ts` (skipped and corrected routes) | Return directions are not listed: say so to Kyle. |
+| Karan | K4e | `surfacePointScaled(lat, lon, t, k)` in `flights.ts`: the CPU twin of the vertex shader in 6.4.2 (x and z multiplied by `(1 - t) + t * k` after `geo.surfacePoint`), plus `surfaceNormalScaled` if Rohan wants it for pins | At t = 0 it equals `surfacePoint`; at t = 1 it equals `discPointScaled`; golden rows for k = 1, 2/π, 0.19 at t = 0, 0.5, 1. |
+| Aditya | A4 | The panel: route picker (Southern and Northern groups plus "any two airports"), matching-circle slider (marks at North Pole, Equator, 60°S; live readout of latitude, k, disc radius, ring circumference; the cap explanation), cruise slider, time-basis toggle, play/pause/restart/speed/scrub, the comparison card, the optional "All routes" table, route line styles and the red ring style | Mock-ups at 1440, 768 and 375; ring contrast AA on the line map and the satellite map; neutral copy per 6.4.5; the 375 px card stays readable (two stacked columns). |
+| Rohan | U4a | `StageApi.setDiscScale` and the shader and picking changes in 6.4.2 (`uDiscScale`, labels, `frameBounds`), with the read-back check | k = 1 renders pixel-identically to today (Siddharth's baseline); at k = 2/π the disc radius is 2 scene units; globe unchanged at t = 0. |
+| Rohan | U4b | `src/demos/flight-paths` via the registry: route lines, ring, airport pins, planes, clock; make `DemoMeta.photoDemo` nullable and the shared photo card absent for this demo (the schedule card replaces it) | Demos 1 to 3 untouched; the module resets the disc scale on dispose; reduced motion shows no animation. |
+| Rohan | U4c | Panel wiring, URL `ml=` and `route=`, settings `flightsMatchLat`, `flightsCruiseKmh` | The URL and reload restore the state; unknown values fall back to defaults. |
+| Siddharth | Q4 | The Flights section: tests 3, 5 and 7 in 6.4.7 and the neutrality read-through of every string | Reported with numbers. |
+| Kabir | S4 | Review: data licences (OurAirports public domain, no warranty), source URLs shown only as `https:`, no `innerHTML`; later, the Worker proxy design (6.4.9) | Sign-off or list of changes. |
+| Rahul | R4 | Nothing for v1 (static JSON, no new origin). Phase 2: Worker route, KV, secret, rate limit, spend ceiling | Not scheduled. |
+
+## 13. Decisions for Arjun (he decides and logs; Kyle reviews later)
+
+- **D1. No UI framework** (vanilla TS with a schema-driven panel). My recommendation, with Preact as an allowed alternative for Rohan.
+- **D2. Neutral copy is yours.** The numbers in 4.6 and the comparison tables show the straight-line geometry of each model next to the globe values and the photos. They are factual outputs, but the wording ("Globe model predicts", "Flat model predicts", "What cameras record", the note about effects not modelled) needs your review, and any "observed" number needs a cited source.
+- **D3. Flat light radius default 14,153 km** (my calibration so the model gives a 12-hour equatorial day at the equinox). The alternatives are less defensible; it is adjustable and shown. Star apex height 5,000 km (same as the sun) is likewise an assumption that is shown, not hidden.
+- **D4. Open-Meteo free API is non-commercial** and needs CC BY credit. Fine for a personal, ad-free site, and a tip-jar donate button is explicitly allowed (see D20). If Kyle ever adds ads or subscriptions, the geocoder needs a paid plan or a swap (Nominatim and GeoNames are alternatives with their own terms).
+- **D5. Star catalogue wording.** "Public domain" is not a verified statement for the Yale Bright Star Catalogue. We built from the Harvard TDC copy of the BSC5 file (CDS was unreachable) and credit Hoffleit & Warren (1991). Please log it as "freely distributed, credited" instead. Kabir's checklist (S1) still says "public domain" and should be reworded.
+- **D6. `localStorage`** for volume, quality and motion only (no cookies). Kabir to confirm it needs no consent notice in this form.
+- **D7. Title hero**: random, alternating on each return to the title (my default), fixed by `?hero=`.
+- **D8. `?name=` in deep links** is untrusted text and is only ever displayed through `textContent`.
+- **D9. Earth surface look** (stylised Natural Earth raster vs NASA Blue Marble) is Rohan's call after trying both on the disc; either is public domain and credited.
+- **D10. Observer-view ground is the same neutral local ground for both models** (the demos are about the sky). If Kyle wants each model's own horizon (the globe's dip, the flat model's far horizon), that is a later enhancement.
+- **D11. Fonts and the 2-family limit** are Aditya's; subset WOFF2 only, self-hosted.
+- **D12 (Demo 3). How the flat-model Moon faces.** The stated geometry does not say. Options: **(A) `down`**, face straight down, lunar north toward the disc centre (your default); **(B) `inward`**, face toward the disc centre with lunar north vertical; **(C) the face tracks each observer**, which I do not offer because it makes the answer an input instead of a result. **Recommendation: ship A as the default and B as a one-click switch in Model parameters.** Computed result on London to Sydney (6.3.4): A gives −47° to +94° (a spread of 141°, not one orientation) with the face seen near the limb (about 61° to 65° off-axis); B gives one orientation (0°) for everyone but turns the face away from Sydney (98° off-axis). Neither is judged in the UI.
+- **D13 (Demo 3). A visibility rule for the flat-model Moon.** The stated geometry puts the Moon above the disc plane, so it never sets (altitude 13° or more in every row I computed). The model as stated has no rule for when it drops out of view, as the sun has `lightRadiusKm`. **Recommendation: add none now**; show the altitude and let it speak. If Kyle wants a rule, it becomes one more shown, adjustable parameter.
+- **D14 (Demo 3). Flat Moon defaults** mirror the sun's stated numbers: height 5,000 km, diameter 52 km, adjustable and shown.
+- **D15 (Demo 3). Flat-model phase.** The flat Moon is lit by the flat model's own sun at its stated height; no Moon-specific mechanism is invented. The globe uses the real sun direction. Libration is ignored in both and said so.
+- **D16 (Demo 3). Time.** The clock is frozen during a drift. The Moon is above the horizon along the whole London to Sydney path only about 3% of the time (21 of 721 hours in the next 30 days), so at most times the Earth ghosts. **Recommendation:** open at "now" and offer a "Find a good time" button (first hour with 5° or more, computed by the core). The alternative is to jump there automatically on Start, which changes the clock without being asked.
+- **D17 (Lens). Default 39.6° (50 mm) in Observer view: I see no strong reason against it, with two flags.** (1) Wording: "Human eye, natural view" is a claim people will contest (the eye's full field is about 200°, sharp vision much less). 50 mm is the photographic "normal" lens. **Recommendation: label the mark "Normal lens, 50 mm (close to natural view)"** and keep the info note. (2) A 39.6° horizontal lens is only 25.6° tall at 16:10, so the demos' default look altitude must move down (about 20° for Hervey Bay facing south, about 8° at the equator) or the celestial pole falls off the top. L2a covers it. Also: the brief's readout example says 62° is 28 mm; it is about 30 mm (28 mm is 65.5°), so the readout is computed, never hard-coded.
+- **D18 (Lens). Blend, not a switch, from 104.25° to 130°.** A hard switch to fisheye at 110° makes the centre of the picture jump 49% (8.8 to 13.1 px per degree on a 1440 px canvas). A smooth blend removes the pop; 14 mm stays purely rectilinear so its label is honest; the centre scale still bumps about 20% somewhere in the band. The label "Fisheye projection" shows from 104.25° (true equidistant from 130°). This differs slightly from "110 to 180° true fisheye"; the alternative is the pop.
+- **D19 (Lens). Fisheye in Observer view only.** The Outside view takes the lens up to 104.25° and stays there above it, with a one-line note. Fisheye in Outside would need the sideways panel offset, the morphing Earth shader, adaptive near and far, and click picking to learn the new mapping, for no benefit to the argument Kyle wants to settle. It can be added later with the same wrapper. Cost of the fisheye path (estimated, not measured): up to 5 cube faces per frame, so star trails are forced to the `low` tier while it is on, and the budget gate is 60 fps at 3 faces and 45 fps at 5 faces on `balanced`.
+- **D20 (place search and the donate button).** Open-Meteo's terms (open-meteo.com/en/terms, read today) list "Voluntary donations, including contributions through a tip jar" as **permitted** non-commercial use, alongside "private or non-profit websites or apps that do not have subscriptions or advertising". So **a donate button does not conflict, and no swap is needed for it.** What would conflict, per the same page: subscriptions, advertising, "commercial products or promotional activities". So keep the button a plain tip jar: no perks or gated features, no memberships with benefits, no sponsor logos or ads, and nothing in the app that sells the studio's paid services. Use a plain outbound link (`rel="noopener noreferrer"`), not an embedded payment widget (no new script or CSP entry). Two softer points: the limits are "applied by IP addresses and application", which for browser-side calls mostly means per visitor (my reading; unverified), and the terms let them block misuse without notice. I am not a lawyer; for certainty ask info@open-meteo.com. Options if Kyle wants no dependency at all: **(A) keep Open-Meteo** (zero effort); **(B) bundle GeoNames cities** in the app (no API call): GeoNames is CC BY 4.0 (its readme); I measured the compact form (name, country, lat/lon to 0.01°, population, time zone): `cities15000` is 34,294 places, 1.43 MB raw and **616 KB gzip**; `cities5000` is 70,244 places, 2.92 MB raw and **1.24 MB gzip** (both contain Hervey Bay, Sydney, London, Quito, Santiago). Effort about a day for Karan (a build script, a lazy-loaded file fetched when the search box first gets focus, an ASCII-name prefix search ranked by population behind the existing `createPlaceSearch` interface, tests, the credits line); Rohan and Aditya change nothing; the CSP loses `connect-src geocoding-api.open-meteo.com`; the privacy page loses the third-party sentence. Trade-offs: no villages below the cut-off, no street-level places, English and ASCII names only (alternate names add size), a yearly refresh; clicking the model still picks any point. **(C) Photon (komoot)** I do not recommend: its public server is "okay for very occasional searches" and says anything more needs your own instance (a planet database is about 95 GB), and OpenStreetMap data brings ODbL attribution. **Recommendation: A for the donate button now, and schedule B soon after go-live.** The MIT licence makes B more attractive: forks of an MIT repo that call Open-Meteo inherit its non-commercial restriction without knowing it; a bundled list does not.
+  **Update (Kyle chose Ko-fi plus GitHub Sponsors):** still allowed, with settings that keep it a tip jar. Ko-fi: one-off donations only, with Memberships, Shop and Commissions switched off and no supporter-only content. GitHub Sponsors: one-time sponsorship, or at most a single monthly amount with no perks and no tier benefits; no sponsor names or logos in the app or on the site. The studio line "A Serious Goose Media app" stays a plain credit with no link to anything the studio sells. The "Support the project" link is an outbound link to Ko-fi only. **Recommendation now: keep Open-Meteo, ship the links under those settings, ask Open-Meteo for a one-line written confirmation (draft below), and do option B in the week after go-live.** If Open-Meteo objects, B is a one-day swap, so the risk is bounded. Draft for Kyle to send from his own address to info@open-meteo.com: "Hi, I run a free, ad-free, personal website (parallaxskylab.com, open source under MIT) that uses your free geocoding API for place search, with attribution to Open-Meteo and GeoNames. I plan to add a voluntary tip-jar link (Ko-fi, no perks, no subscriptions or ads). Your terms say voluntary donations are permitted; can you confirm this is fine?"
+- **D21 (public repo: the architecture doc itself).** The tree I own had Kyle's two work email addresses in the hosting line (fixed now in the current tree; history still needs Rahul's scrub). `docs/ARCHITECTURE.md` also names team members about 90 times (task tables and decisions addressed to a person) and `DECISIONS.md` and `BOARD.md` do too. Whether that is acceptable in public is Arjun's and Kyle's call. If not, I can produce a public-safe version (role names instead of first names, sections 12 to 14 reduced to "work breakdown" and "decisions") in about an hour after round 2 ships, and the replace-text file for filter-repo can map the names to roles for history.
+- **D22 (Flights). The matching scale k is applied to the whole disc mesh, in Demo 4 only (6.4.2).** Not the distance maths alone (the drawn line would disagree with its stated length), and not globally (it would break the 14,153 km light radius calibration and the Moon and star-dome heights in Demos 1 to 3). Reply "yes" to accept.
+- **D23 (Flights). Demo 4 defaults to the equator (Kyle's choice); Demos 1 to 3 keep the pole-matched disc (k = 1).** So the flat disc is a different size in Demo 4 from the others. I recommend a "Disc scale" line in Model parameters in every demo (Demos 1 to 3 say "pole-matched, k = 1") so nobody reads it as an inconsistency.
+- **D24 (Flights). Slider range +85° to −75° (Karan's limits), cap explained on screen.** The north end stops short of the pole (a ring of radius zero); at the south end k = 0.0899 and the disc is only 1,800 km across, so the cap is the last useful point rather than a safe one. I first proposed +90° to −60°. Tell me if Kyle wants −60° (disc 3,823 km); it is one constant. The routes in the brief sit north of 40°S.
+- **D25 (Flights). The flat plane flies the disc's straight line; the globe's route mapped onto the disc is drawn dashed or solid per 6.4.3 and flown only by an optional third plane (off by default).** Alternative: fly the mapped route by default. That makes the flat model's trip much longer (SYD–SCL: 25,107 km against 16,347 km at the equator scale) and presents the longer path as the flat model's answer, which I think is less neutral; but it is what "following the same route" means, so it is one click away.
+- **D26 (Flights). Heading for the schedule data: "What airlines schedule and recent flights took", not "What cameras record".** A timetable is not a camera record or an observation, and Karan's "typical" time is the median of recent actual times from an aggregator, so the heading names both. Scheduled times also include taxi, winds and routing that neither model includes; the fixed note says so.
+- **D27 (Flights). Add an "All routes at this scale" table and the per-route "matching latitude where flat equals globe" readout.** Both are plain outputs of the stated geometry. They are what lets a viewer see that one scale is chosen for the whole map (the table in 6.4.1 shows the break-even latitude is about 21°S to 28°S for the Southern routes and 51°N to 72°N for the routes within the Northern Hemisphere; the Sydney–Los Angeles route, which crosses the equator, gives 24°N). Without them the slider is a dial for one route at a time. It stays neutral because both columns and the schedules are always shown.
+- **D28 (Flights phase 2). Flight-number lookup: AeroDataBox through a Worker proxy with a 7-day KV cache, direct Starter plan, $19 a month (6.4.9).** Needs Kyle's provider and budget decision before any key is made. The free marketplace plan is non-commercial and requires a visible credit, so keep it off the public site. FlightAware (actual flown tracks) needs the $100 a month Standard plan for a public site (Personal is for personal or academic use only); OpenSky's REST API is for non-profit research and education only. Terms read from the providers' public pages today; Kabir reads the full terms before a key is created.
+
+## 14. Risks
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Shader and CPU morph formulas drift | The pin floats off the surface | One formula set, golden vectors, a dev read-back check |
+| 60 fps on integrated GPUs with 5,080 trailed stars | Janky star-trails demo | Instancing with `instanceCount`, quality tiers, adaptive drop, render on demand; the budget is measured, not assumed |
+| Observer-view precision | Jitter or depth glitches | Separate observer path with doubles on the CPU (5.6) |
+| iOS Safari audio unlock and backgrounding | No sound on first tap | Context created inside the first gesture; calls before it are queued or dropped, never throw |
+| Photo licence mistakes | Takedown or legal exposure | Verify on the file page, store the date, CI check, Kabir review, drop anything unclear |
+| Neutrality | Copy or visuals read as taking a side | One geometry engine for both models, both columns always shown, stated parameters, Arjun's copy review |
+| Open-Meteo availability or terms change | Place search stops | Cache; the preset list of ~20 places (Hervey Bay, Sydney, Santiago, London, …) works offline; swap the provider behind `createPlaceSearch` |
+| Disk space (9.8 GB free) | Builds fail | No large assets; build outputs are small; `node_modules` only in worktrees that need it |
+| Moon texture mirrored or rotated on the sphere (Demo 3) | The inset shows the wrong orientation, which would misstate both models | Crisium/Tycho test before anything else (U3c); the "N" tick read-back against `rollDeg`; golden rows |
+| Moon series or pole model error (Demo 3) | Roll off by more than expected | Pole model checked against Horizons (0.03°); Karan's series tested against the same rows; tolerances stated |
+| Zenith pass spins the image fast (Demo 3) | Looks like a flip | It is continuous and physical (at most about 3.4° per frame at 60 fps in the London to Sydney case); guard the exact-zenith singularity; Siddharth tests continuity |
+| Disc scale k leaks into other demos (Demo 4) | Demos 1 to 3 change size or break the light-radius calibration | Per-demo only; the module resets k on dispose; Siddharth compares a Demo 1 screenshot after visiting Demo 4 |
+| A published flight time is read as an observation of distance (Demo 4) | Copy takes a side, or the numbers mislead | "What airlines schedule" heading, the fixed note on taxi, winds and routing, both models always shown, every time sourced and dated |
+| Schedules and flight numbers change (Demo 4) | The card goes stale | Each record carries its schedule period and the date it was read; Karan's skip-if-not-citable rule; refresh before each release |
+| Provider terms (phase 2) | A key on a public site breaks a licence | Paid plan with commercial use, 7-day cache cap, Kabir reads the full terms first (D28) |
+
+## 15. Later (not v1, noted so the module system does not block them)
+
+The brief's later list fits the contracts without change: Polaris altitude vs latitude, midnight sun and polar night, flights drawn on both maps (now Demo 4, section 6.4; an `overlay` layer plus `greatCircle`), horizon drop (needs a local scene at the observer, the third render pass can host it), moon phases (adds `moonEquatorial` to core), time zones and day/night now (reuses the terminator), lunar eclipse. Each is a folder in `src/demos/` and one registry line.
