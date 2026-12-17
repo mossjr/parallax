@@ -1,11 +1,11 @@
 """Build the Parallax design mock-ups into docs/design/ (HTML). Illustrative mock-ups: see README for what is real and what is placeholder."""
 import os, math
-import art, sky, sunmath, scenes2 as sc
+import art, sky, sunmath, scenes2 as sc, moon_scene as ms, moonmath
 from ui_parts import *
 
 OUT = './'
 LAT, LON = -25.29, 152.85
-PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('demo-sun.html', 'Sunrise and sunset'), ('map-style.html', 'Map style'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
+PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('demo-sun.html', 'Sunrise and sunset'), ('map-style.html', 'Map style'), ('demo-moon.html', 'The Moon\'s face'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
 
 SCRIPT = '<script>document.querySelectorAll("[data-scroll]").forEach(function(e){e.scrollTop=e.scrollHeight});document.querySelectorAll(".panel-body").forEach(function(e){if(e.scrollHeight>e.clientHeight+4&&e.scrollTop+e.clientHeight<e.scrollHeight-4)e.setAttribute("data-more","")})</script>'
 
@@ -345,19 +345,28 @@ def build_menu():
     def frame(hover=None):
         sv, cam, anc = sky.observer_svg('globe', LAT, LON, 180, 22, 'mn')
         ss, sp, hy = sc.sunset_scene(uid='mn2')
-        wl, wr = (720, 720) if not hover else (576, 864) if hover == 'r' else (864, 576)
-        L = f'<div class="half" style="left:0;width:{wl}px">{sv}<div class="shade"></div><div class="copy"><span class="eyebrow">Demo 1</span><h2>Star trails</h2><p>Watch the sky turn above any place on Earth. Compare what each model predicts with what cameras record.</p><button class="btn {"primary" if hover != "r" else "ghost"}">Open star trails</button></div></div>'
-        R = f'<div class="half" style="left:{wl}px;width:{wr}px">{ss}<div class="shade"></div><div class="copy"><span class="eyebrow">Demo 2</span><h2>Sunrise and sunset</h2><p>Scrub through the day. See the sun\'s height, direction and size from where you stand.</p><button class="btn {"primary" if hover == "r" else "ghost"}">Open sunrise and sunset</button></div></div>'
-        top = (f'<div class="upnext"><button class="btn quiet over-art">{ico("arrow-left")}Title</button><ul class="later" aria-label="Planned demos"><li>Polaris and latitude</li><li>Midnight sun</li><li>Horizon drop</li><li>Moon phases</li></ul></div>')
-        return stage(L + R + f'<div class="divider-v" style="left:{wl}px"></div>' + top, label='Demo menu')
-    b = cap('1 · Demo menu', 'Two full-height halves instead of a card grid. The one primary button sits on the demo the cursor is over (or the first one by default).') + '<div class="row-of">' + frame() + '</div>'
-    b += cap('2 · Hover on the second demo', 'The hovered half widens to 60% over 320 ms; its button becomes primary and the other goes ghost.') + '<div class="row-of">' + frame('r') + '</div>'
+        mv, _ = ms.lockon_scene('globe', 1.0)
+        w = {None: (480, 480, 480), 0: (576, 432, 432), 1: (432, 576, 432), 2: (432, 432, 576)}[hover]
+        data = [(sv, 'Demo 1', 'Star trails', 'Watch the sky turn above any place on Earth. Compare what each model predicts with what cameras record.', 'Open star trails'),
+                (ss, 'Demo 2', 'Sunrise and sunset', 'Scrub through the day. See the sun\'s height, direction and size from where you stand.', 'Open sunrise and sunset'),
+                (mv, 'Demo 3', 'The Moon\'s face', 'Travel between two cities and keep your eye on the Moon. Watch its face turn.', 'Open the Moon\'s face')]
+        halves = ''; x = 0
+        for i, ((svg_, eb, h2, p_, btn), wi) in enumerate(zip(data, w)):
+            prim = (hover == i) or (hover is None and i == 0)
+            halves += f'<div class="half" style="left:{x}px;width:{wi}px">{svg_}<div class="shade"></div><div class="copy" style="left:48px;right:48px"><span class="eyebrow">{eb}</span><h2>{h2}</h2><p>{p_}</p><button class="btn {"primary" if prim else "ghost"}">{btn}</button></div></div>'
+            x += wi
+        dividers = f'<div class="divider-v" style="left:{w[0]}px"></div><div class="divider-v" style="left:{w[0]+w[1]}px"></div>'
+        top = (f'<div class="upnext"><button class="btn quiet over-art">{ico("arrow-left")}Title</button><ul class="later" aria-label="Planned demos"><li>Polaris and latitude</li><li>Midnight sun</li><li>Horizon drop</li></ul></div>')
+        return stage(halves + dividers + top, label='Demo menu')
+    b = cap('1 · Demo menu, three demos', 'Three full-height panels instead of a card grid, each 480 px wide. The one primary button sits on the demo the cursor is over (or the first one by default).') + '<div class="row-of">' + frame() + '</div>'
+    b += cap('2 · Hover on the third demo', 'The hovered panel widens to 576 px over 320 ms and the other two narrow to 432 px; its button becomes primary and the others go ghost.') + '<div class="row-of">' + frame(2) + '</div>'
     b += spec('Demo menu: build notes', [
-        ('Registry', 'Halves are generated from the module registry (title, one-line description, preview scene). Adding a demo adds a half; three or more demos switch to a horizontal strip of tall panels with the same hover widening.'),
+        ('Registry', 'Panels are generated from the module registry (title, one-line description, preview scene). Adding a demo adds a panel. Up to four demos fit as a horizontal strip of tall panels with the same hover widening; past four, the strip scrolls sideways.'),
         ('"Planned demos"', 'A quiet text list top right: sets expectation without fake cards. Remove when the registry has more entries.'),
-        ('Preview art', 'In the app each half shows that demo\'s own live scene (low-res, paused) behind the shade. The mock-ups use the same frames as the demos.'),
+        ('Preview art', 'In the app each panel shows that demo\'s own live scene (low-res, paused) behind the shade. The mock-ups use the same frames as the demos: the Moon panel uses the observer lock-on view at Sydney.'),
         ('Copy', 'Plain verbs, no hype. Each description says what you can do, in one sentence of 12 words or fewer plus one more.'),
-        ('Keyboard', 'Tab moves between the two buttons and the back button; Enter opens. Visible solid focus ring.')])
+        ('Keyboard', 'Tab moves between the three buttons and the back button; Enter opens. Visible solid focus ring.'),
+        ('Narrow screens', 'Below 900 px the panels stack as three full-width rows, each 33% of the height, with the same copy.')])
     return b
 
 # ---------------------------------------------------------------- components page
@@ -537,6 +546,103 @@ def build_map():
         ('Accessibility', 'The control is a labelled group with two pressed buttons. Both maps carry the same alt text for the scene. Reduced motion: no cross-fade, the swap is a 120 ms fade.')])
     return b
 
+# ---------------------------------------------------------------- Demo 3: the Moon's face
+def st_card(inner, w=340):
+    return f'<div style="width:{w}px;padding:16px;border-radius:24px;background:var(--glass-fill);border:var(--glass-rim);box-shadow:var(--glass-shadow);display:flex;flex-direction:column;gap:16px">{inner}</div>'
+
+def moon_tile(model, face, t, size=150):
+    st = ms.state(model, t, face)
+    href = ms.moon_href(model, t, face, size * 2, tag_='s')
+    th = math.radians(st['theta']); r = size / 2 - 2; c = size / 2 + 9
+    colv = '#8DB6DD' if model == 'globe' else '#E39A68'
+    ex, ey = c + (r + 2) * math.sin(th), c - (r + 2) * math.cos(th)
+    mark = f'<svg width="{size+18}" height="{size+18}" viewBox="0 0 {size+18} {size+18}" style="position:absolute;inset:0" aria-hidden="true"><path d="M{c:.1f},{c:.1f}L{ex:.1f},{ey:.1f}" stroke="{colv}" stroke-width="1.3" stroke-dasharray="4 4"/><circle cx="{ex:.1f}" cy="{ey:.1f}" r="5" fill="{colv}" stroke="#05080D" stroke-width="2"/></svg>'
+    p = st['p']
+    alt = st['alt']
+    altt = f'{alt:.0f}° up' if alt >= 0 else f'{abs(alt):.0f}° below horizon'
+    side = 'right' if st['theta'] >= 0 else 'left'
+    return (f'<div style="width:{size+18}px"><div style="position:relative;width:{size+18}px;height:{size+18}px;border-radius:14px;background:#070B12;border:1px solid var(--line-2);overflow:hidden">'
+            f'<img src="{href}" alt="" style="position:absolute;left:9px;top:9px;width:{size}px;height:{size}px">{mark}</div>'
+            f'<div style="font:600 14px/1.3 var(--font-ui);margin-top:8px">{ms.hemi(p[0])}</div>'
+            f'<div class="caption" style="font-size:12px">North {abs(st["theta"]):.0f}° {side} of up</div><div class="caption" style="font-size:12px">Moon {altt}</div></div>')
+
+def journey_strip():
+    ts = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
+    rows = [('globe', 'down', 'Globe model predicts', 'var(--model-globe)'), ('flat', 'down', 'Flat model predicts: face down at the disc (default)', 'var(--model-flat)'),
+            ('flat', 'observer', 'Flat model predicts: face turns toward the observer (alternative)', 'var(--model-flat)')]
+    out = ''
+    for model, face, title, col in rows:
+        tiles = ''.join(moon_tile(model, face, t) for t in ts)
+        out += (f'<div style="margin-bottom:28px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="width:10px;height:10px;border-radius:50%;background:{col};display:inline-block"></span><b style="font:600 16px/1.3 var(--font-ui)">{title}</b></div>'
+                f'<div style="display:flex;gap:16px">{tiles}</div></div>')
+    photos = ''
+    for src, kind, where, cr in (('assets/photo-moon-north.jpg', 'Northern hemisphere', '34.7° N, Alabama, USA', 'Gregory H. Revera · CC BY-SA 3.0'), ('assets/photo-moon-south.jpg', 'Southern hemisphere', '34.8° S, Uruguay', 'Fedaro · CC BY-SA 4.0')):
+        photos += (f'<div style="width:168px"><div style="width:168px;height:168px;border-radius:14px;overflow:hidden;border:1px solid var(--line-2);background:#000"><img src="{src}" alt="" style="width:100%;height:100%;object-fit:cover"></div>'
+                   f'<div style="font:600 14px/1.3 var(--font-ui);margin-top:8px">{kind}</div><div class="caption" style="font-size:12px">{where}</div><div class="caption" style="font-size:12px">{cr}</div></div>')
+    out += (f'<div><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="width:10px;height:10px;border-radius:50%;background:var(--ivory-100);display:inline-block"></span><b style="font:600 16px/1.3 var(--font-ui)">What cameras record</b></div><div style="display:flex;gap:16px">{photos}</div></div>')
+    return f'<div class="spec" style="padding:24px 28px">{out}</div>'
+
+def lightbox_moon():
+    sv, info = ms.outside_globe(1.0)
+    figs = ''
+    for src, kind, where, cr, url in (('assets/photo-moon-north.jpg', 'Northern hemisphere', '34.7° N, Madison, Alabama, USA · 22 October 2010', 'Gregory H. Revera · CC BY-SA 3.0', 'https://commons.wikimedia.org/wiki/File:FullMoon2010.jpg'),
+                                      ('assets/photo-moon-south.jpg', 'Southern hemisphere', '34.8° S, Montevideo, Uruguay · 9 December 2014', 'Fedaro · CC BY-SA 4.0', 'https://commons.wikimedia.org/wiki/File:Moon_from_the_south.jpg')):
+        figs += (f'<figure style="margin:0;flex:1;min-width:0"><img src="{src}" alt="{kind}: the Moon photographed from {where.split(",")[0]}" style="width:100%;height:auto;display:block;border-radius:12px;background:#000">'
+                 f'<figcaption style="margin-top:10px"><b style="font:600 18px/1.3 var(--font-ui)">{kind}</b><div class="caption" style="margin-top:2px">{where}</div><div class="caption">{cr} · <a href="{url}" style="color:var(--ivory-100);text-decoration:underline;text-underline-offset:2px">Source</a></div></figcaption></figure>')
+    box = (f'<div style="position:absolute;z-index:6;inset:0;background:rgba(7,9,13,.6)"></div>'
+           f'<div class="card" style="position:absolute;z-index:7;left:96px;top:70px;width:1000px;background:var(--glass-fill);border:var(--glass-rim);box-shadow:var(--glass-shadow);backdrop-filter:var(--glass-blur);padding:20px;display:flex;flex-direction:column;gap:14px;border-radius:24px">'
+           f'<div style="display:flex;align-items:center;justify-content:space-between"><h3 style="margin:0;font:var(--t-eyebrow);letter-spacing:.12em;text-transform:uppercase;color:var(--ivory-300)">What cameras record · the Moon from two hemispheres</h3><button class="bead" aria-label="Close">{ico("x")}</button></div>'
+           f'<div style="display:flex;gap:20px">{figs}</div>'
+           f'<div style="display:flex;justify-content:space-between;align-items:center"><span class="caption">Different nights, same Moon.</span><div style="display:flex;gap:8px;align-items:center"><button class="bead" aria-label="Previous pair">{ico("chevron-left")}</button><span class="num caption">1 of 3</span><button class="bead" aria-label="Next pair">{ico("chevron-right")}</button></div></div></div>')
+    return stage(sv, box, label='Enlarged Moon photos')
+
+def moon_states():
+    s = ''
+    s += lab('Preset menu open', ms.preset_menu(0))
+    pick = st_card(f'{field_label("From")}{search("Syd", focus=True)}{results([("Sydney","New South Wales, Australia","33.9° S"),("Sydney","Nova Scotia, Canada","46.1° N"),("Sydney Olympic Park","New South Wales, Australia","33.8° S")])}')
+    s += lab('Choosing a place (same search as the other demos)', pick)
+    step = st_card(f'<button class="btn primary wide" style="height:52px">{ico("chevron-right")}Next stop</button>'
+                   f'<div>{field_label("Stop", "4 of 11")}{slider(30, ticks=(0,10,20,30,40,50,60,70,80,90,100))}<div class="note" style="margin-top:6px">Reduced motion is on, so the Moon steps instead of turning. Each stop is 10% of the way.</div></div>')
+    s += lab('Reduced motion: stepped journey', step)
+    done = st_card(f'<div style="display:flex;gap:8px"><button class="btn primary" style="flex:1;height:52px">{ico("rotate-ccw")}Go again</button><button class="btn ghost" style="height:52px;padding:0 16px" aria-label="Swap the two places">{ico("arrow-up-from-line")}</button></div>'
+                   f'<div class="note">You arrived in Sydney. The Moon turned 151° while you travelled 16,994 km. Swap the places to go back.</div>')
+    s += lab('Arrived', done)
+    return s
+
+def build_moon():
+    b = cap('1 · Outside view, Globe, start of the journey', 'Held moment: 26 Dec 2026, 14:00 UTC. At London the Moon is 18° below the horizon, so the Earth fades and the sightline stays in view. The inset shows the Moon as London would see it if the Earth were not in the way. Nothing moves until the primary button is pressed.') + '<div class="row-of">'
+    b += ms.frame_outside('globe', 0.03, False) + '</div>'
+    b += cap('2 · Outside view, Globe, the face turns as the observer travels', 'Observer 36% of the way, then at the equator (74%), then in Sydney (100%). The Moon\'s north is shown against your up in the inset. Journey running: the primary button becomes Pause.') + '<div class="row-of">'
+    b += ms.frame_outside('globe', 0.36, True) + ms.frame_outside('globe', 0.74, True) + '</div><div class="row-of">'
+    b += ms.frame_outside('globe', 1.0, False) + '</div>'
+    b += cap('3 · Outside view, Flat', 'The same journey mapped onto the disc (the same latitude and longitude path, azimuthal equidistant from the north pole). The Moon is a marker above the disc at the stated height; the inset is what the stated geometry gives the observer. Nothing here is hard-coded: change the parameters and it recomputes.') + '<div class="row-of">'
+    b += ms.frame_outside('flat', 0.03, True) + ms.frame_outside('flat', 0.74, True) + '</div><div class="row-of">'
+    b += ms.frame_outside('flat', 1.0, False, open_params=False) + ms.frame_outside('flat', 0.74, True, open_params=True, photo_open=False) + '</div>'
+    b += cap('4 · Observer view: the camera locked on the Moon', 'Same journey, seen from the observer. The horizon stays at the bottom and the Moon turns. Globe at Sydney, then Flat at Sydney.') + '<div class="row-of">'
+    b += ms.frame_observer('globe', 1.0) + ms.frame_observer('flat', 1.0) + '</div>'
+    b += cap('5 · The whole journey at a glance', 'Six points along London to Sydney, each model on one row, with the two photographs underneath. The numbers come from the mock-up geometry (see Numbers below); the core replaces them.') + journey_strip()
+    b += cap('6 · Enlarged photos') + '<div class="row-of">' + lightbox_moon() + '</div>'
+    b += cap('7 · Panel states', 'Preset menu, place picker, reduced motion and arrival.') + '<div class="row-of" style="align-items:flex-start;gap:24px">' + moon_states() + '</div>'
+    b += spec('The Moon\'s face: what it shows and how', [
+        ('Idea', 'Same Moon, different place. The demo shows how the Moon\'s face is turned against the observer\'s "up" at different places, and lets you travel between two cities while the camera stays on the Moon so you can watch it turn. It shows what each model predicts next to what cameras record, and never says which is right.'),
+        ('Primary action', '"Keep your eye on the Moon" is the one filled button in the panel. Pressed, it becomes "Pause the journey" with a ghost "Back to the start" beside it. Arrival swaps it for "Go again". The journey is the same as dragging "Along the path", so either works.'),
+        ('Journey', 'Presets (London to Sydney, New York to Buenos Aires, Reykjavik to Cape Town, Tokyo to Auckland) and your own From and To (the same Open-Meteo place search as the other demos, with a swap button). The path is the great circle on the Earth and the same latitude and longitude path mapped onto the disc. Default 40 seconds, adjustable from 10 seconds to 2 minutes.'),
+        ('Eased start and stop', 'Cubic in-out over the first and last 12% of the journey: slow, steady, slow. Pausing eases to a stop over 400 ms; scrubbing is immediate. Reduced motion: no animation. The primary button becomes "Next stop" and the observer steps 10% at a time.'),
+        ('Time stands still', 'The Moon\'s time is held for the whole journey ("Hold the time during the journey", on by default) so the Moon does not drift off while you travel; the date and time can be changed or set to Now. The mock-ups use 26 Dec 2026, 14:00 UTC, a moment when the Moon is over the Pacific and the journey crosses from "below the horizon" through "sideways" to "nearly upside down".'),
+        ('Camera locked on the Moon', 'In the outside view the Moon stays at a fixed place on screen and the Earth keeps north up; the path and the observer move across the Earth. The Moon is drawn at a schematic distance (2.45 Earth radii), with a break mark on the sightline and "not to scale" beside it: the real distance is 384,400 km. In the observer view the Moon stays centred and the horizon stays at the bottom.'),
+        ('The inset: "The Moon as you see it"', 'A glass card bottom-left, 312 px wide. Dark sky, the Moon at 160 px, a ground band with HORIZON at the bottom, a fixed ivory arrow "Your up", and a model-coloured dot on the Moon\'s rim marked N: that is the Moon\'s north. The Moon image rotates; the horizon and the up arrow never do. Three readouts underneath: the Moon\'s north (degrees left or right of up), turned so far (a continuous angle since the start, so there is no jump when it passes 180°), and the Moon\'s height. The flat model adds "Face seen from" (how far off the centre of the face the observer is looking).'),
+        ('Moon sinks to the horizon', 'In the inset the Moon sits lower as its height drops and goes behind the ground band (at 72% opacity) when it is below the horizon, with the note "Below your horizon here, so it is shown as if the Earth were clear."'),
+        ('Fade rule', 'The Earth is faded (24% opacity, dashed rim, the hidden part of the path at 40%) when either the Moon is below the observer\'s horizon, so the sightline would pass through the Earth, or the observer is on the side facing away from the camera. It fades over 300 ms and a one-line note says why at the bottom of the scene. The sightline, the observer and the Moon are never faded and never hidden. In the flat model nothing is between the observer and the Moon, so nothing fades.'),
+        ('Labels', 'A "Labels" chip group with Your up, Moon\'s north and Features, remembered on this device with the other label settings. Features names up to three of Tycho, Copernicus, Mare Crisium and Mare Imbrium, whichever are on the visible face.'),
+        ('Model parameters (this demo only)', 'Globe: Moon distance 384,400 km and diameter 3,474 km, fixed, shown read-only. Flat: Moon height 5,000 km and diameter 52 km (assumed, the same as the sun), plus two choices that decide the orientation: "Face points" (default: down, at the disc) and "Moon\'s north" (default: toward the north pole). All labelled "Assumed". See Open decisions in README for the options.'),
+        ('What cameras record', 'The two photographs sit side by side, not one after another, because the comparison is the point: northern hemisphere (Alabama, 34.7° N, Gregory H. Revera, CC BY-SA 3.0) and southern hemisphere (Montevideo, 34.8° S, Fedaro, CC BY-SA 4.0). Each with place, photographer, licence and a link; "Different nights, same Moon." underneath. Enlarge opens both. Karan\'s set of 2 to 4 pairs replaces these.'),
+        ('Moon image', 'NASA Scientific Visualization Studio, CGI Moon Kit, LROC colour map, lroc_color_2k.jpg, 2048×1024, 447 KB, public domain. Rendered as a sphere with the face at longitude 0 and north up. The map is more vivid than a photograph, so the mock-ups desaturate it to 38% and darken the limb slightly; do the same in the material. Phase is not drawn in the mock-ups: the app shades it from the core\'s phase.'),
+        ('Numbers', 'The moment and the Moon\'s position come from a low-precision series (a few degrees); the rotation angles from the standard parallactic-angle formula for the globe (Moon\'s north = parallactic angle minus the axis position angle, which the mock-ups set to 0) and from the stated geometry for the flat model. The core replaces all of them. The mock-ups also leave out libration.'),
+        ('Wording', '"Globe model predicts", "Flat model predicts", "What cameras record". No "impossible", no "debunk". When a model gives a surprising result the panel just shows the number.'),
+        ('Accessibility', 'The inset image has alt text that states the Moon\'s north in degrees. The readouts are text, not only the picture. Every control keeps the 44 px target. The journey can be run entirely by keyboard (Space starts and pauses, arrow keys scrub).'),
+    ])
+    return b
+
 # ---------------------------------------------------------------- 404, legal
 def build_pages():
     gv = art.title_globe(1440, 900, 420, 1100, 760, 'p4')
@@ -551,7 +657,7 @@ def build_pages():
     credits = (f'<div class="stage" style="background:#0C0F16;display:flex;justify-content:center;padding:64px 0"><article style="width:680px"><button class="btn quiet" style="margin-left:-12px">{ico("arrow-left")}Back</button>'
                f'<h1 style="font:var(--t-h1);margin:24px 0 16px">Sources and credits</h1><p class="studio-credit" style="margin:0 0 32px"><i>A</i><b>Serious Goose Media</b><i>app</i></p>'
                f'<h2 style="font:var(--t-h2);margin:0 0 8px">Photographs</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Each photo is shown with its photographer, licence and a link to the original file page. Full list: one line per photo, same wording as the photo card.</p>'
-               f'<h2 style="font:var(--t-h2);margin:32px 0 8px">Data and tools</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Place search: Open-Meteo. Star positions: Yale Bright Star Catalogue. Land outlines: Natural Earth. Satellite imagery: NASA Visible Earth, Blue Marble (Reto Stöckli, NASA Earth Observatory), public domain. Type: Instrument Serif and Geist (SIL OFL). Icons: Lucide (ISC). Music: [to come].</p>{foot}</article></div>')
+               f'<h2 style="font:var(--t-h2);margin:32px 0 8px">Data and tools</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Place search: Open-Meteo. Star positions: Yale Bright Star Catalogue. Land outlines: Natural Earth. Satellite imagery: NASA Visible Earth, Blue Marble (Reto Stöckli, NASA Earth Observatory), public domain. Moon map: NASA Scientific Visualization Studio, CGI Moon Kit, LROC colour map (Ernie Wright, Noah Petro; NASA/GSFC/Arizona State University), public domain. Moon photographs: Gregory H. Revera (CC BY-SA 3.0) and Fedaro (CC BY-SA 4.0). Type: Instrument Serif and Geist (SIL OFL). Icons: Lucide (ISC). Music: [to come].</p>{foot}</article></div>')
     b += cap('Privacy (Terms is the same layout)', 'Operator named Serious Goose Media. The contact address stays a placeholder until Kyle supplies one; nothing is invented.') + '<div class="row-of">' + legal + '</div>'
     b += cap('Sources and credits', 'The studio line sits directly under the page title, then the photo, data and type credits.') + '<div class="row-of">' + credits + '</div>'
     b += spec('Studio credit: "A Serious Goose Media app"', [
@@ -571,9 +677,10 @@ def build_pages():
 
 def build_index():
     cards = [('title.html', 'Title screen and settings', 'Cinematic hero that alternates between the Globe and the Flat disc, staggered menu fade-in, settings dialog.'),
-             ('menu.html', 'Demo menu', 'Two full-height halves, hover widening, one primary button.'),
+             ('menu.html', 'Demo menu', 'Three full-height panels, hover widening, one primary button.'),
              ('demo-stars.html', 'Star trails', 'Outside and observer views in both models, HUD, search, compare, enlarged photo.'),
              ('demo-sun.html', 'Sunrise and sunset', 'Terminator and spotlight sun, time scrubber, model parameters.'),
+             ('demo-moon.html', 'The Moon\'s face', 'Demo 3: travel between two cities with the camera on the Moon. Inset, fade, flat-model parameters, photos.'),
              ('map-style.html', 'Map style', 'Line art or Satellite: where the switch sits, loading and failure, night side, light radius and graticule over real imagery.'),
              ('components.html', 'Components', 'Colour, contrast, type, glass panel anatomy, states and fallbacks.'),
              ('motion.html', 'Motion and morph', 'Morph diagram, fly-to curve, durations, reduced motion.'),
@@ -595,6 +702,7 @@ def build_all():
         'menu.html': page('Demo menu', 'menu.html', 'Choose a demo.', build_menu()),
         'demo-stars.html': page('Demo: Star trails', 'demo-stars.html', 'The panel layout here is the standard for every demo.', build_stars()),
         'demo-sun.html': page('Demo: Sunrise and sunset', 'demo-sun.html', 'Same panel, different middle section.', build_sun()),
+        'demo-moon.html': page('Demo: The Moon\'s face', 'demo-moon.html', 'Demo 3. Same panel, a journey instead of a clock.', build_moon()),
         'map-style.html': page('Map style: line art and satellite', 'map-style.html', 'A Map switch in the panel. Line art stays the default; Satellite shows real Earth colours on the globe and the disc.', build_map()),
         'components.html': page('Components and tokens', 'components.html', 'Everything the build needs, with the contrast measured.', build_components()),
         'motion.html': page('Motion and the morph', 'motion.html', 'Fast, physical, purposeful; nothing decorative.', build_motion()),
