@@ -1,8 +1,8 @@
 import { createStore } from "./app/store";
 import { AudioManager } from "./app/audio";
 import { applyMotion, Shell } from "./app/shell";
-import { HERVEY_BAY } from "./app/shared";
-import { loadSettings, saveSettings as persist, type Settings } from "./app/settings";
+import { HERVEY_BAY } from "./app/places";
+import { currentSettings, updateSettings, type Settings } from "./app/settings";
 import type { SharedState } from "./contracts/app";
 import * as core from "./core";
 import { Stage } from "./engine/stage";
@@ -29,7 +29,7 @@ function boot(): void {
     fatal(ui, "This page draws with WebGL, and your browser or device has it turned off or doesn't support it. Try a current version of Chrome, Edge, Firefox or Safari.");
     return;
   }
-  let settings: Settings = loadSettings();
+  let settings: Settings = currentSettings();
   const state = createStore<SharedState>({
     place: HERVEY_BAY,
     model: "globe",
@@ -57,6 +57,7 @@ function boot(): void {
     return;
   }
   stage.bindInput();
+  if (settings.mapStyle === "satellite") void stage.earth.setMapStyle("satellite");
   stage.autoPerfOn = new URLSearchParams(location.search).get("perf") !== "off";
   stage.start();
 
@@ -66,10 +67,9 @@ function boot(): void {
     state,
     core,
     audio,
-    settings: () => settings,
+    settings: () => currentSettings(),
     saveSettings: (patch) => {
-      settings = { ...settings, ...patch };
-      persist(settings);
+      settings = updateSettings(patch);
     },
   });
   shell.start();

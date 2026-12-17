@@ -109,7 +109,7 @@ export class Stage implements StageApi {
         return;
       }
       this.moved += Math.abs(dx) + Math.abs(dy);
-      this.look(dx, dy);
+      this.look(dx, dy, e.shiftKey || (e.buttons & 2) !== 0);
     });
     const up = (e: PointerEvent): void => {
       const had = this.pointers.delete(e.pointerId);
@@ -121,6 +121,7 @@ export class Stage implements StageApi {
     };
     c.addEventListener("pointerup", up);
     c.addEventListener("pointercancel", up);
+    c.addEventListener("contextmenu", (e) => e.preventDefault()); // right-drag rolls the view
     c.addEventListener(
       "wheel",
       (e) => {
@@ -148,13 +149,18 @@ export class Stage implements StageApi {
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
   }
 
-  private look(dx: number, dy: number): void {
+  private look(dx: number, dy: number, roll = false): void {
     const s = this.state.get();
     this.lookT.az = s.look.azDeg;
     this.lookT.alt = s.look.altDeg;
     this.lookT.fov = s.look.fovDeg;
-    const r = this.cam.drag(dx, dy, this.lookT);
+    const r = this.cam.drag(dx, dy, this.lookT, roll);
     if (r) this.state.set({ look: { ...s.look, azDeg: r.az, altDeg: r.alt } });
+  }
+
+  /** Back to the default framing for the view the viewer is in. Observer view is reset by the shell (it owns the look presets). */
+  resetOutside(): void {
+    this.cam.resetOutside();
   }
 
   private zoom(delta: number): void {
@@ -366,6 +372,11 @@ export class Stage implements StageApi {
     this.pin.visible = mode !== "observer" && mode !== "title";
     if (!this.pin.visible) return;
     const f = morphFrame(s.place.lat, s.place.lon, this._morph);
+    // free orbit can take the camera round to the far side: the pin is not drawn through the model from there (it is only drawn over the surface)
+    const cam = this.cam.camera.position;
+    const toCam = this.tmpDir.set(cam.x - f.position.x, cam.y - f.position.y, cam.z - f.position.z);
+    this.pin.visible = toCam.dot(this.tmpV.set(f.up.x, f.up.y, f.up.z)) > -0.02 * toCam.length();
+    if (!this.pin.visible) return;
     const k = Math.max(0.2, Math.min(2.4, this.cam.D * 0.4)); // keeps the pin readable from far and not huge up close
     const e = this.tmpV.set(f.east.x, f.east.y, f.east.z);
     const m = this.tmpM.makeBasis(e, this.tmpDir.set(f.up.x, f.up.y, f.up.z), new THREE.Vector3(-f.north.x, -f.north.y, -f.north.z));
@@ -460,7 +471,7 @@ export class Stage implements StageApi {
     const m = this._morph;
     L.earth.visible = !observer;
     L.overlay.visible = !observer;
-    this.backdrop.group.visible = !observer && this.backdrop.ready;
+    this.backdrop.group.visible = !observer && this.backdrop.ready && !this.layers.earth.userData["noBackdrop"];
     L.skyGlobe.visible = this.uniforms.uAlphaGlobe.value > 0.002;
     L.skyFlat.visible = this.uniforms.uAlphaFlat.value > 0.002;
     if (!observer) {

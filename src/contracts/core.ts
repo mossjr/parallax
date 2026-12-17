@@ -52,6 +52,10 @@ export interface FlatParams {
   starApexHeightKm: number;
   /** 'dome': height falls to 0 at the rim. 'plane': every star at the apex height. Default 'dome'. */
   starSurface: 'dome' | 'plane';
+  /** Demo 3 (the Moon's face). Optional so existing callers keep compiling; resolve with MoonCoreApi.resolveMoonParams. */
+  moonHeightKm?: number;
+  moonDiameterKm?: number;
+  moonFace?: MoonFaceRule;
 }
 
 export interface AltAz {
@@ -109,8 +113,12 @@ export interface NamedStar {
 export interface PhotoRecord {
   id: string;
   /** Which demo shows it. */
-  demo: 'star-trails' | 'sunrise-sunset';
-  kind: 'trails-north' | 'trails-south' | 'trails-equator' | 'sunset' | 'sunrise';
+  demo: 'star-trails' | 'sunrise-sunset' | 'moon-face';
+  kind: 'trails-north' | 'trails-south' | 'trails-equator' | 'sunset' | 'sunrise' | 'moon-north' | 'moon-south' | 'moon-equator';
+  /** Moon photos only: when the photo was taken (ISO 8601, UTC), if the file page states it. With lat/lon this lets the demo show what each model predicts for that moment. */
+  takenAtUtc?: string;
+  /** Moon photos only: our estimate of the clockwise tilt of lunar north from the photo's up, degrees, +-10. Estimated by eye from the image and labelled as such in the UI. Omit if unsure. */
+  moonRollDeg?: number;
   /** Path under /photos/, JPEG or WebP, 200 KB or less. */
   file: string;
   width: number;
@@ -208,4 +216,126 @@ export interface SkyCoreApi {
   // ---- photos (photos.ts) ----
   /** Manifest entries for a demo, best match first (closest latitude, same hemisphere, facing). */
   selectPhotos(photos: readonly PhotoRecord[], demo: PhotoRecord['demo'], obs: LatLon, facingAzDeg?: number): PhotoRecord[];
+}
+
+/* ------------------------------------------------------------------ the Moon (demo 3, "The Moon's face") */
+
+/**
+ * How the flat model's Moon is oriented. A stated assumption, shown in Model parameters, never a hidden constant.
+ *  - 'down':   the face points straight down at the disc; the face's top (lunar north) points toward the disc centre. Default.
+ *  - 'inward': the face points horizontally at the disc centre (as if locked to its circuit); lunar north is vertical.
+ */
+export type MoonFaceRule = 'down' | 'inward';
+
+export interface MoonParams {
+  /** Height of the flat-model Moon above the point under it. Default 5000 km (mirrors the sun's stated height). */
+  moonHeightKm: number;
+  /** Physical diameter of the flat-model Moon. Default 52 km (mirrors the sun's stated size). */
+  moonDiameterKm: number;
+  moonFace: MoonFaceRule;
+}
+
+/**
+ * The Moon as one observer sees it, in the observer's SIGHT FRAME: x = right, y = up (zenith, projected on the
+ * image plane), z = toward the observer (back along the line of sight). Right-handed. All Vec3 here are unit vectors in it.
+ */
+export interface MoonView extends AltAz {
+  distanceKm: number;
+  /** 2 * atan(radius / distance). Real Moon about 0.52 deg; the flat model gets whatever its stated geometry gives. */
+  angularDiameterDeg: number;
+  /** Lunar north (the Moon's spin axis, north end). */
+  north: Vec3;
+  /** Axis through the middle of the face the Moon shows. Globe model: (0, 0, 1) by definition (libration ignored). */
+  face: Vec3;
+  /** From the Moon toward the sun. Lights the Moon in the inset. Flat model: toward the flat-model sun. */
+  sun: Vec3;
+  /** Clockwise angle of lunar north from "up" in the image, atan2(north.x, north.y), -180..180. 0 = north up, 180 = upside down. */
+  rollDeg: number;
+  /** Angle between the face axis and the line of sight, 0..180. 0 = face-on, 90 = edge-on, over 90 = the face is turned away. */
+  faceOffsetDeg: number;
+  /** (1 + cos(angle between sun and the observer, as seen from the Moon)) / 2. */
+  illuminatedFraction: number;
+}
+
+/** Implemented in src/core/moon.ts (Karan, K3). When it lands, SkyCoreApi becomes `extends MoonCoreApi` and api.check.ts checks both. */
+export interface MoonCoreApi {
+  readonly DEFAULT_MOON_PARAMS: Readonly<MoonParams>;
+  /** Fills missing Moon fields (from a FlatParams in the store) with the defaults. */
+  resolveMoonParams(p: Partial<MoonParams>): MoonParams;
+
+  /** Apparent position of date (Meeus ch. 47 or better). distanceKm is Earth centre to Moon centre. */
+  moonEquatorial(epochMs: number): { raDeg: number; decDeg: number; distanceKm: number };
+  /** Lunar north pole, equatorial of date. Cassini-state model: ecliptic pole tilted 1.5424 deg toward ecliptic longitude (node + 90 deg). */
+  moonPoleEquatorial(epochMs: number): { raDeg: number; decDeg: number };
+  /** Same two directions in scene axes (Earth-fixed: direction d(ra - GMST, dec)). Unit vectors. Used to place and orient the Moon in the outside view. */
+  moonSceneDirection(epochMs: number): Vec3;
+  moonScenePole(epochMs: number): Vec3;
+
+  /** Globe model. Topocentric altitude (parallax applied); roll computed with the geocentric direction (error under 1 deg). */
+  moonView(obs: LatLon, epochMs: number): MoonView;
+  /** Flat model: ground point = (dec, ra - GMST) through discPoint, plus moonHeightKm up. */
+  flatMoonPosition(epochMs: number, params: FlatParams): Vec3;
+  flatMoonView(obs: LatLon, epochMs: number, params: FlatParams): MoonView;
+  /** Same with explicit ground points under the Moon and the sun (golden tests, previews). */
+  flatMoonViewFor(obs: LatLon, moonGround: LatLon, sunGround: LatLon, params: FlatParams): MoonView;
+
+  /**
+   * How much of the segment a -> b is hidden by the Earth, 0..1, blended by morph:
+   * globe = crosses the unit sphere; disc = crosses y = 0 inside radius PI. Used to fade the Earth. Pure.
+   */
+  earthOcclusion(a: Vec3, b: Vec3, morph: number): number;
+
+  /**
+   * First hour boundary at or after fromMs, within spanDays, at which the globe-model Moon is above minAltDeg (default 5)
+   * at every point of the great circle a -> b. null if none. Hourly steps; must run in under 50 ms for 30 days.
+   */
+  findMoonUpTime(a: LatLon, b: LatLon, fromMs: number, spanDays: number, minAltDeg?: number): number | null;
+}
+
+/* ------------------------------------------------------------------ the lens (round 2, item 14) */
+
+/** A labelled snap mark on the lens slider. Horizontal FOV, full-frame equivalent: 2 * atan(36 / (2 f)). */
+export interface LensMark {
+  key: 'telephoto' | 'portrait' | 'eye' | 'phone' | 'wide' | 'fisheye';
+  label: string;
+  /** Full-frame equivalent focal length, mm. null for the fisheye end. */
+  focalMm: number | null;
+  hFovDeg: number;
+}
+
+/**
+ * Implemented in src/core/lens.ts (Karan, L1). Pure. The shader, the HUD, the labels, picking and the tests all use these
+ * formulas, so a pixel maps to one angle everywhere. When it lands SkyCoreApi extends LensApi.
+ *
+ * Projection: r is the distance from the screen centre as a fraction of the HALF WIDTH (r = 1 at the left and right edges).
+ *   rectilinear (normal perspective): tan(theta) = r * tan(h / 2)
+ *   equidistant fisheye:              theta = r * (h / 2)
+ *   theta(r) = (1 - w) * atan(r * tan(h / 2)) + w * r * (h / 2),  w = fisheyeBlend(h)
+ * Both reach theta = h / 2 at r = 1, so the horizontal FOV label is true for every w.
+ */
+export interface LensApi {
+  readonly FULL_FRAME_WIDTH_MM: 36;
+  readonly LENS_MIN_DEG: 10;
+  readonly LENS_MAX_DEG: 180;
+  /** The 50 mm mark, 39.6 deg. */
+  readonly LENS_DEFAULT_DEG: number;
+  /** The 14 mm mark, 104.25 deg: the widest purely rectilinear value, and where the blend to fisheye starts. */
+  readonly RECTILINEAR_MAX_DEG: number;
+  /** Fully equidistant from here (130 deg). */
+  readonly FISHEYE_FULL_DEG: number;
+  readonly LENS_MARKS: readonly LensMark[];
+  hFovFromFocalMm(mm: number): number;
+  /** 18 / tan(h / 2) mm. Meaningful for rectilinear values only; the UI shows "Fisheye projection" above RECTILINEAR_MAX_DEG. */
+  focalMmFromHFov(hDeg: number): number;
+  /** three.js wants the vertical FOV: 2 * atan(tan(h / 2) / aspect). Only for the purely rectilinear range. */
+  vFovFromHFov(hDeg: number, aspect: number): number;
+  clampHFov(hDeg: number): number;
+  /** 0 up to RECTILINEAR_MAX_DEG, 1 from FISHEYE_FULL_DEG, smoothstep between. */
+  fisheyeBlend(hDeg: number): number;
+  /** Angle from the optical axis (degrees) at radius r (0..1 of half width; may exceed 1 for the corners). */
+  angleFromRadius(r: number, hDeg: number): number;
+  /** Inverse of angleFromRadius (monotonic, bisection). Used by labels, HUD and picking in fisheye. */
+  radiusFromAngle(thetaDeg: number, hDeg: number): number;
+  /** Screen pixels per degree at the centre of the image, for a canvas widthPx wide. Sets the compass tape scale. */
+  centrePxPerDeg(hDeg: number, widthPx: number): number;
 }

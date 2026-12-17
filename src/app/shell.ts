@@ -85,6 +85,15 @@ export class Shell {
   private photosLoaded: Promise<void> | null = null;
   private routeSeq = 0;
   private sheet: HTMLElement | null = null;
+  private defaultLook = { azDeg: 180, altDeg: 28, fovDeg: 75 };
+
+  /** Reset view: Outside goes back to the pin head-on with the whole model in frame; Observer to a level horizon, facing the demo's starting direction. */
+  private resetView(): void {
+    const d = this.d;
+    d.audio.sfx("select");
+    if (d.state.get().view === "observer") d.state.set({ look: { ...this.defaultLook } });
+    else d.stage.resetOutside();
+  }
 
   constructor(private d: ShellDeps) {
     d.root.append(d.stage.labels.root);
@@ -92,6 +101,10 @@ export class Shell {
     addEventListener("hashchange", () => void this.route());
     addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this.screen === "demo" && !this.sheet && (e.target === document.body || e.target === d.stage.canvas)) this.go("menu");
+      if ((e.key === "r" || e.key === "R") && !e.ctrlKey && !e.metaKey && !e.altKey && this.screen === "demo" && !this.sheet && (e.target === document.body || e.target === d.stage.canvas)) {
+        e.preventDefault();
+        this.resetView();
+      }
     });
     d.root.addEventListener("pointerover", (e) => {
       const t = (e.target as HTMLElement).closest?.(".btn, .demo-row, .chip-btn, .bead, .seg-opt");
@@ -154,6 +167,7 @@ export class Shell {
     this.d.stage.labels.clear();
     this.d.stage.layers.earth.userData["dayNight"] = false;
     this.d.stage.layers.earth.userData["observerSky"] = null;
+    this.d.stage.layers.earth.userData["noBackdrop"] = false;
     dm.panel.clearAll();
     this.d.state.set({ time: { ...this.d.state.get().time, playing: false } });
   }
@@ -313,12 +327,46 @@ export class Shell {
       loading.remove();
       return;
     }
+    // the look the demo starts in is the one "Reset view" returns to in the observer view
+    this.defaultLook = { ...state.get().look };
 
-    const shared: SharedDeps = { state, core, audio, settings: this.d.settings, saveSettings: this.d.saveSettings, openCredits: () => this.openSheet() };
+    const shared: SharedDeps = {
+      resetView: () => this.resetView(),
+      state,
+      core,
+      audio,
+      settings: this.d.settings,
+      saveSettings: this.d.saveSettings,
+      openCredits: () => this.openSheet(),
+      mapStyle: {
+        get: () => stage.earth.mapStyle,
+        set: async (style) => {
+          const lines = "Line art is a drawn outline. Satellite is NASA's Blue Marble photograph, the same on both models.";
+          const credit = "Imagery: NASA Blue Marble, public domain.";
+          const fade = state.get().reducedMotion ? 120 : 400;
+          const loadingSat = style === "satellite" && !stage.earth.satelliteReady;
+          if (loadingSat) panel.update("map-style", { busy: true, action: null });
+          const ok = await stage.earth.setMapStyle(style, fade);
+          panel.update("map-style", { busy: false });
+          if (ok) {
+            this.d.saveSettings({ mapStyle: style });
+            panel.update("map-style", { hint: style === "satellite" ? credit : lines, action: null });
+          } else {
+            // the line map stays; say so where the control is, and offer another go
+            panel.update("map-style", {
+              value: stage.earth.mapStyle,
+              hint: "The satellite map could not be loaded, so the line map stays.",
+              action: { label: "Try again", onClick: () => void shared.mapStyle.set("satellite").then((r) => r && panel.update("map-style", { value: "satellite" })) },
+            });
+          }
+          return ok;
+        },
+      },
+    };
     panel.mount(buildSections(shared, entry, instance.sections(), this.photos, () => instance.photoQuery?.().facingAzDeg));
     panel.setTitle(entry.meta.title);
-
-    // HUD
+    panel.update("map-style", { hidden: state.get().view === "observer" });
+    if (stage.earth.mapStyle === "satellite") panel.update("map-style", { hint: "Imagery: NASA Blue Marble, public domain." });
     const hud = buildHud({ title: entry.meta.title, stage, state, core, onBack: () => this.go("menu") });
     const screen = el("section", { class: "screen demo-screen", "aria-label": entry.meta.title }, hud.top, hud.observer, panel.root);
     panel.setBack(() => this.go("menu"));
@@ -331,7 +379,10 @@ export class Shell {
     unsub.push(
       state.subscribe((next, prev) => {
         if (next.model !== prev.model) panel.update("model", { value: next.model });
-        if (next.view !== prev.view) panel.update("view", { value: next.view });
+        if (next.view !== prev.view) {
+          panel.update("view", { value: next.view });
+          panel.update("map-style", { hidden: next.view === "observer" }); // the map is only seen from outside
+        }
         if (next.place !== prev.place) {
           panel.update("place-readout", { value: next.place.name });
           panel.update("place-coords", { value: `${fmtDeg(next.place.lat, "N", "S")}, ${fmtDeg(next.place.lon, "E", "W")}` });
@@ -442,6 +493,15 @@ export class Shell {
       el("p", {}, "Contact: ", el("a", { class: "link-quiet", href: "mailto:info@seriousgoosemedia.com", text: "info@seriousgoosemedia.com" })),
       el("h3", { text: "Sources" }),
       list([CATALOGUE_CREDIT, OPEN_METEO_CREDIT, "Coastlines: Natural Earth (public domain), via the world-atlas package.", "Sky positions are computed in the page from standard formulas (sidereal time, precession, solar position)."]),
+      (() => {
+        const ul = el("ul");
+        const bm = el("li");
+        bm.append("Satellite map: ", safeLink("https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/", "Blue Marble: Next Generation with Topography and Bathymetry, July 2004"), ", NASA Earth Observatory. NASA content is generally not subject to copyright in the United States (", safeLink("https://www.nasa.gov/nasa-brand-center/images-and-media/", "NASA Images and Media Usage Guidelines"), "). Resampled to 4096 × 2048 and recompressed; colours unchanged. NASA does not endorse this site.");
+        const sun = el("li");
+        sun.append("Observed size of the sun: ", safeLink("https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html", "NASA Sun Fact Sheet"), " (NSSDCA), apparent diameter from Earth.");
+        ul.append(bm, sun);
+        return ul;
+      })(),
       this.photos.length ? el("h3", { text: "Photographs" }) : null,
       this.photos.length ? photoCredits : null,
       tracks.length ? el("h3", { text: "Music" }) : null,

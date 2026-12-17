@@ -33,10 +33,10 @@ def tangent_patch(view, p, size=0.28, op=.10):
     ring = [p + (e1 * math.cos(t) + e2 * math.sin(t)) * size for t in np.linspace(0, 2 * math.pi, 73)]
     return 'M' + 'L'.join(fmt(view.proj(q)[0]) for q in ring) + f'Z" fill="{IVORY}" fill-opacity="{op}" stroke="{IVORY}" stroke-opacity=".55" stroke-width="1"'
 
-def outside_globe_stars(R=290, cx=540, cy=470, W_=None, H_=None, uid='os', compact=False):
+def outside_globe_stars(R=290, cx=540, cy=470, W_=None, H_=None, uid='os', compact=False, sat=False):
     W_ = W_ or W; H_ = H_ or H
     view = geo.Ortho(148, -12, R, cx, cy, roll=-8)
-    d, b = globe_group(view, uid, sub=None, lit=(-0.55, -0.6))
+    d, b = globe_group(view, uid, sub=None, lit=(-0.55, -0.6), sat=sat)
     out = [space_bg(21, avoid=(cx, cy, R + 10))]
     ax = np.array([0, 0, 1.0])
     def ap(s):
@@ -61,10 +61,10 @@ def outside_globe_stars(R=290, cx=540, cy=470, W_=None, H_=None, uid='os', compa
     out.append(tag(s1[0] + 16, s1[1] - 6, 'South celestial pole' if compact else 'South celestial pole · Sigma Octantis', IVORY))
     return svg(W_, H_, ''.join(out), d, 'scene', 'Globe seen from outside with the observer at Hervey Bay and the celestial axis'), (px, py)
 
-def outside_flat_stars():
+def outside_flat_stars(sat=False):
     R, cx, cy, sq = 440, 540, 610, 0.46
     D = geo.Disc(R, cx, cy, rot=-120, squash=sq)
-    d, b = disc_group(D, 'of', wall=18)
+    d, b = disc_group(D, 'of', wall=18, sat=sat)
     lift = sky.H_DOME / sky.R_KM * R * math.sqrt(1 - sq * sq)
     out = [space_bg(22), b]
     rings = []
@@ -95,9 +95,9 @@ def outside_flat_stars():
     out.append(tag(px - 36, py - 12, 'Looking north: Polaris', CLAY, 'end', dot=True))
     return svg(W, H, ''.join(out), d, 'scene', 'Flat disc seen from outside with the observer at Hervey Bay and the star dome above'), (px, py)
 
-def outside_globe_sun(sub=(55.05, -23.2)):
+def outside_globe_sun(sub=(55.05, -23.2), sat=False):
     view = geo.Ortho(108, -14, 300, 560, 480, roll=-6)
-    d, b = globe_group(view, 'sg', sub=sub, lit=(-0.9, -0.15), night_blur=22, ocean=('#2D5B94', '#0A1220'), land_fill=('#8FA6C0', '#26344A'))
+    d, b = globe_group(view, 'sg', sub=sub, lit=(-0.9, -0.15), night_blur=22, ocean=('#2D5B94', '#0A1220'), land_fill=('#8FA6C0', '#26344A'), sat=sat)
     out = [space_bg(23, avoid=(560, 480, 310))]
     s = vec(*sub); su, sv = float(s @ view.u), float(s @ view.v)
     L = math.hypot(su, sv) or 1
@@ -123,20 +123,20 @@ def outside_globe_sun(sub=(55.05, -23.2)):
     out.append(tag(px + 22, py + 30, 'Hervey Bay', IVORY))
     return svg(W, H, ''.join(out), d, 'scene', 'Globe with day and night sides, the terminator and the observer at Hervey Bay'), (px, py)
 
-def outside_flat_sun(sub=(55.05, -23.2), L_KM=14153.0, rot=-120):
+def outside_flat_sun(sub=(55.05, -23.2), L_KM=14153.0, rot=-120, sat=False):
     R, cx, cy, sq = 440, 540, 610, 0.46
     D = geo.Disc(R, cx, cy, rot=rot, squash=sq)
     lift = sunmath.H_SUN / sky.R_KM * R * math.sqrt(1 - sq * sq)
     sx, sy = D.proj(*sub); Lpx = L_KM / sky.R_KM * R
-    d, b = disc_group(D, 'fs', spot=(sx, sy, Lpx), wall=18)
+    d, b = disc_group(D, 'fs', spot=(sx, sy, Lpx), wall=18, sat=sat)
     out = [space_bg(24), b]
     for lat, op in ((23.4, .25), (0, .25), (-23.4, .5)):
         rho = R * (90 - lat) / 180
         out.append(f'<ellipse cx="{cx}" cy="{cy-lift:.1f}" rx="{rho:.1f}" ry="{rho*sq:.1f}" fill="none" stroke="{SUN}" stroke-opacity="{op}" stroke-width="1.1" stroke-dasharray="2 5"/>')
     out.append(f'<path d="M{sx:.1f},{sy:.1f}L{sx:.1f},{sy-lift:.1f}" stroke="{SUN}" stroke-opacity=".6" stroke-width="1" stroke-dasharray="2 4"/>')
     out.append(f'<circle cx="{sx:.1f}" cy="{sy-lift:.1f}" r="15" fill="none" stroke="{SUN}" stroke-opacity=".5"/><circle cx="{sx:.1f}" cy="{sy-lift:.1f}" r="7.5" fill="{SUN}"/>')
-    out.append(tag(sx + 24, sy - lift - 26, 'Sun, 5,000 km up (assumed)', SUN, dot=True))
-    out.append(tag(sx + Lpx + 10, sy - 8, 'Lit circle, 14,153 km radius (assumed)', SUN))
+    out.append(tag(sx + 24, sy - lift - 26, 'Sun, 5,000 km up (assumed) · marker not to scale', SUN, dot=True))
+    out.append(tag(sx + 100, sy + Lpx * sq + 22, 'Light radius 14,153 km (assumed)', SUN))
     px, py = D.proj(*HB)
     out.append(f'<path d="M{px:.1f},{py:.1f}L{sx:.1f},{sy-lift:.1f}" stroke="{CLAY}" stroke-width="1.6" stroke-opacity=".9"/>')
     out.append(pin(px, py))
@@ -165,6 +165,38 @@ def sunset_scene(alt=3.2, az=245.8, uid='ss'):
         body.append(f'<rect x="{x-w/2:.1f}" y="{y:.1f}" width="{w:.1f}" height="1.3" fill="#F6CE8E" opacity="{max(0.05, 0.6 - i*0.007):.2f}"/>')
     body.append(f'<path d="M0,{hy:.0f}L{W},{hy:.0f}" stroke="#F0BE80" stroke-opacity=".25"/>')
     return svg(W, H, ''.join(body) + grain_rect(W, H, .04), defs, 'scene', 'Sunset over the sea, the sun just above the horizon'), sp, hy
+
+def day_scene(alt, az, size_deg, mag=1, uid='dy', pitch=22.0, f=900, lit=True):
+    """Observer view for the sun-size frames. The sun disc is drawn at its true angular size from the model
+    (radius = f * tan(size / 2)), times the optional display magnification. Sky and sea colours are decoration, not modelled.
+    lit=False: the model says the sun's light does not reach this place (outside the light radius): dark sky, sun drawn as an outline."""
+    cx, cy = 542, 430
+    cam = sky.Cam(az, pitch, f, cx, cy)
+    hy = cy + f * math.tan(pitch * D2R)
+    sp = cam.proj(alt * D2R, az * D2R)
+    rad = f * math.tan(size_deg / 2 * D2R) * mag
+    t0, t1, t2 = ('#26548A', '#4F82B4', '#B5D0E2') if lit else ('#04070D', '#0A1220', '#16243A')
+    s0, s1, s2 = ('#7FA3BE', '#2F5A7C', '#0B2236') if lit else ('#1B2A3E', '#0B1626', '#04070C')
+    defs = f'''<linearGradient id="sky{uid}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="{hy:.0f}"><stop offset="0" stop-color="{t0}"/><stop offset=".55" stop-color="{t1}"/><stop offset="1" stop-color="{t2}"/></linearGradient>
+<linearGradient id="sea{uid}" x1="0" y1="{hy:.0f}" x2="0" y2="{H}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="{s0}"/><stop offset=".06" stop-color="{s1}"/><stop offset="1" stop-color="{s2}"/></linearGradient>
+<radialGradient id="glow{uid}" cx="{sp[0]:.0f}" cy="{sp[1]:.0f}" r="150" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".55"/><stop offset=".3" stop-color="#FFF3D0" stop-opacity=".22"/><stop offset="1" stop-color="#FFF3D0" stop-opacity="0"/></radialGradient>'''
+    body = [f'<rect width="{W}" height="{H}" fill="url(#sky{uid})"/>']
+    rnd = random.Random(21)
+    if lit:
+        for i in range(9):
+            y = 70 + rnd.random() * (hy - 220); x = rnd.random() * 1000 - 60; w = 220 + rnd.random() * 420
+            body.append(f'<ellipse cx="{x+w/2:.0f}" cy="{y:.0f}" rx="{w/2:.0f}" ry="{10+rnd.random()*14:.1f}" fill="#FFFFFF" opacity="{0.05 + rnd.random()*0.09:.2f}"/>')
+        body.append(f'<rect width="{W}" height="{hy:.0f}" fill="url(#glow{uid})"/>')
+        body.append(f'<circle cx="{sp[0]:.1f}" cy="{sp[1]:.1f}" r="{max(rad, 0.8):.2f}" fill="#FFFBEA"/>')
+    else:
+        body.append(starfield(W, int(hy), 300, 31, maxr=1.1))
+        body.append(f'<circle cx="{sp[0]:.1f}" cy="{sp[1]:.1f}" r="{max(rad, 3):.2f}" fill="none" stroke="{SUN}" stroke-width="1.6" stroke-opacity=".9"/>')
+    body.append(f'<rect y="{hy:.0f}" width="{W}" height="{H-hy:.0f}" fill="url(#sea{uid})"/>')
+    for i in range(70):
+        y = hy + 4 + i * 3.6 + rnd.random() * 2; w = 8 + i * 1.4 + rnd.random() * 18; x = rnd.uniform(0, 1100)
+        body.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="1.2" fill="#CFE3F0" opacity="{(max(0.04, 0.22 - i*0.003) if lit else 0.04):.2f}"/>')
+    body.append(f'<path d="M0,{hy:.0f}L{W},{hy:.0f}" stroke="#DCEBF5" stroke-opacity="{.35 if lit else .15}"/>')
+    return svg(W, H, ''.join(body) + grain_rect(W, H, .04), defs, 'scene', 'Observer view of the sky over the sea with the sun at the size the selected model predicts'), sp, hy
 
 if __name__ == '__main__':
     out = './test/'

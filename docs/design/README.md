@@ -36,8 +36,20 @@ Hallmark, Astryx, 21st.dev, Hairline and Unslop are not connected to this team, 
 
 - Both models get the same layout, the same size, the same HUD and the same words; they differ only by a 9 px dot and the geometry.
 - Every model-specific number is labelled as that model's ("this model", "what it predicts"). The photo card is titled "What cameras record" with the photographer and licence beside it.
-- The flat model's numbers (sun height, lit-circle radius, sun diameter, star dome apex) are shown as editable **assumed values** with a "Reset to defaults" button and a one-line reason for each, never hidden.
+- The flat model's numbers (sun height, sun diameter, light radius; star dome apex in Star trails) are shown as editable **assumed values** with a "Reset to defaults" button and a one-line reason for each, never hidden.
 - When a model predicts something that isn't visible (Polaris from the southern hemisphere), the HUD says so plainly: "26° below the horizon from here" (Globe) or "21° above the horizon in this model" (Flat). No "debunk" language anywhere.
+
+## Round 2 (Kyle's five fixes): what changed in the design
+
+Pages: `map-style.html` (new), `demo-sun.html` and `demo-stars.html` (updated). Same tokens.
+
+- **Map: Line art / Satellite (fix 5).** A segmented control labelled "Map" in the panel, directly under Model and View, Outside view only (the observer sees the sky, not the map). Line art stays the default. Satellite shows real Earth colours on the globe and the disc from the same equirectangular texture. Night side: about 15% brightness, blue-ink tint, a soft 14° terminator, so Hervey Bay can still be found. Flat disc: the unlit area is about 22% brightness, the light radius keeps its dashed amber ring. The 30° graticule stays on, drawn as a dark under-line plus an ivory line so it holds over snow and desert. Loading (progress hairline, line art stays until ready), failure ("Try again") and the credit line under the control are all specified on the page.
+- **Labels (fix 2).** A "Labels" chip group in each demo panel, remembered on this device. Sunrise and sunset: Sun, Place, and Terminator (globe) or Light radius (flat). Star trails: Polaris, Sigma Octantis, Southern Cross. Sun and star labels are separate sets.
+- **Parameters per demo (fix 3).** Each demo's "Model parameters" shows only what matters there. Star trails, flat: star dome apex. Star trails, globe: nothing to adjust (stars very far, fixed). Sunrise and sunset, flat: sun height, sun diameter, light radius. Globe: fixed values, shown read-only. "Lit circle" is now "Light radius" everywhere.
+- **Sun size (fix 4).** Observer view draws the sun at its true angular size, radius in px = f × tan(size ÷ 2). A "Sun's angular size" card shows size now, the observed ≈ 0.53° (NASA Sun Fact Sheet), the range while lit (flat: 0.20° to 0.59° at Hervey Bay on 14 Dec with the default values) and a small chart across the day with a "now" dot. An optional "Magnify sun ×1 to ×20" slider is display-only, labelled on the scene ("drawn ×10") and in the panel. At ×1 the flat sun is only a few pixels wide, which is the true size, so the frames at 8:00 am use ×10 for both models. Outside view keeps the sun as a marker and says so ("marker not to scale"). When the flat model puts a place outside the light radius (6:21 pm at Hervey Bay), the sky is dark and the sun is shown as an outline, with the reason in its label.
+- **Panel length.** The panel now scrolls at 1440×900 (header and sound card stay pinned; a soft fade at the bottom edge shows there is more). I no longer claim it fits without scrolling.
+
+Numbers in these frames come from the mock-up geometry, not Karan's core. Wherever the two differ, the core wins.
 
 ## Open items
 

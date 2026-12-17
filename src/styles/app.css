@@ -85,6 +85,11 @@ h1, h2, h3, p { margin: 0; }
 .panel-body { position: relative; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--s-3) var(--s-3); scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; opacity: 1; transition: opacity var(--d-base) ease-out 60ms; }
 .panel-rail { position: relative; display: none; flex-direction: column; align-items: center; gap: var(--s-2); padding: var(--s-2) 0; overflow-y: auto; }
 .panel.is-collapsed { width: var(--panel-w-collapsed); }
+.panel-body.has-more { -webkit-mask-image: linear-gradient(#000 calc(100% - 36px), transparent); mask-image: linear-gradient(#000 calc(100% - 36px), transparent); }
+.field.is-busy { position: relative; }
+.field.is-busy::before { content: ""; position: absolute; left: 0; right: 0; top: -4px; height: 1px; background: linear-gradient(90deg, transparent, var(--ivory-100), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: hairline 1.1s linear infinite; }
+@keyframes hairline { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+.hint-action { justify-self: start; min-height: 32px; padding: 0 var(--s-3); }
 .panel.is-collapsed .panel-title { opacity: 0; width: 0; overflow: hidden; }
 .panel.is-collapsed .panel-body { opacity: 0; pointer-events: none; position: absolute; visibility: hidden; transition: none; }
 .panel.is-collapsed .panel-rail { display: flex; }
@@ -329,3 +334,10 @@ html.reduced-motion .title-block { transform: none; }
 .chip-toggle[aria-pressed="true"] .chip-check { opacity: 1; }
 .chip-toggle[aria-pressed="false"] { color: var(--ivory-300); border-color: var(--line-2); }
 .chip-toggle:hover { background: rgba(243, 238, 226, 0.08); }
+/* quick places: the chip for the current place is filled; the group names sit close to their chips */
+.place-chip[aria-pressed="true"] { background: var(--ivory-100); color: var(--ink-900, #0b0c0f); border-color: transparent; }
+.place-chip[aria-pressed="true"]:hover { background: var(--ivory-100); }
+.custom:has(.place-chip) .chips-title { margin: var(--s-2) 0 0; }
+.custom:has(.place-chip) .chips-title:first-child { margin-top: 0; }
+.custom:has(.place-chip) .chips { margin-top: 0; }
+.place-note { margin-top: var(--s-2); }

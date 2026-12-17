@@ -3,7 +3,7 @@
  * Pure sky maths lives behind SkyCoreApi in ./core and is imported by demos through ctx.core.
  * Only type imports from three here, so this file costs nothing at runtime.
  */
-import type { Group, IUniform, PerspectiveCamera, Vector3, Vector4 } from 'three';
+import type { Group, IUniform, PerspectiveCamera, Scene, Vector3, Vector4 } from 'three';
 import type { FlatParams, LatLon, ModelKind, PhotoRecord, Place, SkyCoreApi, Vec3 } from './core';
 
 /* ------------------------------------------------------------------ shared state */
@@ -18,7 +18,11 @@ export interface SharedState {
   /** Requested model. The stage animates the morph towards it. */
   model: ModelKind;
   view: ViewMode;
-  /** Observer view look direction (target; the camera eases towards it). */
+  /**
+   * Observer view look direction (target; the camera eases towards it).
+   * fovDeg is the HORIZONTAL field of view of the lens (round 2, item 14), 10..180, default 39.6 (50 mm). It was a vertical angle
+   * before this change: the stage converts with LensApi.vFovFromHFov. Shared by every demo and saved in settings.
+   */
   look: { azDeg: number; altDeg: number; fovDeg: number };
   /** Simulated clock. Star trails drives rate; sunrise/sunset drives epochMs. */
   time: { epochMs: number; rateSecPerSec: number; playing: boolean };
@@ -28,6 +32,11 @@ export interface SharedState {
   reducedMotion: boolean;
   /** When true a click on the model picks a new place (disabled while morphing). */
   pickMode: boolean;
+  /**
+   * How a change of `place` is presented. 'fly' (default when absent): the eased fly-to. 'follow': the pin and observer frame
+   * move immediately and the camera does not fly. Demo 3 sets 'follow' while the observer drifts, and restores 'fly' on stop and exit.
+   */
+  placeMotion?: 'fly' | 'follow';
 }
 
 export interface Store<T> {
@@ -79,7 +88,21 @@ export interface ControlBase {
 
 export type Control =
   | (ControlBase & { type: 'segmented'; options: { value: string; label: string; icon?: IconName }[]; value: string; onChange(v: string): void })
-  | (ControlBase & { type: 'slider'; min: number; max: number; step: number; value: number; format?: (v: number) => string; onChange(v: number): void })
+  | (ControlBase & {
+      type: 'slider';
+      min: number;
+      max: number;
+      step: number;
+      value: number;
+      format?: (v: number) => string;
+      onChange(v: number): void;
+      /** Labelled ticks on the track (the lens slider). */
+      marks?: { value: number; label: string; detail?: string }[];
+      /** true: the marks are equally spaced along the track and the value is piecewise-linear between them. false/absent: positions follow min..max. */
+      marksEvenly?: boolean;
+      /** Magnetic snap to a mark when the thumb is within this many value units. Holding Alt bypasses it. */
+      snapWithin?: number;
+    })
   | (ControlBase & { type: 'toggle'; value: boolean; onChange(v: boolean): void })
   /** Exactly one 'primary' per panel is allowed (the renderer asserts this in dev). */
   | (ControlBase & { type: 'button'; variant: 'primary' | 'secondary' | 'ghost'; icon?: IconName; onClick(): void })
@@ -88,6 +111,13 @@ export type Control =
   | (ControlBase & { type: 'note'; text: string })
   /** Escape hatch for things like the photo card. Must build DOM with textContent, never innerHTML. */
   | (ControlBase & { type: 'custom'; mount(el: HTMLElement): Disposable });
+
+/**
+ * Demo 3 (U3). Place search combobox (same component and the same debounced search as the shell's Place section) plus optional one-click presets.
+ * NOT in the Control union yet, because adding a member breaks the exhaustive switch in ui/panel.ts. Rohan adds `| PlaceControl` to `Control`
+ * and the renderer case in the same commit.
+ */
+export type PlaceControl = ControlBase & { type: 'place'; value: Place | null; presets?: Place[]; onChange(p: Place): void };
 
 export interface PanelSection {
   id: string;
@@ -102,7 +132,10 @@ export interface PanelSection {
 /** Handle returned to the demo so it can push changes without re-rendering the whole panel. */
 export interface PanelHandle {
   /** Update a readout, slider value, segmented value, toggle, or button label. Cheap; the renderer batches to one rAF. */
-  update(controlId: string, patch: { value?: string | number | boolean; label?: string; disabled?: boolean }): void;
+  update(
+    controlId: string,
+    patch: { value?: string | number | boolean; label?: string; disabled?: boolean; hidden?: boolean; hint?: string; busy?: boolean; action?: { label: string; onClick: () => void } | null },
+  ): void;
   /** Replace a whole section (e.g. when the observer moves from north to south and the hint text changes). */
   replaceSection(section: PanelSection): void;
 }
@@ -133,7 +166,7 @@ export interface LabelSpec {
   text: string;
   /** Second line, smaller, e.g. "South Star (faint)". */
   detail?: string;
-  kind: 'star' | 'pole' | 'compass' | 'sun' | 'place';
+  kind: 'star' | 'pole' | 'compass' | 'sun' | 'moon' | 'place';
   /**
    * Write the label's anchor in the SAME space the camera renders in (observer space when in observer view,
    * world space when outside). Return false to hide this frame. Called once per frame per visible label.
@@ -160,6 +193,29 @@ export interface StageApi {
   /** Cast a ray from normalised device coordinates onto the current surface. null while morphing or off the model. */
   pick(ndcX: number, ndcY: number): LatLon | null;
   requestRender(): void;
+  /**
+   * Demo 3. Optional until Rohan implements them (U3); the moon-face demo refuses to start without them.
+   * Eases the opacity of the Earth surface (1 = opaque). Time constant about 0.3 s (0.12 s with reduced motion). Does not touch the sky layers.
+   */
+  setEarthOpacity?(alpha01: number): void;
+  /** Draws an extra scene through its own camera into a rectangle of the canvas (scissor viewport), after the main pass. */
+  addInset?(spec: InsetSpec): InsetHandle;
+  /**
+   * Eases the outside camera so a bounding sphere fills the view (target and distance only; yaw and pitch are the user's).
+   * Instant with reduced motion. Never called every frame: only on enter, on a change of cities, and on a model change.
+   */
+  frameBounds?(center: Vec3, radius: number): void;
+}
+
+export interface InsetSpec {
+  scene: Scene;
+  camera: PerspectiveCamera;
+  /** CSS-pixel rectangle on the canvas, origin top-left. Read every frame (the panel can move). null = skip this frame. */
+  rect(): { x: number; y: number; w: number; h: number } | null;
+}
+export interface InsetHandle extends Disposable {
+  /** Ask for a repaint after the demo changed the inset scene (render on demand). */
+  invalidate(): void;
 }
 
 /* ------------------------------------------------------------------ audio (owned by Rohan) */
@@ -224,6 +280,11 @@ export interface DemoContext {
   photos: readonly PhotoRecord[];
   /** Aborted when the user leaves the demo. Pass it to fetch and long awaits. */
   signal: AbortSignal;
+  /**
+   * Demo 3. A positioned div above the canvas and below the panel (pointer-events: none; children may opt in), emptied on exit.
+   * Home of the inset frame, which must NOT sit inside the glass panel (backdrop-filter would blur the inset). Optional until U3.
+   */
+  overlayRoot?: HTMLElement;
 }
 
 export interface DemoInstance {

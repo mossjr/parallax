@@ -26,14 +26,63 @@ export const DEFAULT_PALETTE: EarthPalette = {
 type Ring = number[][];
 type Geom = { type: string; coordinates: unknown };
 
+/**
+ * Natural Earth cuts land at the antimeridian, but a single ring can still hop from lon +180 to -180 (Eurasia through Chukotka, Antarctica,
+ * Fiji). Drawn as it is, that hop is a straight line across the whole map and, with even-odd fill, swaps land and ocean in a band. So each ring
+ * is made continuous (longitudes unwrapped past +-180) and then drawn once for each 360 degree copy that lands on the map. A ring that goes right
+ * round a pole (Antarctica) is closed down to the pole, which is where its inside lies.
+ */
+export function unwrapRing(ring: Ring): Ring | null {
+  if (ring.length < 4) return null;
+  const out: Ring = [];
+  let shift = 0;
+  let prev = ring[0]![0]!;
+  let minLat = 90;
+  let maxLat = -90;
+  for (let i = 0; i < ring.length; i++) {
+    const [lon, lat] = ring[i]!;
+    if (i > 0) {
+      const d = lon! + shift - prev;
+      if (d > 180) shift -= 360;
+      else if (d < -180) shift += 360;
+    }
+    const x = lon! + shift;
+    prev = x;
+    out.push([x, lat!]);
+    minLat = Math.min(minLat, lat!);
+    maxLat = Math.max(maxLat, lat!);
+  }
+  if (maxLat - minLat < 0.01) return null; // a sliver along the pole line: nothing to fill
+  const first = out[0]!;
+  const last = out[out.length - 1]!;
+  const span = last[0]! - first[0]!;
+  if (Math.abs(span) > 180) {
+    // the ring circles a pole: finish it along the pole itself instead of straight back across the map
+    const poleLat = (minLat + maxLat) / 2 < 0 ? -90 : 90;
+    out.push([last[0]!, poleLat], [first[0]!, poleLat]);
+  }
+  return out;
+}
+
 function drawRing(ctx: CanvasRenderingContext2D, ring: Ring, w: number, h: number): void {
-  ring.forEach(([lon, lat], i) => {
-    const x = ((lon! + 180) / 360) * w;
-    const y = ((90 - lat!) / 180) * h;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  });
-  ctx.closePath();
+  const pts = unwrapRing(ring);
+  if (!pts) return;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const p of pts) {
+    lo = Math.min(lo, p[0]!);
+    hi = Math.max(hi, p[0]!);
+  }
+  for (const off of [-360, 0, 360]) {
+    if (hi + off < -180 || lo + off > 180) continue; // this copy is off the map
+    pts.forEach(([lon, lat], i) => {
+      const x = ((lon! + off + 180) / 360) * w;
+      const y = ((90 - lat!) / 180) * h;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+  }
 }
 
 export function landGeometries(topo: Topology): Geom[] {
@@ -65,9 +114,14 @@ export function drawEarth(canvas: HTMLCanvasElement, land: Geom[], palette: Eart
   ctx.stroke();
 
   // Graticule every 15 degrees, the equator and prime meridian a little stronger, so position can be read on both models.
+  drawGraticule(ctx, w, h, palette.graticule, palette.graticuleStrong);
+}
+
+/** Lines of latitude and longitude every 15 degrees; the equator and the prime meridian are drawn in the second colour. */
+export function drawGraticule(ctx: CanvasRenderingContext2D, w: number, h: number, soft: string, strong: string): void {
   ctx.lineWidth = Math.max(1, w / 2800);
   for (let lon = -180; lon <= 180; lon += 15) {
-    ctx.strokeStyle = lon === 0 ? palette.graticuleStrong : palette.graticule;
+    ctx.strokeStyle = lon === 0 ? strong : soft;
     const x = ((lon + 180) / 360) * w;
     ctx.beginPath();
     ctx.moveTo(x, 0);
@@ -75,7 +129,7 @@ export function drawEarth(canvas: HTMLCanvasElement, land: Geom[], palette: Eart
     ctx.stroke();
   }
   for (let lat = -75; lat <= 75; lat += 15) {
-    ctx.strokeStyle = lat === 0 ? palette.graticuleStrong : palette.graticule;
+    ctx.strokeStyle = lat === 0 ? strong : soft;
     const y = ((90 - lat) / 180) * h;
     ctx.beginPath();
     ctx.moveTo(0, y);

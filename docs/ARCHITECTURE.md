@@ -93,7 +93,7 @@ Three screens, one `Stage` instance reused throughout (one WebGL context, no re-
 **Shareable URL state** (read on load, written with `history.replaceState`, debounced 300 ms). All values are validated and clamped; unknown keys ignored; `name` is displayed only through `textContent`, max 80 chars.
 
 ```
-/?demo=star-trails&lat=-25.2876&lon=152.7694&name=Hervey%20Bay&model=flat&view=observer&az=180&alt=30&fov=70&t=2026-12-21T10:00:00Z&rate=1800&hero=disc
+/?demo=star-trails&lat=-25.2876&lon=152.7694&name=Hervey%20Bay&model=flat&view=observer&az=180&alt=30&fov=40&t=2026-12-21T10:00:00Z&rate=1800&hero=disc
 ```
 
 `demo` skips the title and menu, `hero=globe|disc` fixes the title hero (otherwise random, alternating on each return to the title), `t` pins the simulated clock. This is also the test hook for Siddharth (section 11) and how Kyle's success scenario ("fly to Hervey Bay, start a star trail, flip models") can be a link.
@@ -261,7 +261,7 @@ During a morph, sky layers cross-fade: globe sky alpha `1 − smoothstep(0, 0.4,
 |---|---|
 | `title` | autonomous orbit: yaw 2.2°/s, elevation 12° to 18° breathing, narrow lens (FOV 35°), the hero model (globe or disc) from a low, cinematic angle; the menu fades in after 2.5 s. Reduced motion: 10% speed. |
 | `outside` | **orbit camera** `(target, distance, yaw, pitch)` with world +Y up, pitch clamped ±85°, damped (critically damped spring, ω ≈ 12). Left-drag orbits, wheel zooms (distance 1.15 to about 9), click picks (if pick mode). The target blends between the model centre (far) and the pin (near): `target = lerp(centre, P(pin, t), w)` with `w = 1 − smoothstep(0.8, 2.5, distance)`, so close zoom stays on the pin and far zoom frames the model. |
-| `observer` | camera at the observer origin, looking `(az, alt)` with up = local up. Drag looks (degrees per pixel scale with FOV), wheel changes FOV (20° to 100°, default 70°). Eased by a critically damped spring toward `state.look`. |
+| `observer` | camera at the observer origin, looking `(az, alt)` with up = local up. Drag looks (degrees per pixel = horizontal FOV / canvas width, so the sky follows the cursor at the centre), wheel changes the lens (10° to 180° horizontal, default 39.6°, see 5.9). Eased by a critically damped spring toward `state.look`. |
 | `transition` | a `Flight` (below). Input is ignored except Esc/back. |
 
 `camera.near/far` are adaptive in `outside`: `near = clamp(0.05 · height above the surface, 1e-3, 0.1)`, `far = distance + 8`.
@@ -311,7 +311,53 @@ In `outside` mode there is a single pass with the adaptive near/far above.
 
 Same stage, `title` camera mode, hero model chosen at random (alternating on each return). Globe hero: slow rotation, atmosphere rim (fresnel in the surface shader), a sun-lit limb, the camera-centred starfield behind. Disc hero: low-angle orbit, the rim lit, the dome faintly visible with stars, the sun circling above. A restrained wordmark and the menu fade in; `audio.playScene('title')` starts on the first click (browsers need a gesture). The look is Aditya's (A1); the engine requirement is only that the hero shot costs less than the demo scenes.
 
-## 6. The two demos
+### 5.9 The lens: one field-of-view control for every demo (round 2, item 14)
+
+Design note (Vikram, 2026-12-17). Contracts on main, additive, `tsc` and 224 tests green: `LensApi` and `LensMark` in `core.ts`; slider `marks`, `marksEvenly`, `snapWithin` in `app.ts`; the meaning of `SharedState.look.fovDeg` is documented there.
+
+**What changes in meaning.** `look.fovDeg` is now the **horizontal** FOV of the lens (the slider's unit). The code today treats it as the vertical angle (`cam.fov = look.fov`, camera.ts and stage.ts), so every place that sets `camera.fov` converts with `vFovFromHFov(h, aspect) = 2·atan(tan(h/2)/aspect)`. Anything saved or linked with the old meaning (`fov=` in the URL, the 75° and 70° defaults in shell.ts and camera.ts) is reset to the new default rather than reinterpreted.
+
+**Range, marks, default.** Range 10° to 180°. Marks (full-frame, `h = 2·atan(36 / 2f)`; I recomputed each): telephoto 200 mm = 10.3°, portrait 85 mm = 23.9°, **50 mm = 39.6° (default)**, phone ~26 mm = 69.4°, wide 14 mm = 104.25°, fisheye = 180°. The marks are equally spaced on the track with the value piecewise-linear between them (`marksEvenly`), because spacing by degrees would crowd the first three into the left fifth. Snap is magnetic within 1.5° (Alt bypasses it); arrow keys step 1°, PageUp and PageDown jump between marks. The wheel in Observer view multiplies the FOV (`exp(delta × 0.0012)`, as now) over the new range and writes the same state, so the slider follows. It is stored in settings as `lensFovDeg` (additive to `parallax.settings.v1`; a missing or out-of-range value means the default), shared by all demos, and `fov=` in the URL overrides it for that visit.
+
+**Readout.** Computed live from `focalMmFromHFov`: for example "40° horizontal · like a 50 mm lens". Above 104.25° it reads "Fisheye projection". One check on the brief's example: 62° is about 30 mm, not 28 mm (28 mm is 65.5°), so do not hard-code the sentence. The info note (full human vision about 200° incl. peripheral, cannot be shown flat) is a `note` control under the slider; Karan cites the eye figures. One wording flag for Arjun (D17).
+
+**Projection (this is the part that matters).** One function pair, in `core`, is the single source of truth:
+
+```
+r      = distance from the screen centre / half the width     (1 at the left and right edges)
+rectilinear:  tan θ = r · tan(h/2)          (what a normal camera does; three.js perspective)
+equidistant:  θ = r · (h/2)                 (the fisheye the brief asks for)
+θ(r) = (1 − w) · atan(r · tan(h/2)) + w · r · (h/2),   w = smoothstep(104.25°, 130°, h)
+```
+
+Both reach θ = h/2 at r = 1, so "62° horizontal" is true at every w. **Why a blend and not a switch at 110°:** at a hard switch the centre of the picture jumps 49% (at 110° the centre is 8.8 px per degree rectilinear and 13.1 px per degree equidistant, 1440 px wide); the blend moves the centre smoothly. It still bumps about 20% somewhere in 104° to 130° (the centre scale is not monotonic there, a property of equidistant with a fixed edge angle), which I judge acceptable over a pop. The 14 mm mark stays purely rectilinear, so that label is honest. "Fisheye projection" appears as soon as w > 0.
+
+**Rendering.**
+- **Up to 104.25° (w = 0): one pass, a normal `PerspectiveCamera`.** No extra cost at all. This covers 5 of the 6 marks.
+- **Above it: render the same passes into a cube render target and resample it.** Per frame: for each cube face that the screen actually needs, render the current path (observer: sky pass then ground pass) with a 90°, aspect 1 camera whose axes are the look camera's own, into the face; then one full-screen quad does the pixel → angle → direction → cube sample. The faces needed are found once per FOV or size change by sampling a 161×161 grid of screen points. **I computed this for 1440×900: 3 faces (front, left, right) at 104° to 120°, 5 faces (adding up and down) at 130° and above (not sampled in between); the back face is never needed.** Do not use a vertex-shader fisheye: the dome and ground are large triangles and would bend wrongly.
+- **Cube face size** 1024 (high), 768 (balanced), 512 (low), **no depth buffer** (the sky pass already draws with depth test off and `renderOrder`; the ground pass is ordered after it). Memory: about 25, 14 and 6 MB (RGBA8, 6 faces); on high that sits close to the 32 MB texture budget, so Rohan measures it and drops to 768 if the satellite map is loaded. No MSAA on the cube; stars are soft points, so the cost is a slightly softer horizon edge. Cap the device pixel ratio at 1 for the fisheye output (the picture is resampled anyway). Verify the cube handedness with the compass test below before trusting any look: three's `CubeCamera` and a `samplerCube` follow a flipped convention.
+- **Cost estimate (not measured; Siddharth measures):** fill is 3 to 5 faces at up to 1024² (3 to 5 Mpx, against 1.3 Mpx for a normal frame) of cheap sky shaders, plus one full-screen quad. The heavy item is star trails: the instanced ribbons are drawn once per face, so at 5 faces on `high` (640k triangles each) that is 3.2M triangles, far over the 700k budget. **Rule: while the fisheye path is active, trails use the `low` tier (16 segments, about 152k triangles per face, so about 0.46M with 3 faces and 0.76M with 5) and the star cap of the current tier.** The existing adaptive resolution (`autoPerf`) and quality drop still apply on top. Budget gate: the fisheye path must hold 60 fps on the reference laptop at 3 faces and at least 45 fps at 5 faces on `balanced`; if not, cube size goes down a step first.
+- **Outside view: perspective only.** The Outside view applies the same horizontal FOV up to 104.25° (re-framing with `frameBounds` and `farDistance(morph, fov)` so the model stays in frame; the distance already takes a fov argument). Above that the Outside view stays at 104.25° and the slider note says "Fisheye is shown in Observer view". Reason: Outside has a sideways view offset for the panel, a morphing Earth shader, adaptive near and far, and click picking, and a fisheye there needs all four to learn the new mapping for no gain; the brief asks for Observer first. If Kyle wants it later it is the same wrapper plus an inverse mapping for picking (`radiusFromAngle` exists for this).
+
+**Everything that turns an angle into a pixel must use the one mapping.** Today `labels.ts` and `hud.ts` call `Vector3.project(camera)`, which is rectilinear only. Replace both with a `Projection` object owned by the stage (`project(dirInCameraSpace, out)` and `unproject`) that is a thin wrapper over `LensApi.radiusFromAngle` in fisheye and over the camera matrix otherwise. Specifically:
+- **Altitude ruler:** already placed by projecting each altitude's direction (hud.ts line 143), so it is angle-true in perspective; it only needs the new `Projection`.
+- **Compass tape:** `translateX(-az × PX_PER_DEG)` uses a constant scale, so it is correct only if that constant equals the lens's centre scale. Use `centrePxPerDeg(h, width)` instead of the constant (for 1440 px: 143.6 px/deg at 10°, 34.9 at 39.6°, 18.2 at 69.4°, 9.8 at 104.25°, 8.0 at 180°). The tape is exact at the centre of the picture, which is what a heading needle is.
+- **Look-drag sensitivity** is `fov / 900` now (a vertical-angle assumption); make it `h / width` so the sky follows the cursor at the centre in every projection.
+- **Labels** (kind star, pole, sun, moon, place) project through the same object and hide when θ > 90° or outside the viewport.
+- **Sun and Moon sizes are angles, not pixels.** In the Observer view the Sun and the Moon are drawn at their true angular diameter (core values; 0.53° and about 0.52°) and shrink as the lens widens: about 76 px at 10°, 18.5 px at 39.6°, 9.6 px at 69.4°, 5.2 px at 104.25° and 4.2 px at 180° across a 1440 px canvas (centre scale times 0.53°; computed, not measured). The readouts come from core and never read the lens, so they cannot change with it. The "not to scale" minimum size and the optional magnify toggle (round 2) are the only pixel-based sizes, stay labelled, and must not be on by default in Observer view. In the flat model the Sun is world geometry and gets its size from the projection for free. The globe model's camera-centred disc must be a true angular size: build it as a camera-facing disc of radius `tan(α)` at unit distance, which a rectilinear lens stretches at the edges exactly as a real lens would; the fisheye samples it from cube faces.
+- **The Moon demo's inset is not affected**: it is a fixed camera with its own field of view (6.3.8). Its main view, `frameBounds` and the look-lock use the global lens.
+
+**Defaults.** Observer default becomes 39.6°. Vertical extent at 16:10 is then only 25.6°, so the demos' default look altitude must be chosen so the features in 6.1 and 6.2 are in frame: facing the south celestial pole from Hervey Bay (pole at 25.3°) needs a look altitude of about 20°, and at the equator about 8°. The shell's current default look is `alt: 28, fov: 75` (shell.ts); change both together.
+
+**Tests (Siddharth), measured on screenshots with `?t=`, `?fov=`, frozen clock, reduced motion.**
+1. **Angles from pixels.** For two catalogue stars with known separation (`core.separationDeg`; for example Acrux and Gacrux, and Alpha and Beta Centauri) near the centre, convert each pixel to a ray with `angleFromRadius` and compare the angle between rays to the catalogue value. Within 0.3° at 10°, 39.6°, 69.4°, 104.25°, 140° and 180°.
+2. **Sun and Moon.** The Sun and Moon readout text is identical across 10°, 39.6°, 104.25° and 180°, and the drawn disc diameter at the centre matches `0.53° × centrePxPerDeg` within 1 px.
+3. **Ruler and tape.** Altitude ruler ticks sit on the projected positions of their directions (within 2 px at the centre line); tape scale equals `centrePxPerDeg`.
+4. **Compass handedness in fisheye.** At 180° facing north, a star known to be east of the centre appears on the right, and one above the horizon appears above it; same as at 39.6°.
+5. **Continuity.** Dragging the slider from 100° to 135° produces no frame-to-frame jump larger than the centre-scale change (the blend), and the mark labels are true (the readout at the 14 mm mark says "like a 14 mm lens").
+6. **Perf.** The budget gate above, with `?perf=1`, on the reference laptop.
+
+## 6. The demos
 
 ### 6.1 Star trails
 
@@ -332,6 +378,135 @@ Same stage, `title` camera mode, hero model chosen at random (alternating on eac
 - **Flat**: the sun object (a sprite with a minimum on-screen size in outside view, flagged "not to scale" in the label, plus the true-size value in the readouts), its circular path over the year, the **light cone** (translucent cone to the lit circle of radius `lightRadiusKm`), and the soft lit circle on the disc. Readouts: straight-line elevation, azimuth, distance, apparent diameter, "inside the lit circle".
 - **Comparison table** (always both columns): Globe predicts / Flat predicts / What cameras record, for sun altitude at the lit-edge moment, apparent diameter at sunrise vs noon, and day length. The "What cameras record" column carries only values with a cited source; otherwise it shows the photo card instead.
 - Flat-model note that is displayed in the Model parameters section and is part of neutrality, not a rebuttal: *"Straight-line geometry. Effects such as atmospheric refraction or perspective convergence are not modelled."* Copy to be reviewed by Arjun (D2).
+
+### 6.3 The Moon's face (Demo 3)
+
+Design note (Vikram, 2026-12-17). Module: `src/demos/moon-face/`, one `registry.ts` line, `photoDemo: 'moon-face'`. The contracts are on main and `tsc` plus the 165 existing tests still pass: in `core.ts` `MoonView`, `MoonParams`, `MoonFaceRule`, `MoonCoreApi` and optional `FlatParams` Moon fields; in `app.ts` `InsetSpec`, `PlaceControl`, `placeMotion`, `overlayRoot`, the `'moon'` label kind, and optional `setEarthOpacity`, `addInset`, `frameBounds` on the stage. All of it is additive, so nothing on main broke. Each optional hook becomes required when Rohan's U3 lands.
+
+**What I ran.** Stdlib Python against **JPL Horizons** (DE441, queried live today; the script is not in the repo):
+- 54 topocentric rows (London, Sydney, Quito, Hervey Bay, Reykjavik, Santiago; 24 to 26 Dec 2026, 6-hourly). With Horizons' apparent RA/Dec as input, my frame maths gives altitude within 0.002° and azimuth within 0.008° of Horizons. This checks the frame, not Karan's Moon series.
+- The pole model in 6.3.2 gives a position angle within 0.022° of Horizons' `NP.ang`, and a pole direction within 0.031° of Horizons' pole RA/Dec. A wrong sign on the tilt would be about 3° out, so the sign is right.
+- The vector form of the roll and the textbook form `q − P` agree exactly on all 54 rows.
+- The London to Sydney drift and the flat-model numbers in 6.3.4 come from the same script, with Horizons' geocentric RA/Dec for 2026-12-24 18:00 UT.
+- **Not verified:** shaders, texture orientation, the inset's look, Karan's own Moon series, photo licences.
+
+#### 6.3.1 What the demo shows
+
+One quantity, **the tilt of the Moon's face** (`rollDeg`: the clockwise angle of lunar north from "your up" in the image, 0 = north up, 180 = upside down), computed from each model's own geometry, shown for both models side by side next to real photographs. The drift ("Keep your eye on the Moon") moves the observer along a path at a frozen instant and the tilt changes continuously.
+
+#### 6.3.2 Globe model
+
+Everything is dot products in one frame, so there is no sign juggling. Use scene axes for the engine and equatorial of date for the tests; the vectors are the same either way.
+
+- `m` = unit vector from the observer to the Moon. `U` = the observer's zenith. `U' = normalise(U − (U·m) m)`. `R = m × U'`. This is the sight frame: x = R (right), y = U' (up), z = −m (toward the observer). Check: facing north, `N × Up = East`, so east is on the right.
+- `n` = unit vector of lunar north. **`rollDeg = atan2(n·R, n·U')`.**
+- **Lunar north (Cassini state):** in ecliptic coordinates `n = (−sin I sin Ω, sin I cos Ω, cos I)`, with `I = 1.5424°` and `Ω` the mean longitude of the Moon's ascending node, `125.0445479° − 1934.1362891° T + 0.0020754° T²` (T in Julian centuries from J2000). Rotate to the equator about x by the obliquity of date, `23.4392911° − 0.0130042° T`. The tilt of 1.54° is toward ecliptic longitude `Ω + 90°`. Accuracy against Horizons is 0.03° (see above), far better than the ±2° Arjun allowed.
+- **Equivalent closed form, for the test:** `rollDeg = q − P`, where `q` is the parallactic angle (`tan q = sin H / (tan φ cos δ − sin δ cos H)`) and `P` is the position angle of the lunar axis east of north (Horizons' `NP.ang`, Meeus ch. 53). Code the vector form as the reference and assert the closed form agrees to 0.01°.
+- **Face centre = the sub-observer point.** Libration (the Moon's rocking, up to about 7°) is ignored and stated as such. So `face = (0, 0, 1)` and `faceOffsetDeg = 0`.
+- **Sun for the phase:** unit vector from the Moon to the sun, in the sight frame. Illuminated fraction `(1 + cos i) / 2`, where `i` is the angle between that vector and `+z`.
+- **Altitude** is topocentric (geocentric altitude minus horizontal parallax times `cos alt`, parallax about 0.95° at the horizon); the roll uses the geocentric direction (error under 1°). Azimuth is from north through east, as everywhere else.
+- **Singularity.** When the Moon is exactly at the zenith (or nadir) `U'` is undefined. It is a real property of the sky, not a bug: the image spins fast as the Moon passes near the zenith, but continuously. Guard `|U·m| > 0.999999` by keeping the previous frame's `U'`.
+
+Plain-language sanity, all reproduced in the Horizons rows below: from the northern hemisphere with the Moon near the meridian, north is up (about 0°); from the southern hemisphere with the Moon in the northern sky, about 180°; near the equator with the Moon rising, about −90°, and setting, about +90°. The "upside down in the south" reading holds when the Moon is north of the observer's zenith. South of about 29°S the Moon always transits north of the zenith; nearer the tropics it can transit south of the zenith, where north is up again.
+
+#### 6.3.3 Flat model
+
+- **Position.** The ground point under the Moon is `discPoint(dec, ra − GMST)` (the same rule as the stars, §4.5, so no new assumption). The Moon is at that point plus `moonHeightKm` straight up. Defaults mirror the sun's stated numbers: **height 5,000 km, diameter 52 km**, both adjustable.
+- **Observer.** `O = discPoint(observer)`, frame from §4.4 (up = +Y, north = toward the disc centre). `m = unit(M − O)`; altitude `asin(m_y)`; azimuth from north through east; distance `|M − O|`; angular diameter `2 atan((D/2) / distance)`.
+- **Body axes.** The geometry alone does not say which way the Moon's face points or which way is "up" on the face, so these are stated assumptions (`moonFace`), shown in Model parameters:
+
+| Rule | Face axis | Lunar north | Notes |
+|---|---|---|---|
+| **`'down'` (default, Arjun's)** | straight down, −Y | horizontal, toward the disc centre (as north is on the map) | The "toward the centre" half is my addition, because a down-facing face has no "up" until one is stated. |
+| `'inward'` | horizontal, toward the disc centre (as if locked to its circuit, like the real Moon around the Earth) | +Y (vertical) | A single orientation by construction. |
+
+- Then exactly the same sight-frame code as the globe: `north`, `face` expressed in (R, U', −m); `rollDeg = atan2(north.x, north.y)`; `faceOffsetDeg = acos(face.z)`. **One function, two models, no special cases.**
+- **Phase** is lit by the flat model's own sun at its stated height and size: `sun = unit(flatSunPosition − Moon)` in the sight frame. Nothing is added for the Moon; the geometry that is already stated decides the lit side.
+- **Not modelled and said so:** libration, atmospheric refraction, and any rule for when the Moon drops out of view (the model as stated gives none; see D13).
+
+#### 6.3.4 Numbers the tests must reproduce
+
+Horizons topocentric rows (alt and az are Horizons'; P is `NP.ang`; roll is from the vector form with the Cassini pole):
+
+| Observer | UT | Alt | Az | P | Roll |
+|---|---|---|---|---|---|
+| London | 2026-12-24 00:00 | 65.4° | 182.1° | 359.6° | **+1.8°** (north up) |
+| Reykjavik | 2026-12-24 00:00 | 50.2° | 149.9° | 359.7° | −13.9° |
+| Sydney | 2026-12-24 12:00 | 19.7° | 34.0° | 3.1° | −151.6° |
+| Santiago | 2026-12-24 06:00 | 26.6° | 343.6° | 1.2° | **+163.3°** (nearly upside down) |
+| Quito | 2026-12-24 00:00 | 10.1° | 62.0° | 0.1° | **−95.6°** (rising, on its side) |
+| Quito | 2026-12-25 12:00 | 9.0° | 294.0° | 8.5° | **+85.7°** (setting, on its side) |
+
+Karan's test tolerances (his Moon series is independent of mine): altitude and azimuth 0.15°, P 0.2°, roll 0.5° (skip cases above 80° altitude, where roll is ill-conditioned), distance 0.5%.
+
+**The drift, London to Sydney, at 2026-12-24 18:00 UT.** Horizons geocentric apparent RA 104.227493°, Dec +26.023691°, distance 356,802 km, GMST 3.27621°, so the point under the Moon is 26.0237°N, 100.9513°E. The globe-model Moon is above the horizon along the whole path (minimum 13.4°); this is a rare alignment (21 of 721 hours in the next 30 days reach 5° at every point, see D16).
+
+| u | Place on the path | Globe: alt, az, roll | Flat `down`: alt, az, roll, face offset | Flat `inward`: roll, face offset |
+|---|---|---|---|---|
+| 0 | London | 13.6°, 65.2°, **−43.4°** | 29.1°, 51.0°, **−47.4°**, 60.9° | 0.0°, 39.4° |
+| 0.25 | 53.5°N 64.8°E | 51.7°, 121.3°, −39.0° | 47.9°, 111.8°, −40.1°, 42.1° | 0.0°, 55.4° |
+| 0.5 | 28.7°N 104.8°E | 85.7°, 233.1°, +46.9° | 83.7°, 239.7°, +56.0°, 6.3° | 0.0°, 86.5° |
+| 0.75 | 2.8°S 127.3°E | 51.5°, 320.1°, +130.1° | 44.7°, 321.3°, +108.1°, 45.3° | 0.0°, 107.5° |
+| 1 | Sydney | 13.4°, 314.7°, **+134.5°** | 25.0°, 329.3°, **+93.9°**, 65.0° | 0.0°, 98.2° |
+
+Globe values are geocentric (no parallax), from Horizons' RA/Dec; with parallax the altitudes drop by up to about 0.9°. The total change in roll from London to Sydney is **+177.9° (globe)**, **+141.3° (flat `down`)** and **0° (flat `inward`)**. The largest roll step is 1.41° per 1/1440 of the path on the globe (at u ≈ 0.5, where the Moon passes 4° from the zenith) and 1.37° on the flat model. With a 30 s drift and the eased profile (peak speed 3 times the mean) that is at most about 3.4° per frame at 60 fps. The "roughly 180° apart" reading is true for London and Sydney at this instant (178°). It is not a universal constant: it depends on where the Moon is.
+
+Flat-model golden rows at the same instant (these use the explicit-ground-point function `flatMoonViewFor`, so Karan's Moon series does not matter; tolerance 0.01° for alt, az, roll, 0.05° for face offset, 0.1% for distance):
+
+| Observer | Alt | Az | Distance | Ang. diameter | Roll `down` | Offset `down` | Offset `inward` |
+|---|---|---|---|---|---|---|---|
+| London | 29.11° | 51.03° | 10,277.6 km | 0.290° | −47.41° | 60.89° | 39.45° |
+| Reykjavik | 29.04° | 41.56° | 10,299.7 km | 0.289° | −29.82° | 60.96° | 32.62° |
+| Sydney | 24.99° | 329.34° | 11,833.5 km | 0.252° | +93.86° | 65.01° | 98.22° |
+| Hervey Bay | 26.32° | 326.42° | 11,278.2 km | 0.264° | +92.04° | 63.68° | 94.12° |
+| Quito | 16.26° | 0.24° | 17,855.6 km | 0.167° | −1.21° | 73.74° | 16.27° |
+| Santiago | 13.52° | 2.86° | 21,383.5 km | 0.139° | −22.46° | 76.48° | 14.59° |
+
+`inward` roll is 0.00° for every observer (north is vertical, which is every observer's up). What the stated geometry gives, plainly: with `down`, the roll varies with where the observer stands (London −47°, Sydney +94°, a 141° spread); with `inward`, the roll is the same for everyone, but at Sydney and Hervey Bay the face axis points 94° to 98° from the line of sight, which means the face is turned away from them. The inset shows both effects directly (face seen near the limb, or not at all). The altitude is above 13° in every row because the Moon is above the disc plane. The demo shows these numbers and does not comment on them. The wording stays "Globe model predicts / Flat model predicts / What cameras record".
+
+#### 6.3.5 Drift
+
+- **Path:** `core.greatCircle(a, b, u)` samples, in both models: the same lat/lon path, drawn on the surface with `surfacePoint(lat, lon, morph)` (so on the disc it is the azimuthal-equidistant image of the great circle, a curve; the same fraction `u` is used in both). The path line is 200 points, updated into a reused `Float32Array` when the morph changes.
+- **Time is frozen** while drifting: `time.playing = false` is set on enter, so the only thing that changes is where the observer stands. The shared date-time control still works and the Moon updates when it is moved.
+- **Motion:** `p = easeInOutCubic(τ)`, `τ = elapsed / T`, default `T = 30 s` (slider 10 to 90 s). A scrubber (0 to 1) shows and sets `p`; the primary button toggles start, pause and resume; at the end the observer stays at B and the button offers "Replay". `sfx('flyStart')` and `sfx('flyEnd')` fire at the ends.
+- **Writing the observer:** each frame the demo writes `state.place` with `placeMotion = 'follow'` (so the stage does not run the eased fly-to every frame) and the name "On the way". It restores `'fly'` on pause, end and exit. The shell's Place section is disabled while a drift runs.
+- **Reduced motion:** nothing autoplays; the user presses the button or uses the scrubber. Camera reframing becomes a cross-fade. The roll itself is never smoothed: it is the physical value.
+
+#### 6.3.6 Camera
+
+- **Outside view (the main view of this demo).** The globe Moon is drawn at a **display distance** of 5 Earth radii along `moonSceneDirection` (a real Moon at 60 radii would not fit in frame; the label says "not to scale"). The flat Moon is at its real stated position. In both, the drawn Moon is a sphere of radius `clamp(0.035 × camera distance, 0.12, 0.6)` so it is always visible, with the same texture and the body orientation from 6.3.3 (globe: near side toward the Earth's centre, pole = `moonScenePole` made perpendicular to that axis).
+- **Framing:** `stage.frameBounds(center, radius)` with the union of `morphBounds(t)` and the drawn Moon's bounding sphere. It runs on enter, on a change of cities, and when the model changes (once, eased; during a morph the stage follows `morphBounds` as it already does). It does not run per frame, so the user can orbit freely. This is "the camera stays locked on the Moon" for the outside view: the Moon is always in frame.
+- **Sightline:** a thin line from the pin to the Moon's drawn position. On the globe the display Moon is nearer than the real one, so the line is illustrative; the exact directions are in the readouts and the inset. The pin also carries a short "your up" arrow along the local up vector (`surfaceFrame.up`), which is what visibly swings as the observer travels.
+- **Observer view (shared View switch).** A toggle "Keep the view on the Moon" (default on) writes `state.look` to the Moon's `(az, alt)` every frame, with the observer camera's own easing. With the Moon below the horizon the local ground is faded as well (below).
+
+#### 6.3.7 Occlusion fade (the Moon is never hidden)
+
+Each frame the demo computes `occ = max(core.earthOcclusion(cameraPos, moonDrawn, morph), occSight)`, where `occSight` is the sightline test: on the globe `smoothstep(0.5°, −1.5°, alt)` (the Moon is below the horizon, so the line runs through the Earth), on the flat model 0 (the Moon is above the plane), blended by `morph`. Then `stage.setEarthOpacity(1 − 0.78 × occ)`: the Earth ghosts to 22% (the stage eases it, about 0.3 s, so a Moon crossing the limb does not flicker). In observer view the same value fades the local ground. The sightline turns dashed while `occ > 0.5` ("seen through the Earth"). The Moon sphere itself keeps normal depth testing; the ghosted Earth is what lets it show. The Earth surface material must stop writing depth when it is below full opacity.
+
+#### 6.3.8 The inset ("what the observer sees")
+
+- A second scene drawn into a rectangle of the same canvas by `stage.addInset` (scissor viewport, one extra render). **No second WebGL context.** Size 220 CSS px square (168 on narrow screens), docked bottom-left of the stage in `ctx.overlayRoot`, **not** inside the glass panel.
+- **The inset camera is fixed** at `(0, 0, d)` looking down −z with up +y, because the sight frame already has y = zenith. Only the Moon moves: it is a textured sphere (64×32), radius 1, oriented by the basis `(X = Y × Z, Y = north orthogonalised against face, Z = face)` taken from `MoonView.north` and `.face`. For the globe that is exactly a roll about the view axis by `rollDeg`; for the flat model the same code also shows the face turned away. `d` is chosen so the Moon fills 78% of the height (the true angular size is about 0.5°, so it is enlarged; the frame says "Enlarged. Your view of the Moon, not to scale").
+- **Lighting:** one directional light along `MoonView.sun` plus a 6% ambient (earthshine). The phase comes out right for the globe and as stated for the flat model (6.3.3).
+- **DOM in the frame** (built with `textContent`): an **"Your up" arrow** at the top; a **horizon band** at the bottom labelled with the Moon's altitude ("13.6° above the horizon", or "Below the horizon: seen through the Earth"); a small **"N" tick on the Moon's limb** at the lunar-north direction (its screen position is `(north.x, north.y)` normalised, which is also the dev read-back check for `rollDeg`); and, when `faceOffsetDeg > 5°`, "Face turned 61° away". The roll is also a number in the panel.
+- Updates only when the view changed (`InsetHandle.invalidate()`), so render-on-demand still works.
+- **Texture orientation test (Rohan, before anything else):** with roll 0 and the face toward the viewer, **Mare Crisium is a small round mare at the upper right and Tycho (with its rays) is near the bottom centre-left**, as in the naked-eye northern view. London in 6.3.4 (roll +1.8°) must look like that, and Santiago (roll +163°) must have Tycho near the top. The NASA map is centred on 0° longitude (SVS page); whether three's sphere UVs run east or west is exactly what this test settles.
+
+#### 6.3.9 Panel, parameters, photos
+
+1. **Keep your eye on the Moon** (demo section): Place A and Place B (`PlaceControl`, with presets London → Sydney, New York → Buenos Aires, Reykjavik → Cape Town; Aditya may change the set), **one primary button** (Keep your eye on the Moon / Pause / Resume / Replay), the drift scrubber, the duration slider, "Keep the view on the Moon", and a secondary "Find a good time" (6.3.10). A readout shows the Moon time (the simulated instant, in UTC and the observer's zone).
+2. **What each model predicts** (always both columns, whichever model is on screen): tilt of the Moon's face (clockwise from your up); height of the Moon above the horizon; apparent size (with "observed about 0.52°" as an `observed`-toned readout, source cited by Karan, as for the sun); and "face turned away by" for the flat model.
+3. **Model parameters (this demo only; no sun or star parameters here, per round 2):** flat Moon height, flat Moon diameter, and the face rule as a segmented control ("Faces down", "Faces the centre"), each with its default and a reset. Globe values are readouts: distance and diameter from the ephemeris. Notes: "Libration (the Moon's rocking, up to about 7°) is not modelled." and the straight-line-geometry note from 6.2.
+4. **What cameras record:** the shell's photo card with `photoDemo: 'moon-face'`. `selectPhotos` ranks by hemisphere (and shows an equatorial photo near the equator). When a photo has `takenAtUtc` and `lat`/`lon`, the card also shows "At the time and place of this photo: Globe model predicts N°, Flat model predicts M°, photo shows about K° (our estimate from the image, ±10°)". Both predictions come from the same functions; an estimate we are not sure of is omitted rather than guessed.
+5. The shared Labels toggle governs the Moon label (kind `'moon'`) and the A and B city labels.
+
+#### 6.3.10 Assets, budget, security
+
+- **Moon texture:** NASA SVS "CGI Moon Kit" (SVS 4720), `lroc_color_poles_1k.jpg` (1024×512, about 136 KB per the page; the 2025 map `lroc_color_2k.jpg` is 2048×1024, about 447 KB, but its source data covers only 70°N to 70°S). Start with the 1k poles map (the lunar north pole is visible when the roll is large). If it looks soft at 2× pixel ratio, Karan converts `lroc_color_poles_2k.tif` to JPEG under 500 KB (not tested). Lives in `public/moon/` (the R1 guard already allows 500 KB there). Credit "NASA's Scientific Visualization Studio" (the page asks for it); Karan verifies the licence statement on the page and records the date. Loaded when the demo is entered and disposed with the scope, so it costs no GPU memory elsewhere (about 2.8 MB at 1k, about 11 MB at 2k, inside the 32 MB budget).
+- **Photos:** 2 to 4 Moon photos from Commons, NASA or ESO, taken from the northern and southern hemispheres (at least one of each; a near-equatorial one if it exists), same rules as 8 (verified on the file page, no NC or ND, EXIF stripped, 200 KB each). `kind` is `moon-north`, `moon-south` or `moon-equator`. Record `takenAtUtc` and `lat`/`lon` when the file page states them.
+- **Perf:** +2 draw calls for the Moon (main scene) and +3 for the inset (sphere, two lines); one extra scissor render, only when something changed. Total stays under the 40 draw-call budget. The Earth ghost makes one transparent pass.
+- **Third-party calls:** none new. Horizons was used at design time only and is never called by the app. Place search is the same Open-Meteo call as everywhere.
+- **Security:** the inset DOM and all labels use `textContent`. City names from search are untrusted text as before. No new CSP entries.
 
 ## 7. Audio manager
 
@@ -358,6 +533,8 @@ Web Audio API graph (`src/audio/manager.ts`):
 | Earth surface | A stylised raster from **Natural Earth** (public domain) land polygons (1:50m or 1:110m), rendered at build time to an equirectangular 4096×2048 land/sea mask (R8 PNG) with a graticule; **or** NASA Blue Marble (public domain) at 2048×1024. Rohan picks whichever looks better on the disc, both credited. | ≤ 600 KB total, mipmapped on the GPU | Rohan (`scripts/build-earth.ts`) |
 | Photos | Wikimedia Commons, NASA, ESO only. 4 to 8 star-trail photos (north-facing, south-facing, at least one equatorial if one exists) and sunset photos, plus sunrise if available. | ≤ 200 KB each, JPEG or WebP, lazy-loaded when the card shows them | Karan |
 | Fonts | Aditya's choice, self-hosted WOFF2, subset | ≤ 80 KB total | Aditya / Rohan |
+| Moon texture (Demo 3) | NASA SVS CGI Moon Kit (SVS 4720), 1k poles map to start | ≤ 500 KB, in `public/moon/` (guard exception exists), loaded on entering the demo | Karan |
+| Moon photos (Demo 3) | Commons, NASA or ESO, 2 to 4, northern and southern hemisphere | ≤ 200 KB each, EXIF stripped | Karan |
 
 **Photo manifest** `public/photos/photos.json` is an array of `PhotoRecord` (in `contracts/core.ts`): `id, demo, kind, file, width, height, caption, place, lat, lon, facingAzDeg, author, licence, licenceUrl, sourceUrl, verifiedOn, modifications`. Rules: the licence text, author and URL are copied from the **file page** at the time, with the date; CC BY and CC BY-SA need author and licence in the credit line and a note of changes (we resize and crop); non-commercial and "no derivatives" licences are not allowed; anything with unclear rights is dropped. `scripts/check-credits.ts` (CI) fails if any file in `public/photos/` has no manifest entry or any entry misses a field. `core.selectPhotos` ranks by same hemisphere, then closest latitude, then facing.
 
@@ -462,6 +639,50 @@ Dependencies: R1 and K1 start now; U1 builds against the contracts with a stubbe
 
 Q1 covers: both models, both demos, deep links, golden values against the UI readouts, 375/768/1440, reduced motion and transparency, frame time on the reference laptop with `?perf=1`, the enter/exit memory check, keyboard-only use, and Kyle's success scenario end to end by mouse. S1 covers: the CSP in section 10 against the built output, the only third-party call, no `innerHTML` on external strings (including `?name=`), photo and data licences against the manifest, dependency list and lockfile, `localStorage` contents, the production bundle without test hooks, and Access in front of every route.
 
+### Demo 3 tasks (The Moon's face; design in 6.3)
+
+Order: Karan K3a/K3b and Rohan U3a start together (U3a needs nothing from core); Rohan stubs `MoonCoreApi` from the contract until K3 lands. Aditya's A3 comes first for Rohan's panel work.
+
+**Karan: K3 (`src/core/moon.ts`, pure, tested, plus assets)**
+
+| ID | Task | Accept |
+|---|---|---|
+| K3a | `moonEquatorial` (Meeus ch. 47 or better), `moonPoleEquatorial` (Cassini pole, 6.3.2), `moonSceneDirection`, `moonScenePole`, `moonView` (globe: sight frame, roll by the vector form, topocentric altitude, phase) | The six Horizons rows in 6.3.4 within: altitude and azimuth 0.15°, P 0.2°, roll 0.5° (not above 80° altitude), distance 0.5%. The closed form `q − P` agrees with the vector form to 0.01° on all of them. Zenith guard tested (exactly at the zenith: no NaN and the previous `U'` is kept; a real, fast but continuous spin on either side is expected, not a bug). The test file cites **JPL Horizons (DE441), the query parameters and the date** for Siddharth. |
+| K3b | `DEFAULT_MOON_PARAMS`, `resolveMoonParams`, `flatMoonPosition`, `flatMoonView`, `flatMoonViewFor` (both face rules; one shared sight-frame function with the globe) | The flat golden table in 6.3.4 to 0.01° (alt, az, roll), 0.05° (face offset), 0.1% (distance); `inward` roll is 0 for every observer; `down` roll continuous along London to Sydney (largest step per 1/1440 of the path under 1.5°). |
+| K3c | `earthOcclusion(a, b, morph)`, `findMoonUpTime(a, b, fromMs, spanDays, minAltDeg)` | Occlusion: a segment through the sphere is 1 at morph 0 and 0 at morph 1 if it misses the disc (and the reverse), continuous between; a segment from outside that misses the sphere is 0. `findMoonUpTime(London, Sydney, 2026-12-17T00:00Z, 30, 5)` returns an hour within ±1 h of **2026-12-17 13:00 UT** (my check: first hour with at least 5° at every path point, with parallax). Runs in under 50 ms. |
+| K3d | Assets: `public/moon/` texture (6.3.10) and 2 to 4 Moon photos with `moon-*` kinds, `takenAtUtc`, `lat`/`lon` where stated; `selectPhotos` handles `'moon-face'` | Texture 500 KB or less, credit line and licence verified on the SVS 4720 page with the date; photos verified on the file page, no NC or ND, EXIF stripped (say how), 200 KB each, at least one from each hemisphere; `check-credits.ts` passes; `selectPhotos` returns a southern photo first for a southern observer (test). Where Kyle's brief says "openly licensed", the licence list goes to Kabir. |
+| K3e | `api.check.ts`: make `SkyCoreApi extends MoonCoreApi` and check both; export `OBSERVED_MOON_DIAMETER_DEG` with its cited source (for example the NASA Moon Fact Sheet) | `tsc` passes on main with the stricter check. |
+
+**Rohan: U3 (`src/demos/moon-face/` and the stage hooks)**
+
+| ID | Task | Accept |
+|---|---|---|
+| U3a | Stage and shell hooks: `setEarthOpacity`, `addInset`, `frameBounds`, `placeMotion: 'follow'` (no fly-to), `overlayRoot`, `PlaceControl` added to the `Control` union with its renderer case, the `'moon'` label kind; then make the optional hooks required in the contract | Each hook has a unit or dev-harness test; `tsc` and the existing tests stay green; an existing demo is unaffected (screenshot unchanged). |
+| U3b | The module: meta (id `moon-face`, order 3, `photoDemo: 'moon-face'`), one registry line, Moon object (texture, body orientation, not-to-scale radius), pin up-arrow, path line, sightline, drift controller (pure, unit-tested: easing, scrub, pause, replay, restores `placeMotion`) | After entering and leaving the demo ten times the renderer's geometry and texture counts return to the baseline. The drift reaches B exactly at `u = 1` and `p` is monotonic. |
+| U3c | Inset (6.3.8), Earth ghost (6.3.7), Moon-look lock (6.3.6) | **Texture orientation test first** (Crisium upper right, Tycho lower left of centre at roll 0). The dev read-back of the "N" tick agrees with `MoonView.rollDeg` to 1°. At 2026-12-24 18:00 UT London → Sydney the Moon is visible in the outside view and the inset at every `u` and in both models; with the Moon at 2026-12-21 12:00 UT (below London's horizon) the Earth ghosts to about 22% within 0.5 s. |
+| U3d | Panel: sections 1 to 5 of 6.3.9 built to Aditya's design; Moon photo card, including the "at the time and place of this photo" line when the data exists; URL state `?demo=moon-face&a=lat,lon&b=lat,lon&u=0.5&t=…&face=down|inward` (validated, additive) | All controls keyboard-reachable; one primary button; both model columns always shown; "Find a good time" jumps the clock to `findMoonUpTime` and says so; reduced motion honoured; 60 fps on the reference laptop (`?perf=1`), draw calls under 40 (expected: the Moon adds about 5). |
+
+**Aditya: A3**
+
+| ID | Task | Accept |
+|---|---|---|
+| A3 | Panel (A and B pickers with presets, the primary "Keep your eye on the Moon" button and its pause, resume and replay states, scrubber, duration, the two-column "What each model predicts" table), the inset frame ("Your up" arrow, horizon band, "N" tick, "Face turned N° away" and "Below the horizon" states), the Earth ghost look, Moon label style | Mock-ups at 1440, 768 and 375 (inset docks bottom-left; at 375 it sits above the bottom sheet). Neutral styling: Globe and Flat columns look equal; "What cameras record" distinct from both. Contrast AA over the glass and over a bright Moon. Anti-slop rules respected (no neon cyan, no purple gradient, no Orbitron). |
+
+**Siddharth: Q3 and Kabir/Rahul**
+
+Q3 adds a Moon section to the plan, using the golden values in 6.3.4 as the oracle (not a guess of "about 180°"): London and Sydney at 2026-12-24 18:00 UT are 178° apart on the globe; the equator rows show about −96° and +86°; the flat rows match the table for each face rule. Also: the drift has no jump (consecutive samples differ by less than 4° of roll at 60 fps with the default 30 s), the Moon is never hidden (pixel check in the outside view and the inset, both models, a time with the Moon below the horizon), photos are credited in the card and in Credits, the roll shown in the panel equals the inset's "N" tick. S3 (Kabir): texture and photo licences, EXIF stripped, `textContent` only in the inset and labels, no new third-party calls. R3 (Rahul): none beyond the existing `public/moon/*` guard exception; deploy after Siddharth passes.
+
+### Lens tasks (round 2, item 14; design in 5.9)
+
+| Owner | ID | Task | Accept |
+|---|---|---|---|
+| Karan | L1 | `src/core/lens.ts` implementing `LensApi`; `SkyCoreApi extends LensApi` and the check in `api.check.ts`; cite the human-vision figures for the info note (and say what the "50 mm is the natural view" claim rests on: it is a photographic convention for the normal lens, not a measured eye property) | Marks equal 10.29°, 23.91°, 39.60°, 69.39°, 104.25°, 180° to 0.01°; `angleFromRadius(1, h) = h/2` for every h; `radiusFromAngle` inverts it to 1e-6; `fisheyeBlend` is 0 at 104.25° and 1 at 130°; `centrePxPerDeg(h, 1440)` equals 143.63, 34.90, 18.15, 9.77, 8.00 at 10°, 39.6°, 69.4°, 104.25°, 180° (my values, 0.01); `focalMmFromHFov(65.47) = 28.0`. |
+| Rohan | L2a | Lens control: slider in the shell's View section with `marks`, `marksEvenly`, `snapWithin`; live readout; the info note; wheel in Observer view; settings `lensFovDeg`; `look.fovDeg` becomes horizontal everywhere (`vFovFromHFov`), new defaults, URL `fov` | Marks and snap behave as in 5.9; keyboard works; the stored value survives a reload; an old stored value or URL is reset to 39.6°, not misread; all demos share one value. |
+| Rohan | L2b | `Projection` object; labels, altitude ruler, compass tape (centre scale) and look-drag all use it | With the lens at 10°, 39.6° and 104.25° the existing HUD tests pass unchanged apart from the new numbers; the Siddharth tests 1 and 3 in 5.9 pass. |
+| Rohan | L2c | Fisheye path above 104.25°: cube render target with only the needed faces, no depth buffer, equidistant blend shader, trails on the `low` tier while it is active, device pixel ratio 1 | The compass test (5.9 test 4) first; test 1 passes at 140° and 180°; 60 fps on the reference laptop at 3 faces, 45 fps at 5 faces on `balanced`; leaving the fisheye range releases the targets; Outside view stays rectilinear and says so. |
+| Aditya | L3 | The lens slider with six labelled ticks in the glass panel style (equal spacing, the 50 mm mark emphasised as the default, "Fisheye" at the end), the readout line, the info note, and the two small states "Fisheye projection" and "Fisheye is shown in Observer view" | Mock-ups at 1440, 768 and 375; labels do not collide at 375 (abbreviate to "200 mm", "85", "50", "26", "14", "Fisheye" if needed); contrast AA; one primary button rule unaffected. |
+| Siddharth | L4 | The six tests in 5.9 | Reported with numbers; Sun and Moon readouts unchanged across 10°, 39.6°, 104.25°, 180°. |
+
 ## 13. Decisions for Arjun (he decides and logs; Kyle reviews later)
 
 - **D1. No UI framework** (vanilla TS with a schema-driven panel). My recommendation, with Preact as an allowed alternative for Rohan.
@@ -475,6 +696,14 @@ Q1 covers: both models, both demos, deep links, golden values against the UI rea
 - **D9. Earth surface look** (stylised Natural Earth raster vs NASA Blue Marble) is Rohan's call after trying both on the disc; either is public domain and credited.
 - **D10. Observer-view ground is the same neutral local ground for both models** (the demos are about the sky). If Kyle wants each model's own horizon (the globe's dip, the flat model's far horizon), that is a later enhancement.
 - **D11. Fonts and the 2-family limit** are Aditya's; subset WOFF2 only, self-hosted.
+- **D12 (Demo 3). How the flat-model Moon faces.** The stated geometry does not say. Options: **(A) `down`**, face straight down, lunar north toward the disc centre (your default); **(B) `inward`**, face toward the disc centre with lunar north vertical; **(C) the face tracks each observer**, which I do not offer because it makes the answer an input instead of a result. **Recommendation: ship A as the default and B as a one-click switch in Model parameters.** Computed result on London to Sydney (6.3.4): A gives −47° to +94° (a spread of 141°, not one orientation) with the face seen near the limb (about 61° to 65° off-axis); B gives one orientation (0°) for everyone but turns the face away from Sydney (98° off-axis). Neither is judged in the UI.
+- **D13 (Demo 3). A visibility rule for the flat-model Moon.** The stated geometry puts the Moon above the disc plane, so it never sets (altitude 13° or more in every row I computed). The model as stated has no rule for when it drops out of view, as the sun has `lightRadiusKm`. **Recommendation: add none now**; show the altitude and let it speak. If Kyle wants a rule, it becomes one more shown, adjustable parameter.
+- **D14 (Demo 3). Flat Moon defaults** mirror the sun's stated numbers: height 5,000 km, diameter 52 km, adjustable and shown.
+- **D15 (Demo 3). Flat-model phase.** The flat Moon is lit by the flat model's own sun at its stated height; no Moon-specific mechanism is invented. The globe uses the real sun direction. Libration is ignored in both and said so.
+- **D16 (Demo 3). Time.** The clock is frozen during a drift. The Moon is above the horizon along the whole London to Sydney path only about 3% of the time (21 of 721 hours in the next 30 days), so at most times the Earth ghosts. **Recommendation:** open at "now" and offer a "Find a good time" button (first hour with 5° or more, computed by the core). The alternative is to jump there automatically on Start, which changes the clock without being asked.
+- **D17 (Lens). Default 39.6° (50 mm) in Observer view: I see no strong reason against it, with two flags.** (1) Wording: "Human eye, natural view" is a claim people will contest (the eye's full field is about 200°, sharp vision much less). 50 mm is the photographic "normal" lens. **Recommendation: label the mark "Normal lens, 50 mm (close to natural view)"** and keep the info note. (2) A 39.6° horizontal lens is only 25.6° tall at 16:10, so the demos' default look altitude must move down (about 20° for Hervey Bay facing south, about 8° at the equator) or the celestial pole falls off the top. L2a covers it. Also: the brief's readout example says 62° is 28 mm; it is about 30 mm (28 mm is 65.5°), so the readout is computed, never hard-coded.
+- **D18 (Lens). Blend, not a switch, from 104.25° to 130°.** A hard switch to fisheye at 110° makes the centre of the picture jump 49% (8.8 to 13.1 px per degree on a 1440 px canvas). A smooth blend removes the pop; 14 mm stays purely rectilinear so its label is honest; the centre scale still bumps about 20% somewhere in the band. The label "Fisheye projection" shows from 104.25° (true equidistant from 130°). This differs slightly from "110 to 180° true fisheye"; the alternative is the pop.
+- **D19 (Lens). Fisheye in Observer view only.** The Outside view takes the lens up to 104.25° and stays there above it, with a one-line note. Fisheye in Outside would need the sideways panel offset, the morphing Earth shader, adaptive near and far, and click picking to learn the new mapping, for no benefit to the argument Kyle wants to settle. It can be added later with the same wrapper. Cost of the fisheye path (estimated, not measured): up to 5 cube faces per frame, so star trails are forced to the `low` tier while it is on, and the budget gate is 60 fps at 3 faces and 45 fps at 5 faces on `balanced`.
 
 ## 14. Risks
 
@@ -488,6 +717,9 @@ Q1 covers: both models, both demos, deep links, golden values against the UI rea
 | Neutrality | Copy or visuals read as taking a side | One geometry engine for both models, both columns always shown, stated parameters, Arjun's copy review |
 | Open-Meteo availability or terms change | Place search stops | Cache; the preset list of ~20 places (Hervey Bay, Sydney, Santiago, London, …) works offline; swap the provider behind `createPlaceSearch` |
 | Disk space (9.8 GB free) | Builds fail | No large assets; build outputs are small; `node_modules` only in worktrees that need it |
+| Moon texture mirrored or rotated on the sphere (Demo 3) | The inset shows the wrong orientation, which would misstate both models | Crisium/Tycho test before anything else (U3c); the "N" tick read-back against `rollDeg`; golden rows |
+| Moon series or pole model error (Demo 3) | Roll off by more than expected | Pole model checked against Horizons (0.03°); Karan's series tested against the same rows; tolerances stated |
+| Zenith pass spins the image fast (Demo 3) | Looks like a flip | It is continuous and physical (at most about 3.4° per frame at 60 fps in the London to Sydney case); guard the exact-zenith singularity; Siddharth tests continuity |
 
 ## 15. Later (not v1, noted so the module system does not block them)
 

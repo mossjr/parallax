@@ -76,6 +76,23 @@ for (const r of manifest) {
 const files = readdirSync(dir).filter((f) => f !== "photos.json");
 for (const f of files) if (!manifest.some((r) => r.file === f)) bad(f, "file has no manifest entry (credit missing)");
 
+// The Satellite map style: public/earth/blue-marble.jpg with its credit record (up to 1.5 MB, the one exception to the 200 KB image rule).
+{
+  const earthDir = new URL("../public/earth/", import.meta.url).pathname;
+  try {
+    const e = JSON.parse(readFileSync(`${earthDir}blue-marble.json`, "utf8")) as Record<string, unknown>;
+    for (const k of ["file", "title", "credit", "creditLine", "sourceUrl", "licence", "licenceUrl", "verifiedOn", "modifications"]) if (typeof e[k] !== "string" || e[k] === "") bad("earth", `blue-marble.json missing ${k}`);
+    if (/public domain/i.test(String(e.licence))) bad("earth", "licence text must be NASA's wording, not a public domain claim");
+    const bytes = readFileSync(`${earthDir}${String(e.file)}`);
+    if (bytes.length > 1_500_000) bad("earth", `${String(e.file)} is ${Math.round(bytes.length / 1024)} KB, over the 1.5 MB limit`);
+    const dims = jpegSize(bytes);
+    if (!dims || dims.w !== e.width || dims.h !== e.height || dims.w !== 2 * dims.h) bad("earth", "size mismatch or not 2:1 equirectangular");
+    if (metadataSegments(bytes).length) bad("earth", "blue-marble.jpg still carries metadata");
+  } catch {
+    bad("earth", "public/earth/blue-marble.json or its image is missing or unreadable");
+  }
+}
+
 if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);

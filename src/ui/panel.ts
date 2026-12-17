@@ -2,7 +2,19 @@ import type { Control, Disposable, PanelHandle, PanelSection } from "../contract
 import { clear, el, nextId } from "./dom";
 import { icon } from "./icons";
 
-type Patch = { value?: string | number | boolean; label?: string; disabled?: boolean };
+type Patch = {
+  value?: string | number | boolean;
+  label?: string;
+  disabled?: boolean;
+  /** Take the whole control out of the panel (and out of the tab order) without rebuilding it. */
+  hidden?: boolean;
+  /** Replace the small print under the control. */
+  hint?: string;
+  /** A hairline sweeps along the top of the control while something it asked for is loading. */
+  busy?: boolean;
+  /** A small "Try again" style button under the hint; null removes it. */
+  action?: { label: string; onClick: () => void } | null;
+};
 
 interface Bound {
   control: Control;
@@ -49,6 +61,16 @@ export class Panel implements PanelHandle {
     this.toggleBtn.addEventListener("click", () => this.setCollapsed(!this.collapsed));
     this.rail = el("div", { class: "panel-rail", role: "toolbar", "aria-label": "Control sections", "aria-orientation": "vertical" });
     this.bodyEl = el("div", { class: "panel-body", id: "panel-body" });
+    // a soft fade at the bottom edge while there is more below
+    const more = (): void => {
+      this.bodyEl.classList.toggle("has-more", this.bodyEl.scrollHeight - this.bodyEl.scrollTop - this.bodyEl.clientHeight > 6);
+    };
+    this.bodyEl.addEventListener("scroll", more, { passive: true });
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(more);
+      ro.observe(this.bodyEl);
+      new MutationObserver(more).observe(this.bodyEl, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
+    }
     this.root = el(
       "aside",
       { class: "panel glass", "aria-label": "Controls" },
@@ -169,8 +191,38 @@ export class Panel implements PanelHandle {
 
   private flush(): void {
     this.raf = 0;
-    for (const [id, patch] of this.pending) this.bound.get(id)?.apply(patch);
+    for (const [id, patch] of this.pending) {
+      const b = this.bound.get(id);
+      if (!b) continue;
+      b.apply(patch);
+      this.applyCommon(b.root, patch);
+    }
     this.pending.clear();
+  }
+
+  private applyCommon(root: HTMLElement, p: Patch): void {
+    if (p.hidden !== undefined) {
+      root.hidden = p.hidden;
+      requestAnimationFrame(() => this.layoutAll());
+    }
+    if (p.busy !== undefined) root.classList.toggle("is-busy", p.busy);
+    if (p.hint !== undefined) {
+      let h = root.querySelector<HTMLElement>(":scope > .hint");
+      if (!h) {
+        h = el("p", { class: "hint" });
+        root.append(h);
+      }
+      h.textContent = p.hint;
+    }
+    if (p.action !== undefined) {
+      root.querySelector(":scope > .hint-action")?.remove();
+      if (p.action) {
+        const a = p.action;
+        const btn = el("button", { class: "btn btn-ghost hint-action", type: "button", text: a.label });
+        btn.addEventListener("click", () => a.onClick());
+        root.append(btn);
+      }
+    }
   }
 
   replaceSection(section: PanelSection): void {

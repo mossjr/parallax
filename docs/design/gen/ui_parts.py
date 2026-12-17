@@ -59,12 +59,50 @@ def head(title, back=True):
     return (f'<div class="panel-head"><button class="bead" aria-label="Back to demos">{ico("arrow-left")}</button><h1>{title}</h1>'
             f'<button class="bead" aria-label="Collapse panel" aria-expanded="true">{ico("panel-right-close")}</button></div>')
 
-def model_view(model, view, three=False):
+def map_row(state='line'):
+    """Map style control (outside view only). state: line | sat | loading | error."""
+    sel = 'sat' if state in ('sat', 'loading') else 'line'
+    s = seg([('line', 'Line art', None, ''), ('sat', 'Satellite', None, '')], sel, 'Map')
+    extra = ''
+    if state == 'sat':
+        extra = '<div class="note" style="margin-top:6px">Imagery: NASA Blue Marble, public domain.</div>'
+    elif state == 'loading':
+        extra = '<div class="progress" role="progressbar" aria-label="Loading the satellite map"><i></i></div><div class="note" style="margin-top:6px">Loading the satellite map, about 1 MB. Line art stays until it is ready.</div>'
+    elif state == 'error':
+        extra = f'<div class="note" style="margin-top:6px">The satellite map didn\'t load, so this is still line art. <button class="btn quiet sm" style="height:28px;padding:0 8px;margin-left:4px">{ico("rotate-cw","sm")}Try again</button></div>'
+    return f'<div>{field_label("Map")}{s}{extra}</div>'
+
+def model_view(model, view, three=False, mapstyle='line'):
     items = [('globe', 'Globe', None, 'globe'), ('flat', 'Flat', None, 'flat')]
     if three: items.append(('both', 'Both', 'columns-2', ''))
     m = seg(items, model, 'Model')
     v = seg([('outside', 'Outside', 'orbit', ''), ('observer', 'Observer', 'eye', '')], view, 'View')
-    return f'<div style="display:flex;flex-direction:column;gap:8px">{m}{v}</div>'
+    mp = map_row(mapstyle) if view == 'outside' else ''
+    return f'<div style="display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-direction:column;gap:8px">{m}{v}</div>{mp}</div>'
+
+def labels_chips(items, note='Remembered on this device.'):
+    return f'<div>{field_label("Labels")}' + chips(items) + f'<div class="note" style="margin-top:6px">{note}</div></div>'
+
+def params_acc(demo, model, open_=False):
+    """Model parameters, per demo: each demo shows only the values that matter there."""
+    flat = model != 'globe'
+    if demo == 'stars':
+        if flat:
+            rows = [('Star dome apex', '5,000', 'km')]
+            note = 'Assumed value. The dome falls to zero height at the rim. Sun values are in the Sunrise and sunset demo.'
+        else:
+            rows = [('Star distance', 'Very far', '')]
+            note = 'Fixed in this model: the stars are treated as infinitely far away, so there is nothing to adjust here.'
+    else:
+        if flat:
+            rows = [('Sun height', '5,000', 'km'), ('Sun diameter', '52', 'km'), ('Light radius', '14,153', 'km')]
+            note = 'Assumed values, not a published standard. The light radius is our own calibration: it gives the equator a 12-hour day at the equinox. Change any of them and the scene updates.'
+        else:
+            rows = [('Earth radius', '6,371', 'km'), ('Axial tilt', '23.44', '°'), ('Sun distance', '149.6 M', 'km')]
+            note = 'Fixed in this model. Shown so you can see what it assumes.'
+    prow = ''.join(f'<div class="row" style="min-height:40px"><span class="k">{k}</span><span class="field">{v}<small>{u}</small></span></div>' for k, v, u in rows)
+    body = f'<div class="rows">{prow}</div><div class="note">{note}</div>' + (f'<button class="btn quiet sm" style="align-self:flex-start">{ico("rotate-ccw","sm")}Reset to defaults</button>' if flat else '')
+    return accordion('Model parameters', body, open_=open_, right=f'<span class="caption">{"Assumed" if flat else "Fixed"}</span>')
 
 def rail(active='search'):
     def b(name, icon, dot=None, on=False):
