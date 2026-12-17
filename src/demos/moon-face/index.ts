@@ -3,6 +3,8 @@ import type { DemoContext, DemoInstance, DemoModule, FrameInfo, PanelSection } f
 import type { MoonFaceRule, MoonView, Place } from "../../contracts/core";
 import { currentSettings, setLabelPref } from "../../app/settings";
 import { pickedPlace } from "../../app/shared";
+import { distanceUnit, fmtKm, fmtKmValue, kmSlider, kmToControl } from "../../app/units";
+import { MOON_PARAM_RANGES } from "../../core/ranges";
 import { OBSERVED_MOON_DIAMETER_DEG } from "../../core";
 import { findQuickPlace } from "../../core/places";
 import { toPlace } from "../../app/places";
@@ -261,9 +263,10 @@ function create(ctx: DemoContext): DemoInstance {
     });
     const flatMoonDetail = (): string => {
       const mp = core.resolveMoonParams(state.get().flat);
-      const km = (v: number): string => Math.round(v).toLocaleString("en-AU");
-      const up = `${km(mp.moonHeightKm)} km up`;
-      return magnify > 1 ? `${km(mp.moonDiameterKm)} km across, drawn ×${magnify} larger, not to scale · ${up}` : `${km(mp.moonDiameterKm)} km across, drawn to scale · ${up}`;
+      const km = fmtKmValue;
+      const u = distanceUnit();
+      const up = `${km(mp.moonHeightKm)} ${u} up`;
+      return magnify > 1 ? `${km(mp.moonDiameterKm)} ${u} across, drawn ×${magnify} larger, not to scale · ${up}` : `${km(mp.moonDiameterKm)} ${u} across, drawn to scale · ${up}`;
     };
     const refreshMoonDetail = (model: "globe" | "flat"): void => {
       const flat = model === "flat";
@@ -489,25 +492,15 @@ function create(ctx: DemoContext): DemoInstance {
             type: "slider",
             id: "p-moon-h",
             label: "Moon height",
-            hint: `How high above the disc the Moon circles. Default ${core.DEFAULT_MOON_PARAMS.moonHeightKm.toLocaleString("en-AU")} km.`,
-            min: 1000,
-            max: 12000,
-            step: 100,
-            value: params.moonHeightKm,
-            format: (v) => `${Math.round(v).toLocaleString("en-AU")} km`,
-            onChange: (v) => setFlat({ moonHeightKm: v }),
+            hint: `How high above the disc the Moon circles. Default ${fmtKm(core.DEFAULT_MOON_PARAMS.moonHeightKm)}.`,
+            ...kmSlider({ ...MOON_PARAM_RANGES.moonHeightKm, default: core.DEFAULT_MOON_PARAMS.moonHeightKm }, params.moonHeightKm, (km) => setFlat({ moonHeightKm: km })),
           },
           {
             type: "slider",
             id: "p-moon-d",
             label: "Moon diameter",
-            hint: `Physical size of the Moon. Default ${core.DEFAULT_MOON_PARAMS.moonDiameterKm} km.`,
-            min: 10,
-            max: 600,
-            step: 2,
-            value: params.moonDiameterKm,
-            format: (v) => `${Math.round(v)} km`,
-            onChange: (v) => setFlat({ moonDiameterKm: v }),
+            hint: `Physical size of the Moon. Default ${fmtKm(core.DEFAULT_MOON_PARAMS.moonDiameterKm)}.`,
+            ...kmSlider({ ...MOON_PARAM_RANGES.moonDiameterKm, default: core.DEFAULT_MOON_PARAMS.moonDiameterKm }, params.moonDiameterKm, (km) => setFlat({ moonDiameterKm: km })),
           },
           {
             type: "slider",
@@ -545,8 +538,8 @@ function create(ctx: DemoContext): DemoInstance {
             onClick: () => {
               const d = core.DEFAULT_MOON_PARAMS;
               setFlat({ moonHeightKm: d.moonHeightKm, moonDiameterKm: d.moonDiameterKm, moonFace: d.moonFace });
-              panel.update("p-moon-h", { value: d.moonHeightKm });
-              panel.update("p-moon-d", { value: d.moonDiameterKm });
+              panel.update("p-moon-h", { value: kmToControl(d.moonHeightKm) });
+              panel.update("p-moon-d", { value: kmToControl(d.moonDiameterKm) });
               panel.update("p-moon-face", { value: d.moonFace });
             },
           },
@@ -782,7 +775,7 @@ function create(ctx: DemoContext): DemoInstance {
     panel.update("size-globe", { value: `${gView.angularDiameterDeg.toFixed(2)}°` });
     panel.update("size-flat", { value: `${fView.angularDiameterDeg.toFixed(2)}°` });
     panel.update("turn-flat", { value: `${fView.faceOffsetDeg.toFixed(0)}°` });
-    panel.update("globe-dist", { value: `${Math.round(gView.distanceKm).toLocaleString("en-AU")} km` });
+    panel.update("globe-dist", { value: fmtKm(gView.distanceKm, 0) });
     panel.update("find-note", { value: findNote || `${new Date(f.epochMs).toISOString().slice(0, 16).replace("T", " ")} UT` });
     void p;
   }

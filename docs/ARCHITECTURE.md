@@ -796,6 +796,100 @@ Design note (Vikram, 2026-12-17). Kyle's page that shows how each simulation is 
 - **Honesty check on the principles.** "We never tune either model to fit or miss an observation" is true of everything except one number, which the page says plainly: the flat model's lit-circle radius (14,153 km) is our choice, set so the equator has a 12-hour day at the equinox (D3). The approach text is therefore worded as "when we had to make a choice ourselves it is marked **ours**, with the reason", and the lit-circle row is marked **ours** and explains the 12-hour anchor and what moves if it changes (D32).
 - **Open until Karan confirms against the primary sources:** the flat-model statements (FES wiki, Rowbotham, Gleason, Shenton). I drafted them from secondary sources (Wikipedia's "Modern flat Earth beliefs" and "Samuel Shenton"; flatatlas.app), and listed each in the handoff with what must be quoted. If a source cannot be found, the claim is deleted, not softened.
 
+### 6.8 The lunar eclipse (Demo 6)
+
+Design note (Vikram, 2026-12-17). A timed sky event seen by millions at once, with published times to check against. No new contract blocks: like Demos 4 and 5 the maths is a core-only extra (`src/core/eclipse.ts`, Karan) imported by the module; the module is `src/demos/lunar-eclipse/`. It reuses Demo 3 (the Moon body, the inset, the observer-frame orientation) and Demo 5 (the refraction coefficient k and `refractionDeg`).
+
+#### 6.8.1 Geometry (globe model; all computed, nothing drawn from memory)
+
+Geocentric equatorial frame, km. Let **D** be the Earth-Sun distance, **M** the Moon's position vector (from `moonEquatorial`), **ŝ** the unit vector from the Sun through the Earth (the shadow axis, minus the Sun's direction). Two numbers place the Moon in the shadow:
+
+- axial distance `a = M · ŝ` (how far behind the Earth the Moon is; about 370,000 km), and
+- offset `ρ = |M − a ŝ|` (how far it is from the axis).
+
+The shadow is two cones about the axis. With the Sun's radius **Rs** = 695,700 km (IAU nominal) and the Earth's equatorial radius **Re** = 6,378.137 km: umbra half-angle `sin α_u = (Rs − Re) / D`, penumbra half-angle `sin α_p = (Rs + Re) / D`; their radii at axial distance `a` are
+
+`r_u = k (Re − a tan α_u)` and `r_p = k (Re + a tan α_p)`,
+
+where **k** is a single enlargement of the shadow for the Earth's atmosphere (6.8.2). The umbra's tip is `Re / tan α_u` ≈ 1.38 million km behind the Earth (about 3.6 lunar distances), so the Moon always crosses it well short of the tip. With the Moon's radius **Rm** = 1,737.4 km the contacts are the roots of
+
+- P1 / P4 (penumbral begins / ends): `ρ = r_p + Rm`
+- U1 / U4 (partial begins / ends): `ρ = r_u + Rm`
+- U2 / U3 (total begins / ends): `ρ = r_u − Rm`
+- greatest eclipse: the minimum of `ρ`.
+
+Magnitudes: umbral `(r_u + Rm − ρ) / (2 Rm)`, penumbral `(r_p + Rm − ρ) / (2 Rm)`. Stage: penumbral, partial or total by those. Duration of totality `U3 − U2`.
+
+**The shadow on the Moon's disc.** The axis is within about 1° of the line from the Earth to the Moon, so the shadow cross-section is a circle on the disc to a part in 10⁴. In the Moon's sight frame (the same frame `moonView` builds for an observer: right, up, toward the observer) the shadow's centre is the foot of the axis, `−(M − a ŝ)` projected onto that frame and divided by Rm, and its radii are `r_u / Rm` and `r_p / Rm`. Both are the same for everyone except the rotation of the sight frame, which is why the same stage of the eclipse looks tilted differently from London and Hervey Bay: reuse `moonView`'s frame and `rollDeg` (D12, D16 of Demo 3), no new orientation code. The straight edge of a partly eclipsed Moon is not straight: it is an arc of a circle of radius `r_u / Rm` ≈ 2.7 Moon diameters across (6.8.4).
+
+**Checked with a stand-alone script** (2026-12-17; Karan's `moonEquatorial` and `sunEquatorial` with the model above; the core's epoch used as it is; NASA's contact list for the total eclipse of 2025-09-07 from `eclipse.gsfc.nasa.gov/LEplot/LEplot2001/LE2025Sep07T.pdf`, UT, rule "CdT (Danjon)", ΔT 75 s):
+
+| Contact | NASA | k = 1.00 | k = 1.01 | k = 1.02 |
+|---|---|---|---|---|
+| P1 | 15:28:21 | +48 s | −35 s | −117 s |
+| U1 | 16:27:02 | +50 s | +1 s | −48 s |
+| U2 | 17:30:41 | +63 s | +5 s | −53 s |
+| Greatest | 18:11:43 | −16 s | −16 s | −16 s |
+| U3 | 18:52:47 | −97 s | −38 s | +20 s |
+| U4 | 19:56:26 | −83 s | −34 s | +15 s |
+| P4 | 20:55:00 | −81 s | +1 s | +84 s |
+
+(differences: ours minus NASA.) At **k = 1.01 every contact is within 40 s**, so Arjun's "±1 minute" test holds; at 1.00 and 1.02 it does not (97 s, 117 s). Umbral magnitude 1.357 at k = 1.01 (NASA 1.362; USNO 1.367, who also list contacts up to 1.5 minutes from NASA's: the published numbers depend on the enlargement convention and agree to a minute at best). The shadow at the Moon: umbra radius 4,735 km = **2.73 Moon diameters across** (the "about 2.7" in Arjun's brief), penumbra radius 8,181 km. The greatest-eclipse time is 16 s early whatever k is, which is Karan's Moon series, not the shadow model (Unverified: the Moon distance it gives, 369,664 km at that instant, has not been checked against Horizons; Siddharth's oracle does this).
+
+#### 6.8.2 The enlargement k is ours, and adjustable
+
+**Corrected 2026-12-17 after Karan read NASA's own page** (`eclipse.gsfc.nasa.gov/LEcat5/shadow.html`, equations 1-5 and 1-6): NASA's catalogue uses Danjon's enlargement as `Ru = 1.01 Pm − Ss + Ps` and `Rp = 1.01 Pm + Ss + Ps` (Pm the Moon's parallax, Ss the Sun's semi-diameter, Ps the Sun's parallax), i.e. the Earth's radius enlarged by 1%. An older NASA chart-key page (1999) describes 2%; I had taken 2% from that and the PDF's "Danjon" label, which was wrong. So **k = 1.01 is NASA's stated rule, not our choice**. The unenlarged geometric shadow (k = 1.00) is what a vacuum Earth would cast; USNO's table uses a different convention. We expose **"Allow for the Earth's atmosphere: shadow enlarged by 0 to 2%"** in Model parameters, **default 1% (basis: stated by NASA's method)**, so the contact times can be compared at 0%, 1% and 2% (about a minute apart), and the Methods page shows the three rows of the table above. Karan's `lunar-eclipse.ts` implements the rule; his 11 catalogued eclipses are within 57 s of NASA's list at the default. Siddharth's test uses 1%.
+
+#### 6.8.3 Scene, outside view
+
+- **True-scale option, as in the Moon demo (D29).** Default: a diagram, with distances along the Sun-Earth-Moon line shortened by a labelled factor (Earth at the origin, the Moon at ~8 Earth radii instead of 60) and **widths kept true**: the umbra keeps its true width, a radius of 0.74 Earth radii at the Moon (4,735 km), and the label says "Not to scale: distances along the line shortened ×7.5". A "Show true scale" button runs the Moon demo's animation (D29, same timings, same reduced-motion rule) to Moon 60.3 Earth radii away with the cones at their true length (217 Earth radii at the umbra's tip), then returns.
+- **Cones.** Two translucent cones along `ŝ` from the Earth to a few Earth radii past the Moon (the umbra's tip only in true scale), drawn as geometry in the outside layers, labels "Umbra" and "Penumbra" and the Sun's direction as an arrow with the word "Sun" (the Sun is not drawn to scale in either mode).
+- **Moon.** The Demo 3 Moon body with a shadow term in its shader: the fragment's position in the plane perpendicular to `ŝ` gives its distance q from the axis; `q < r_u`: in the umbra; `q > r_p`: lit; between: a penumbra ramp. The ramp is `smoothstep(r_u, r_p, q)`; it is an approximation of the fraction of the Sun's disc still visible, labelled so in the panel footer ("Penumbra shading is an approximation").
+- **Danjon scale (colour of totality).** Brightness and colour inside the umbra depend on the Earth's atmosphere at that eclipse, which is not predictable from geometry. We draw a **labelled approximation**: a user-chosen Danjon value L = 0 to 4 (default 2, "dark red or rust, brighter rim") mapped to a colour at the centre and a brighter, yellower colour at the umbra's edge (rim width about 15% of `r_u`), and say "Colour and brightness of totality are not predicted; this is an illustration of the Danjon scale (0 very dark to 4 bright orange)". The scale is cited (Danjon 1921; Karan sources it).
+- **Who can see it.** The Earth shows its night side as it does now; additionally, a **soft highlight where the Moon is above the horizon** (`dot(normal, moonDirection) > 0`, the Moon's parallax and refraction ignored for the highlight and said so), by one uniform in the Earth shader (a `uMoonDir` and a `uMoonRegion` flag, default off, so no other demo changes). Up to four observers (below) are pins.
+- **Flat model: outside.** See 6.8.7.
+
+#### 6.8.4 Observers and the inset row
+
+Up to **4 observers** (the Place picker adds a place; presets: Hervey Bay, London, Quito, Calgary, Perth, Tokyo; default Hervey Bay + London + Quito). An **inset row** along the bottom edge of the viewport (through `stage.addInset`, as the Moon inset does, not inside the glass panel): one tile per observer, each showing the Moon as that observer sees it at the same instant: the Moon sphere (Demo 3 `body.ts`) lit by the Sun term, the shadow circle, rotated by the observer's `rollDeg`, and under it the local clock time, the Moon's altitude and azimuth, and the stage. A tile for an observer with the Moon below the horizon is dimmed and says "Moon below the horizon", still showing the same stage so the point "the same stage everywhere, different altitude and tilt" is visible. All tiles share the one clock. At 4 tiles the row is about 4 × 160 px; on a phone only the active observer shows, with a switcher.
+
+**Shadow shape readout** (the shadow-edge brief): beside each tile, "Shadow edge: an arc of a circle 2.7 Moon diameters across (r = 4,735 km)" with the Moon-disc fraction covered; a **"Shadow edge across eclipses"** card shows, for the catalogued eclipses, the circle's radius in Moon diameters (it varies from about 2.62 at apogee to 2.75 at perigee, from the cone formula at k = 1.01: the Moon is in a narrower part of the cone when it is farther) and the Moon's altitude at U2 per observer, next to the openly licensed sequence photographs (Karan), each with the predicted stage and shadow circle for its stated place and time (the Moon demo's photo pattern, `PhotoRecord`). A photo with no stated place or time gets no prediction.
+
+#### 6.8.5 Timeline
+
+An **eclipse picker** from a catalogue subset (Karan: NASA's catalogue, recent and upcoming, with P1 to P4, magnitudes, Saros and the source URL and date read for each), default 2025-09-07, also 2026-03-03. The shared clock is limited to P1 − 30 min to P4 + 30 min for the chosen eclipse; play and scrub as in the other demos; **stage chips** P1, U1, U2, Greatest, U3, U4, P4 jump the clock to each contact (the NASA time is the label; the computed time is shown beside it, so any difference is visible). Local time per observer is that place's local time (the shared `fmtLocal` and place time zone).
+
+#### 6.8.6 Selenelion
+
+A preset **"Selenelion: Sun and eclipsed Moon both up"**: a place and time where, with refraction, both the Sun's and the Moon's upper limbs are above the horizon during the umbral phase. Refraction (`refractionDeg`, Demo 5's k or the standard value) lifts both by about 34′ at the horizon, the Moon's parallax (about 57′) lowers it, and the Sun is nearly opposite, so the window is narrow. **Computed** (stand-alone script, sea-level horizon, no dip, 2° grid, 3-minute steps, `moonView` topocentric altitude plus `refractionDeg` plus the semi-diameters 0.25° and 0.267°): for 2025-09-07 there are 5,839 grid samples in the umbral phase with both upper limbs up; the best has both at about +0.74° at 16:27 UT near 38°S 18°E (the Cape coast, at the moment of U1, as the Moon rises), a second cluster near 8°N 150°E at U4 (19:54 UT, as the Moon sets). Karan precomputes the best preset per catalogued eclipse (so nothing is scanned at run time) and the explanation panel shows the numbers for that place: true and apparent altitudes of both limbs, the refraction in arc-minutes, and the parallax. **Unverified:** no independent source has been checked for the Cape cluster; Siddharth's oracle does that with Horizons topocentric altitudes.
+
+#### 6.8.7 Flat model: only what its sources state
+
+The principle of D32: **we render what the flat model states and nothing else, in its own words, and say where it gives nothing.**
+
+- Karan finds and cites the primary statements (the Flat Earth Society wiki on lunar eclipses, Rowbotham's account; each with page or URL and date read, a quotation of at most about 25 words). Where a source states a thing with a size and a distance, render that thing as stated (a body of a stated size crossing a stated path at a stated height), with the figures as adjustable parameters (basis "stated by the model"), and list every stated assumption in the panel under "What the flat model states".
+- Where no geometry is stated, the panel says so in one plain sentence ("The flat model's sources give no size or path for the shadow, so none is drawn"), and the view shows only what can be computed from what the model does state: **the positions of the model's local Sun and Moon at the published contact times** (azimuth, altitude, and the Sun-Moon angle) for each observer, using `flatSunView` and `flatMoonView` as in Demos 2 and 3.
+- No commentary, no comparison sentences, no "but". The "What cameras record" photos stand on their own.
+- The inset row in flat mode shows the Moon as `flatMoonView` places it (the Demo 3 flat Moon, same defaults), with no shadow circle unless a stated geometry yields one.
+
+#### 6.8.8 Readouts
+
+Stage (penumbral, partial, total), local time per observer, Moon altitude per observer, **shadow radius in Moon diameters (2.73 at the default)**, umbral and penumbral magnitude, duration of totality (`U3 − U2`: 1 h 22 m 06 s for 2025-09-07 per NASA, 1 h 21 m 23 s computed at k = 1.01), the computed contact times beside NASA's, and for each observer "eclipse seen from moonrise / to moonset" when the Moon is below the horizon at P1 or P4.
+
+#### 6.8.9 Tasks and acceptance
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| K6a | `src/core/eclipse.ts`: `shadowAt(epochMs, {enlargement})` (axis, `a`, `ρ`, radii, magnitudes, stage), `contacts(approxMs, params)` (bisection, as in the script), `shadowOnMoon(obs, epochMs)` (centre and radii in Moon radii in the `moonView` frame), pure and tested | Karan | Contacts for the catalogued eclipses within ±1 min of NASA at k = 1.01 (6.8.1 table is the reference); the shadow circle's centre matches an independent computation to 0.01 Moon radii |
+| K6b | Catalogue subset JSON (NASA, source and date read each); photos (open licences, stated place and time); selenelion presets precomputed per eclipse with the numbers of 6.8.6 | Karan | Every figure cited; no memory figures |
+| K6c | Flat-model primary sources and the `methods.ts` block; the "states nothing" sentences | Karan | Each claim has a source; nothing unsourced |
+| U6a | `src/demos/lunar-eclipse/`: module, outside view cones (6.8.3), Earth highlight uniform, observers and inset row (6.8.4), timeline chips, selenelion panel, flat mode (6.8.7) | Rohan or Vikram, after Demo 5 | Section 6.8 behaviours demonstrable end to end |
+| U6b | Panel and inset-row layout (desktop, tablet, phone) | Aditya | Design handed over |
+| Q6 | Test plan and an independent oracle: contact times and the Moon's altitude per observer against JPL Horizons; the Cape selenelion cluster | Siddharth | PASS or HOLD with numbers |
+| S6 | Licence and tone check | Kabir | Reviewed |
+
+Acceptance, in addition to the per-task rows: (1) at the default, the same stage is shown at all observers at all times; (2) the inset's shadow circle radius divided by the Moon's radius equals `r_u / Rm` from core to 0.1%; (3) the true-scale animation returns to the exact starting pose; (4) switching to the flat model never shows a shadow unless the sources state one; (5) other demos are unchanged (the `uMoonRegion` flag defaults off).
+
 ## 7. Audio manager
 
 Web Audio API graph (`src/audio/manager.ts`):
@@ -1050,6 +1144,12 @@ Order: Karan K5a to K5c and Aditya A5 start when they have capacity; Rohan build
 - **D37 (Over the horizon). Refraction applies to the globe view only; the flat view uses straight light (consistent with Demo 2's note).** The flat model states no rule for refraction, and applying the globe's curved-ray correction to a plane gives no horizon at all (a horizontal ray meets the water at 12.9 km for an eye at 1.7 m and k = 0.13), so I did not invent one. The card says so. Alternative: let the viewer apply "the same air" to the flat view as an advanced option; the result is a bowl, not a plane, and I would want Kyle's view first.
 - **D38 (Over the horizon). Flat "too small to see" is the 1-arcminute eye limit and a one-pixel limit, both shown, because the first is not meaningful through a lens.** With the unaided eye the flat model makes a 1.8 m person vanish at 6.2 km, a 20 m ship at 69 km; the globe model hides the person at 9.4 km and the ship at 20.6 km (k = 0). With a 3,000 mm lens neither limit applies at these distances. The card shows both models' distances side by side and says nothing more.
 - **D39 (Over the horizon). Module contract additions: `usesLocation`, `compareModels` (a "Side by side" Model option), `DemoLens` (a per-demo lens range with a save-and-restore), `StageApi.setMainPassEnabled`.** `usesLocation` was assumed to exist in the brief but did not; it is now declared (optional, default true). Alternative to `DemoLens`: widen the shared lens range globally to 0.2 degrees; I recommend against it, because a viewer who zooms to 3,000 mm here would arrive in Star trails at 0.7 degrees.
+
+- **D40 (Lunar eclipse). The shadow is two cones about the Sun-Earth axis, enlarged by one factor k for the Earth's atmosphere; default k = 1.01, which is NASA's own stated rule (shadow.html, eq. 1-5 and 1-6), adjustable 0 to 2%.** Checked on the 2025-09-07 eclipse against NASA's contact list: at 1% every contact is within 40 s; at 0% and 2% they are off by up to 97 s and 117 s; USNO's table uses another convention and differs from NASA's by up to 1.5 minutes. The Methods page shows the three rows. (An earlier draft of this note called the default "ours" and NASA's rule "2%"; both were wrong, see 6.8.2.)
+- **D41 (Lunar eclipse). The colour and brightness of totality are a labelled illustration (Danjon L 0 to 4, default 2), never a prediction;** the penumbra ramp is also labelled an approximation.
+- **D42 (Lunar eclipse). Outside view defaults to a diagram (distances along the line shortened ×7.5, widths true, labelled), with a "Show true scale" button, as in the Moon demo (D29).** Option: true scale only (the Earth is then about a hundredth of the width). Recommended: diagram with the button.
+- **D43 (Lunar eclipse). The flat model renders only what its sources state.** Where they state a size and a path, it is drawn as stated with adjustable figures; where they state none, the panel says so in one sentence and shows only the model's local Sun and Moon positions at the published contact times. No commentary.
+- **D44 (Lunar eclipse). Selenelion presets are precomputed per catalogued eclipse (a grid search, not run in the browser) and shown with the numbers: true and apparent altitudes, refraction, parallax.** For 2025-09-07 the first computed candidates are near 38°S 18°E at U1 and near 8°N 150°E at U4 (both limbs about +0.7°, no horizon dip); Unverified against Horizons until Siddharth's oracle.
 
 ## 14. Risks
 

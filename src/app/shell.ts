@@ -8,9 +8,10 @@ import { icon } from "../ui/icons";
 import { demoById, demos } from "../demos/registry";
 import { buildSections, fmtDeg, lensStateText, mountPlaceSearch, pickedPlace, type SharedDeps } from "./shared";
 import { buildHud } from "./hud";
-import { PROJECT_CREDIT, STUDIO_CREDIT, creditStack, supportSlot } from "./credits";
+import { PROJECT_CREDIT, STUDIO_CREDIT, creditStack, methodsButton, methodsLink, panelFooterExtras, supportSlot } from "./credits";
 import { SOUNDTRACK_LABEL, SOUNDTRACK_MB, downloadSoundtrack } from "./soundtrack";
 import { resetSettings, type Settings } from "./settings";
+import { kmToControl } from "./units";
 import { openSettingsSheet } from "../ui/settingsSheet";
 import * as THREE from "three";
 import { LookLock } from "./lookLock";
@@ -226,7 +227,7 @@ export class Shell {
         el("p", { class: "eyebrow", text: "A sky observation lab" }),
         el("h1", { class: "title-display", id: "title-h", text: "Parallax" }),
         el("p", { class: "title-sub", text: "Stand anywhere on Earth and look up. See what we observe, and what the globe and the flat disc each predict." }),
-        el("div", { class: "title-menu" }, begin, about),
+        el("div", { class: "title-menu" }, begin, about, methodsButton()),
       ),
       el(
         "footer",
@@ -375,7 +376,7 @@ export class Shell {
       return;
     }
 
-    const panel = new Panel(entry.meta.title, supportSlot());
+    const panel = new Panel(entry.meta.title, panelFooterExtras());
     panel.mountPlaceSearch = (host, o) => mountPlaceSearch(host, core, audio, o);
     const scope = new Scope();
     const abort = new AbortController();
@@ -467,10 +468,10 @@ export class Shell {
         if (next.look.fovDeg !== prev.look.fovDeg || next.view !== prev.view) panel.update("lens", { hint: lensStateText(next.look.fovDeg, next.view) });
         if (next.pickMode !== prev.pickMode) panel.update("pick-mode", { value: next.pickMode });
         if (next.flat !== prev.flat) {
-          panel.update("p-sun-h", { value: next.flat.sunHeightKm });
-          panel.update("p-sun-d", { value: next.flat.sunDiameterKm });
-          panel.update("p-light-r", { value: next.flat.lightRadiusKm });
-          panel.update("p-star-h", { value: next.flat.starApexHeightKm });
+          panel.update("p-sun-h", { value: kmToControl(next.flat.sunHeightKm) });
+          panel.update("p-sun-d", { value: kmToControl(next.flat.sunDiameterKm) });
+          panel.update("p-light-r", { value: kmToControl(next.flat.lightRadiusKm) });
+          panel.update("p-star-h", { value: kmToControl(next.flat.starApexHeightKm) });
           panel.update("p-dome", { value: next.flat.starSurface === "dome" });
         }
         instance.onShared?.(next, prev);
@@ -613,7 +614,7 @@ export class Shell {
         sun.append("Observed size of the sun: ", safeLink("https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html", "NASA Sun Fact Sheet"), " (NSSDCA), apparent diameter from Earth.");
         ul.append(bm, sun);
         const moon = el("li");
-        moon.append("Moon map: ", safeLink("https://svs.gsfc.nasa.gov/4720/", "CGI Moon Kit (SVS 4720)"), ", NASA's Scientific Visualization Studio. Visualizer: Ernie Wright (USRA). Data: Lunar Reconnaissance Orbiter Camera (LROC), Arizona State University, with a laser-albedo fill beyond 70° latitude. NASA content is generally not subject to copyright in the United States (", safeLink("https://www.nasa.gov/nasa-brand-center/images-and-media/", "NASA Images and Media Usage Guidelines"), "). Metadata removed; picture unchanged. Made for looks, not for science. NASA does not endorse this site.");
+        moon.append("Moon map: ", safeLink("https://science.nasa.gov/svs/cgi-moon-kit/", "CGI Moon Kit (SVS 4720)"), ", NASA's Scientific Visualization Studio. Visualizer: Ernie Wright (USRA). Data: Lunar Reconnaissance Orbiter Camera (LROC), Arizona State University, with a laser-albedo fill beyond 70° latitude. NASA content is generally not subject to copyright in the United States (", safeLink("https://www.nasa.gov/nasa-brand-center/images-and-media/", "NASA Images and Media Usage Guidelines"), "). Metadata removed; picture unchanged. Made for looks, not for science. NASA does not endorse this site.");
         const moonSize = el("li");
         moonSize.append("Observed size of the Moon: ", safeLink("https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html", "NASA Moon Fact Sheet"), " (NSSDCA).");
         ul.append(moon, moonSize);
@@ -626,7 +627,7 @@ export class Shell {
       tracks.length ? soundtrackBlock : null,
       el("h3", { text: "Software and type" }),
       list(["three.js (MIT), Vite (MIT).", "Fonts: Instrument Serif and Geist, SIL Open Font License 1.1, self-hosted."]),
-      el("p", {}, safeLocal("privacy.html", "Privacy"), " · ", safeLocal("terms.html", "Terms")),
+      el("p", {}, methodsLink(), " · ", safeLocal("privacy.html", "Privacy"), " · ", safeLocal("terms.html", "Terms")),
       el("div", { class: "sheet-actions" }, closeBtn),
     );
     const backdrop = el("div", { class: "sheet-backdrop", role: "presentation" }, sheet);

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { PROJECT_CREDIT, STUDIO_CREDIT, SUPPORT_URL, supportHref } from "../src/app/credits";
+import { METHODS_HREF, METHODS_LABEL, PROJECT_CREDIT, STUDIO_CREDIT, SUPPORT_URL, supportHref } from "../src/app/credits";
 
 describe("credits and the Support the project slot", () => {
   it("names Kyle as the maker, above the studio line", () => {
@@ -23,5 +23,19 @@ describe("credits and the Support the project slot", () => {
   it("only an https address can ever switch it on", () => {
     expect(supportHref("https://example.org/kyle")).toBe("https://example.org/kyle");
     for (const bad of ["http://example.org", "javascript:alert(1)", "data:text/html,x", "mailto:a@b.c", "not a url", "", null]) expect(supportHref(bad as string | null)).toBeNull();
+  });
+});
+
+describe("Methods and sources links", () => {
+  it("point at the static page as a plain link", () => {
+    expect(METHODS_HREF).toBe("/methods");
+    expect(METHODS_LABEL).toBe("Methods and sources");
+  });
+  it("are on the title screen, in Credits and in every demo's panel footer", () => {
+    const shell = readFileSync("src/app/shell.ts", "utf8");
+    expect(shell).toMatch(/begin, about, methodsButton\(\)/);
+    expect(shell).toMatch(/methodsLink\(\), " · ", safeLocal\("privacy\.html"/);
+    expect(shell).toMatch(/new Panel\(entry\.meta\.title, panelFooterExtras\(\)\)/);
+    expect(readFileSync("src/ui/settingsSheet.ts", "utf8")).toMatch(/el\("div", \{ class: "st-foot" \}, reset, methodsLink\(\), done\)/);
   });
 });

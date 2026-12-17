@@ -1,12 +1,13 @@
 import type { QualityTier } from "../contracts/app";
 import { LENS_DEFAULT_DEG, LENS_MAX_DEG, LENS_MIN_DEG } from "../core/lens";
+import { parseUnits, type Units } from "../core/units";
 
 // Settings live in localStorage under one versioned key. Nothing personal. A poisoned or old value falls back to defaults field by field.
 
 export type MapStyle = "lines" | "satellite";
 
-/** How distances and speeds are written: kilometres or miles. The store keeps the choice; the unit helpers (Karan) read it. */
-export type Units = "km" | "mi";
+/** How distances and speeds are written: kilometres or miles (the type lives with Karan's helpers in core/units.ts). */
+export type { Units };
 
 /** Which names are drawn in the sky. */
 export interface LabelPrefs {
@@ -64,7 +65,7 @@ export function parseSettings(raw: string | null): Settings {
     motion: r["motion"] === "reduced" || r["motion"] === "full" || r["motion"] === "auto" ? r["motion"] : "auto",
     quality: r["quality"] === "low" || r["quality"] === "high" || r["quality"] === "balanced" ? r["quality"] : "balanced",
     mapStyle: r["mapStyle"] === "satellite" ? "satellite" : "lines",
-    units: r["units"] === "mi" ? "mi" : "km",
+    units: parseUnits(r["units"]),
     labels: {
       moon: bool(l["moon"], DEFAULT_LABELS.moon),
       cities: bool(l["cities"], DEFAULT_LABELS.cities),
