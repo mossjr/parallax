@@ -142,6 +142,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .chip-glass .key.globe { background: var(--model-globe); } .chip-glass .key.flat { background: var(--model-flat); }
 .chip-glass small { color: var(--ivory-300); font-weight: 400; font-size: 13px; }
 .hint { position: absolute; z-index: 4; left: 24px; bottom: 24px; font-size: 13px; color: var(--ivory-300); display: flex; align-items: center; gap: 8px; }
+kbd { font: 600 12px/1 var(--font-ui); display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; margin-left: 8px; border-radius: 6px; border: 1px solid var(--line-3); border-bottom-width: 2px; color: var(--ivory-300); background: rgba(243, 238, 226, 0.06); }
+.btn.quiet kbd, .btn.ghost kbd { margin-left: 10px; }
+.hint kbd { margin: 0 2px; }
+.chip-glass.turned { gap: 6px; padding-right: 6px; }
+.chip-glass.turned .btn { height: 32px; padding: 0 12px; }
+.reset-row { display: flex; align-items: center; gap: 12px; }
 .hud-card { position: absolute; z-index: 4; border-radius: var(--r-card); background: var(--glass-fill); backdrop-filter: var(--glass-blur); border: var(--glass-rim); box-shadow: var(--glass-shadow); padding: 14px 16px; }
 .hud-card h3 { margin: 0 0 8px; font: var(--t-eyebrow); letter-spacing: .12em; text-transform: uppercase; color: var(--ivory-300); }
 .hud-col { position: absolute; z-index: 4; left: 24px; top: 80px; bottom: 56px; width: 320px; display: flex; flex-direction: column; gap: 12px; }

@@ -1,11 +1,11 @@
 """Build the Parallax design mock-ups into docs/design/ (HTML). Illustrative mock-ups: see README for what is real and what is placeholder."""
 import os, math
-import art, sky, sunmath, scenes2 as sc, moon_scene as ms, moonmath
+import art, sky, sunmath, scenes2 as sc, moon_scene as ms, moonmath, rays as rz
 from ui_parts import *
 
 OUT = './'
 LAT, LON = -25.29, 152.85
-PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('demo-sun.html', 'Sunrise and sunset'), ('map-style.html', 'Map style'), ('demo-moon.html', 'The Moon\'s face'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
+PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('outside-camera.html', 'Outside camera'), ('demo-sun.html', 'Sunrise and sunset'), ('map-style.html', 'Map style'), ('demo-moon.html', 'The Moon\'s face'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
 
 SCRIPT = '<script>document.querySelectorAll("[data-scroll]").forEach(function(e){e.scrollTop=e.scrollHeight});document.querySelectorAll(".panel-body").forEach(function(e){if(e.scrollHeight>e.clientHeight+4&&e.scrollTop+e.clientHeight<e.scrollHeight-4)e.setAttribute("data-more","")})</script>'
 
@@ -38,19 +38,18 @@ def photo(p, n='1 of 6'):
     return photo_card(p['src'], p['kind'], p['title'], p['credit'], n, p['alt'])
 
 # ---------------------------------------------------------------- star trails panel
-def stars_panel(model='globe', view='outside', running=False, search_val='', results_=None, three=False, photo_open=True, look='S', exposure='1 h 40 m', mapstyle='line', open_params=False):
-    s = search(search_val or 'Hervey Bay, Australia', focus=bool(results_)) if (search_val or not results_) else ''
-    s = search(search_val, focus=True) if results_ else search('Hervey Bay, Australia')
+def stars_panel(model='globe', view='outside', running=False, search_val='', results_=None, three=False, photo_open=True, look='S', exposure='1 h 40 m', mapstyle='line', open_params=False, reset='quiet', place='Hervey Bay, Australia'):
+    s = search(search_val, focus=True) if results_ else search(place)
     s += results(results_) if results_ else ''
     start = (f'<button class="btn ghost wide" style="height:48px">{ico("square")}Stop trails<span class="num" style="margin-left:auto;font-weight:500;color:var(--ivory-300)">{exposure}</span></button>' if running
              else f'<button class="btn ghost wide" style="height:48px">{ico("play")}Start trails</button>')
     speed = f'<div>{field_label("Speed", "1 hour per second")}{slider(46, ticks=(0,25,50,75,100))}</div>'
     stars = f'<div>{field_label("Stars shown", "about 1,400")}{slider(62)}</div>'
-    marks = labels_chips([('Polaris', True), ('Sigma Octantis', True), ('Southern Cross', True)], 'Names on the sky. Remembered on this device.')
+    marks = labels_chips([('Polaris', True), ('Sigma Octantis', True), ('Southern Cross', True)], 'Names on the sky. In the Outside view, Polaris and Sigma Octantis also draw a line from your pin toward each star. Remembered on this device.')
     demo = f'<div class="section">{start}{speed}{stars}{marks}</div>'
     par = params_acc('stars', model, open_params)
     ph = accordion('What cameras record', photo(GEMINI), open_=photo_open, right='<span class="caption">1 of 6</span>')
-    body = f'<div>{s}</div>{model_view(model, view, three, mapstyle)}{demo}{par}{ph}'
+    body = f'<div>{s}</div>{model_view(model, view, three, mapstyle, reset)}{demo}{par}{ph}'
     return f'<aside class="panel" aria-label="Controls">{head("Star trails")}<div class="panel-body">{body}</div><div class="panel-foot">{sound_card()}</div></aside>'
 
 def model_chip(model, text, top=24, left=24):
@@ -116,7 +115,7 @@ def observer_stars(model='globe', az0=180, pitch=22, running=True, look='S', res
 def outside_stars(model='globe', results_=None, search_val='', collapsed=False, running=False, mapstyle='line'):
     sat = mapstyle == 'sat'
     sv, pin = (sc.outside_globe_stars(sat=sat) if model == 'globe' else sc.outside_flat_stars(sat=sat))
-    hint = f'<div class="hint">{ico("orbit","sm")}Drag to orbit · Scroll to zoom · Click the model to move the observer</div>'
+    hint = f'<div class="hint">{ico("orbit","sm")}<span>Drag to orbit · Scroll to zoom · <kbd>Shift</kbd> + drag to roll · <kbd>R</kbd> resets the view · Click the model to move the observer</span></div>'
     chipx = model_chip(model, 'what it predicts')
     panel = rail() if collapsed else stars_panel(model, 'outside', running, search_val, results_, mapstyle=mapstyle)
     return stage(sv, chipx + hint + panel, label=f'Star trails, outside view, {model} model')
@@ -290,7 +289,7 @@ def build_sun():
     sg, pg = sc.outside_globe_sun(); sf, pf = sc.outside_flat_sun()
     day = '<div class="chip-glass" style="top:24px;left:24px"><span class="key globe"></span>Globe model<small>· what it predicts</small></div>'
     nightday = '<div class="chip-glass" style="top:24px;left:24px"><span class="key flat"></span>Flat model<small>· what it predicts</small></div>'
-    hint = f'<div class="hint">{ico("orbit","sm")}Drag to orbit · Scroll to zoom</div>'
+    hint = f'<div class="hint">{ico("orbit","sm")}<span>Drag to orbit · Scroll to zoom · <kbd>Shift</kbd> + drag to roll · <kbd>R</kbd> resets the view</span></div>'
     b += stage(sg, day + sun_facts('globe') + hint + sun_panel('globe', 'outside', False, False), label='Sunrise and sunset, outside, globe')
     b += stage(sf, nightday + sun_facts('flat') + hint + sun_panel('flat', 'outside', False, False), label='Sunrise and sunset, outside, flat') + '</div>'
     b += cap('2 · Observer view, same moment (6:21 pm)', 'Standing at the pin and looking at the sun. Globe: the sun is 3.2° up and about to set. Flat: the sun is 14.6° up but outside the light radius, so it is dark here. The sun is drawn as an outline.') + '<div class="row-of">'
@@ -522,7 +521,7 @@ def build_map():
     sgs, _ = sc.outside_globe_sun(sat=True); sfs, _ = sc.outside_flat_sun(sat=True)
     day = '<div class="chip-glass" style="top:24px;left:24px"><span class="key globe"></span>Globe model<small>· what it predicts</small></div>'
     nightday = '<div class="chip-glass" style="top:24px;left:24px"><span class="key flat"></span>Flat model<small>· what it predicts</small></div>'
-    hint = f'<div class="hint">{ico("orbit","sm")}Drag to orbit · Scroll to zoom</div>'
+    hint = f'<div class="hint">{ico("orbit","sm")}<span>Drag to orbit · Scroll to zoom · <kbd>Shift</kbd> + drag to roll · <kbd>R</kbd> resets the view</span></div>'
     b = cap('1 · Sunrise and sunset, Satellite', 'Same view as the line art, same time (6:21 pm, 14 Dec). The globe has a day side and a night side with a soft terminator. The flat disc is lit inside the light radius and dark outside it.') + '<div class="row-of">'
     b += stage(sgs, day + sun_facts('globe') + hint + sun_panel('globe', 'outside', False, False, mapstyle='sat'), label='Sunrise and sunset, outside, globe, satellite')
     b += stage(sfs, nightday + sun_facts('flat') + hint + sun_panel('flat', 'outside', False, False, mapstyle='sat'), label='Sunrise and sunset, outside, flat, satellite') + '</div>'
@@ -643,6 +642,100 @@ def build_moon():
     ])
     return b
 
+# ---------------------------------------------------------------- Round 2: free camera, Reset view, pole sightlines
+CAL = (51.05, -114.07, 'Calgary')
+HBY = (-25.29, 152.85, 'Hervey Bay')
+
+def cam_hint(extra=''):
+    return f'<div class="hint">{ico("orbit","sm")}<span>Drag to orbit · Scroll to zoom · <kbd>Shift</kbd> + drag to roll · <kbd>R</kbd> resets the view{extra}</span></div>'
+
+def pin_frame(model, loc, view='profile', turned=None, uid='cx', sig_theta=None, label=''):
+    lat, lon, name = loc
+    place = f'{name}, {"Canada" if lat > 0 else "Australia"}'
+    if model == 'globe':
+        kw = {}
+        if view == 'default': kw = dict(lon0=lon, lat0=min(lat, 38) if lat > 0 else max(lat, -38), R=265, cx=500, cy=440, angle=False)
+        elif view == 'upside': kw = dict(lon0=lon, lat0=36, roll=180, R=265, cx=500, cy=440, angle=False)
+        sv, _ = rz.globe_pin_scene(lat, lon, name, uid=uid, **kw)
+    else:
+        sv, _ = rz.flat_pin_scene(lat, lon, name, uid=uid, sig_theta=sig_theta)
+    chip = model_chip(model, 'what it predicts')
+    tc = ''
+    reset = 'quiet'
+    if turned:
+        tc = turned_chip(turned)
+        reset = 'turned'
+    panel = stars_panel(model, 'outside', False, '', None, False, False, reset=reset, place=place)
+    return stage(sv, chip + tc + cam_hint(' · Click the model to move the observer' if False else '') + panel, label=label or f'{model} outside view, {name}, with sightlines to Polaris and Sigma Octantis')
+
+def storyboard():
+    odd, _ = rz.globe_pin_scene(*CAL, lon0=-60, lat0=-34, roll=150, uid='sb1', R=300, cx=720, cy=450, rays=())
+    obs_sv, _cam, _anc = sky.observer_svg('globe', CAL[0], CAL[1], 0, 26, 'sb2')
+    dflt, _ = rz.globe_pin_scene(*CAL, lon0=CAL[1], lat0=36, uid='sb3', R=300, cx=720, cy=450)
+    def thumb(sv, title, sub):
+        return (f'<div style="width:420px"><div style="width:420px;height:262px;border-radius:14px;overflow:hidden;border:1px solid var(--line-2);position:relative;background:#07090D">{sv.replace("<svg ", "<svg style=\"position:absolute;inset:0;width:100%;height:100%\" ", 1)}</div>'
+                f'<div style="font:600 15px/1.3 var(--font-ui);margin-top:10px">{title}</div><div class="caption" style="font-size:13px">{sub}</div></div>')
+    arrow_ = lambda t: f'<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:90px;height:262px;color:var(--ivory-300)">{ico("arrow-right")}<span class="caption" style="font-size:12px;text-align:center">{t}</span></div>'
+    return ('<div class="spec" style="padding:24px 28px"><div style="display:flex;align-items:flex-start">'
+            + thumb(odd, 'Outside, left at an odd angle', 'Orbited and rolled by hand. Not remembered.')
+            + arrow_('Observer: flies down to the pin') + thumb(obs_sv, 'Observer, at the pin', 'Horizon level, facing the current look preset.')
+            + arrow_('Outside: comes up to the overview') + thumb(dflt, 'Outside, default overview', 'Pin head-on, north up, whole model in frame.')
+            + '</div></div>')
+
+def camera_states():
+    s = ''
+    s += lab('View section: at the default framing', st_card(model_view('globe', 'outside', reset='quiet')))
+    s += lab('View section: the view has been turned', st_card(model_view('globe', 'outside', reset='turned')))
+    chipset = labels_chips([('Polaris', True), ('Sigma Octantis', True), ('Southern Cross', True)], 'Names on the sky. In the Outside view, Polaris and Sigma Octantis also draw a line from your pin toward each star. Remembered on this device.')
+    off = labels_chips([('Polaris', False), ('Sigma Octantis', True), ('Southern Cross', True)], 'Names on the sky. In the Outside view, Polaris and Sigma Octantis also draw a line from your pin toward each star. Remembered on this device.')
+    s += lab('Labels: both lines on (the default)', st_card(chipset))
+    s += lab('Labels: Polaris off (its line and label go; Sigma Octantis stays)', st_card(off))
+    touch = ('<div class="hint" style="position:static;width:340px;line-height:1.5;align-items:flex-start">' + ico('orbit', 'sm') + '<span>Drag to orbit · Pinch to zoom · Twist with two fingers to roll · Reset view is in the panel</span></div>')
+    s += lab('Hint on a touch screen', touch)
+    return s
+
+def build_camera():
+    c = f'{CAL[2]}'
+    b = cap('1 · Sightlines from the pin: Calgary, Globe and Flat', 'Seen from the side so the angle shows. Globe: the line toward Polaris runs parallel to the Earth\'s axis, 51° above the north horizon (the same as the latitude). The line toward Sigma Octantis runs the other way, through the Earth, to a point 51° below the south horizon. Flat: the line goes from the pin to the star\'s point on the dome. The numbers are what each model\'s stated geometry gives in this mock-up; the core replaces them.') + '<div class="row-of">'
+    b += pin_frame('globe', CAL, 'profile', turned='View is turned', uid='c1') + pin_frame('flat', CAL, 'profile', turned=None, uid='c2') + '</div>'
+    b += cap('2 · The same lines from Hervey Bay', 'In the Globe model Polaris is 25° below the north horizon, so its line goes through the Earth (dotted ivory, "Passes through the Earth"). Sigma Octantis is 25° above the south horizon. In the Flat model both lines stay above the disc. Both pairs are shown with the same pills and the same line styles; only the model colour changes.') + '<div class="row-of">'
+    b += pin_frame('globe', HBY, 'profile', turned='View is turned', uid='h1') + pin_frame('flat', HBY, 'profile', uid='h2', sig_theta=2.2) + '</div>'
+    b += cap('3 · Default overview with the lines on', 'What Outside looks like when the demo opens and after Reset view: the pin head-on, north up, the whole model in frame, the two lines drawn.') + '<div class="row-of">'
+    b += pin_frame('globe', CAL, 'default', uid='c3') + '</div>'
+    b += cap('4 · "I got it upside down"', 'The view is upside down (north points down). The "N" on the axis stays visible, and a status chip offers the way out. The Reset view button in the panel also turns from quiet to outlined.') + '<div class="row-of">'
+    b += pin_frame('globe', CAL, 'upside', turned='View is upside down', uid='u1') + '</div>'
+    b += cap('5 · Outside and Observer always land in the same place', 'Whatever angle you left Outside at, Observer goes down to the pin, and Outside comes back up to the default overview, not to the odd angle.') + storyboard()
+    b += cap('6 · Controls', 'The Reset view button sits under the View switch. Quiet when the view is at the default, outlined once it has been turned. Labels now control the lines as well as the names.') + '<div class="row-of" style="align-items:flex-start;gap:24px">' + camera_states() + '</div>'
+    b += spec('Sightlines to Polaris and Sigma Octantis (Outside view)', [
+        ('What they are', 'Two thin lines from the observer pin, one toward Polaris and one toward Sigma Octantis, each with a label at its far end. They answer "where is the North Star from here, seen from outside". The pin, the lines and the labels are always drawn on top of the Earth or the disc, never hidden by it, though the part of a line that runs through the Earth is drawn differently (see Hidden).'),
+        ('Colour', 'The model colour, as for the other markers: steel for Globe, clay for Flat. Lines only; the Earth and the labels stay neutral. Both lines in a frame use the same colour so the model reads as one thing.'),
+        ('Polaris line', '2 px, solid, round caps, 95% opacity, an open arrowhead 9 px at the far end. Starts 13 px from the pin centre (outside the pin ring).'),
+        ('Sigma Octantis line', '1.7 px, dashed 7 on / 5 off, 85% opacity, same arrowhead. Dashed so it never reads as the same line as Polaris when they point opposite ways.'),
+        ('Contrast underlay', 'Each line has a 2.6 px wider dark line (ink 950, 50%) behind it. Without it the line is under 3:1 against land.'),
+        ('Hidden', 'Where the Globe model\'s line runs through the Earth, or behind it, it is drawn as a 1.7 px dotted ivory line at 75% over a dark underlay, and the words "Passes through the Earth" sit beside it (12 px, with a dark halo). It reappears in the model colour as soon as it leaves the Earth. Depth-test the lines against the Earth and draw the hidden part in a second pass. In the Flat model nothing hides them.'),
+        ('Labels', 'Standard pill (the same as every other scene label: 26 px high, dark glass, 13 px Geist 500 ivory), with a 4 px dot in the model colour. Placed 16 px beyond the arrowhead, flipping to the left of it when it would run under the panel, and moved up or down if two would collide. Text: "Polaris · 51° above your north horizon", "Sigma Octantis · 51° below your south horizon". The Flat model\'s say "Polaris · 49° up, at its point on the dome" and "Sigma Octantis · about 1° up, near the rim". The degrees always come from the core, with the same wording in both models.'),
+        ('Angle arc', 'A 1.4 px ivory arc at the pin between your horizon (dashed, toward the pole that is above it) and the line, with the angle in 15 px bold and a dark halo. Drawn for whichever line is above the horizon: Polaris for northern pins, Sigma Octantis for southern ones in the Globe model; Polaris in the Flat model. Not drawn when the angle is under about 4°.'),
+        ('"N" and "S"', 'The ends of the Earth\'s axis are always labelled N and S (14 px bold, dark halo), whether or not the lines are on, so the view can never be upside down without telling you.'),
+        ('Labels toggle', 'The Polaris and Sigma Octantis chips under Labels control the names in the Observer view and the line and its label in the Outside view, one switch each. "Southern Cross" only affects Observer. Default on, remembered on this device. The panel note says so.'),
+        ('When Polaris is below the horizon', 'The line and label are still drawn. "25° below your north horizon" is the answer to the question and the Flat model\'s "21° up" next to it is the other answer. Never hide a line because it is inconvenient.'),
+        ('Flat model, Sigma Octantis', 'The Flat model has no single south celestial pole, so the line goes to the star\'s own point on the dome, which is near the rim (the dome is low there) and moves round the rim once a day. Draw it from the star\'s computed position each frame, not from a fixed point. In this mock-up it ends about 1° above the disc and the label says "about 1° up, near the rim". Karan\'s core supplies the real value.'),
+        ('Accessibility', 'The canvas labels are mirrored as text in an off-screen list (aria-live, polite) that updates when the pin or the model changes: "Globe model: Polaris is 51° above your north horizon. Sigma Octantis is 51° below your south horizon." Reduced motion: lines appear without the 300 ms fade.'),
+        ('Zoomed out', 'Line and arc widths stay in screen pixels (non-scaling stroke) at any zoom. When the Earth gets small the arc and angle label are dropped first, then the horizon line; the two lines and their labels stay.'),
+    ])
+    b += spec('Free camera, Reset view and the Outside / Observer switch', [
+        ('Orbit', 'Drag in any direction, with no limit on pitch. Use a trackball (quaternion) rotation about the Earth\'s centre in the Outside view, so there is no flip when the view passes over a pole; do not store the camera as pitch and yaw. A little inertia (about 400 ms decay) is fine; none with reduced motion.'),
+        ('Zoom', 'Wheel or pinch. Wider range than now: out until the whole model is about 12% of the screen height, in until the camera is 1.15 Earth radii from the centre (it never goes through the surface). Zoom toward the Earth\'s centre, not the cursor.'),
+        ('Roll', 'Shift + drag (or right-drag) rolls around the line of sight. Touch: twist with two fingers. Shift-drag is the cheap version; if it is not cheap, roll can wait, since Reset view covers recovery.'),
+        ('Reset view', 'A quiet button under the View switch, with the key cap "R", and the R key (not while a text field has focus). It eases back to the default framing for the current mode in 700 ms (cubic in-out; instant with reduced motion). Outside default: the pin head-on, north up, the whole model in frame. Observer default: horizon level, facing the current look preset (N, E, S, W), the default pitch. Roll goes back to zero.'),
+        ('"View is turned" chip', 'A status chip beside the model chip (top left), with a Reset view button in it. Shown when the camera is more than 30° away from the default in any direction, or rolled by more than 20°. When north points down it reads "View is upside down" instead. It goes away on reset. It is a nudge, not a blocker; it never covers the Earth or the lines.'),
+        ('Reset button state', 'Quiet (text only) at the default framing, outlined (ghost) once the view is turned, so you can see at a glance that it will do something. Always enabled, never greyed out. 44 px high in the panel. The button in the status chip is 32 px high with a 44 px hit area (padding, not size).'),
+        ('Switching view', 'Observer always goes down to the pin (the existing 900 ms fly-in). Outside always comes up to the default overview, never to the angle you left. A custom Outside angle is not remembered across the switch. Within a mode, Reset view is the way back.'),
+        ('Hint', 'The hint at the bottom-left of Outside reads "Drag to orbit · Scroll to zoom · Shift + drag to roll · R resets the view · Click the model to move the observer". It fades out 6 s after the first drag and comes back if the view is turned. On touch it reads "Drag to orbit · Pinch to zoom · Twist with two fingers to roll · Reset view is in the panel".'),
+        ('Moon and Sunrise demos', 'The same Reset view button and R key appear in their View sections, with the same behaviour. On a phone the button sits in the open panel; the "View is turned" chip, at the top next to the back button, is the one-tap way out when the panel is collapsed.'),
+        ('Keyboard', 'R resets. Arrow keys orbit in 5° steps with the canvas focused, Shift + arrows roll, + and − zoom. Visible focus ring on the canvas.'),
+    ])
+    return b
+
 # ---------------------------------------------------------------- 404, legal
 def build_pages():
     gv = art.title_globe(1440, 900, 420, 1100, 760, 'p4')
@@ -680,6 +773,7 @@ def build_index():
              ('menu.html', 'Demo menu', 'Three full-height panels, hover widening, one primary button.'),
              ('demo-stars.html', 'Star trails', 'Outside and observer views in both models, HUD, search, compare, enlarged photo.'),
              ('demo-sun.html', 'Sunrise and sunset', 'Terminator and spotlight sun, time scrubber, model parameters.'),
+             ('outside-camera.html', 'Outside camera', 'Free orbit and roll, Reset view, switch behaviour, and the Polaris and Sigma Octantis sightlines from the pin.'),
              ('demo-moon.html', 'The Moon\'s face', 'Demo 3: travel between two cities with the camera on the Moon. Inset, fade, flat-model parameters, photos.'),
              ('map-style.html', 'Map style', 'Line art or Satellite: where the switch sits, loading and failure, night side, light radius and graticule over real imagery.'),
              ('components.html', 'Components', 'Colour, contrast, type, glass panel anatomy, states and fallbacks.'),
@@ -702,6 +796,7 @@ def build_all():
         'menu.html': page('Demo menu', 'menu.html', 'Choose a demo.', build_menu()),
         'demo-stars.html': page('Demo: Star trails', 'demo-stars.html', 'The panel layout here is the standard for every demo.', build_stars()),
         'demo-sun.html': page('Demo: Sunrise and sunset', 'demo-sun.html', 'Same panel, different middle section.', build_sun()),
+        'outside-camera.html': page('Outside camera and pole sightlines', 'outside-camera.html', 'Round 2: free orbit, Reset view, a predictable Outside and Observer switch, and lines from the pin toward Polaris and Sigma Octantis.', build_camera()),
         'demo-moon.html': page('Demo: The Moon\'s face', 'demo-moon.html', 'Demo 3. Same panel, a journey instead of a clock.', build_moon()),
         'map-style.html': page('Map style: line art and satellite', 'map-style.html', 'A Map switch in the panel. Line art stays the default; Satellite shows real Earth colours on the globe and the disc.', build_map()),
         'components.html': page('Components and tokens', 'components.html', 'Everything the build needs, with the contrast measured.', build_components()),

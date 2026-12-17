@@ -40,11 +40,17 @@ def load_land(path):
     return keep
 
 def densify(ring, step=1.5):
+    """Interpolate each edge. An edge that jumps across the antimeridian (|dlon| > 180) is unwrapped first,
+    otherwise it is interpolated the long way round the globe and draws a ring (the Arctic/Antarctic ring bug)."""
+    def wrap(x):
+        return (x + 180.0) % 360.0 - 180.0 if abs(x) > 180.0 else x
     out = []
     for (x0, y0), (x1, y1) in zip(ring, ring[1:]):
+        if x1 - x0 > 180.0: x1 -= 360.0
+        elif x1 - x0 < -180.0: x1 += 360.0
         n = max(1, int(max(abs(x1 - x0), abs(y1 - y0)) / step))
         for k in range(n):
-            out.append((x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n))
+            out.append((wrap(x0 + (x1 - x0) * k / n), y0 + (y1 - y0) * k / n))
     out.append(ring[-1])
     return out
 

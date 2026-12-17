@@ -72,13 +72,22 @@ def map_row(state='line'):
         extra = f'<div class="note" style="margin-top:6px">The satellite map didn\'t load, so this is still line art. <button class="btn quiet sm" style="height:28px;padding:0 8px;margin-left:4px">{ico("rotate-cw","sm")}Try again</button></div>'
     return f'<div>{field_label("Map")}{s}{extra}</div>'
 
-def model_view(model, view, three=False, mapstyle='line'):
+def reset_button(turned=False):
+    cls = 'ghost' if turned else 'quiet'
+    return f'<div class="reset-row"><button class="btn {cls} sm" style="height:44px" aria-keyshortcuts="R">{ico("rotate-ccw","sm")}Reset view<kbd>R</kbd></button></div>'
+
+def turned_chip(text='View is turned', left=268):
+    return (f'<div class="chip-glass turned" style="top:24px;left:{left}px" role="status">{ico("orbit","sm")}{text}'
+            f'<button class="btn quiet sm over-art" aria-keyshortcuts="R">Reset view<kbd>R</kbd></button></div>')
+
+def model_view(model, view, three=False, mapstyle='line', reset='quiet'):
     items = [('globe', 'Globe', None, 'globe'), ('flat', 'Flat', None, 'flat')]
     if three: items.append(('both', 'Both', 'columns-2', ''))
     m = seg(items, model, 'Model')
     v = seg([('outside', 'Outside', 'orbit', ''), ('observer', 'Observer', 'eye', '')], view, 'View')
+    rs = reset_button(reset == 'turned') if reset else ''
     mp = map_row(mapstyle) if view == 'outside' else ''
-    return f'<div style="display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-direction:column;gap:8px">{m}{v}</div>{mp}</div>'
+    return f'<div style="display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-direction:column;gap:8px">{m}{v}{rs}</div>{mp}</div>'
 
 def labels_chips(items, note='Remembered on this device.'):
     return f'<div>{field_label("Labels")}' + chips(items) + f'<div class="note" style="margin-top:6px">{note}</div></div>'
