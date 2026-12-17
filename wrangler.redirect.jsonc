@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "parallax",
+  "main": "worker-redirect/index.ts",
+  "compatibility_date": "2025-10-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "routes": [{ "pattern": "www.parallaxskylab.com", "custom_domain": true }],
+  "observability": { "enabled": false }
+}

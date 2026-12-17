@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Read-only checks on the live (PUBLIC) Parallax site. Prints status codes and header names only.
-H=https://parallax.mossjr.workers.dev
+H="${PARALLAX_HOST:-https://parallax.mossjr.workers.dev}"   # becomes https://parallaxskylab.com at cutover (docs/DOMAIN.md)
+W="${PARALLAX_WORKER:-parallax}"                           # becomes parallax-site at cutover
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 echo "GET / ................. $(code $H/)   (want 200)"
 echo "GET /nope ............. $(code $H/nope-$RANDOM)   (want 404)"
@@ -20,6 +21,6 @@ echo "versioned preview host . $(code https://c700bb52-parallax.mossjr.workers.d
 cd "${0:A:h}/.." || exit 1
 TOK=$(npx --yes wrangler@4.155.0 auth token 2>/dev/null | tail -1)
 A=42d068878242643658ed97d3c6d47fc3
-curl -s -H "Authorization: Bearer $TOK" https://api.cloudflare.com/client/v4/accounts/$A/workers/scripts/parallax/subdomain | python3 -c "import sys,json; print('subdomain:', json.load(sys.stdin)['result'])"
-curl -s -H "Authorization: Bearer $TOK" https://api.cloudflare.com/client/v4/accounts/$A/workers/scripts/parallax/settings | python3 -c "import sys,json; r=json.load(sys.stdin)['result']; print('bindings:', [(b['name'],b['type']) for b in r.get('bindings',[])])"
+curl -s -H "Authorization: Bearer $TOK" https://api.cloudflare.com/client/v4/accounts/$A/workers/scripts/$W/subdomain | python3 -c "import sys,json; print('subdomain:', json.load(sys.stdin)['result'])"
+curl -s -H "Authorization: Bearer $TOK" https://api.cloudflare.com/client/v4/accounts/$A/workers/scripts/$W/settings | python3 -c "import sys,json; r=json.load(sys.stdin)['result']; print('bindings:', [(b['name'],b['type']) for b in r.get('bindings',[])])"
 unset TOK

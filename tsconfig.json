@@ -15,5 +15,5 @@
     "allowImportingTsExtensions": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "tests", "worker", "vite.config.ts"]
+  "include": ["src", "tests", "worker", "worker-redirect", "vite.config.ts"]
 }
