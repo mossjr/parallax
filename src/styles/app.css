@@ -165,7 +165,6 @@ h1, h2, h3, p { margin: 0; }
 .photo-cap { font: var(--t-caption); font-size: 14px; font-family: var(--font-ui); color: var(--ivory-100); line-height: 1.45; }
 .photo-credit { font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
 .photo-credit a { color: var(--ivory-100); text-underline-offset: 2px; }
-.photo-nav { display: flex; gap: var(--s-2); align-items: center; justify-content: space-between; }
 .photo-label { font: var(--t-eyebrow); font-family: var(--font-ui); text-transform: uppercase; letter-spacing: 0.12em; color: var(--ivory-300); }
 
 /* ---------------------------------------------------------------- HUD and labels over the 3D view */
@@ -286,3 +285,47 @@ html.reduced-motion .title-block { transform: none; }
 .panel-foot { flex: none; padding: var(--s-2) var(--s-4) var(--s-3); text-align: center; font: 500 11px/1.2 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ivory-300); border-top: 1px solid var(--line-1, rgba(243, 238, 226, 0.08)); }
 .panel.is-collapsed .panel-foot { display: none; }
 @media (max-width: 760px) { .studio-credit { order: 3; flex-basis: 100%; text-align: left; } .title-foot { flex-wrap: wrap; } }
+
+/* photo card: badge, enlarge and pager sit on the picture (Aditya's frame) */
+.photo-frame { position: relative; }
+.photo-frame img { cursor: zoom-in; }
+.photo-badge { position: absolute; top: var(--s-2); left: var(--s-2); padding: 4px 10px; border-radius: var(--r-full); background: rgba(7, 9, 13, 0.72); border: var(--card-rim); font: 600 12px/1.2 var(--font-ui); letter-spacing: 0.04em; color: var(--ivory-100); pointer-events: none; }
+.photo-expand { position: absolute; top: var(--s-2); right: var(--s-2); width: 36px; height: 36px; border-radius: var(--r-full); display: grid; place-items: center; background: rgba(7, 9, 13, 0.72); border: var(--card-rim); color: var(--ivory-100); }
+.photo-expand:hover, .photo-step:hover:not(:disabled) { background: rgba(7, 9, 13, 0.9); }
+.photo-pager { position: absolute; right: var(--s-2); bottom: var(--s-2); display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: var(--r-full); background: rgba(7, 9, 13, 0.72); border: var(--card-rim); }
+.photo-step { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: transparent; border: 0; color: var(--ivory-100); }
+.photo-step:disabled { opacity: 0.4; }
+.photo-pager .photo-label { padding: 0 4px; text-transform: none; letter-spacing: 0; font: 500 12px/1 var(--font-ui); color: var(--ivory-100); font-variant-numeric: tabular-nums; }
+.photo-mods { display: block; margin-top: var(--s-1); color: var(--ivory-300); }
+
+/* enlarged photo */
+.lightbox-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: var(--s-5); background: rgba(4, 6, 9, 0.72); }
+.lightbox { width: min(960px, 100%); max-height: 100%; display: flex; flex-direction: column; border-radius: var(--r-panel); overflow: hidden; }
+.lightbox-pic { position: relative; flex: 1 1 auto; min-height: 0; display: grid; place-items: center; background: var(--ink-900, #0b0e14); }
+.lightbox-img { display: block; max-width: 100%; max-height: calc(100vh - 220px); width: auto; height: auto; object-fit: contain; }
+.lightbox-close { position: absolute; top: var(--s-3); right: var(--s-3); background: rgba(7, 9, 13, 0.72); }
+.lightbox-foot { flex: none; display: flex; justify-content: space-between; align-items: flex-end; gap: var(--s-4); padding: var(--s-3) var(--s-4) var(--s-4); }
+.lightbox-title { margin: 0 0 var(--s-1); font: 500 16px/1.4 var(--font-ui); }
+.lightbox-credit { margin: 0; font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
+.lightbox-credit a { color: var(--ivory-100); text-underline-offset: 2px; }
+.lightbox-pager { display: inline-flex; align-items: center; gap: var(--s-2); flex: none; }
+@media (max-width: 640px) { .lightbox-backdrop { padding: var(--s-2); } .lightbox-foot { flex-direction: column; align-items: flex-start; } .lightbox-img { max-height: calc(100vh - 300px); } }
+
+/* back arrow in the panel header; the Menu button at top left only appears when the panel is folded to its rail (desktop) */
+.panel-title { flex: 1; min-width: 0; font-family: var(--font-display, "Instrument Serif", Georgia, serif); font-size: 26px; font-weight: 400; line-height: 1.1; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; }
+.panel-back svg { transform: none !important; }
+.panel.is-collapsed .panel-back { display: none; }
+.demo-screen:not(.rail) .hud-back { display: none; }
+@media (max-width: 760px) { .hud-back { display: none !important; } }
+
+/* star tags: a ring on the star, the tag to its right (Aditya's frame) */
+.label.kind-star::before, .label.kind-pole::before { content: ""; position: absolute; left: -29px; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; border: 1.5px solid var(--ivory-100); box-sizing: border-box; }
+.label.kind-pole::before { border-color: var(--model-globe); }
+.label.is-ring { padding: 0; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--ivory-100); background: transparent; box-sizing: border-box; }
+.label.is-ring::before { display: none; }
+.chips-title { margin: 0 0 var(--s-2); font: var(--t-eyebrow); font-family: var(--font-ui); text-transform: uppercase; letter-spacing: 0.12em; color: var(--ivory-300); }
+.chip-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 var(--s-3) 0 var(--s-2); border-radius: var(--r-full); background: transparent; border: 1px solid var(--line-3); color: var(--ivory-100); font: var(--t-label); font-family: var(--font-ui); transition: background var(--d-fast) var(--ease-out); }
+.chip-toggle .chip-check { display: inline-grid; place-items: center; width: 16px; opacity: 0; }
+.chip-toggle[aria-pressed="true"] .chip-check { opacity: 1; }
+.chip-toggle[aria-pressed="false"] { color: var(--ivory-300); border-color: var(--line-2); }
+.chip-toggle:hover { background: rgba(243, 238, 226, 0.08); }

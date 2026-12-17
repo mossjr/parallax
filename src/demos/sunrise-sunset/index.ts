@@ -236,7 +236,7 @@ function create(ctx: DemoContext): DemoInstance {
       state.set({
         view: "observer",
         look: { azDeg: g.sunrise ? a.azDeg : 90, altDeg: 14, fovDeg: 85 },
-        time: { epochMs: rise - 20 * 60_000, rateSecPerSec: 600, playing: true },
+        time: { epochMs: rise - 20 * 60_000, rateSecPerSec: 600, playing: !state.get().reducedMotion },
       });
     },
     update(f: FrameInfo) {

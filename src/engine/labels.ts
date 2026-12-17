@@ -23,7 +23,8 @@ export class LabelLayer implements LabelApi {
     const node = old?.node ?? el("div", { class: `label kind-${spec.kind}` });
     node.className = `label kind-${spec.kind}`;
     node.textContent = "";
-    node.append(el("span", { text: spec.text }));
+    node.append(...(spec.text ? [el("span", { text: spec.text })] : []));
+    node.classList.toggle("is-ring", !spec.text);
     if (spec.detail) node.append(el("small", { text: spec.detail }));
     if (!old) {
       node.style.display = "none";
@@ -57,7 +58,9 @@ export class LabelLayer implements LabelApi {
         y = (-this.v.y * 0.5 + 0.5) * height;
       }
       if (show) {
-        e.node.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+        const ringed = e.spec.kind === "star" || e.spec.kind === "pole";
+        const place = !ringed ? "translate(-50%, -100%)" : e.spec.text ? "translate(18px, -50%)" : "translate(-50%, -50%)";
+        e.node.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) ${place}`;
         if (!e.visible) e.node.style.display = "";
       } else if (e.visible) e.node.style.display = "none";
       e.visible = show;

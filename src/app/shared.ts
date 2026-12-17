@@ -3,6 +3,7 @@ import type { PhotoRecord, Place, PlaceSearch, SkyCoreApi } from "../contracts/c
 import { clear, el, nextId } from "../ui/dom";
 import { icon } from "../ui/icons";
 import type { Settings } from "./settings";
+import { photoControl } from "./photo";
 
 /** The panel sections every demo gets. Demos supply only their own. Order on screen: place, model, view, (demo), photos, parameters, sound. */
 
@@ -194,75 +195,8 @@ export function presetsControl(state: Store<SharedState>, audio: AudioApi): Cont
   };
 }
 
-// ---------------------------------------------------------------------------------------------- photo card
 
-export function photoControl(photos: readonly PhotoRecord[], core: SkyCoreApi, state: Store<SharedState>, demo: PhotoRecord["demo"], facing: () => number | undefined): Control {
-  return {
-    type: "custom",
-    id: "photo-card",
-    label: "What cameras record",
-    mount(host) {
-      const img = el("img", { alt: "", loading: "lazy", decoding: "async", width: "900", height: "600" });
-      const cap = el("p", { class: "photo-cap" });
-      const credit = el("p", { class: "photo-credit" });
-      const label = el("span", { class: "photo-label" });
-      const prev = el("button", { class: "bead bead-small", type: "button", "aria-label": "Previous photo" }, icon("chevronLeft", 16));
-      const next = el("button", { class: "bead bead-small", type: "button", "aria-label": "Next photo" }, icon("chevronRight", 16));
-      const nav = el("div", { class: "photo-nav" }, prev, label, next);
-      const card = el("figure", { class: "photo-card" }, img, el("figcaption", { class: "photo-meta" }, cap, credit, nav));
-      const empty = el("p", { class: "note", text: "No photo matches this place yet." });
-      host.append(card, empty);
-      let list: PhotoRecord[] = [];
-      let i = 0;
-      let key = "";
 
-      const show = (): void => {
-        const p = list[i];
-        card.hidden = !p;
-        empty.hidden = !!p;
-        if (!p) return;
-        img.src = `/photos/${p.file.split("/").map(encodeURIComponent).join("/")}`;
-        img.alt = p.caption;
-        cap.textContent = p.place ? `${p.caption} (${p.place})` : p.caption;
-        clear(credit);
-        credit.append(`${p.author}, `);
-        const lic = el("a", { href: p.licenceUrl, target: "_blank", rel: "noopener noreferrer", text: p.licence });
-        const src = el("a", { href: p.sourceUrl, target: "_blank", rel: "noopener noreferrer", text: "source" });
-        credit.append(lic, " · ", src);
-        if (p.modifications) credit.append(` · ${p.modifications}`);
-        label.textContent = `${i + 1} of ${list.length}`;
-        prev.disabled = next.disabled = list.length < 2;
-      };
-      const refresh = (): void => {
-        const s = state.get();
-        const f = facing();
-        const k = `${s.place.lat.toFixed(1)},${s.place.lon.toFixed(1)},${f === undefined ? "" : Math.round(f / 45)}`;
-        if (k === key) return;
-        key = k;
-        list = core.selectPhotos(photos, demo, s.place, f);
-        i = 0;
-        show();
-      };
-      prev.addEventListener("click", () => {
-        i = (i - 1 + list.length) % list.length;
-        show();
-      });
-      next.addEventListener("click", () => {
-        i = (i + 1) % list.length;
-        show();
-      });
-      refresh();
-      const un = state.subscribe(refresh);
-      const timer = setInterval(refresh, 1500);
-      return {
-        dispose() {
-          un();
-          clearInterval(timer);
-        },
-      };
-    },
-  };
-}
 
 // ---------------------------------------------------------------------------------------------- sections
 

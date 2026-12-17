@@ -24,6 +24,8 @@ const PATHS: Record<string, string[]> = {
   compass: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M15.6 8.4l-2 5.2-5.2 2 2-5.2 5.2-2Z"],
   info: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M12 11v5.5", "M12 7.8v.01"],
   back: ["M10 6l-6 6 6 6", "M4 12h16"],
+  expand: ["M14 4h6v6", "M10 20H4v-6", "M20 4l-7 7", "M4 20l7-7"],
+  check: ["M5 12.5l4.5 4.5L19 7.5"],
   settings: ["M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z", "M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"],
 };
 
@@ -37,7 +39,7 @@ export function icon(name: string, size = 20): SVGSVGElement {
   svg.setAttribute("height", String(size));
   svg.setAttribute("fill", "none");
   svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "1.6");
+  svg.setAttribute("stroke-width", "1.75");
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");

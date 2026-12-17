@@ -4,7 +4,16 @@ import { Matrix4, Vector3 } from "three";
 import { startOfLocalDay } from "../../core";
 import { StarSky } from "../../engine/starfield";
 import { observerFromFlatSky } from "../../engine/observer";
+import { el } from "../../ui/dom";
+import { icon } from "../../ui/icons";
 import { meta } from "./meta";
+
+/** The stars the viewer can ask to have named. The first key of a group carries the tag; the others get a ring. */
+const GROUPS: ReadonlyArray<{ id: string; chip: string; tag: string; detail: string; hint: string; keys: readonly string[] }> = [
+  { id: "polaris", chip: "Polaris", tag: "Polaris", detail: "The North Star", hint: "Polaris is the star nearest the north celestial pole.", keys: ["polaris"] },
+  { id: "sigma", chip: "Sigma Octantis", tag: "Sigma Octantis", detail: "The faint South Star", hint: "Sigma Octantis is the faint star nearest the south celestial pole.", keys: ["sigma-octantis"] },
+  { id: "cross", chip: "Southern Cross", tag: "Southern Cross", detail: "Points toward the pole", hint: "The four bright stars of Crux; the long axis points toward the south celestial pole.", keys: ["acrux", "mimosa", "gacrux", "imai"] },
+];
 
 const SIDEREAL_RAD_PER_S = (2 * Math.PI) / 86164.0905;
 const DEG = Math.PI / 180;
@@ -50,7 +59,7 @@ function create(ctx: DemoContext): DemoInstance {
   let complexity = 0.54;
   let precessAt = NaN;
   let lastText = 0;
-  let labelsVisible = true;
+  const shown: Record<string, boolean> = { polaris: true, sigma: true, cross: true };
   const flatM = new Matrix4();
 
   const runLabel = (playing: boolean): string => (playing ? "Stop" : "Start");
@@ -104,6 +113,20 @@ function create(ctx: DemoContext): DemoInstance {
           },
           {
             type: "button",
+            id: "full-exposure",
+            label: "Show full exposure",
+            variant: "secondary",
+            onClick: () => {
+              // jump six hours ahead and draw every trail at once: the still-picture version of letting it run
+              const t = state.get().time;
+              const jump = 6 * 3_600_000;
+              exposure = Math.min(2 * Math.PI, exposure + (jump / 1000) * SIDEREAL_RAD_PER_S);
+              state.set({ time: { ...t, epochMs: t.epochMs + jump, playing: false } });
+              ctx.audio.sfx("select");
+            },
+          },
+          {
+            type: "button",
             id: "clear",
             label: "Clear trails",
             variant: "secondary",
@@ -115,13 +138,24 @@ function create(ctx: DemoContext): DemoInstance {
           { type: "readout", id: "exposure", label: "Exposure", value: "0 min", tone: "observed" },
           { type: "readout", id: "turned", label: "Sky has turned", value: "0", unit: "°" },
           {
-            type: "toggle",
-            id: "labels",
-            label: "Label Polaris and Sigma Octantis",
-            hint: "Polaris is the north star. Sigma Octantis is the faint star nearest the south celestial pole.",
-            value: labelsVisible,
-            onChange: (v) => {
-              labelsVisible = v;
+            type: "custom",
+            id: "name-these",
+            label: "Name these",
+            mount(host) {
+              host.append(el("p", { class: "chips-title", text: "Name these" }));
+              const row = el("div", { class: "chips", role: "group", "aria-label": "Name these stars" });
+              for (const g of GROUPS) {
+                const b = el("button", { class: "chip-toggle", type: "button", "aria-pressed": String(shown[g.id]) }, el("span", { class: "chip-check", "aria-hidden": "true" }, icon("check", 14)), g.chip);
+                b.title = g.hint;
+                b.addEventListener("click", () => {
+                  shown[g.id] = !shown[g.id];
+                  b.setAttribute("aria-pressed", String(shown[g.id]));
+                  ctx.audio.sfx("toggle");
+                });
+                row.append(b);
+              }
+              host.append(row);
+              return { dispose() {} };
             },
           },
         ],
@@ -147,36 +181,38 @@ function create(ctx: DemoContext): DemoInstance {
     ctx.panel.update("complexity", { value: complexity });
   };
 
-  const labelOn = (): boolean => labelsVisible;
-
   function setupLabels(): void {
     if (!cat) return;
-    for (const key of ["polaris", "sigma-octantis"]) {
-      const n = cat.named.find((x) => x.key === key);
-      if (!n) continue;
-      const ra = cat.ra[n.index]!;
-      const dec = cat.dec[n.index]!;
-      ctx.labels.set({
-        id: key,
-        text: n.name,
-        detail: n.role,
-        kind: key === "polaris" ? "pole" : "star",
-        anchor(out: Vector3, f: FrameInfo): boolean {
-          if (f.mode !== "observer" || !labelOn()) return false;
-          const p = f.state.place;
-          if (f.morph < 0.5) {
-            const a = core.starAltAz(ra, dec, p, f.epochMs);
-            if (a.altDeg < 1) return false;
-            const alt = a.altDeg * DEG;
-            const az = a.azDeg * DEG;
-            out.set(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).multiplyScalar(OBS_R * 0.98);
-            return true;
-          }
-          const w = core.flatStarPosition(ra, dec, f.epochMs, f.state.flat);
-          out.set(w[0], w[1], w[2]).applyMatrix4(flatM);
-          return out.y > 0.0004;
-        },
-      });
+    for (const g of GROUPS) {
+      for (const key of g.keys) {
+        const n = cat.named.find((x) => x.key === key);
+        if (!n) continue;
+        const ra = cat.ra[n.index]!;
+        const dec = cat.dec[n.index]!;
+        const lead = key === g.keys[0];
+        ctx.labels.set({
+          id: key,
+          // the first star of a group carries the tag; the rest get a ring only
+          text: lead ? g.tag : "",
+          detail: lead ? g.detail : undefined,
+          kind: g.id === "polaris" ? "pole" : "star",
+          anchor(out: Vector3, f: FrameInfo): boolean {
+            if (f.mode !== "observer" || !shown[g.id]) return false;
+            const p = f.state.place;
+            if (f.morph < 0.5) {
+              const a = core.starAltAz(ra, dec, p, f.epochMs);
+              if (a.altDeg < 1) return false;
+              const alt = a.altDeg * DEG;
+              const az = a.azDeg * DEG;
+              out.set(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).multiplyScalar(OBS_R * 0.98);
+              return true;
+            }
+            const w = core.flatStarPosition(ra, dec, f.epochMs, f.state.flat);
+            out.set(w[0], w[1], w[2]).applyMatrix4(flatM);
+            return out.y > 0.0004;
+          },
+        });
+      }
     }
   }
 
@@ -194,14 +230,13 @@ function create(ctx: DemoContext): DemoInstance {
       applyCount();
       setupLabels();
       scope.onDispose(() => {
-        ctx.labels.remove("polaris");
-        ctx.labels.remove("sigma-octantis");
+        for (const g of GROUPS) for (const k of g.keys) ctx.labels.remove(k);
       });
       // Start on a clear evening at the observer's place, looking south with the sky already turning.
       const s = state.get();
       const tz = s.place.timezone ?? "UTC";
       const base = startOfLocalDay(Date.now(), tz) + 21 * 3_600_000;
-      state.set({ view: "observer", look: { azDeg: 180, altDeg: 28, fovDeg: 75 }, time: { epochMs: base, rateSecPerSec: 1800, playing: true } });
+      state.set({ view: "observer", look: { azDeg: 180, altDeg: 28, fovDeg: 75 }, time: { epochMs: base, rateSecPerSec: 1800, playing: !s.reducedMotion } });
       precessAt = NaN;
     },
     update(f: FrameInfo) {

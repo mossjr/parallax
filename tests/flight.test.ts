@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arcRadians, clamp01, damp, easeInOutCubic, flightDistance, greatCirclePoint, normaliseLon, planFlight, routeProgress, shortestDelta, smoothstep } from "../src/engine/flight";
+import { arcRadians, clamp01, damp, discLinePoint, easeInOutCubic, flightDistance, greatCirclePoint, normaliseLon, planFlight, routeProgress, shortestDelta, smoothstep } from "../src/engine/flight";
 
 const close = (a: number, b: number, eps = 1e-9) => expect(Math.abs(a - b)).toBeLessThan(eps);
 const SYD = { lat: -33.87, lon: 151.21 };
@@ -61,33 +61,55 @@ describe("great circle", () => {
   });
 });
 
-describe("flight plan (ARCHITECTURE 5.4)", () => {
-  it("duration runs from 1.1 s for a hop to 2.6 s for the far side", () => {
-    close(planFlight(0, 1, 0.55).duration, 1.1);
-    close(planFlight(Math.PI, 1, 0.55).duration, 2.6);
-    expect(planFlight(arcRadians(SYD, SCL), 1, 0.55).duration).toBeGreaterThan(1.9);
+describe("flight plan (Aditya's motion spec)", () => {
+  it("duration is 1.6 s + 0.5 s per 1,000 km of surface, capped at 3.4 s", () => {
+    close(planFlight(0, 1, 0.55).duration, 1.6);
+    // Sydney to Santiago is about 11,400 km: capped
+    close(planFlight(arcRadians(SYD, SCL), 1, 0.55).duration, 3.4);
+    // 1,000 km of arc
+    close(planFlight(1000 / 6371.0088, 1, 0.55).duration, 2.1, 1e-9);
+    close(planFlight(Math.PI, 1, 0.55).duration, 3.4);
   });
   it("pulls back not at all under a degree, a lot for long trips", () => {
     close(planFlight(0.01, 1.5, 0.55).peak, 1.5);
     expect(planFlight(arcRadians(SYD, SCL), 1.5, 0.55).peak).toBeGreaterThan(3.5);
   });
-  it("distance starts at d0, ends at d1, peaks in the middle and is continuous", () => {
+  it("distance: out over the first 30%, held through the glide, in over the last 30%, continuous", () => {
     const plan = planFlight(arcRadians(SYD, SCL), 1.5, 0.55);
     close(flightDistance(plan, 0), 1.5);
     close(flightDistance(plan, 1), 0.55);
-    close(flightDistance(plan, 0.45), plan.peak, 1e-9);
+    close(flightDistance(plan, 0.3), plan.peak, 1e-9);
+    close(flightDistance(plan, 0.5), plan.peak, 1e-9);
+    close(flightDistance(plan, 0.7), plan.peak, 1e-9);
     let prev = flightDistance(plan, 0);
-    for (let i = 1; i <= 200; i++) {
-      const d = flightDistance(plan, i / 200);
+    for (let i = 1; i <= 400; i++) {
+      const d = flightDistance(plan, i / 400);
       expect(Math.abs(d - prev)).toBeLessThan(0.1);
       prev = d;
     }
   });
-  it("route progress holds, travels and settles", () => {
+  it("route progress waits during the pull-out, glides in the middle 40%, waits while settling", () => {
     expect(routeProgress(0)).toBe(0);
-    expect(routeProgress(0.1)).toBe(0);
-    expect(routeProgress(0.9)).toBe(1);
+    expect(routeProgress(0.3)).toBe(0);
+    expect(routeProgress(0.7)).toBe(1);
     expect(routeProgress(1)).toBe(1);
     close(routeProgress(0.5), 0.5);
+  });
+});
+
+describe("the same journey on the flat disc", () => {
+  it("starts and ends at the two places", () => {
+    const a = discLinePoint(HB, SCL, 0);
+    const b = discLinePoint(HB, SCL, 1);
+    close(a.lat, HB.lat, 1e-9);
+    close(a.lon, HB.lon, 1e-9);
+    close(b.lat, SCL.lat, 1e-9);
+    close(b.lon, SCL.lon, 1e-9);
+  });
+  it("is a straight line on the map: the halfway point is the midpoint of the two map positions", () => {
+    const mid = discLinePoint({ lat: 0, lon: 0 }, { lat: 0, lon: 90 }, 0.5);
+    // map positions (0, 90) and (90, 0): midpoint (45, 45), radius 63.64 from the pole
+    close(mid.lat, 90 - Math.hypot(45, 45), 1e-9);
+    close(mid.lon, 45, 1e-9);
   });
 });

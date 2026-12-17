@@ -14,6 +14,8 @@ const DEG = Math.PI / 180;
 const PX_PER_DEG = 9.5;
 const CARD = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const cardinal = (az: number): string => CARD[Math.round((((az % 360) + 360) % 360) / 45) % 8]!;
+const WORDS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+const cardinalWord = (az: number): string => WORDS[Math.round((((az % 360) + 360) % 360) / 45) % 8]!;
 
 export interface Hud {
   top: HTMLElement;
@@ -25,7 +27,7 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
   const { stage, state, core } = opts;
 
   // ---- top-left: back and the place
-  const back = el("button", { class: "btn btn-secondary", type: "button" }, icon("back", 18), "Menu");
+  const back = el("button", { class: "btn btn-secondary hud-back", type: "button" }, icon("back", 18), "Menu");
   back.addEventListener("click", opts.onBack);
   const place = el("span", { class: "chip" }, el("span", { class: "tone-dot", "aria-hidden": "true" }), el("span", { class: "chip-text" }));
   const top = el("div", { class: "hud-top" }, back, place);
@@ -107,10 +109,10 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
       if (now - last > 100) {
         last = now;
         const flat = f.morph >= 0.5;
-        const key = `${s.place.name}|${flat}`;
+        const key = `${isObs ? cardinalWord(s.look.azDeg) : "outside"}|${flat}`;
         if (key !== lastKey) {
           lastKey = key;
-          placeText.textContent = `${s.place.name} · ${flat ? "Flat model" : "Globe model"}`;
+          placeText.textContent = `${flat ? "Flat model" : "Globe model"} · ${isObs ? `looking ${cardinalWord(s.look.azDeg)}` : "outside view"}`;
           dotEl.className = `tone-dot ${flat ? "tone-model-flat" : "tone-model-globe"}`;
         }
         if (isObs) {

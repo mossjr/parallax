@@ -321,6 +321,8 @@ export class Shell {
     // HUD
     const hud = buildHud({ title: entry.meta.title, stage, state, core, onBack: () => this.go("menu") });
     const screen = el("section", { class: "screen demo-screen", "aria-label": entry.meta.title }, hud.top, hud.observer, panel.root);
+    panel.setBack(() => this.go("menu"));
+    panel.onCollapseChange = (c) => screen.classList.toggle("rail", c);
     loading.remove();
     this.swap(screen, "demo");
     this.d.audio.playScene("demo");

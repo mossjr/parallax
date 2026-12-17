@@ -60,9 +60,9 @@ const GROUND_FRAG = /* glsl */ `
     float rs[5] = float[5](2.0, 5.0, 10.0, 20.0, 40.0);
     for (int i = 0; i < 5; i++) ring = max(ring, 1.0 - smoothstep(0.0, max(0.012 * r, 0.01), abs(r - rs[i])));
     float near = smoothstep(0.4, 3.0, r);
-    float grid = (lineA * 0.05 + lineC * 0.12 + ring * 0.07) * near * (1.0 - smoothstep(30.0, 58.0, r));
-    vec3 base = mix(vec3(0.075, 0.09, 0.12), vec3(0.04, 0.05, 0.07), smoothstep(0.0, 40.0, r));
-    base = mix(base, base * 1.15 + vec3(0.012, 0.013, 0.012), uLight);
+    float grid = (lineA * 0.0 + lineC * 0.0 + ring * 0.07) * near * (1.0 - smoothstep(30.0, 58.0, r));
+    vec3 base = mix(vec3(0.0065, 0.008, 0.0115), vec3(0.003, 0.0038, 0.0055), smoothstep(0.0, 40.0, r));
+    base = mix(base, mix(vec3(0.05, 0.054, 0.06), vec3(0.03, 0.034, 0.04), smoothstep(0.0, 40.0, r)), uLight);
     vec3 col = base + vec3(0.953, 0.933, 0.886) * grid * (1.0 - 0.75 * uLight);
     gl_FragColor = vec4(col, uFade);
     #include <colorspace_fragment>
