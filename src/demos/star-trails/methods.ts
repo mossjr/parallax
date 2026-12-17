@@ -42,7 +42,7 @@ export const methods: MethodsBlock = {
       min: FLAT_PARAM_RANGES.starApexHeightKm.min,
       max: FLAT_PARAM_RANGES.starApexHeightKm.max,
       basis: "ours",
-      why: "We found no published height for the stars that fits the rest of the model, so we used the same height as the Sun. A lower dome pulls the star trails closer to the observer; a higher one flattens them.",
+      why: "We found no published height for the stars, so we chose a round 5,000 km. A lower dome pulls the star trails closer to the observer; a higher one flattens them.",
     },
     {
       label: "Star layer shape",

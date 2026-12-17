@@ -25,8 +25,12 @@ export const methods: MethodsBlock = {
   ],
   flat: [
     {
-      text: "The Sun is a body about 32 miles (about 51 km) across, circling above the disc at about 3,000 miles (about 4,800 km). Between the tropics, its path over the ground follows the seasons.",
+      text: "The Sun is a body about 32 miles (about 51.5 km) across, circling above the disc. Between the tropics, its path over the ground follows the seasons.",
       sources: ["fes-wiki-sun"],
+    },
+    {
+      text: "The wiki's Sun page gives its height only as \"several thousand miles\". Its page on the distance to the Sun gives about 3,000 miles (about 4,828 km) for a straight-line model, and about 6,000 miles if light curves.",
+      sources: ["fes-wiki-sun-distance"],
     },
     {
       text: "Daylight is where the Sun's light reaches: a lit area around the point beneath the Sun, like a spotlight.",
@@ -41,9 +45,9 @@ export const methods: MethodsBlock = {
       default: DEFAULT_FLAT_PARAMS.sunHeightKm,
       min: FLAT_PARAM_RANGES.sunHeightKm.min,
       max: FLAT_PARAM_RANGES.sunHeightKm.max,
-      basis: "commonly-cited",
-      why: "The figure the Flat Earth Society's pages give for the model, about 3,000 miles, rounded. Raising it makes the Sun look smaller and higher at sunrise.",
-      sources: ["fes-wiki-sun"],
+      basis: "stated-by-model",
+      why: "The Flat Earth Wiki's straight-line estimate, 3,000 miles. We draw straight sight lines, so that is the estimate that fits. Raising it makes the Sun look smaller and higher at sunrise.",
+      sources: ["fes-wiki-sun-distance"],
     },
     {
       label: "Sun diameter",
@@ -52,8 +56,8 @@ export const methods: MethodsBlock = {
       default: DEFAULT_FLAT_PARAMS.sunDiameterKm,
       min: FLAT_PARAM_RANGES.sunDiameterKm.min,
       max: FLAT_PARAM_RANGES.sunDiameterKm.max,
-      basis: "commonly-cited",
-      why: "The figure the Flat Earth Society's pages give, about 32 miles, rounded. It sets how large the Sun looks from any place.",
+      basis: "stated-by-model",
+      why: "The diameter the Flat Earth Wiki gives, 32 miles. It sets how large the Sun looks from any place.",
       sources: ["fes-wiki-sun"],
     },
     {
@@ -109,12 +113,12 @@ export const methods: MethodsBlock = {
     {
       what: "Height of the Sun above the flat Earth",
       values: [
-        { value: "about 3,000 miles (about 4,800 km)", source: "fes-wiki-sun" },
-        { value: "about 700 miles (about 1,100 km), third edition", source: "rowbotham-1881" },
-        { value: "about 6,000 miles (about 9,650 km), if light bends upwards", source: "fes-wiki-sun-bending" },
+        { value: "3,000 miles (4,828 km), straight-line model", source: "fes-wiki-sun-distance" },
+        { value: "6,000 miles (9,656 km), if light curves upwards", source: "fes-wiki-sun-bending" },
+        { value: "700 miles (1,127 km), Rowbotham, third edition (1881)", source: "rowbotham-1881" },
       ],
-      chosen: "5,000 km (the 3,000 miles figure, rounded)",
-      why: "It is the figure the Flat Earth Society's own pages give for its current straight-line model, and the most commonly cited. The slider covers all three.",
+      chosen: "4,828 km (3,000 miles)",
+      why: "It is the wiki's own estimate for a straight-line model, and the app draws straight sight lines. The slider covers all three.",
     },
   ],
 };
