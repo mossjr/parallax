@@ -296,6 +296,12 @@ export class Stage implements StageApi {
   private discScaleT = 1;
   private discScaleNow = 1;
   private pinHidden = false;
+  private mainPass = true;
+  /** Demo 5. false: skip the stage's own pass (Earth, sky, observer ground) and only clear the canvas and draw insets. The module sets it back to true on dispose. */
+  setMainPassEnabled(on: boolean): void {
+    this.mainPass = on;
+    this.requestRender();
+  }
 
   /** Demo 4: the disc's scale k (0.05 to 1), eased like the Earth opacity. The globe never changes. */
   setDiscScale(k: number): void {
@@ -308,16 +314,6 @@ export class Stage implements StageApi {
   /** Demo 4 and 5 have no observer place: hide the pin. */
   setPinVisible(on: boolean): void {
     this.pinHidden = !on;
-  }
-  private mainPass = true;
-  /**
-   * Demo 5. false: the stage skips its own pass (Earth, sky, observer ground, labels) and only clears the canvas to the page colour and
-   * draws the insets, so a demo that owns its picture renders through addInset rectangles. The title screen and the menu are not affected
-   * (the module sets it back to true on dispose, and the shell never leaves it off outside a demo).
-   */
-  setMainPassEnabled(on: boolean): void {
-    this.mainPass = on;
-    this.requestRender();
   }
   get mainPassEnabled(): boolean {
     return this.mainPass;
@@ -624,8 +620,9 @@ export class Stage implements StageApi {
       for (const cb of this.frameCbs) cb(info);
       const cam = this.camera;
       if (!this.mainPass) {
-        // the demo owns the picture: give back the fisheye cube faces, clear to the page colour, and let the insets draw
+        // the demo draws its own picture through insets: give back the fisheye cube faces, clear to the page colour and nothing else
         if (this.fish || this.fisheyeDpr) this.releaseFisheye();
+        this.renderer.setScissorTest(false);
         this.renderer.clear();
       } else if (this.fisheyeActive) this.renderFisheye();
       else {
