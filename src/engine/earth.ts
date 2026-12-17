@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { QualityTier, SkyUniforms } from "../contracts/app";
-import { DEFAULT_PALETTE, drawEarth, loadLand, type EarthPalette } from "./earthTexture";
+import { DEFAULT_PALETTE, drawEarth, drawGraticule, loadLand, type EarthPalette } from "./earthTexture";
+import type { MapStyle } from "../app/settings";
 
 const VERT = /* glsl */ `
   attribute vec2 aCL;            // x: colatitude c (radians, 0 at the north pole), y: longitude (radians)
@@ -43,6 +44,7 @@ const FRAG = /* glsl */ `
   uniform vec3 uSunPos;        // flat: sun position in scene units (its ground point is xz)
   uniform vec4 uFlat;          // x sun height, y lit-circle radius, z star apex, w dome
   uniform float uLimb;         // 1 = soft atmospheric limb on the globe (title and outside views)
+  uniform float uSat;          // 1 = satellite map (real colours, so the lighting is gentler)
   varying vec2 vUv;
   varying vec3 vN;
   varying vec3 vNGlobe;
@@ -52,7 +54,8 @@ const FRAG = /* glsl */ `
     vec3 col = texture2D(uMap, vUv).rgb;
     vec3 N = normalize(vN);
     vec3 V = normalize(vView);
-    col *= 0.42 + 0.78 * max(dot(N, normalize(vec3(-0.45, 0.65, 0.62))), 0.0) + 0.1 * (1.0 - uMorph);
+    float lit = 0.42 + 0.78 * max(dot(N, normalize(vec3(-0.45, 0.65, 0.62))), 0.0) + 0.1 * (1.0 - uMorph);
+    col *= mix(lit, 0.62 + 0.38 * min(lit, 1.0), uSat);
 
     // Day and night. Globe: the sign of dot(normal, sun direction) with a soft twilight band.
     // Flat: inside the lit circle of radius uFlat.y around the point under the sun, with a soft 2% edge.
@@ -119,6 +122,9 @@ export class EarthMesh {
   private mesh: THREE.Mesh;
   private texture: THREE.CanvasTexture;
   private canvas: HTMLCanvasElement;
+  private satTexture: THREE.CanvasTexture | null = null;
+  private satLoading: Promise<boolean> | null = null;
+  private style: MapStyle = "lines";
   private rim: THREE.LineLoop;
   private palette: EarthPalette;
   private tier: QualityTier;
@@ -150,6 +156,7 @@ export class EarthMesh {
         uDayNight: { value: 0 },
         uNight: { value: 0.82 },
         uLimb: { value: 1 },
+        uSat: { value: 0 },
       },
     });
     this.mesh = new THREE.Mesh(buildGeometry(q.lon, q.lat), this.material);
@@ -185,6 +192,57 @@ export class EarthMesh {
     this.material.uniforms.uDayNight!.value = on ? 1 : 0;
   }
 
+  get mapStyle(): MapStyle {
+    return this.style;
+  }
+
+  /**
+   * Line art (the default, drawn in the page) or Satellite (NASA Blue Marble, one file fetched the first time it is asked for).
+   * Both are equirectangular, so the disc samples it exactly as the globe does. Resolves false if the image could not be loaded;
+   * the map then stays as it was.
+   */
+  async setMapStyle(style: MapStyle): Promise<boolean> {
+    if (style === "lines") {
+      this.style = "lines";
+      this.material.uniforms.uMap!.value = this.texture;
+      this.material.uniforms.uSat!.value = 0;
+      return true;
+    }
+    this.satLoading ??= this.loadSatellite();
+    const ok = await this.satLoading;
+    if (!ok) this.satLoading = null; // allow another try
+    if (!ok || this.disposed) return false;
+    this.style = "satellite";
+    this.material.uniforms.uMap!.value = this.satTexture;
+    this.material.uniforms.uSat!.value = 1;
+    return true;
+  }
+
+  private loadSatellite(): Promise<boolean> {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => {
+        if (this.disposed) return resolve(false);
+        const w = EARTH_MESH[this.tier].tex === 2048 ? 2048 : 4096;
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = w / 2;
+        const ctx = c.getContext("2d");
+        if (!ctx) return resolve(false);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        drawGraticule(ctx, c.width, c.height, "rgba(255,255,255,0.10)", "rgba(255,255,255,0.22)");
+        this.satTexture = new THREE.CanvasTexture(c);
+        this.satTexture.colorSpace = THREE.SRGBColorSpace;
+        this.satTexture.anisotropy = 8;
+        this.satTexture.wrapS = THREE.RepeatWrapping;
+        resolve(true);
+      };
+      img.onerror = () => resolve(false);
+      img.src = "/earth/blue-marble.jpg";
+    });
+  }
+
   /** The rim ring fades in as the disc flattens, so the edge reads as an edge. */
   setMorph(t: number): void {
     const m = this.rim.material as THREE.LineBasicMaterial;
@@ -206,6 +264,7 @@ export class EarthMesh {
     this.mesh.geometry.dispose();
     this.material.dispose();
     this.texture.dispose();
+    this.satTexture?.dispose();
     this.rim.geometry.dispose();
     (this.rim.material as THREE.Material).dispose();
   }

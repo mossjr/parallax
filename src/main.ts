@@ -57,6 +57,7 @@ function boot(): void {
     return;
   }
   stage.bindInput();
+  if (settings.mapStyle === "satellite") void stage.earth.setMapStyle("satellite");
   stage.autoPerfOn = new URLSearchParams(location.search).get("perf") !== "off";
   stage.start();
 

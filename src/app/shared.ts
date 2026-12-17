@@ -207,6 +207,8 @@ export interface SharedDeps {
   settings: () => Settings;
   saveSettings: (patch: Partial<Settings>) => void;
   openCredits: () => void;
+  /** Line art or satellite for the surface of both models. set() resolves false if the satellite image could not be loaded. */
+  mapStyle: { get(): "lines" | "satellite"; set(style: "lines" | "satellite"): Promise<boolean> };
 }
 
 export function placeSection(d: SharedDeps): PanelSection {
@@ -257,6 +259,21 @@ export function modelSection(d: SharedDeps): PanelSection {
         onChange: (v) => {
           d.audio.sfx("toggle");
           d.state.set({ model: v === "flat" ? "flat" : "globe" });
+        },
+      },
+      {
+        type: "segmented",
+        id: "map-style",
+        label: "Map",
+        hint: "Line art is a drawn outline. Satellite is NASA's Blue Marble photograph, the same on both models.",
+        value: d.mapStyle.get(),
+        options: [
+          { value: "lines", label: "Line art", icon: "sparkle" },
+          { value: "satellite", label: "Satellite", icon: "image" },
+        ],
+        onChange: (v) => {
+          d.audio.sfx("toggle");
+          void d.mapStyle.set(v === "satellite" ? "satellite" : "lines");
         },
       },
       {

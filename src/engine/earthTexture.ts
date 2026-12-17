@@ -114,9 +114,14 @@ export function drawEarth(canvas: HTMLCanvasElement, land: Geom[], palette: Eart
   ctx.stroke();
 
   // Graticule every 15 degrees, the equator and prime meridian a little stronger, so position can be read on both models.
+  drawGraticule(ctx, w, h, palette.graticule, palette.graticuleStrong);
+}
+
+/** Lines of latitude and longitude every 15 degrees; the equator and the prime meridian are drawn in the second colour. */
+export function drawGraticule(ctx: CanvasRenderingContext2D, w: number, h: number, soft: string, strong: string): void {
   ctx.lineWidth = Math.max(1, w / 2800);
   for (let lon = -180; lon <= 180; lon += 15) {
-    ctx.strokeStyle = lon === 0 ? palette.graticuleStrong : palette.graticule;
+    ctx.strokeStyle = lon === 0 ? strong : soft;
     const x = ((lon + 180) / 360) * w;
     ctx.beginPath();
     ctx.moveTo(x, 0);
@@ -124,7 +129,7 @@ export function drawEarth(canvas: HTMLCanvasElement, land: Geom[], palette: Eart
     ctx.stroke();
   }
   for (let lat = -75; lat <= 75; lat += 15) {
-    ctx.strokeStyle = lat === 0 ? palette.graticuleStrong : palette.graticule;
+    ctx.strokeStyle = lat === 0 ? strong : soft;
     const y = ((90 - lat) / 180) * h;
     ctx.beginPath();
     ctx.moveTo(0, y);

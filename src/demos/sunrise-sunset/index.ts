@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { DemoContext, DemoInstance, DemoModule, FrameInfo, PanelSection } from "../../contracts/app";
 import type { FlatParams, LatLon, StarCatalogue } from "../../contracts/core";
-import { formatClock, startOfLocalDay, sunDay, flatLightDay, dayLengthHours, subsolarPoint, flatSunView, sunAngularDiameterDeg, type SunDay, type FlatLightDay } from "../../core";
+import { formatClock, startOfLocalDay, sunDay, flatLightDay, dayLengthHours, subsolarPoint, sunAngularDiameterDeg, flatSunSizeRange, OBSERVED_SUN_DIAMETER, type SunDay, type FlatLightDay } from "../../core";
 import { currentSettings, setLabelPref } from "../../app/settings";
 import { flatParametersSection } from "../../app/shared";
 import { smoothstep } from "../../engine/flight";
@@ -131,10 +131,10 @@ function create(ctx: DemoContext): DemoInstance {
         icon: "sun",
         defaultOpen: true,
         controls: [
-          { type: "readout", id: "a-observed", label: "Observed", value: "about 0.53°", hint: "Mean apparent diameter of the sun seen from Earth (NASA Sun Fact Sheet): 0.52° to 0.54° over the year." },
+          { type: "readout", id: "a-observed", label: "Observed", value: `about ${OBSERVED_SUN_DIAMETER.meanDeg.toFixed(2)}°`, hint: `Apparent diameter of the sun seen from Earth, ${OBSERVED_SUN_DIAMETER.minDeg.toFixed(2)}° to ${OBSERVED_SUN_DIAMETER.maxDeg.toFixed(2)}° over the year (NASA Sun Fact Sheet).` },
           { type: "readout", id: "a-globe", label: "Globe model, now", value: "…", tone: "model-globe", hint: "Computed from the Earth to sun distance on this date." },
           { type: "readout", id: "a-flat", label: "Flat model, now", value: "…", tone: "model-flat", hint: "2 × atan(diameter ÷ 2 ÷ distance), from the stated height and diameter. It changes as the sun moves nearer and farther." },
-          { type: "readout", id: "a-flat-range", label: "Flat model, over the day", value: "…", tone: "model-flat" },
+          { type: "readout", id: "a-flat-range", label: "Flat model, while lit today", value: "…", tone: "model-flat", hint: "Smallest and largest size across today, counting only the time this place is inside the circle of light." },
           {
             type: "slider",
             id: "magnify",
@@ -180,15 +180,9 @@ function create(ctx: DemoContext): DemoInstance {
     evKey = key;
     gEv = sunDay(p, day0);
     fEv = flatLightDay(p, day0, flat);
-    // the flat sun's apparent size over this local day, every 10 minutes
-    let mn = Infinity;
-    let mx = 0;
-    for (let t = day0; t < day0 + 24 * 3_600_000; t += 600_000) {
-      const a = flatSunView(p, t, flat).angularDiameterDeg;
-      if (a < mn) mn = a;
-      if (a > mx) mx = a;
-    }
-    range = { min: mn, max: mx, key };
+    // the flat sun's apparent size while this place is lit, across the local day (Karan's core, 5-minute steps)
+    const r = flatSunSizeRange(p, day0, flat);
+    range = r ? { min: r.minDeg, max: r.maxDeg, key } : { min: NaN, max: NaN, key };
   }
 
   const clock = (t: number | null): string => (t == null ? "none today" : formatClock(t, tz()));
@@ -352,7 +346,7 @@ function create(ctx: DemoContext): DemoInstance {
       ctx.panel.update("f-par", { value: `${Math.round(s.flat.sunHeightKm).toLocaleString("en-AU")} km up, ${Math.round(s.flat.sunDiameterKm)} km wide, lights ${Math.round(s.flat.lightRadiusKm).toLocaleString("en-AU")} km` });
       ctx.panel.update("a-globe", { value: `${sunAngularDiameterDeg(f.epochMs).toFixed(2)}°` });
       ctx.panel.update("a-flat", { value: `${flatSun.angularDiameterDeg.toFixed(2)}°` });
-      ctx.panel.update("a-flat-range", { value: `${range.min.toFixed(2)}° to ${range.max.toFixed(2)}°` });
+      ctx.panel.update("a-flat-range", { value: Number.isNaN(range.min) ? "no light today" : `${range.min.toFixed(2)}° to ${range.max.toFixed(2)}°` });
     },
     onShared(next, prev) {
       if (next.place !== prev.place) {

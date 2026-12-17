@@ -314,7 +314,26 @@ export class Shell {
       return;
     }
 
-    const shared: SharedDeps = { state, core, audio, settings: this.d.settings, saveSettings: this.d.saveSettings, openCredits: () => this.openSheet() };
+    const shared: SharedDeps = {
+      state,
+      core,
+      audio,
+      settings: this.d.settings,
+      saveSettings: this.d.saveSettings,
+      openCredits: () => this.openSheet(),
+      mapStyle: {
+        get: () => stage.earth.mapStyle,
+        set: async (style) => {
+          const ok = await stage.earth.setMapStyle(style);
+          if (ok) this.d.saveSettings({ mapStyle: style });
+          else {
+            this.toast("The satellite map could not be loaded, so the line map stays.");
+            panel.update("map-style", { value: stage.earth.mapStyle });
+          }
+          return ok;
+        },
+      },
+    };
     panel.mount(buildSections(shared, entry, instance.sections(), this.photos, () => instance.photoQuery?.().facingAzDeg));
     panel.setTitle(entry.meta.title);
 
@@ -442,6 +461,15 @@ export class Shell {
       el("p", {}, "Contact: ", el("a", { class: "link-quiet", href: "mailto:info@seriousgoosemedia.com", text: "info@seriousgoosemedia.com" })),
       el("h3", { text: "Sources" }),
       list([CATALOGUE_CREDIT, OPEN_METEO_CREDIT, "Coastlines: Natural Earth (public domain), via the world-atlas package.", "Sky positions are computed in the page from standard formulas (sidereal time, precession, solar position)."]),
+      (() => {
+        const ul = el("ul");
+        const bm = el("li");
+        bm.append("Satellite map: ", safeLink("https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/", "Blue Marble: Next Generation with Topography and Bathymetry, July 2004"), ", NASA Earth Observatory. NASA content is generally not subject to copyright in the United States (", safeLink("https://www.nasa.gov/nasa-brand-center/images-and-media/", "NASA Images and Media Usage Guidelines"), "). Resampled to 4096 × 2048 and recompressed; colours unchanged. NASA does not endorse this site.");
+        const sun = el("li");
+        sun.append("Observed size of the sun: ", safeLink("https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html", "NASA Sun Fact Sheet"), " (NSSDCA), apparent diameter from Earth.");
+        ul.append(bm, sun);
+        return ul;
+      })(),
       this.photos.length ? el("h3", { text: "Photographs" }) : null,
       this.photos.length ? photoCredits : null,
       tracks.length ? el("h3", { text: "Music" }) : null,
