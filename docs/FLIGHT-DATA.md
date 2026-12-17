@@ -56,3 +56,36 @@ Air Miles Calculator (https://www.airmilescalculator.com/distance/syd-to-scl/ an
 ## Cruise speed
 
 Default 900 km/h, slider 600 to 1,000. See `CRUISE_REFERENCES` in `src/core/flights.ts` (Airbus A350 and Boeing 787 cruise Mach 0.85; ISA speed of sound at 11 km is 295.07 m/s, so 902.9 km/h; Dash 8-400 maximum cruise 667 km/h).
+
+
+## Round 2: the typical cruise speed of each route's aircraft (2026-12-17, 6.4.10)
+
+Code: `src/core/flight-cruise.ts` (types, `routeCruise`, `cruiseBand`), `src/core/flight-pairs.ts` (D45 and D46 arithmetic); data: `aircraft` on every record in `public/data/routes.json`. Tests: `tests/flight-cruise.test.ts`.
+
+**Aircraft type per flight.** The aircraft a public flight-information page listed for that flight when read (a single status header or schedule row; airlines swap types, so it is a typical, not a promise). Airportia's flight-status header "Aircraft:" for 17 flights; Flightradar24's schedule table "Aircraft type code" for QF27 (B789) and JL15 (A35K), where Airportia's header was blank. Registrations are not kept.
+
+| Flights | Type listed |
+|---|---|
+| LA810, LA809, LA804, LA805, LA800, JJ8059, JJ8058, QF27, QF28 | Boeing 787-9 |
+| QF63, QF64, QF11, QF12 | Airbus A380-800 |
+| JL15, JL16 | Airbus A350-1000 |
+| BA175, BA182 | Boeing 777-200 |
+| QF66 | Airbus A330-200 |
+| SA281 | Airbus A340-300 |
+
+**Cruise Mach per type** (km/h is our arithmetic: Mach x 295.07 m/s x 3.6, a true airspeed at 11 km in standard air):
+
+| Type | Mach | km/h | Source (read 2026-12-17) |
+|---|---|---|---|
+| 787-9 | 0.85 | 902.9 | Boeing product table (787-8: "Cruising speed Mach 0.85") and the 787 airport-planning document (787-10 chart "MACH 0.85 CRUISE"); no 787-9 page we could read states it alone, so the -9 takes the figure of the two models either side |
+| A380-800 | 0.85 | 902.9 | Airbus A380 Facts and Figures, Dec 2021: "It offers a cruise Mach number of M 0.85" |
+| A350-1000 | 0.85 | 902.9 | Airbus A350 Family Facts and Figures, Jan 2026: Cruise Mach 0.85 |
+| 777-200 | 0.84 | 892.3 | Boeing 777 Design Highlights: "Flying at Mach 0.84" (the family) |
+| A330-200 | 0.82 | 871.0 | Airbus A330 Family Facts and Figures, Nov 2025: Cruise Mach 0.82, in a table whose engine is the Trent 7000 (the neo); SKYbrary's A330-200 table says Mach 0.81 (TAS 470 kts): listed as a disagreement, Airbus's used |
+| A340-300 | 0.82 | 871.0 | SKYbrary indicative performance data (Cruise TAS 490 kts, MACH 0.82): no Airbus page for the type could be read |
+
+The chart band is the lowest to the highest of these among the listed routes: 871.0 to 902.9 km/h. A record with no `aircraft` (none today) uses the general figure, Mach 0.85 rounded to 900 km/h, and its row says "General figure".
+
+Checked in `tests/flight-cruise.test.ts`: the identity tX/T = vX/c with a different c per route (1e-9); the validator drops an unknown type or an uncited listing; 8 of the 9 city pairs, and 18 of the 19 flights, have a return flight (AKL to SCL has none); the two directions of a route differ on the globe model alone by 8% to 26% of their mean (the design note's "8% to 27%": the largest is 26.3%).
+
+Not done here: the "Time not spent at cruise" and "Both directions averaged" controls are in core (`flight-pairs.ts`, tested) and not yet in the panel; their Methods rows go in when the controls do.

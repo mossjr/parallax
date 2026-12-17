@@ -13,7 +13,7 @@ const airports = airportsFromFile(JSON.parse(readFileSync("public/data/airports.
 const byIata = new Map<string, Airport>(airports.map((a) => [a.iata, a]));
 const routes = (JSON.parse(readFileSync("public/data/routes.json", "utf8")) as unknown[]).filter(isValidRoute) as RouteFileRecord[];
 const rows0 = tableRows(routes, byIata, 0);
-const all = compareRows(rows0, "typical");
+const all = compareRows(rows0, "typical", () => GENERAL_CRUISE); // these tests work the arithmetic with one figure; tests/flight-cruise.test.ts covers the per-type default
 const syd = all.find((c) => c.row.record.id === "qf27-syd-scl")!;
 
 describe("the two modes, worked by hand for SYD to SCL at the equator (11,340 and 16,347 km, typical 12 h = 720 min)", () => {

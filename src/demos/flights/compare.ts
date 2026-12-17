@@ -6,6 +6,7 @@
 import type { RouteFileRecord } from "../../core/flight-routes";
 import type { SourceRef } from "../../core/flights-types";
 import { CRUISE_REFERENCES, DEFAULT_CRUISE_KMH } from "../../core/flights";
+import { cruiseBand, routeCruise } from "../../core/flight-cruise";
 import { timeOf, type TableRow, type TimeBasis } from "./model";
 
 export type CompareMode = "airline-time" | "cruise-speed";
@@ -25,6 +26,10 @@ export interface CruiseRef {
   /** Plain words for what the number is, including what is ours. */
   basis: string;
   sources: readonly SourceRef[];
+  /** true when no source states the route's aircraft type (the general figure is used and the row says so). */
+  general?: boolean;
+  typeId?: string;
+  mach?: number;
 }
 
 /** The general figure: Mach 0.85 at 11 km (902.9 km/h, rounded to the 900 the cruise slider starts at), with the narrowbody Mach 0.79 (839 km/h) as the low end of the band. */
@@ -35,7 +40,17 @@ export const GENERAL_CRUISE: Readonly<CruiseRef> = Object.freeze({
   label: "Typical airliner cruise",
   basis: "Mach 0.85 at 11 km is 902.9 km/h (our arithmetic on the ISA speed of sound), rounded to 900. The band runs from Mach 0.79 (737, 839 km/h) to Mach 0.85 (A350, 787). Real cruise varies with altitude, weight and wind.",
   sources: CRUISE_REFERENCES.sources,
+  general: true,
 });
+
+/** The typical cruise speed for a route: its aircraft type's (core/flight-cruise.ts, cited per type), or the general figure when no source states the type. */
+export const cruiseOfRoute = (record: RouteFileRecord | undefined): CruiseRef => routeCruise(record);
+
+/** The chart's shaded band: the lowest to the highest typical cruise among the routes' aircraft types (6.4.10), as a CruiseRef the chart can use. */
+export function bandCruise(rows: readonly RouteCompare[]): CruiseRef {
+  const b = cruiseBand(rows.map((r) => r.row.record));
+  return { ...GENERAL_CRUISE, kmh: (b.minKmh + b.maxKmh) / 2, minKmh: b.minKmh, maxKmh: b.maxKmh, label: "Typical cruise of the routes' aircraft types", basis: "The lowest and the highest typical cruise speed among the aircraft types on the listed routes; each type's Mach number is cited on its row." };
+}
 
 export type Hemisphere = "southern" | "northern" | "cross";
 export const HEMISPHERES: readonly { id: Hemisphere; label: string }[] = Object.freeze([
@@ -111,7 +126,7 @@ export function airlineTimeFor(record: RouteFileRecord | undefined, basis: TimeB
   return timeOf(record, basis) ?? timeOf(record, basis === "typical" ? "scheduled" : "typical");
 }
 
-export function compareRow(row: TableRow, basis: TimeBasis, cruise: CruiseRef = GENERAL_CRUISE): RouteCompare {
+export function compareRow(row: TableRow, basis: TimeBasis, cruise: CruiseRef = cruiseOfRoute(row.record)): RouteCompare {
   const airline = airlineTimeFor(row.record, basis);
   return {
     row,
@@ -124,7 +139,7 @@ export function compareRow(row: TableRow, basis: TimeBasis, cruise: CruiseRef = 
   };
 }
 
-export function compareRows(rows: readonly TableRow[], basis: TimeBasis, cruiseFor: (r: RouteFileRecord) => CruiseRef = () => GENERAL_CRUISE): RouteCompare[] {
+export function compareRows(rows: readonly TableRow[], basis: TimeBasis, cruiseFor: (r: RouteFileRecord) => CruiseRef = cruiseOfRoute): RouteCompare[] {
   return rows.map((r) => compareRow(r, basis, cruiseFor(r.record)));
 }
 

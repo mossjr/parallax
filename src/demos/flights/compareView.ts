@@ -2,10 +2,11 @@
 // column), a mode switch (airline time to speed, or cruise speed to time) and a chart of the speed each model needs against the route's midpoint latitude.
 // Labels are the fixed set in ARCHITECTURE 6.4.10: they say what a number is and nothing more. Text goes in through textContent only.
 import { fmtKm, fmtKmh, speedUnit } from "../../app/units";
+import { aircraftTypeById } from "../../core/flight-cruise";
 import { clear, el, nextId, safeLink } from "../../ui/dom";
 import { icon } from "../../ui/icons";
 import {
-  COMPARE_MODES, GENERAL_CRUISE, chartPoints, chartSummary, chartTopKmh, compareRows, groupRows, oneList,
+  COMPARE_MODES, GENERAL_CRUISE, bandCruise, chartPoints, chartSummary, chartTopKmh, compareRows, groupRows, oneList,
   type CompareMode, type CruiseRef, type ModelNumbers, type RouteCompare, type SortDir, type SortKey,
 } from "./compare";
 import { latText, minutesText, type TableRow, type TimeBasis } from "./model";
@@ -15,6 +16,9 @@ const signed = (v: number, text: string): string => (v > 0.0000001 ? `+${text}` 
 
 /** "932 km/h" (in the person's unit), whole numbers: these are sums of published times, not measurements. */
 export const speedText = (kmh: number): string => fmtKmh(kmh);
+
+/** The second line of the cruise cell: the aircraft type the speed belongs to, or "General figure" where no source states the route's type (6.4.10). */
+export const cruiseCaption = (c: RouteCompare): string => (c.cruise.general || !c.cruise.typeId ? "General figure" : (aircraftTypeById(c.cruise.typeId)?.label ?? "General figure"));
 
 /** The difference in two lines, the absolute figure and then the percentage: "+32 km/h" over "+3.6%". `\n` separates them (the cell renders two lines). */
 export function deviationParts(mode: CompareMode, m: ModelNumbers): [string, string] | null {
@@ -78,7 +82,7 @@ const COLS: readonly Col[] = [
   { key: "globeKm", label: () => "Globe model distance", full: () => "Globe model distance", cell: (c) => fmtKm(c.globe.km), num: true },
   { key: "flatKm", label: () => "Flat model distance", full: () => "Flat model distance", cell: (c) => fmtKm(c.flat.km), num: true },
   { key: "airline", label: (_m, b) => `Airline time (${b})`, full: (_m, b) => `Airline time (${b})`, cell: (c) => (c.airline ? minutesText(c.airline.minutes) : "\u2014"), num: true },
-  { key: "cruise", label: () => "Typical cruise speed", full: () => "Typical cruise speed", cell: (c) => speedText(c.cruise.kmh), num: true },
+  { key: "cruise", label: () => "Typical cruise speed", full: () => "Typical cruise speed", cell: (c) => [speedText(c.cruise.kmh), cruiseCaption(c)], num: true },
   { key: "globeKey", label: (m) => keyLabel(m, "Globe"), full: (m) => keyLabel(m, "Globe"), cell: (c, m) => keyText(m, c.globe), num: true },
   { key: "flatKey", label: (m) => keyLabel(m, "Flat"), full: (m) => keyLabel(m, "Flat"), cell: (c, m) => keyText(m, c.flat), num: true },
   { key: "globeDev", label: (m) => devLabel(m, "Globe"), full: (m) => devLabel(m, "Globe"), cell: (c, m) => deviationParts(m, c.globe) ?? "\u2014", num: true },
@@ -256,7 +260,7 @@ export function compareView(deps: CompareDeps): CompareView {
     tableWrap.append(table);
     tableWrap.scrollTop = keep;
     clear(chartWrap);
-    const cruise = comp[0]?.cruise ?? GENERAL_CRUISE;
+    const cruise = comp.length ? bandCruise(comp) : GENERAL_CRUISE;
     chartWrap.append(
       speedChart(
         comp,

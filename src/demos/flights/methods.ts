@@ -2,7 +2,10 @@
 // time wording ("typical scheduled time, source and date checked", Arjun) and took the numbers from the constants the app uses.
 // Pure data (no DOM, no three.js).
 import type { MethodsBlock } from "../../contracts/app";
-import { CRUISE_KMH_MAX, CRUISE_KMH_MIN, DEFAULT_CRUISE_KMH } from "../../core/flights";
+import { CRUISE_KMH_MAX, CRUISE_KMH_MIN, DEFAULT_CRUISE_KMH, ISA_SPEED_OF_SOUND_11KM_MS } from "../../core/flights";
+import { AIRCRAFT_TYPES, machToKmh } from "../../core/flight-cruise";
+
+const typeList = AIRCRAFT_TYPES.map((t) => `${t.label} Mach ${t.mach} (${machToKmh(t.mach).toFixed(1)} km/h)`).join("; ");
 import { MATCH_LAT_DEFAULT_DEG, SLIDER_MATCH_LAT_MAX_DEG, SLIDER_MATCH_LAT_MIN_DEG } from "../../core/flights-ui";
 
 export const methods: MethodsBlock = {
@@ -40,6 +43,20 @@ export const methods: MethodsBlock = {
       sources: ["cruise-references"],
     },
     {
+      label: "Typical cruise speed of each route's aircraft type (the comparison table)",
+      default: typeList,
+      basis: "measured",
+      why: "Each type's cruise Mach number is the manufacturer's (SKYbrary's indicative table for the A340-300). The aircraft type of each flight is what a public flight-information page listed for it when we read it; airlines swap types, so it is a typical, not a promise. A route whose type no source we could read states uses the general figure, Mach 0.85 rounded to 900 km/h, and its row says 'General figure'.",
+      sources: ["cruise-787", "cruise-a380", "cruise-references", "cruise-b777", "cruise-a330", "cruise-a343-skybrary", "airportia", "flightradar24"],
+    },
+    {
+      label: "Mach number to km/h",
+      default: `Mach x ${ISA_SPEED_OF_SOUND_11KM_MS} m/s x 3.6, at 11 km in standard air`,
+      basis: "ours",
+      why: "Our arithmetic: the speed of sound at 11 km in the International Standard Atmosphere (295.07 m/s) times the Mach number. It gives a true airspeed at that height. It is not a ground speed, and real cruise varies with altitude, temperature and weight.",
+      sources: ["cruise-references"],
+    },
+    {
       label: "Typical scheduled time of each route",
       default: "Typical scheduled time, with the page and the date we checked it",
       basis: "measured",
@@ -57,6 +74,10 @@ export const methods: MethodsBlock = {
       { label: "Flat distance", text: "d = |P₁ − P₂|", where: "the straight line between the two places on the disc; it scales exactly with k" },
       { label: "Globe distance", text: "d = R · acos( sin φ₁ sin φ₂ + cos φ₁ cos φ₂ cos Δλ )" },
       { label: "Speed needed", text: "v = d / t", where: "t is the scheduled or typical time" },
+      { label: "Mode 'airline time to speed' (the comparison table)", text: "v = d / T;  difference from typical cruise = v - c, and v / c - 1", where: "d is each model's own distance, T the airline's time and c the typical cruise speed of the route's aircraft type, the same arithmetic for both models" },
+      { label: "Mode 'cruise speed to time'", text: "t = d / c;  difference from the airline's time = t - T, and t / T - 1", where: "the same arithmetic for both models" },
+      { label: "The two modes are one comparison", text: "t / T = (d / c) / (d / v) = v / c", where: "so the percentage is the same in both modes, for every route and both models; only the unit differs (km/h or minutes). They are not two independent checks" },
+      { label: "Latitude of a route's midpoint (the chart's x axis)", text: "latitude of normalise( uA + uB )", where: "uA and uB are the unit vectors of the two airports. It is the same for both models and for the return flight, and is not the mean of the two latitudes" },
       { label: "Where flat equals globe, for one route", text: "k* = globe distance / flat distance at k = 1", where: "then the matching latitude follows from k = sin c₀ / c₀" },
     ],
   },
@@ -71,6 +92,22 @@ export const methods: MethodsBlock = {
     "Real flights do not follow great circles exactly. We draw the shortest path on each model, not the path flown.",
     "Scheduled and typical times are a snapshot from third-party sites and change; the card shows the source and the date we checked.",
     "Spherical distances can differ from ellipsoidal ones by up to about 0.3%.",
+    "The comparison table's speeds and times are distance divided by an airline's published gate-to-gate time. That time includes taxiing, climb, descent, routing and the wind; neither model includes any of them, and both models use the same time, so only the distance differs between them.",
+    "The same route in its two directions can differ in time by a good deal on the globe model alone, which is what winds and timetable padding do. The table shows each flight as published and does not correct for this.",
+    "The typical cruise speed is a true airspeed at about 11 km in standard air, from a type's cruise Mach number; it is not a ground speed.",
+    "A route's aircraft type is the one a flight-information page listed for that flight when we read it. Where none is stated, the general figure (Mach 0.85, 900 km/h) is used and the row says so. The chart's shaded band runs from the lowest to the highest typical cruise among the routes' types.",
+    "Real flights follow neither the great circle nor the straight line on the disc exactly (air-traffic routes, weather, a stop). A route known to differ is marked.",
     "The matching latitude is our own control, not part of either model. The slider stops at the limits shown because the disc shrinks towards a point beyond them.",
+  ],
+  disagreements: [
+    {
+      what: "The A330-200's cruise Mach number",
+      values: [
+        { value: "0.82 (Airbus A330 Family Facts and Figures; its table lists the neo's Trent 7000 engines)", source: "cruise-a330" },
+        { value: "0.81 (SKYbrary's indicative table for the A330-200: TAS 470 kts)", source: "cruise-a332-skybrary" },
+      ],
+      chosen: "0.82",
+      why: "It is the manufacturer's figure. The difference is 0.01 Mach, about 11 km/h, a little over 1% of the cruise speed.",
+    },
   ],
 };
