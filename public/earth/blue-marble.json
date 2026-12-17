@@ -1,0 +1,17 @@
+{
+  "file": "blue-marble.jpg",
+  "width": 4096,
+  "height": 2048,
+  "bytes": 1002159,
+  "projection": "equirectangular, 180W to 180E, 90N to 90S",
+  "title": "Blue Marble: Next Generation with Topography and Bathymetry, July 2004",
+  "credit": "NASA Earth Observatory",
+  "creditLine": "Blue Marble: Next Generation, NASA Earth Observatory (July 2004, with topography and bathymetry)",
+  "sourceUrl": "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/",
+  "fileUrl": "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/july/world.topo.bathy.200407.3x5400x2700.jpg",
+  "licence": "NASA content is generally not subject to copyright in the United States (NASA Images and Media Usage Guidelines).",
+  "licenceUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+  "verifiedOn": "2026-12-17",
+  "modifications": "Resampled from 5400x2700 (2255 KB) to 4096x2048 and recompressed as JPEG (quality 60, 979 KB). Metadata removed. Colours unchanged.",
+  "note": "Used on a personal, non-commercial site with NASA acknowledged and no implied endorsement. The NASA logo and insignia are not in this file. A commercial use would need its own review against the guidelines."
+}
