@@ -15,7 +15,7 @@ export const methods: MethodsBlock = {
   ],
   flat: [
     {
-      text: "The Earth is a disc centred on the North Pole. The standard map of it is an azimuthal equidistant projection from the pole, as in Gleason's 1892 map. On a flat disc the shortest path between two places is a straight line.",
+      text: "The Earth is a disc centred on the North Pole. The usual map of it is described as an azimuthal equidistant projection from the pole (Gleason's 1892 map is described that way, by a secondary source). On a flat disc the shortest path between two places is a straight line.",
       sources: ["gleason-1892", "fes-wiki-earth-shape"],
     },
   ],
