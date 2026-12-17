@@ -1,3 +1,4 @@
+import { methodsLink } from "../app/credits";
 import type { AudioApi, SharedState, Store } from "../contracts/app";
 import type { MapStyle, Settings, Units } from "../app/settings";
 import { allLabels, labelsState } from "../app/settings";
@@ -271,7 +272,7 @@ export function openSettingsSheet(d: SettingsSheetDeps): { close(): void } {
         confirming = true;
         render("st-cancel");
       });
-      foot = el("div", { class: "st-foot" }, reset, done);
+      foot = el("div", { class: "st-foot" }, reset, methodsLink(), done);
     } else {
       const cancel = el("button", { class: "btn btn-ghost", type: "button", id: "st-cancel", text: "Cancel" });
       cancel.addEventListener("click", () => {
