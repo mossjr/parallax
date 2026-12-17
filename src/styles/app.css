@@ -99,6 +99,11 @@ h1, h2, h3, p { margin: 0; }
 
 .bead { width: var(--bead); height: var(--bead); border-radius: var(--r-full); display: grid; place-items: center; background: var(--bead-fill); border: var(--bead-rim); color: var(--ivory-100); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 12px rgba(0,0,0,0.15); transition: background var(--d-fast) ease-out; flex: none; }
 .bead:hover { background: rgba(243, 238, 226, 0.2); }
+/* The global mute: bottom left on every screen, above the sheets (30) and the lightbox (60) so it is always reachable. */
+.mute-bead { position: fixed; left: var(--panel-margin); bottom: var(--panel-margin); z-index: 70; cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.mute-bead.is-muted { background: rgba(243, 238, 226, 0.08); color: var(--ivory-300); }
+/* On phones a demo has a bottom sheet over the bottom-left corner, so the bead moves to the top left (the back button and HUD are hidden there). */
+@media (max-width: 640px) { body:has(.demo-screen) .mute-bead { bottom: auto; top: var(--panel-margin); } }
 .bead-small { width: 36px; height: 36px; }
 
 .section { border-top: 1px solid var(--line-1); }
@@ -179,7 +184,7 @@ h1, h2, h3, p { margin: 0; }
 .label small { display: block; color: var(--ivory-300); font-size: 12px; }
 .label.kind-sun { border-color: rgba(242, 197, 110, 0.6); }
 /* Demo 3: the Moon inset. The canvas draws the Moon inside .inset-window; the rest is text and lines over it. */
-.moon-inset { position: absolute; left: var(--panel-margin); bottom: 64px; width: 220px; display: grid; gap: var(--s-2); pointer-events: none; }
+.moon-inset { position: absolute; left: var(--panel-margin); bottom: calc(var(--panel-margin) + var(--bead) + var(--s-3)); width: 220px; display: grid; gap: var(--s-2); pointer-events: none; }
 .inset-window { position: relative; width: 220px; height: 220px; border-radius: 16px; border: 1px solid var(--line-3); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); overflow: hidden; }
 .inset-up, .inset-n, .inset-horizon, .inset-turned { position: absolute; font: var(--t-caption); font-family: var(--font-ui); font-size: 12px; color: var(--ivory-100); }
 .inset-up { left: 8px; top: 0; padding-top: 8px; display: flex; gap: 4px; align-items: center; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
@@ -288,7 +293,7 @@ html.reduced-motion .title-block { transform: none; }
 .ruler-pole.tone-model-globe .ruler-pole-line { background: var(--model-globe); }
 .ruler-pole.tone-model-flat .ruler-pole-line { background: var(--model-flat); }
 .ruler-pole-text { position: absolute; left: 50px; top: -15px; padding: 4px 10px; border-radius: var(--r-control); background: var(--glass-fill-solid); border: var(--card-rim); font: var(--t-label); font-family: var(--font-ui); font-size: 13px; white-space: nowrap; }
-.lookcard { position: fixed; left: var(--panel-margin); bottom: calc(var(--panel-margin) + 40px); width: 300px; padding: var(--s-3) var(--s-4); border-radius: var(--r-card); pointer-events: none; }
+.lookcard { position: fixed; left: var(--panel-margin); bottom: calc(var(--panel-margin) + var(--bead) + var(--s-2)); width: 300px; padding: var(--s-3) var(--s-4); border-radius: var(--r-card); pointer-events: none; }
 .lookcard-title { font: var(--t-eyebrow); font-family: var(--font-ui); text-transform: uppercase; letter-spacing: 0.12em; color: var(--ivory-300); margin-bottom: var(--s-2); }
 .lookcard-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); padding: 3px 0; }
 .lookcard-key { font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
@@ -298,7 +303,7 @@ html.reduced-motion .title-block { transform: none; }
 .lookbar-btn:hover { color: var(--ivory-100); background: rgba(243, 238, 226, 0.08); }
 .lookbar-btn.is-on { background: var(--pill-active-fill); color: var(--pill-active-ink); font-weight: 600; }
 .lookbar-arrow { font-size: 14px; line-height: 1; }
-.hud-hint { position: fixed; left: var(--panel-margin); bottom: var(--panel-margin); font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); pointer-events: none; }
+.hud-hint { position: fixed; left: calc(var(--panel-margin) + var(--bead) + var(--s-3)); bottom: calc(var(--panel-margin) + (var(--bead) - 20px) / 2); font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); pointer-events: none; }
 @media (max-width: 900px) { .tape, .ruler, .lookcard, .hud-hint { display: none; } .lookbar { left: 50%; transform: translateX(-50%); bottom: calc(64px + var(--s-4)); } }
 @media (max-width: 640px) { .lookbar { display: none; } }
 
@@ -309,6 +314,8 @@ html.reduced-motion .title-block { transform: none; }
 .panel-foot { flex: none; padding: var(--s-2) var(--s-4) var(--s-3); text-align: center; font: 500 11px/1.2 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ivory-300); border-top: 1px solid var(--line-1, rgba(243, 238, 226, 0.08)); }
 .panel.is-collapsed .panel-foot { display: none; }
 @media (max-width: 760px) { .studio-credit { order: 3; flex-basis: 100%; text-align: left; } .title-foot { flex-wrap: wrap; } }
+/* The mute bead sits bottom left on these screens, so their last line rides above it. */
+.title-screen, .menu-screen { padding-bottom: calc(var(--panel-margin) + var(--bead) + var(--s-3)); }
 
 /* photo card: badge, enlarge and pager sit on the picture (Aditya's frame) */
 .photo-frame { position: relative; }

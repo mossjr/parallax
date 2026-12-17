@@ -16,6 +16,7 @@ const PATHS: Record<string, string[]> = {
   image: ["M4 5h16v14H4Z", "M4 16l4.5-4.5 3.5 3.5 3-3 5 5"],
   sliders: ["M4 7h9M17 7h3M4 17h3M11 17h9", "M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z", "M9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"],
   speaker: ["M4 9.5h3.5L12 6v12l-4.5-3.5H4Z", "M15.5 9a4 4 0 0 1 0 6", "M18 6.5a7.5 7.5 0 0 1 0 11"],
+  speakerOff: ["M4 9.5h3.5L12 6v12l-4.5-3.5H4Z", "M15.5 9a4 4 0 0 1 .8 4.6", "M4 3.5l16.5 17"],
   chevronLeft: ["M14.5 6l-6 6 6 6"],
   chevronRight: ["M9.5 6l6 6-6 6"],
   chevronDown: ["M6 9.5l6 6 6-6"],

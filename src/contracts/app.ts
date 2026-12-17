@@ -251,6 +251,10 @@ export interface AudioApi {
   sfx(name: SfxName, opts?: { gain?: number; pan?: number }): void;
   setVolume(bus: AudioBus, value01: number): void;
   getVolume(bus: AudioBus): number;
+  /** Master mute for all audio. Fades in about 150 ms and leaves the bus volumes alone. */
+  readonly isMuted: boolean;
+  setMuted(muted: boolean): void;
+  onMute(cb: (muted: boolean) => void): () => void;
   /** Cross-fades to the scene's track (or the generated ambience when the manifest has none). */
   playScene(scene: 'title' | 'demo'): void;
 }
