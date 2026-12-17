@@ -2,12 +2,13 @@ import os
 _HERE = os.path.dirname(os.path.abspath(__file__))
 """Build the Parallax design mock-ups into docs/design/ (HTML). Illustrative mock-ups: see README for what is real and what is placeholder."""
 import os, math
-import art, sky, sunmath, scenes2 as sc, moon_scene as ms, moonmath, rays as rz
+import art, sky, sunmath, scenes2 as sc, moon_scene as ms, moonmath, rays as rz, flights as fl
 from ui_parts import *
 
 OUT = os.path.join(_HERE, '..', '')
 LAT, LON = -25.29, 152.85
-PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('outside-camera.html', 'Outside camera'), ('places.html', 'Quick picks'), ('mute.html', 'Mute'), ('fov.html', 'Field of view'), ('demo-sun.html', 'Sunrise and sunset'), ('map-style.html', 'Map style'), ('demo-moon.html', 'The Moon\'s face'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
+km = fl.km
+PAGES = [('index.html', 'Overview'), ('title.html', 'Title and settings'), ('menu.html', 'Demo menu'), ('demo-stars.html', 'Star trails'), ('outside-camera.html', 'Outside camera'), ('places.html', 'Quick picks'), ('mute.html', 'Mute'), ('fov.html', 'Field of view'), ('demo-sun.html', 'Sunrise and sunset'), ('map-style.html', 'Map style'), ('demo-moon.html', 'The Moon\'s face'), ('demo-flights.html', 'Flight paths'), ('components.html', 'Components'), ('motion.html', 'Motion and morph'), ('responsive.html', 'Tablet and phone'), ('pages.html', '404 and legal')]
 
 SCRIPT = '<script>document.querySelectorAll("[data-scroll]").forEach(function(e){e.scrollTop=e.scrollHeight});document.querySelectorAll(".panel-body").forEach(function(e){if(e.scrollHeight>e.clientHeight+4&&e.scrollTop+e.clientHeight<e.scrollHeight-4)e.setAttribute("data-more","")})</script>'
 
@@ -377,21 +378,23 @@ def build_menu():
     def frame(hover=None):
         sv, cam, anc = sky.observer_svg('globe', LAT, LON, 180, 22, 'mn')
         ss, sp, hy = sc.sunset_scene(uid='mn2')
-        mv, _ = ms.lockon_scene('globe', 1.0)
-        w = {None: (480, 480, 480), 0: (576, 432, 432), 1: (432, 576, 432), 2: (432, 432, 576)}[hover]
+        mv, _ = ms.lockon_scene('globe', 1.0, labels=(), fov=40, mag=9, cx=720)
+        fs_ = fl.menu_scene()
+        w = {None: (360, 360, 360, 360), 0: (480, 320, 320, 320), 1: (320, 480, 320, 320), 2: (320, 320, 480, 320), 3: (320, 320, 320, 480)}[hover]
         data = [(sv, 'Demo 1', 'Star trails', 'Watch the sky turn above any place on Earth. Compare what each model predicts with what cameras record.', 'Open star trails'),
                 (ss, 'Demo 2', 'Sunrise and sunset', 'Scrub through the day. See the sun\'s height, direction and size from where you stand.', 'Open sunrise and sunset'),
-                (mv, 'Demo 3', 'The Moon\'s face', 'Travel between two cities and keep your eye on the Moon. Watch its face turn.', 'Open the Moon\'s face')]
+                (mv, 'Demo 3', 'The Moon\'s face', 'Travel between two cities and keep your eye on the Moon. Watch its face turn.', 'Open the Moon\'s face'),
+                (fs_, 'Demo 4', 'Flight paths', 'Pick a flight and see its route on the globe and on the flat disc. Compare distance and time.', 'Open flight paths')]
         halves = ''; x = 0
         for i, ((svg_, eb, h2, p_, btn), wi) in enumerate(zip(data, w)):
             prim = (hover == i) or (hover is None and i == 0)
-            halves += f'<div class="half" style="left:{x}px;width:{wi}px">{svg_}<div class="shade"></div><div class="copy" style="left:48px;right:48px"><span class="eyebrow">{eb}</span><h2>{h2}</h2><p>{p_}</p><button class="btn {"primary" if prim else "ghost"}">{btn}</button></div></div>'
+            halves += f'<div class="half" style="left:{x}px;width:{wi}px">{svg_}<div class="shade"></div><div class="copy" style="left:{32 if wi < 400 else 48}px;right:{32 if wi < 400 else 48}px"><span class="eyebrow">{eb}</span><h2>{h2}</h2><p>{p_}</p><button class="btn {"primary" if prim else "ghost"}">{btn}</button></div></div>'
             x += wi
-        dividers = f'<div class="divider-v" style="left:{w[0]}px"></div><div class="divider-v" style="left:{w[0]+w[1]}px"></div>'
+        dividers = ''.join(f'<div class="divider-v" style="left:{sum(w[:i+1])}px"></div>' for i in range(3))
         top = (f'<div class="upnext"><button class="btn quiet over-art">{ico("arrow-left")}Title</button><ul class="later" aria-label="Planned demos"><li>Polaris and latitude</li><li>Midnight sun</li><li>Horizon drop</li></ul></div>')
         return stage(halves + dividers + top, label='Demo menu')
-    b = cap('1 · Demo menu, three demos', 'Three full-height panels instead of a card grid, each 480 px wide. The one primary button sits on the demo the cursor is over (or the first one by default).') + '<div class="row-of">' + frame() + '</div>'
-    b += cap('2 · Hover on the third demo', 'The hovered panel widens to 576 px over 320 ms and the other two narrow to 432 px; its button becomes primary and the others go ghost.') + '<div class="row-of">' + frame(2) + '</div>'
+    b = cap('1 · Demo menu, four demos', 'Four full-height panels instead of a card grid, each 360 px wide. The one primary button sits on the demo the cursor is over (or the first one by default).') + '<div class="row-of">' + frame() + '</div>'
+    b += cap('2 · Hover on the fourth demo', 'The hovered panel widens to 480 px over 320 ms and the others narrow to 320 px; its button becomes primary and the others go ghost.') + '<div class="row-of">' + frame(3) + '</div>'
     b += spec('Demo menu: build notes', [
         ('Registry', 'Panels are generated from the module registry (title, one-line description, preview scene). Adding a demo adds a panel. Up to four demos fit as a horizontal strip of tall panels with the same hover widening; past four, the strip scrolls sideways.'),
         ('"Planned demos"', 'A quiet text list top right: sets expectation without fake cards. Remove when the registry has more entries.'),
@@ -958,6 +961,86 @@ def build_fov():
     ])
     return b
 
+# ---------------------------------------------------------------- Demo 4: Flight paths
+def fl_states():
+    s = ''
+    n0 = fl.numbers('SYD-SCL', 0.0)
+    n34 = fl.numbers('SYD-SCL', -33.9)
+    n60 = fl.numbers('SYD-SCL', -60.0)
+    s += lab('Matching circle: default, the equator', st_card(fl.match_control(0.0, n0)))
+    s += lab('Moved to 34° S, keyboard focus', st_card(fl.match_control(-33.9, n34, focus=True)))
+    s += lab('At the limit, 60° S', st_card(fl.match_control(-60.0, n60, at_limit=True)))
+    s += lab('North Pole end: the ring becomes a point', st_card(fl.match_control(90.0, fl.numbers('SYD-SCL', 90.0))))
+    s += lab('Cruise speed: default', st_card(fl.cruise_control(900)))
+    s += lab('Cruise speed: focus, 1,100 km/h', st_card(fl.cruise_control(1100, focus=True)))
+    anyp = fl.any_two('Perth (PER)', 'Syd', focus='to', results_for=[fl.AIRPORTS['SYD']])
+    s += lab('Any two airports: typing in To', st_card(anyp))
+    s += lab('A pair that is not in the curated list', st_card(fl.route_card('PER-SYD')))
+    return s
+
+def fl_styles():
+    def sample(inner, w=150):
+        return f'<svg width="{w}" height="26" viewBox="0 0 {w} 26" aria-hidden="true">{inner}</svg>'
+    ul = lambda d, w, extra='': f'<path d="{d}" fill="none" stroke="#07090D" stroke-opacity=".55" stroke-width="{w+2.8}" stroke-linecap="round" {extra}/>'
+    rows = [
+        ('Great-circle route on the globe', sample(ul('M6,13 L144,13', 3.2) + f'<path d="M6,13 L144,13" stroke="{art.STEEL}" stroke-width="3.2" stroke-linecap="round"/>'), 'Steel, solid, 3.2 px, with a dark underlay so it reads on land and ocean.'),
+        ('The same route, behind the globe', sample(f'<path d="M6,13 L144,13" stroke="{art.STEEL}" stroke-opacity=".4" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>'), 'Steel, dotted, 40%. Shown so the whole route can be followed round the back.'),
+        ('Straight line on the disc (the shortest on the disc)', sample(ul('M6,13 L144,13', 3.2) + f'<path d="M6,13 L144,13" stroke="{art.CLAY}" stroke-width="3.2" stroke-linecap="round"/>'), 'Clay, solid, 3.2 px. This is the Flat model\'s path.'),
+        ('The great-circle route drawn on the disc', sample(ul('M6,13 L144,13', 2.2, 'stroke-dasharray="7 6"') + f'<path d="M6,13 L144,13" stroke="{art.IVORY}" stroke-opacity=".9" stroke-width="2.2" stroke-dasharray="7 6" stroke-linecap="round"/>'), 'Ivory, dashed 7 on 6 off, 2.2 px. Ivory rather than steel or clay because it belongs to neither model: it is the route as flown, placed on the disc.'),
+        ('Matching circle', sample(f'<circle cx="75" cy="13" r="9" fill="none" stroke="#07090D" stroke-opacity=".55" stroke-width="5.4"/><circle cx="75" cy="13" r="9" fill="none" stroke="{fl.MATCH}" stroke-width="2.6"/>'), 'Match red #EE4E5E, solid, 2.6 px, always a closed ring, with its own label pill. Used for nothing else anywhere in the app.'),
+    ]
+    tr = ''.join(f'<tr><td>{a}</td><td style="width:170px">{b}</td><td>{c}</td></tr>' for a, b, c in rows)
+    return f'<section class="spec"><h3>Line styles</h3><table><tr><th>Line</th><th>Sample</th><th>Rule</th></tr>{tr}</table></section>'
+
+def fl_table():
+    def block(route, title):
+        rows = ''
+        for lat0, nm in ((90.0, '90° N, the North Pole'), (45.0, '45° N'), (0.0, '0°, the equator (default)'), (-33.9, '34° S'), (-60.0, '60° S, the limit')):
+            n = fl.numbers(route, lat0)
+            sp = f'{km(n["sf"])} km/h' if n['sched'] else '—'
+            rows += (f'<tr><td>{nm}</td><td>{n["k"]:.3f}</td><td>{km(n["rim"])} km</td><td>{km(n["ring"])} km</td><td>{km(n["df"])} km</td><td>{fl.hm(n["tf"])}</td><td>{sp}</td></tr>')
+        return f'<h4 style="margin:18px 0 6px;font:600 15px var(--font-ui)">{title}</h4><table><tr><th>Matching circle</th><th>k</th><th>Disc radius to the rim</th><th>Ring length</th><th>Flat distance</th><th>Flat time at 900 km/h</th><th>Flat speed needed</th></tr>{rows}</table>'
+    n = fl.numbers('SYD-SCL', 0.0)
+    head = f'<p class="caption" style="margin:0 0 4px;font-size:14px">Globe distance for Sydney to Santiago is {km(n["dg"])} km at any setting ({fl.hm(n["tg"])} at 900 km/h; {km(n["sg"])} km/h to match 12 h 30 m). London to New York is {km(fl.numbers("LHR-JFK", 0.0)["dg"])} km. The flat figures change with the matching circle; the table is what the slider does.</p>'
+    return f'<section class="spec"><h3>What the matching circle does to the numbers (geometry only; Karan\'s core replaces these)</h3>{head}{block("SYD-SCL", "Sydney to Santiago")}{block("LHR-JFK", "London to New York")}</section>'
+
+def build_flights():
+    row = lambda f: '<div class="row-of">' + f + '</div>'
+    b = cap('1 · Sydney to Santiago, matching circle at the equator (the default)', 'Globe on the left, Flat disc on the right, the same two airports, the same cruise speed. Seven hours into the flight the Globe plane is a little over half way and the Flat plane is about 40% of the way along a longer line. The red ring is the equator on both models. Below: the comparison card, then the flight clock.') + row(fl.flights_stage('SYD-SCL', 0.0, 7.0))
+    b += cap('2 · Same route, matching circle moved to 34° S', 'With the ring at Sydney\'s latitude, both airports sit on it: the same parallel on the globe, the same circle on the disc. The disc shrinks to match, the straight line gets shorter and the numbers on the card change at once. The slider shows keyboard focus.') + row(fl.flights_stage('SYD-SCL', -33.9, 7.0, focus='match'))
+    b += cap('3 · A northern route: London to New York', 'Same panel, same card. Here the straight line on the disc is the shorter of the two at the equator setting, and the card says so with numbers, not words.') + row(fl.flights_stage('LHR-JFK', 0.0, 3.0, playing=True))
+    b += cap('4 · A pair that is not in the curated list', 'Any two airports works for distances and times. With no cited flight time, the card says so plainly and the speed row waits. No guessed number appears.') + row(fl.flights_stage('PER-SYD', 0.0, 2.0))
+    b += cap('5 · Route list open', 'Southern routes first, then Northern, then "Any two airports". Rows are 48 px; the selected route has a tick. The rest of the panel scrolls under it.') + row(fl.flights_stage('SYD-SCL', 0.0, 7.0, open_route=True))
+    b += cap('6 · Controls in their states') + '<div class="row-of" style="align-items:flex-start;gap:24px;flex-wrap:wrap">' + fl_states() + '</div>'
+    b += cap('7 · The comparison card and the flight clock on their own', 'Both are static in the page here so the type can be read at full size.') + '<div class="row-of" style="flex-direction:column;align-items:flex-start;gap:16px">' + fl.cmp_card('SYD-SCL', 0.0, static=True) + fl.clock_bar('SYD-SCL', 0.0, 7.0, static=True) + '</div>'
+    b += fl_styles() + fl_table()
+    b += spec('Flight paths (Demo 4): build notes', [
+        ('What it is', 'Pick a route and see it on the Globe and on the Flat disc at once, with the distance on each model, the time at a shared cruise speed, the time cameras recorded, and the speed each model would need to match that recorded time. There is no model switch and no Observer view: both models are always on screen side by side.'),
+        ('Layout', 'The stage area is the usual 1,084 px beside the 360 px panel. Top: two model chips (Globe, Flat, each "what it predicts") and one legend line. Middle: the two maps, 542 px each. Lower: the comparison card (964 px wide) and the flight clock. The mute bead keeps the bottom-left corner; the card and clock start at 96 px.'),
+        ('The two maps share one scale', 'Both maps use the same pixels per kilometre, so the ring is the same size on both and the disc visibly grows and shrinks around it as the slider moves: at the equator the disc\'s radius to the rim is twice the globe\'s, at 34° S it is about 1.2 times the globe\'s, at the North Pole it is three times as large. The scale is chosen so the larger of the two just fits its half; the 2,000 km scale bars (top left of each half) are therefore always the same length. When the pole setting makes the globe small (about 80 px radius) airport names drop to codes and the distance pill moves down so nothing collides.'),
+        ('Globe view', 'Orthographic, centred on the route\'s mid-point (latitude capped at 50° so the globe is not shown from over a pole), north up, free to orbit like the other Outside views, with Reset view. The far side of the route and of the ring is drawn dotted so a route that goes round the back can still be followed.'),
+        ('Flat view', 'The disc is tilted to about 46° from flat-on (squash 0.72) and turned so the route\'s mid-point longitude faces the viewer. The disc maths is azimuthal equidistant about the North Pole; the picture keeps its shape as the matching circle moves; what changes is its size next to the globe (see below).'),
+        ('How the matching circle works', 'The slider picks a latitude φ0 with colatitude c0 = 90° − φ0. The flat disc scales so that the disc circle for that latitude has the same circumference as the globe\'s parallel: k = sin c0 ÷ c0 (k = 1 at the North Pole, 0.637 at the equator, 0.384 at 34° S, 0.191 at 60° S). A point at colatitude c sits at radius k·R·c from the centre, so the radius to the rim (c = 180°) is k·π·R. Straight-line distance on the disc is the ordinary distance between the two points on that disc. Vikram owns the note in ARCHITECTURE.md; these are the numbers I used for the mock-ups.'),
+        ('Slider', 'From 90° N (the North Pole) to 60° S, default 0° (the equator, 60% along). Step 1°; Shift for 0.1°; marks at the Pole, 45° N, the equator, 30° S and 60° S, with the three named. It stops at 60° S because beyond that k falls toward zero and the disc shrinks to a point (the rim is degenerate at 90° S); the panel says so. A "Back to the equator" button appears when it is anywhere else. The knob has a red halo and the filled part of the track is red so the control reads as belonging to the ring.'),
+        ('Readouts under the slider', 'Matching latitude (for example "34° S"), Disc radius to the rim (km), and Ring length, both models (km, the same number on both by construction). All three update live while dragging, along with both maps and the card.'),
+        ('The ring', 'Match red #EE4E5E, solid 2.6 px, a dark underlay, always a closed ring, with a label pill ("Matching circle · 0° · Equator") beside it on each map. On the globe it is the parallel, front half solid and back half dotted at 40%; on the disc it is a circle (an ellipse in the tilted view). It is not the clay of the Flat model: the red is cooler and pinker and a quarter darker, and the two never share a shape (a ring is always closed, a path never is). Contrast on the ink background is 5.5 to 1 and about 3.3 to 1 on the lit ocean. For colour-blind readers the ring is told apart by shape, by its label and by the legend, not by hue alone. If the parallel is entirely on the far side of the globe the pill sits under the globe and says "other side of the globe".'),
+        ('Paths', 'Globe: the great circle, steel. Disc: the straight line (the shortest path on the disc), clay; and the same great-circle route drawn onto the disc, dashed ivory. The legend names all three in plain words and the "Line styles" table above gives the exact styles. The route is drawn in full; the plane shows progress.'),
+        ('Planes and the clock', 'A plane marker (the Lucide plane, nose along the heading, in the model\'s colour with a dark outline) flies each path at the same cruise speed from the same start. The Globe plane lands first on most southern routes and stops at the airport; the clock keeps running until the later plane lands. The flight clock has play and pause, a track that runs to the later arrival, ticks for "Globe arrives", "Flat arrives" and "Recorded" (the cameras\' time, below the track), a playhead you can drag, and Restart. Default playback is 1 hour of flight per 2 seconds; Karan\'s speed options are one of 1, 2, 4 and 8 hours per second. Reduced motion: no animation, the clock becomes a scrubber.'),
+        ('Comparison card', 'Rows: Distance, Time at the cruise speed, and Speed needed to match the recorded time. Columns: Globe model (what it predicts), Flat model (what it predicts), What cameras record. Distances to the nearest km, times to the minute, speeds to the nearest km/h. Under each speed, the ratio to the cruise speed ("1.45× the 900 km/h cruise") so the size of the gap is visible without a verdict. The recorded time is the scheduled flight time with the flight number, the source as a link and the date checked ("QF27 · FlightStats · checked 17 Dec 2026"). With no cited time the cell says "No recorded time yet" and the speed row shows a dash.'),
+        ('Tone', 'Neutral throughout: "predicts", "needed to match", "what cameras record". No "impossible", no "proves", no red or green verdict colours (the red is only for the ring). The card shows numbers and lets people draw their own conclusion.'),
+        ('Sample figures in these mock-ups', 'Distances, times and speeds come from the geometry and the cited times here: Sydney to Santiago, scheduled 12 h 30 m (FlightStats, QF27, flight details page, checked 17 Dec 2026), London to New York, scheduled 8 h 00 m (FlightStats, BA117, checked 17 Dec 2026). Airport positions are from OurAirports (public domain), downloaded 17 Dec 2026. The great-circle distances (11,340 km and 5,540 km) agree with the usual published figures, but that is for Karan\'s tests to establish with a cited source. The cruise speed of 900 km/h is the brief\'s default and still needs a citation.'),
+        ('Scheduled versus actual', 'The card shows the scheduled flight time because it is stable and citable. Actual flown times vary day to day: Flightradar24\'s history for QF27 lists flight times from 11 h 38 m to 13 h 12 m between 9 and 13 December 2026. If Karan\'s data has them, a second line under the recorded time can read "Recent flights: 11 h 38 m to 13 h 12 m (Flightradar24, 9 to 13 Dec 2026)". Decision for Arjun: show it, or keep to the scheduled time only.'),
+        ('Route picker', 'The selected route is a card with the airport codes in the serif face, the two city names, the flight number and airline when the curated list has them, and a swap button (44 px). "Change route" opens the list: Southern routes (Sydney to Santiago, Perth to Johannesburg, Sydney to Johannesburg, Melbourne to Santiago, Johannesburg to São Paulo), Northern routes (London to New York, Los Angeles to Tokyo), then "Any two airports". Karan\'s curated file decides the final list; the design copes with any length (the group scrolls).'),
+        ('Any two airports', 'Two fields, From and To, each a search by airport name, IATA code or city, with results from OurAirports (large and medium airports with scheduled service). Results show the name and "SYD · AU". A pair that matches a curated route picks up its flight number and recorded time; any other pair gets the "No recorded time yet" state. There is no flight-number field in v1 (live lookup is phase 2). The slot for it sits at the top of the Route section and stays hidden.'),
+        ('Cruise speed', 'Slider from 500 to 1,200 km/h, default 900 (a tick marks it), with the readout in km/h. Moving it changes the two time rows, the speed ratios and the clock; it never changes distances.'),
+        ('Labels', 'Chips: Airports, Distances, Grid. Remembered on this device like the other demos.'),
+        ('What is not here', 'No field-of-view slider: both maps are orthographic or flat-on, so there is no perspective for it to change. Say if Kyle wants it present for consistency. No Observer view in v1; a "ride along" view from the plane is a later idea.'),
+        ('Tablet and phone', 'Tablet: the same layout with the panel at 300 px and the halves 480 px. Phone: the panel becomes the usual bottom sheet; the two maps stack, Globe above Flat, each half the height; the card sits inside the sheet at full width with the three columns kept (labels shortened to Distance, Time, Speed needed); the clock is pinned above the sheet. Not drawn yet; I will add frames before Rohan starts on it.'),
+        ('Credits', 'Add to Sources and credits: "Airports: OurAirports (public domain). Scheduled flight times: as cited on each route." The panel keeps the studio line only.'),
+        ('Tests Siddharth can run', 'Default is the equator, and the ring is the same length on both models at every setting (the Ring length readout never differs). Moving the slider changes only the flat figures and the disc size, never the globe figures. At the North Pole end k = 1 and the rim radius is 20,015 km; at the equator it is 12,742 km. Both planes use the same cruise speed; the card\'s time rows equal distance ÷ speed. A pair that is not curated shows no recorded time and no speed row. Reduced motion shows no animation. The slider cannot go beyond 60° S.'),
+    ])
+    return b
+
 # ---------------------------------------------------------------- 404, legal
 def build_pages():
     gv = art.title_globe(1440, 900, 420, 1100, 760, 'p4')
@@ -972,7 +1055,7 @@ def build_pages():
     credits = (f'<div class="stage" style="background:#0C0F16;display:flex;justify-content:center;padding:64px 0">{mute_bead()}<article style="width:680px"><button class="btn quiet" style="margin-left:-12px">{ico("arrow-left")}Back</button>'
                f'<h1 style="font:var(--t-h1);margin:24px 0 16px">Sources and credits</h1><div class="credit-stack" style="margin:0 0 32px">{project_credit()}{studio_credit()}</div>'
                f'<h2 style="font:var(--t-h2);margin:0 0 8px">Photographs</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Each photo is shown with its photographer, licence and a link to the original file page. Full list: one line per photo, same wording as the photo card.</p>'
-               f'<h2 style="font:var(--t-h2);margin:32px 0 8px">Data and tools</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Place search: Open-Meteo (CC BY 4.0). Star positions: Yale Bright Star Catalogue. Land outlines: Natural Earth. 3D: three.js (MIT). Satellite imagery: NASA Visible Earth, Blue Marble (Reto Stöckli, NASA Earth Observatory), public domain. Moon map: NASA Scientific Visualization Studio, CGI Moon Kit, LROC colour map (Ernie Wright, Noah Petro; NASA/GSFC/Arizona State University), public domain. Moon photographs: Gregory H. Revera (CC BY-SA 3.0) and Fedaro (CC BY-SA 4.0). Type: Instrument Serif and Geist (SIL OFL). Icons: Lucide (ISC). Music: Kyle Davis [licence wording to confirm]. Source code: MIT licence [repository link, added when the repo is public].</p>{foot}</article></div>')
+               f'<h2 style="font:var(--t-h2);margin:32px 0 8px">Data and tools</h2><p style="font-size:17px;line-height:1.6;color:var(--ivory-300);max-width:65ch">Place search: Open-Meteo (CC BY 4.0). Star positions: Yale Bright Star Catalogue. Land outlines: Natural Earth. 3D: three.js (MIT). Satellite imagery: NASA Visible Earth, Blue Marble (Reto Stöckli, NASA Earth Observatory), public domain. Moon map: NASA Scientific Visualization Studio, CGI Moon Kit, LROC colour map (Ernie Wright, Noah Petro; NASA/GSFC/Arizona State University), public domain. Moon photographs: Gregory H. Revera (CC BY-SA 3.0) and Fedaro (CC BY-SA 4.0). Airports: OurAirports (public domain). Scheduled flight times: as cited on each route. Type: Instrument Serif and Geist (SIL OFL). Icons: Lucide (ISC). Music: Kyle Davis [licence wording to confirm]. Source code: MIT licence [repository link, added when the repo is public].</p>{foot}</article></div>')
     b += cap('Privacy (Terms is the same layout)', 'Operator named Serious Goose Media. The contact address stays a placeholder until Kyle supplies one; nothing is invented.') + '<div class="row-of">' + legal + '</div>'
     b += cap('Sources and credits', 'The studio line sits directly under the page title, then the photo, data and type credits.') + '<div class="row-of">' + credits + '</div>'
     b += spec('Project credit and support slot (round 2, Kyle\'s credit)', [
@@ -1007,6 +1090,7 @@ def build_index():
              ('mute.html', 'Mute', 'One global mute bead, bottom-left on every screen (top-right on a phone), with the M key, remembered choice and a 150 ms fade.'),
              ('places.html', 'Quick picks', 'The shared list of places: poles, equator, cities and observatories, as chips and as a list in the Moon demo.'),
              ('outside-camera.html', 'Outside camera', 'Free orbit and roll, Reset view, switch behaviour, and the Polaris and Sigma Octantis sightlines from the pin.'),
+             ('demo-flights.html', 'Flight paths', 'Demo 4: a route on the Globe and the Flat disc, the red matching circle, distance and time on each model, and the speed each would need.'),
              ('demo-moon.html', 'The Moon\'s face', 'Demo 3: travel between two cities with the camera on the Moon. Inset, fade, flat-model parameters, photos.'),
              ('map-style.html', 'Map style', 'Line art or Satellite: where the switch sits, loading and failure, night side, light radius and graticule over real imagery.'),
              ('components.html', 'Components', 'Colour, contrast, type, glass panel anatomy, states and fallbacks.'),
@@ -1033,6 +1117,7 @@ def build_all():
         'mute.html': page('Global mute', 'mute.html', 'Round 2, item 13: one mute bead on every screen, bottom-left.', build_mute()),
         'places.html': page('Quick-pick places', 'places.html', 'Round 2, item 12: one list of places shared by every demo, with a grouped layout under Place search.', build_places()),
         'outside-camera.html': page('Outside camera and pole sightlines', 'outside-camera.html', 'Round 2: free orbit, Reset view, a predictable Outside and Observer switch, and lines from the pin toward Polaris and Sigma Octantis.', build_camera()),
+        'demo-flights.html': page('Demo: Flight paths', 'demo-flights.html', 'Demo 4. A route on the Globe and on the Flat disc, with a matching circle that links the two.', build_flights()),
         'demo-moon.html': page('Demo: The Moon\'s face', 'demo-moon.html', 'Demo 3. Same panel, a journey instead of a clock.', build_moon()),
         'map-style.html': page('Map style: line art and satellite', 'map-style.html', 'A Map switch in the panel. Line art stays the default; Satellite shows real Earth colours on the globe and the disc.', build_map()),
         'components.html': page('Components and tokens', 'components.html', 'Everything the build needs, with the contrast measured.', build_components()),

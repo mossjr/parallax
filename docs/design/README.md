@@ -74,6 +74,19 @@ Page: `mute.html` (new). Every other page now shows the bead too (it is in all 5
 - **Title layout:** the title text block moved up another 12 px (bottom edge 128 to 140) to leave room for the prompt above the bead. The title gallery frames now show the muted first-visit state.
 - Old decisions 1 to 4 above still stand except 2 and 3, which this replaces (there is no "before Begin" case any more, and the track is no longer left playing at zero volume).
 
+## Round 2 (more from Kyle): Demo 4, Flight paths
+
+Page: `demo-flights.html` (new). The demo menu now has four panels (`menu.html`).
+
+- **Layout.** Globe on the left, Flat disc on the right, the same route on both, one comparison card and a flight clock underneath, the panel on the right. Each model is labelled "what it predicts"; the third column of the card is "What cameras record".
+- **Matching circle.** A slider from the North Pole to 60° S, default the equator, with the red ring drawn on both maps. The two maps share one scale, so the ring is the same size on both and the disc visibly grows and shrinks around it. Readouts: matching latitude, disc radius to the rim, ring length (the same on both). The slider stops at 60° S because beyond that the disc collapses toward a point. New token `--match` (#EE4E5E), used for the ring and nothing else.
+- **Paths.** Globe: the great circle in steel. Disc: the straight line in clay, and the same great-circle route drawn on the disc as an ivory dashed line, because that route belongs to neither model.
+- **Planes and clock.** One plane per model at the same cruise speed; a flight clock with play, pause, restart, and ticks for each arrival and the recorded time. Default cruise 900 km/h, slider 500 to 1,200.
+- **Card rows.** Distance; time at the cruise speed; speed needed to match the recorded time (with the ratio to cruise speed, no verdict). A pair with no cited time shows "No recorded time yet" and dashes.
+- **Route picker.** Selected-route card (codes, cities, flight number), a "Change route" list in Southern and Northern groups, and "Any two airports" (From and To search). No flight-number field in v1.
+- **Real data in the mock-ups.** Airport positions from OurAirports (ten airports, public domain). Cited times: QF27 Sydney to Santiago scheduled 12 h 30 m and BA117 London to New York scheduled 8 h 00 m, FlightStats, checked 17 Dec 2026. The distances and flat figures come from the geometry, not from the app. The page has a table of what the matching circle does to the numbers.
+- **Decisions for Arjun.** (1) The field-of-view slider is not shown in Flights: both maps are non-perspective, so it would do nothing. (2) The Moon preview in the menu moved to a smaller, centred Moon (field of view 40°, no labels) so it reads in a 360 px panel. (3) Show recent actual flight times next to the scheduled one, or the scheduled time only. (4) Phone frames are not drawn yet; the plan is in the page notes.
+
 ## Round 2 (more from Kyle): project credit and support slot (item C)
 
 Page: `title.html` (frame 4) and `pages.html` (spec "Project credit and support slot").

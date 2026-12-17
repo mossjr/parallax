@@ -1,0 +1,102 @@
+{
+ "LHR": {
+  "code": "LHR",
+  "icao": "EGLL",
+  "name": "London Heathrow Airport",
+  "city": "London",
+  "country": "GB",
+  "lat": 51.4707,
+  "lon": -0.4599,
+  "city_osm": "London"
+ },
+ "JNB": {
+  "code": "JNB",
+  "icao": "FAOR",
+  "name": "O.R. Tambo International Airport",
+  "city": "Johannesburg",
+  "country": "ZA",
+  "lat": -26.1401,
+  "lon": 28.2468,
+  "city_osm": "Johannesburg"
+ },
+ "JFK": {
+  "code": "JFK",
+  "icao": "KJFK",
+  "name": "John F. Kennedy International Airport",
+  "city": "New York",
+  "country": "US",
+  "lat": 40.6394,
+  "lon": -73.7793,
+  "city_osm": "New York"
+ },
+ "LAX": {
+  "code": "LAX",
+  "icao": "KLAX",
+  "name": "Los Angeles International Airport",
+  "city": "Los Angeles",
+  "country": "US",
+  "lat": 33.9425,
+  "lon": -118.408,
+  "city_osm": "Los Angeles"
+ },
+ "NRT": {
+  "code": "NRT",
+  "icao": "RJAA",
+  "name": "Narita International Airport",
+  "city": "Tokyo",
+  "country": "JP",
+  "lat": 35.7686,
+  "lon": 140.3887,
+  "city_osm": "Narita"
+ },
+ "GRU": {
+  "code": "GRU",
+  "icao": "SBGR",
+  "name": "São Paulo/Guarulhos–Governor André Franco Montoro International Airport",
+  "city": "São Paulo",
+  "country": "BR",
+  "lat": -23.4313,
+  "lon": -46.47,
+  "city_osm": "São Paulo"
+ },
+ "SCL": {
+  "code": "SCL",
+  "icao": "SCEL",
+  "name": "Comodoro Arturo Merino Benítez International Airport",
+  "city": "Santiago",
+  "country": "CL",
+  "lat": -33.3903,
+  "lon": -70.7947,
+  "city_osm": "Santiago"
+ },
+ "MEL": {
+  "code": "MEL",
+  "icao": "YMML",
+  "name": "Melbourne Airport",
+  "city": "Melbourne",
+  "country": "AU",
+  "lat": -37.6707,
+  "lon": 144.8379,
+  "city_osm": "Melbourne"
+ },
+ "PER": {
+  "code": "PER",
+  "icao": "YPPH",
+  "name": "Perth International Airport",
+  "city": "Perth",
+  "country": "AU",
+  "lat": -31.9403,
+  "lon": 115.967,
+  "city_osm": "Perth"
+ },
+ "SYD": {
+  "code": "SYD",
+  "icao": "YSSY",
+  "name": "Sydney Kingsford Smith International Airport",
+  "city": "Sydney",
+  "country": "AU",
+  "lat": -33.9461,
+  "lon": 151.177,
+  "city_osm": "Sydney (Mascot)"
+ }
+}

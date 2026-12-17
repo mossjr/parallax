@@ -142,7 +142,7 @@ def inset(model, t, face='down', labels=('up', 'north', 'features'), left=24, bo
             f'<svg width="{VW}" height="{VH}" viewBox="0 0 {VW} {VH}" style="position:absolute;inset:0" aria-hidden="true">{ov}</svg></div>'
             f'<div class="readout" style="margin:10px 4px 0">{rows}</div>{note}</div>')
 
-def lockon_scene(model, t, face='down', labels=('up', 'north', 'features'), fov=40.0, mag=30):
+def lockon_scene(model, t, face='down', labels=('up', 'north', 'features'), fov=40.0, mag=30, cx=542):
     """Observer view: camera locked on the Moon. The horizon and the Moon's size follow the field of view (rectilinear, so up to 110 degrees):
     the Moon is drawn at its true angular size times the display magnification, the horizon at f * tan(altitude) below it."""
     st = state(model, t, face)
@@ -150,7 +150,7 @@ def lockon_scene(model, t, face='down', labels=('up', 'north', 'features'), fov=
     Wd, Hd = 1440, 900
     fv = min(fov, 110.0)
     f = 542.0 / math.tan(math.radians(fv) / 2)
-    cx, cy = 542, 450
+    cx, cy = cx, 450
     mr = max(f * math.tan(math.radians(st['size'] / 2)) * mag, 3.0)
     alt = st['alt']
     gy = cy + f * math.tan(math.radians(alt))
