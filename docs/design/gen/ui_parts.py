@@ -72,7 +72,7 @@ def sound_card(muted=False):
     off = ('<div class="note" style="padding:2px 4px 4px">Sound is off. Your levels are kept. Press <kbd>M</kbd> or the speaker, bottom left, to turn it back on.</div>' if muted else '')
     dim = ' style="opacity:.5"' if muted else ''
     return (f'<div class="card pad" style="display:flex;flex-direction:column;gap:2px;padding:10px 12px"><div{dim}>{row("music", 40, "40")}{row("volume-2", 65, "65")}</div>{off}</div>'
-            f'<div class="panel-credit"><p class="studio-credit"><i>A</i><b>Serious Goose Media</b><i>app</i></p></div>')
+            f'<div class="panel-credit"><p class="studio-credit"><i>A</i><b>Serious Goose Media</b><i>app</i></p><a class="support-link" href="#" hidden>Support the project</a></div>')
 
 def accordion(title, body, open_=True, right=''):
     return (f'<details class="accordion"{" open" if open_ else ""}><summary>{title}<span style="display:flex;align-items:center;gap:8px;color:var(--ivory-300)">{right}<span class="chev">{ico("chevron-down")}</span></span></summary>'
