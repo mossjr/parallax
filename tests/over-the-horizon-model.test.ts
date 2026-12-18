@@ -18,7 +18,7 @@ describe("Over the horizon: the module is registered and declared as the design 
   it("is live, has no place on Earth, offers Side by side, and is listed after Flight paths", () => {
     expect(meta).toMatchObject({ id: "over-the-horizon", order: 5, status: "ready", usesLocation: false, compareModels: true, photoDemo: null });
     const ids = demos.map((d) => d.meta.id);
-    expect(ids.at(-1)).toBe("over-the-horizon");
+    expect(ids.indexOf("over-the-horizon")).toBeLessThan(ids.indexOf("lunar-eclipse"));
     expect(ids.indexOf("flights")).toBeLessThan(ids.indexOf("over-the-horizon"));
   });
 });
