@@ -457,3 +457,7 @@ Verdict: PASS, no blockers; this one hash carries both Demo 6 and Flights round 
 - ECL-7 (low, new): between about 700 and 1,000 px the observer dock is only about 270 px wide, so both the tiles row and the clock scroll sideways (a scrollbar under each); usable and not blocking, but cramped.
 - ECL-8 (low, new): at 375 px the "Moon" label in the outside view touches the left screen edge and the Penumbra label.
 Earlier statement superseded: the line "Waiting for Rohan's hash" above is now resolved by this section.
+
+## READY TO SHIP: 1ecc7c4 (summary entry for Arjun, 2026-12-18)
+READY TO SHIP: 1ecc7c4
+Main 1ecc7c4 = eclipse-ui 52da386 + flights-3 61d91a9. Release-tested as the merged main: typecheck clean, 1,146/1,146, build OK, public-safe and credits ok, muted, no console errors. Flights round 3 (2x2 oracle, hover, card, table, columns, phones): PASS. Demo 6 ECL-4 (768/820/900/1024 and 11 more widths) and ECL-5: fixed. Regression of the other demos and the menu: clean. methods.html on main: regenerates identical from the data (no drift), contains the traced definition, the sampling and the "geometry only" statement. Details are in the two sections above. No blockers. Open follow-ups: FR3-1..3, ECL-7, ECL-8, PL-6..9.
