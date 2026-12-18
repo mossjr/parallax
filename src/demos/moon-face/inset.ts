@@ -36,6 +36,8 @@ export interface InsetFrame {
   readonly size: number;
   /** From the ground the readout card sits bottom left, so the frame moves along to clear it. */
   setObserverDock(on: boolean): void;
+  /** Swaps the ball's colour map. */
+  setTexture(t: THREE.Texture | null): void;
   dispose(): void;
 }
 
@@ -101,6 +103,7 @@ export function createInset(stage: StageApi, root: HTMLElement, texture: THREE.T
     setObserverDock(on) {
       frame.classList.toggle("is-observer", on);
     },
+    setTexture: (t) => ball.setTexture(t),
     telescopeNow: () => last,
     show(v, observedDeg) {
       const t = aim(v.angularDiameterDeg);
