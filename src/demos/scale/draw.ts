@@ -8,6 +8,8 @@ import type { Units } from "../../core/units";
 import { EARTH_R_M, MOON_R_M, type FrameAt, type Placement, type StageBox } from "./camera";
 import { FEET_STEPS, angleText, feetText, lengthIn } from "./format";
 import { MARKER_PX, silhouetteForStep, type Silhouette } from "./silhouettes";
+import { SHORT_NAME, placeTrailLabels, trailFor, type Rect, type TrailResult } from "./trail";
+import { TRENCH_COMPRESSION, TRENCH_EAST, TRENCH_SLOPES_TEXT, seafloorPoints } from "./trench";
 
 export type ModelMode = "both" | "globe" | "flat";
 
@@ -36,6 +38,8 @@ export interface DrawInput {
   fade?: number;
   /** A rectangle (the open gallery card) the tags keep clear of: a tag that would sit under it moves left of it. */
   avoid?: { x0: number; y0: number; x1: number; y1: number } | null;
+  /** Other rectangles on the page the trailing labels keep out of (the title card). */
+  keepClear?: Rect[];
 }
 
 const R = EARTH_R_M;
@@ -228,12 +232,207 @@ function drawSurfaces(c: Ctx2, place: Placement, alpha: number): void {
   ctx.restore();
 }
 
+/* ------------------------------------------------------------------ the trench's section */
+
+/** A sideways cut of the Mariana Trench below the level line: the floor (see trench.ts for what is cited), water darker with depth, vertical to scale, horizontal compressed. */
+function drawTrenchSection(c: Ctx2, step: ScaleStep, place: Placement): void {
+  const { ctx, inp } = c;
+  const { s, cx, by } = place;
+  const D = step.extentM;
+  const pts = seafloorPoints(cx, by, s, inp.w, D);
+  ctx.save();
+  const g = ctx.createLinearGradient(0, by, 0, by + D * s);
+  g.addColorStop(0, "rgba(104,158,204,0.38)");
+  g.addColorStop(0.55, "rgba(40,80,126,0.44)");
+  g.addColorStop(1, "rgba(4,8,18,0.82)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(0, by);
+  ctx.lineTo(inp.w, by);
+  for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(pts[i]!.x, pts[i]!.y);
+  ctx.closePath();
+  ctx.fill();
+  // the seabed
+  ctx.strokeStyle = inp.palette.ivory3;
+  ctx.lineWidth = 1.8;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(pts[0]!.x, pts[0]!.y);
+  for (const p of pts) ctx.lineTo(p.x, p.y);
+  ctx.stroke();
+  // Challenger Deep: a small mark at the lowest point
+  const dy = by + D * s;
+  ctx.fillStyle = inp.palette.ivory;
+  ctx.beginPath();
+  ctx.moveTo(cx, dy - 1);
+  ctx.lineTo(cx - 6, dy - 12);
+  ctx.lineTo(cx + 6, dy - 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  // what the picture is, in words, at the bottom of the frame
+  const box = inp.box;
+  const y2 = box.areaTop + box.areaH - 8;
+  const x0 = box.areaX0 + 24;
+  const slopes = TRENCH_SLOPES_TEXT;
+  if (c.phone) {
+    txt(c, `Schematic section \u00b7 horizontal compressed \u00d7${TRENCH_COMPRESSION}`, x0, y2 - 14, { size: c.fs - 1, weight: 500, fill: inp.palette.ivory3 });
+    txt(c, `Slopes: NOAA profile near 17\u00b0N`, x0, y2, { size: c.fs - 1, weight: 400, fill: inp.palette.ivory3 });
+  } else {
+    txt(c, `Seafloor section, schematic: vertical to scale, horizontal compressed \u00d7${TRENCH_COMPRESSION}`, x0, y2 - 16, { size: c.fs - 1, weight: 500, fill: inp.palette.ivory3 });
+    txt(c, `Wall slopes from a NOAA profile at about 17\u00b0N (${slopes}); Challenger Deep depth as cited`, x0, y2, { size: c.fs - 1, weight: 400, fill: inp.palette.ivory3 });
+  }
+}
+
+/* ------------------------------------------------------------------ the earlier objects */
+
+const footYOf = (place: Placement, globe: boolean, x: number): number => place.by + (globe ? dropM((x - place.cx) / place.s) * place.s : 0);
+
+/** The width an object takes when it is the current one: a standing silhouette's half width, a marker's ring; 0 for a depth or a line. */
+function currentHalfPx(c: Ctx2, st: ScaleStep, s: number): number {
+  const sil = silhouetteForStep(st.id);
+  if (!sil) return 0;
+  if (st.kind === "height") return sil.halfWidthM * (st.extentM / sil.artHeightM) * s;
+  if (st.kind === "altitude") return (MARKER_PX[st.id] ?? 80) * (c.phone ? 0.62 : 1) * Math.max(0.7, c.inp.box.shrink) * 0.62;
+  return 0;
+}
+
+const computeTrail = (c: Ctx2, place: Placement): TrailResult => {
+  const { a, b, t } = c.inp.frame;
+  return trailFor({ steps: c.inp.steps, a, b, t, s: place.s, cx: place.cx, halfOf: (st, s) => currentHalfPx(c, st, s) });
+};
+
+/** The bodies of the objects left behind: silhouettes at the current scale, ticks and dots where they are too small to draw. Returns how far left of the foot they reach. */
+function drawTrailBodies(c: Ctx2, tr: TrailResult, place: Placement): number {
+  if (tr.alpha < 0.01) return 0;
+  const { ctx, inp } = c;
+  const { s } = place;
+  const gl = inp.mode !== "flat";
+  const topLimit = inp.box.areaTop - 30;
+  let reach = 0;
+  // the biggest first, so the small ones stand in front of a mountain
+  for (const en of [...tr.entries].sort((p, q) => q.extentPx - p.extentPx)) {
+    const foot = footYOf(place, gl, en.x);
+    if (en.x + en.halfPx < -10) continue;
+    ctx.save();
+    ctx.strokeStyle = inp.palette.ivory;
+    ctx.fillStyle = inp.palette.ivory;
+    if (en.step.kind === "height") {
+      const topY = foot - en.extentPx;
+      const a = en.alpha * clamp((topY - topLimit) / 40, 0, 1);
+      const sil = silhouetteForStep(en.step.id);
+      if (sil && en.bodyAlpha > 0) {
+        ctx.save();
+        ctx.globalAlpha *= a * en.bodyAlpha;
+        drawSilhouette(c, sil, s * (en.step.extentM / sil.artHeightM), en.x, foot);
+        ctx.restore();
+      }
+      if (en.bodyAlpha < 1) {
+        ctx.globalAlpha *= a * (1 - en.bodyAlpha) * 0.9;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(en.x, foot);
+        ctx.lineTo(en.x, foot - Math.max(en.extentPx, 6));
+        ctx.stroke();
+      }
+    } else if (en.step.kind === "altitude") {
+      const topY = foot - en.extentPx;
+      ctx.globalAlpha *= en.alpha * clamp((topY - topLimit) / 40, 0, 1);
+      ctx.save();
+      ctx.globalAlpha *= 0.4;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 4]);
+      ctx.beginPath();
+      ctx.moveTo(en.x, foot);
+      ctx.lineTo(en.x, topY);
+      ctx.stroke();
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(en.x, topY, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (en.step.kind === "depth") {
+      ctx.globalAlpha *= en.alpha * 0.85;
+      ctx.lineWidth = 1.2;
+      ctx.save();
+      ctx.globalAlpha *= 0.5;
+      ctx.setLineDash([2, 4]);
+      ctx.beginPath();
+      // down to the bottom of the picture at most: the step bar is below it
+      const bottom = Math.min(foot + en.extentPx, inp.box.areaTop + inp.box.areaH);
+      ctx.moveTo(en.x, foot);
+      ctx.lineTo(en.x, bottom);
+      ctx.stroke();
+      ctx.restore();
+      if (bottom >= foot + en.extentPx - 0.5) {
+        ctx.beginPath();
+        ctx.moveTo(en.x - 3, bottom);
+        ctx.lineTo(en.x + 3, bottom);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    if (en.alpha > 0.3) reach = Math.max(reach, place.cx - (en.x - Math.max(en.halfPx, 3)));
+  }
+  return reach;
+}
+
+/** Labels on the nearest few earlier objects: named once, where they fit, and dropped (not moved onto something) where they do not. */
+function drawTrailLabels(c: Ctx2, tr: TrailResult, place: Placement, obstacles: Rect[]): void {
+  if (tr.alpha < 0.01) return;
+  const { ctx, inp } = c;
+  const box = inp.box;
+  const gl = inp.mode !== "flat";
+  ctx.save();
+  ctx.font = `500 ${c.fs - 1}px ${inp.font}`;
+  const obs = [...obstacles];
+  if (inp.avoid) obs.push(inp.avoid);
+  if (inp.keepClear) obs.push(...inp.keepClear);
+  const labels = placeTrailLabels(tr.entries, {
+    by: place.by,
+    footY: (x) => footYOf(place, gl, x),
+    measure: (s) => ctx.measureText(s).width,
+    lineH: c.fs + 2,
+    bounds: { x0: Math.max(4, box.areaX0 + 4), x1: box.areaX0 + box.areaW - 4, y0: box.areaTop + 2, y1: place.by + 2 },
+    obstacles: obs,
+    text: (st) => SHORT_NAME[st.id] ?? st.label,
+  });
+  ctx.restore();
+  for (const l of labels) {
+    ctx.save();
+    ctx.globalAlpha *= l.entry.labelAlpha;
+    if (l.leader) {
+      ctx.strokeStyle = inp.palette.ivory3;
+      ctx.globalAlpha *= 0.55;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(l.leader.x, l.leader.y0);
+      ctx.lineTo(l.leader.x, l.leader.y1);
+      ctx.stroke();
+    }
+    ctx.restore();
+    txt(c, l.text, l.x, l.y, { size: c.fs - 1, weight: 500, fill: inp.palette.ivory, alpha: l.entry.labelAlpha });
+  }
+}
+
 /* ------------------------------------------------------------------ the object */
 
 interface Footprint {
   /** Half the object's width on the screen, px (0 for a marker, a line or a depth rule). */
   halfPx: number;
+  /** How far left of the foot the earlier objects reach, px (the labels keep clear of them). */
+  leftPx?: number;
+  /** What a trailing label must keep clear of: the object, a marker's ring and its caption. */
+  obstacles?: Rect[];
 }
+
+/** What each marker's caption says: the symbol is drawn larger than the object, and the height it sits at is to scale. */
+const MARKER_NOTE: Readonly<Record<string, readonly [string, string]>> = Object.freeze({
+  airliner: ["Aircraft drawn larger than scale", "cruising altitude to scale"],
+  concorde: ["Aircraft drawn larger than scale", "cruising altitude to scale"],
+  jump: ["Balloon drawn larger than scale", "jump altitude to scale"],
+  iss: ["Station drawn larger than scale", "orbital altitude to scale"],
+});
+export const markerNote = (id: string): readonly [string, string] | null => MARKER_NOTE[id] ?? null;
 
 function drawSilhouette(c: Ctx2, sil: Silhouette, scale: number, x: number, y: number): void {
   const { ctx } = c;
@@ -274,7 +473,7 @@ function rule(c: Ctx2, x: number, y0: number, y1: number, dashed: boolean): void
 
 const sizeLabel = (step: ScaleStep, units: Units, feet = true): string => `${lengthIn(step.extentM, units)}${feet && FEET_STEPS.has(step.id) ? ` \u00b7 ${feetText(step.extentM)}` : ""}`;
 
-function drawObject(c: Ctx2, step: ScaleStep, place: Placement, alpha: number): Footprint {
+function drawObject(c: Ctx2, step: ScaleStep, place: Placement, alpha: number, noBody = false): Footprint {
   const { ctx, inp } = c;
   const { s, cx, by } = place;
   const box = inp.box;
@@ -282,7 +481,7 @@ function drawObject(c: Ctx2, step: ScaleStep, place: Placement, alpha: number): 
   const gl = inp.mode !== "flat";
   const fl = inp.mode !== "globe";
   const areaRight = box.areaX0 + box.areaW;
-  const fp: Footprint = { halfPx: 0 };
+  const fp: Footprint = { halfPx: 0, obstacles: [] };
   if (alpha <= 0.002) return fp;
   ctx.save();
   ctx.globalAlpha *= alpha;
@@ -291,10 +490,12 @@ function drawObject(c: Ctx2, step: ScaleStep, place: Placement, alpha: number): 
     case "height": {
       if (!sil) break;
       const k = step.extentM / sil.artHeightM;
-      drawSilhouette(c, sil, s * k, cx, by);
+      // the body of an object that is being left is drawn by the trail (it stays); the rule and the size label fade
+      if (!noBody) drawSilhouette(c, sil, s * k, cx, by);
       const topY = by - step.extentM * s;
       const half = sil.halfWidthM * k * s;
       fp.halfPx = half;
+      fp.obstacles!.push({ x0: cx - half, x1: cx + half, y0: topY, y1: by });
       const wide = half > box.areaW / 2 - 120 * box.shrink;
       const dx = wide ? cx : cx + half + 44;
       rule(c, dx, by, topY, wide);
@@ -317,9 +518,29 @@ function drawObject(c: Ctx2, step: ScaleStep, place: Placement, alpha: number): 
         ctx.arc(cx, topY, wpx * 0.62, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
-        // the one exaggeration on the screen, said so; no size is claimed for the drawing
-        if (c.phone) txt(c, "marker, not to scale", cx + 60, topY - wpx * 0.62 - 10, { size: c.fs - 1, weight: 400, fill: palette.ivory3, align: "center" });
-        else txt(c, "marker, not to scale", cx - (wpx * 0.62 + 12), topY - 8, { size: c.fs - 1, weight: 400, fill: palette.ivory3, align: "right" });
+        // the one exaggeration on the screen, said so: the symbol is larger than the thing, and the altitude is to scale
+        const note = markerNote(step.id);
+        const ring = wpx * 0.62;
+        fp.obstacles!.push({ x0: cx - ring, x1: cx + ring, y0: topY - ring, y1: topY + ring });
+        if (note) {
+          ctx.save();
+          ctx.font = `400 ${c.fs - 1}px ${inp.font}`;
+          if (c.phone) {
+            // above the ring, clear of the level tag on the right of the line
+            const x0 = Math.max(8, cx - ring);
+            const y2 = topY - ring - 8;
+            txt(c, note[0], x0, y2 - 14, { size: c.fs - 1, weight: 400, fill: palette.ivory3 });
+            txt(c, note[1], x0, y2, { size: c.fs - 1, weight: 400, fill: palette.ivory3 });
+            fp.obstacles!.push({ x0, x1: x0 + Math.max(ctx.measureText(note[0]).width, ctx.measureText(note[1]).width), y0: y2 - 28, y1: y2 + 3 });
+          } else {
+            const line = `${note[0]} \u00b7 ${note[1]}`;
+            const w = ctx.measureText(line).width;
+            const x1 = cx - (ring + 12);
+            txt(c, line, x1, topY - 8, { size: c.fs - 1, weight: 400, fill: palette.ivory3, align: "right" });
+            fp.obstacles!.push({ x0: x1 - w, x1, y0: topY - 8 - c.fs, y1: topY });
+          }
+          ctx.restore();
+        }
       } else {
         // the Karman line: a line across the frame, no marker
         ctx.save();
@@ -339,9 +560,11 @@ function drawObject(c: Ctx2, step: ScaleStep, place: Placement, alpha: number): 
     }
     case "depth": {
       const botY = by + step.extentM * s;
+      drawTrenchSection(c, step, place);
       rule(c, cx, by, botY, false);
       txt(c, sizeLabel(step, inp.units), cx + 14, (by + botY) / 2 + 5, { size: c.fs + 3, weight: 600 });
-      txt(c, `Challenger Deep, ${lengthIn(step.extentM, inp.units)} below sea level`, cx - 14, botY + 4, { size: c.fs - 1, weight: 400, fill: palette.ivory3, align: "right" });
+      if (c.phone) txt(c, `Challenger Deep, ${lengthIn(step.extentM, inp.units)}`, cx + 12, botY + 16, { size: c.fs - 1, weight: 400, fill: palette.ivory3 });
+      else txt(c, `Challenger Deep, ${lengthIn(step.extentM, inp.units)} below sea level`, cx - 14, botY + 4, { size: c.fs - 1, weight: 400, fill: palette.ivory3, align: "right" });
       // Everest's height measured down from the line, for comparison (the claim is the Everest step's own)
       const ev = inp.steps.find((x) => x.id === "everest");
       if (ev) {
@@ -351,11 +574,14 @@ function drawObject(c: Ctx2, step: ScaleStep, place: Placement, alpha: number): 
         ctx.globalAlpha *= 0.7;
         dashes(ctx, [3, 6]);
         ctx.beginPath();
+        // it runs out to where the seafloor (east of the axis) reaches that depth, so the seabed does not cross its label
+        const crossX = cx + ((step.extentM - ev.extentM) / TRENCH_EAST.slope) * (s / TRENCH_COMPRESSION);
+        const xEnd = Math.min(areaRight - 20, Math.max(cx + 80, crossX));
         ctx.moveTo(cx + 40, y);
-        ctx.lineTo(Math.max(cx + 80, areaRight - 20), y);
+        ctx.lineTo(xEnd, y);
         ctx.stroke();
         ctx.restore();
-        txt(c, `Everest's height, ${lengthIn(ev.extentM, inp.units)}, measured down from the line`, areaRight - 24, y - 8, { size: c.fs - 1, weight: 400, fill: palette.ivory3, align: "right" });
+        txt(c, `Everest's height, ${lengthIn(ev.extentM, inp.units)}, measured down from the line`, xEnd - 4, y - 8, { size: c.fs - 1, weight: 400, fill: palette.ivory3, align: "right" });
       }
       break;
     }
@@ -558,7 +784,10 @@ function drawSurfaceLabels(c: Ctx2, place: Placement, step: ScaleStep, fp: Footp
   ctx.font = `500 ${c.fs}px ${inp.font}`;
   const wFlat = ctx.measureText("level line (flat model)").width + 30;
   const wGlobe = ctx.measureText("globe surface (R = 6,371 km)").width + 30;
-  const room = (x0: number, x1: number): boolean => fp.halfPx <= 0 || cx - fp.halfPx > x1 + 12 || cx + fp.halfPx < x0 - 12;
+  // the object, and the earlier objects standing to its left, are in the way of a label; a marker has no width but the trail may
+  const occL = cx - Math.max(fp.halfPx, fp.leftPx ?? 0);
+  const occR = cx + fp.halfPx;
+  const room = (x0: number, x1: number): boolean => (fp.halfPx <= 0 && !(fp.leftPx && fp.leftPx > 0)) || occL > x1 + 12 || occR < x0 - 12;
   // a label never moves onto the object: the left edge, else the right edge, else below the line
   const needs = Math.max(wFlat, wGlobe);
   const leftOk = room(left, left + needs);
@@ -582,9 +811,43 @@ function drawSurfaceLabels(c: Ctx2, place: Placement, step: ScaleStep, fp: Footp
   ctx.restore();
 }
 
-function drawScaleBar(c: Ctx2, place: Placement): void {
+function drawScaleBar(c: Ctx2, place: Placement, depth = false): void {
   const { ctx, inp } = c;
   const box = inp.box;
+  if (depth && c.phone) return; // the caption says it; a phone has no room for two bars
+  if (depth) {
+    // the section: the vertical is to scale and the horizontal is compressed, so each gets its own bar and says so
+    const mh = scaleBarMetres(place.s / TRENCH_COMPRESSION);
+    const bw = (mh * place.s) / TRENCH_COMPRESSION;
+    const mv = scaleBarMetres(place.s);
+    const bh = mv * place.s;
+    const x1 = box.areaX0 + box.areaW - 24;
+    const y1 = box.areaTop + box.areaH + 28;
+    ctx.save();
+    ctx.strokeStyle = inp.palette.ivory;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x1 - bw, y1);
+    ctx.lineTo(x1, y1);
+    ctx.moveTo(x1 - bw, y1 - 6);
+    ctx.lineTo(x1 - bw, y1 + 6);
+    ctx.moveTo(x1, y1 - 6);
+    ctx.lineTo(x1, y1 + 6);
+    ctx.font = `600 ${c.fs - 1}px ${inp.font}`;
+    const hLabel = `${lengthIn(mh, inp.units)} along the seafloor (\u00d7${TRENCH_COMPRESSION} compressed)`;
+    const vx = x1 - Math.max(bw, ctx.measureText(hLabel).width) - 56;
+    ctx.moveTo(vx, y1);
+    ctx.lineTo(vx, y1 - bh);
+    ctx.moveTo(vx - 6, y1);
+    ctx.lineTo(vx + 6, y1);
+    ctx.moveTo(vx - 6, y1 - bh);
+    ctx.lineTo(vx + 6, y1 - bh);
+    ctx.stroke();
+    ctx.restore();
+    txt(c, hLabel, x1, y1 - 12, { weight: 600, align: "right", size: c.fs - 1 });
+    txt(c, `${lengthIn(mv, inp.units)} (to scale)`, vx - 10, y1 - bh / 2 + 4, { weight: 600, align: "right", size: c.fs - 1 });
+    return;
+  }
   const m = scaleBarMetres(place.s);
   const bw = m * place.s;
   const x1 = box.areaX0 + box.areaW - 24;
@@ -617,10 +880,17 @@ export function drawScene(ctx: CanvasRenderingContext2D, inp: DrawInput): void {
   const sb = inp.steps[b]!;
   const surfaceAlpha = (st: ScaleStep): number => (st.id === "earth-moon-distance" ? 0 : 1);
   drawSurfaces(c, place, surfaceAlpha(sa) * (1 - t) + surfaceAlpha(sb) * t);
-  const fa = drawObject(c, sa, place, b === a ? 1 : 1 - t);
+  // the objects already visited stay, at the current scale, standing to the left of the current one
+  const tr = computeTrail(c, place);
+  const reach = drawTrailBodies(c, tr, place);
+  // the object being left slides left with the trail; its body is the trail's from here on
+  const fa = drawObject(c, sa, t > 0 ? { ...place, cx: tr.xa } : place, b === a ? 1 : 1 - t, t > 0);
   const fb = b === a ? fa : drawObject(c, sb, place, t);
+  fa.leftPx = reach;
+  fb.leftPx = reach;
+  drawTrailLabels(c, tr, place, [...(fa.obstacles ?? []), ...(fb.obstacles ?? [])]);
   const near = t < 0.5 ? sa : sb;
   drawSurfaceLabels(c, place, near, t < 0.5 ? fa : fb, Math.abs(1 - 2 * t));
-  drawScaleBar(c, place);
+  drawScaleBar(c, place, near.kind === "depth");
   ctx.restore();
 }

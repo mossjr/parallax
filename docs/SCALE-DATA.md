@@ -76,3 +76,13 @@ The main figures are geometric (k = 0). An optional note gives the horizon with 
 - The flat model draws no Earth or Moon sphere, so the last two frames show the globe sources' sizes; Methods says so. Whether the flat model should show its own Moon figure there is Vikram's and Aditya's call (the figures are in `flat-figures.ts`).
 - Methods block: written, tested, not wired to the page. Add the section to `scripts/build-methods.ts` and the demos list in `src/app/methods-render.ts` when the demo is routable.
 - `SOURCES_REVIEWED` is now 2026-12-18 (these sources were read today).
+
+## The Mariana Trench section (scale-2, Rohan)
+
+The trench step draws a sideways cut below the level line. What is cited and what is ours is in the header of `src/demos/scale/trench.ts`:
+
+- Depth of Challenger Deep, 10,935 m: the step's own cited figure (`scale.trench`, NOAA). Drawn to scale.
+- Wall slopes: NOAA Fisheries, Marianas Trench Marine National Monument, "Tectonic Evolution" lesson plan, answer key (https://media.fisheries.noaa.gov/dam-migration/mtmnm-tectonic-evolution-lesson-plan.pdf, read 2026-12-18). For a bathymetric profile "across the Marianas Trench region at ~17 N": east side rise 3.2 km (-8.4 km to -5.2 km) over 175 km, west side rise 4.5 km (-8.4 km to -3.9 km) over 55 km; the key rounds these to 1.8% and 8.1%.
+- Ours: straight walls with those two slopes meeting at the cited depth, stopping at -3.9 km (west) and -5.2 km (east). That profile is at about 17 N, where the trench is 8.4 km deep; Challenger Deep is near 11.4 N, so this is a schematic, not a survey of Challenger Deep. The horizontal is compressed x10 and the picture says so.
+- The source itself says both sides have "very gentle slopes" and that steep walls come from vertical exaggeration, which is why the compression is stated rather than hidden.
+- For Karan: these figures are constants in `trench.ts` and the Methods limits line, not registry claims. Move them into `scale-sources.ts` as claims (source id for the lesson plan) if you want the quote check to cover them.

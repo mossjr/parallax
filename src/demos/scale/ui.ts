@@ -9,11 +9,8 @@ import { icon } from "../../ui/icons";
 import { MOON_DISTANCE_M } from "./camera";
 import { FEET_STEPS, angleText, factIn, feetText, lengthIn, pixelsText, stepValueText } from "./format";
 
-/** The short name over the slider's knob. */
-export const SHORT_NAME: Readonly<Record<string, string>> = Object.freeze({
-  person: "Person", car: "Car", bus: "Bus", statue: "Statue", tree: "Redwood", eiffel: "Eiffel", burj: "Burj", everest: "Everest", airliner: "Airliner", trench: "Trench",
-  concorde: "Concorde", jump: "41 km jump", karman: "K\u00e1rm\u00e1n", iss: "ISS", us: "United States", "earth-moon": "Earth and Moon", "earth-moon-distance": "Moon distance",
-});
+import { SHORT_NAME } from "./trail";
+export { SHORT_NAME };
 export const shortName = (s: ScaleStep): string => SHORT_NAME[s.id] ?? s.label;
 
 /** What a step's size is called on the card. */
