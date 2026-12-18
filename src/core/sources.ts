@@ -9,9 +9,10 @@ import {
   ROWBOTHAM_1881_SUN_HEIGHT_MILES,
 } from "./flat-figures";
 import { HORIZON_CLAIMS, HORIZON_SOURCES } from "./horizon-sources";
+import { SCALE_CLAIMS, SCALE_SOURCES } from "./scale-sources";
 import { KM_PER_MILE } from "./units";
 
-export const SOURCES_REVIEWED = "2026-12-17";
+export const SOURCES_REVIEWED = "2026-12-18";
 export const ERROR_CONTACT = "info@seriousgoosemedia.com";
 
 export type SourceSide = "globe" | "flat" | "data";
@@ -82,11 +83,12 @@ export const SOURCES: readonly Source[] = Object.freeze([
   { id: "airportia", side: "data", kind: "web-page", title: "Airportia flight pages (scheduled and typical duration)", author: "Airportia", year: "2026", url: "https://www.airportia.com/flights/", retrieved: R, read: "page", note: "A third-party aggregator whose figures change day to day; each route record in routes.json links the exact flight page and the date." },
   { id: "airmiles", side: "data", kind: "web-page", title: "Air Miles Calculator: distance between airports", author: "airmilescalculator.com", year: "2026", url: "https://www.airmilescalculator.com/distance/syd-to-scl/", retrieved: R, read: "page", note: "Nine published distances and airport coordinates used to check our distance maths." },
   ...HORIZON_SOURCES,
+  ...SCALE_SOURCES,
 ]);
 
 /* ------------------------------------------------------------------ claims */
 
-export type Demo = "trails" | "sunset" | "moon" | "flights" | "horizon" | "all";
+export type Demo = "trails" | "sunset" | "moon" | "flights" | "horizon" | "scale" | "all";
 export interface Claim {
   id: string;
   side: SourceSide;
@@ -144,6 +146,7 @@ export const CLAIMS: readonly Claim[] = Object.freeze([
   { id: "flat.sunsize.rowbotham", side: "flat", demos: ["sunset"], text: "Rowbotham: the Sun looks larger at sunrise and sunset because its light shines through a greater length of denser air.", sourceIds: ["rowbotham-1881"], quote: "the light must be dilated or magnified", locator: "Chapter X, p. 128", url: `${RB}/chapter-x-cause-of-sun-appearing-larger-when-rising-and-setting-than-at-noonday` },
   { id: "flat.map", side: "flat", demos: ["all"], text: "Gleason's 1892 map is a flat circular map of the world with the North Pole at the centre and the latitude circles running outward to 90 degrees south, as the patent describes.", sourceIds: ["gleason-patent", "gleason-map"], quote: "circular lines from the center or north pole to ninety degrees south representing the latitudes of the earth", locator: "US patent 497,917, description" },
   ...HORIZON_CLAIMS,
+  ...SCALE_CLAIMS,
 ]);
 
 /* ------------------------------------------------------------------ where the flat sources disagree */
@@ -268,6 +271,21 @@ const entries: SourceEntry[] = [
   view("obj-turbine", "wef-haliade", "observation", "Wind turbine: 260 m to the blade tip.", { quote: claimQuote("obj.turbine") }),
   view("obj-cntower", "cntower", "observation", "CN Tower: 553.33 m.", { quote: claimQuote("obj.cntower") }),
   view("obj-willis", "ctbuh-willis", "observation", "Willis Tower: 442.1 m to the architectural top.", { quote: claimQuote("obj.willis") }),
+  view("scale-car", "toyota-ie-corolla", "observation", "A car: 1.435 m (Toyota Corolla saloon).", { quote: claimQuote("scale.car") }),
+  view("scale-bus", "tfl-nrm-spec", "observation", "A double-decker bus: 4.42 m (New Routemaster, unladen).", { quote: claimQuote("scale.bus") }),
+  view("scale-tree", "nps-redw-faq", "observation", "The tallest known tree: 379 ft, 115.52 m.", { quote: claimQuote("scale.tree") }),
+  view("scale-statue", "nps-statue-statistics", "observation", "The Statue of Liberty: 92.99 m from the ground to the tip of the torch.", { quote: claimQuote("scale.statue") }),
+  view("scale-eiffel", "eiffel-height", "observation", "The Eiffel Tower: 330 m.", { quote: claimQuote("scale.eiffel") }),
+  view("scale-burj", "ctbuh-burj", "observation", "Burj Khalifa: 828 m architectural height.", { quote: claimQuote("scale.burj") }),
+  view("scale-everest", "ap-everest", "observation", "Mount Everest: 8,848.86 m above sea level.", { quote: claimQuote("scale.everest") }),
+  view("scale-airliner", "nasa-ntrs-altitude", "observation", "An airliner at typical cruise: 35,000 ft, 10,668 m.", { quote: claimQuote("scale.airliner") }),
+  view("scale-trench", "noaa-ocean-depth", "observation", "The Mariana Trench (Challenger Deep): 10,935 m below sea level.", { quote: claimQuote("scale.trench") }),
+  view("scale-concorde", "nasm-concorde", "observation", "Concorde cruise: 55,000 to 60,000 ft; the step uses 60,000 ft, 18,288 m.", { quote: claimQuote("scale.concorde") }),
+  view("scale-jump-eustace", "guinness-eustace", "observation", "The highest freefall jump: 41,422 m (Alan Eustace, 2014).", { quote: claimQuote("scale.jump.eustace") }),
+  view("scale-jump-baumgartner", "fai-baumgartner", "observation", "Baumgartner's exit altitude: 38,969.4 m (FAI).", { quote: claimQuote("scale.jump.baumgartner") }),
+  view("scale-karman", "fai-karman", "observation", "The Karman line: 100 km, the FAI's convention; 80 km is argued for on the same page.", { quote: claimQuote("scale.karman") }),
+  view("scale-iss", "nasa-iss-orbit", "observation", "The International Space Station: about 250 miles, 402.3 km.", { quote: claimQuote("scale.iss") }),
+  view("scale-us", "usgs-extreme-distances", "observation", "The widest line across the 48 states: 2,892 statute miles, 4,654.2 km, computed to mean sea level.", { quote: claimQuote("scale.us") }),
 
   /* ---- The lunar eclipse (Demo 6): globe side and the catalogue ---- */
   // NASA's eclipse pages say: "Permission is freely granted to reproduce this data when accompanied by an acknowledgment: 'Eclipse Predictions by Fred Espenak, NASA's GSFC'". Every NASA entry carries it.
@@ -297,6 +315,6 @@ if (Object.keys(SOURCE_ENTRIES).length !== entries.length) throw new Error("sour
 
 /** Entries whose quote a script cannot check (a PDF, a page that refuses scripts, text inside a script, or JavaScript-built): read by hand on the retrieval date. */
 export const SOURCE_ENTRY_NOT_SCRIPTABLE: ReadonlySet<SourceId> = new Set([
-  "bsc5", "rowbotham-1881", "rowbotham-1881-eclipses", "rowbotham-1881-eclipses-distance", "umbra-moon-diameters", "radio-4-3-earth", "air-almanac-2026", "hirt-2010-refraction", "obj-container", "obj-turbine", "gleason-1892-projection",
+  "bsc5", "rowbotham-1881", "rowbotham-1881-eclipses", "rowbotham-1881-eclipses-distance", "umbra-moon-diameters", "radio-4-3-earth", "air-almanac-2026", "hirt-2010-refraction", "obj-container", "obj-turbine", "gleason-1892-projection", "scale-bus", "scale-burj", "scale-everest", "scale-airliner", "scale-us",
   "cruise-787", "cruise-a380", "cruise-a330", "cruise-a332-skybrary", "cruise-a343-skybrary", "flightradar24", // PDFs, and pages that answer scripts with a challenge or a 403
 ]);

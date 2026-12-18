@@ -29,7 +29,7 @@ export function parsePhotos(json: unknown): PhotoRecord[] {
     if (typeof r !== "object" || r === null) continue;
     const o = r as Record<string, unknown>;
     if (!PHOTO_FIELDS.every((k) => typeof o[k] === "string" && (o[k] as string).length > 0)) continue;
-    if (o["demo"] !== "star-trails" && o["demo"] !== "sunrise-sunset" && o["demo"] !== "moon-face" && o["demo"] !== "over-the-horizon" && o["demo"] !== "lunar-eclipse") continue;
+    if (o["demo"] !== "star-trails" && o["demo"] !== "sunrise-sunset" && o["demo"] !== "moon-face" && o["demo"] !== "over-the-horizon" && o["demo"] !== "lunar-eclipse" && o["demo"] !== "scale") continue;
     if (typeof o["file"] === "string" && /(^|\/)\.\.(\/|$)|^[a-z]+:|^\//i.test(o["file"] as string)) continue;
     out.push(o as unknown as PhotoRecord);
   }
@@ -630,7 +630,8 @@ export class Shell {
         moon.append("Moon map: ", safeLink("https://science.nasa.gov/svs/cgi-moon-kit/", "CGI Moon Kit (SVS 4720)"), ", NASA's Scientific Visualization Studio. Visualizer: Ernie Wright (USRA). Data: Lunar Reconnaissance Orbiter Camera (LROC), Arizona State University, with a laser-albedo fill beyond 70° latitude. NASA content is generally not subject to copyright in the United States (", safeLink("https://www.nasa.gov/nasa-brand-center/images-and-media/", "NASA Images and Media Usage Guidelines"), "). Metadata removed; picture unchanged. Made for looks, not for science. NASA does not endorse this site.");
         const moonSize = el("li");
         moonSize.append("Observed size of the Moon: ", safeLink("https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html", "NASA Moon Fact Sheet"), " (NSSDCA).");
-        ul.append(moon, moonSize);
+        const ball = el("li", { text: "Volleyball texture: original artwork made for this project, drawn by a script (scripts/wilson-texture/make_wilson.py), MIT licence." });
+        ul.append(moon, moonSize, ball);
         return ul;
       })(),
       this.photos.length ? el("h3", { text: "Photographs" }) : null,

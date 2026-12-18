@@ -19,7 +19,7 @@ describe("the shipped manifest", () => {
       expect(p.author.length, p.id).toBeGreaterThan(2);
       expect(p.licence, p.id).toMatch(/^(CC BY(-SA)? [0-9.]+|CC0|Public domain)/);
       expect(p.licence, p.id).not.toMatch(/NC|ND/);
-      expect(p.licenceUrl, p.id).toMatch(/^https:\/\/(creativecommons\.org\/|www\.nasa\.gov\/nasa-brand-center\/images-and-media\/)/); // a NASA photograph has no CC page: NASA's media guidelines
+      expect(p.licenceUrl, p.id).toMatch(p.licence === "Public domain" && !/nasa/i.test(p.author) ? /^https:\/\/(creativecommons\.org\/|commons\.wikimedia\.org\/wiki\/File:|www\.nasa\.gov\/nasa-brand-center\/images-and-media\/)/ : /^https:\/\/(creativecommons\.org\/|www\.nasa\.gov\/nasa-brand-center\/images-and-media\/)/); // a NASA photograph has no CC page: NASA's media guidelines; another public-domain file (a U.S. government work) is licensed by the tag on its own Commons file page
       expect(p.sourceUrl, p.id).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
       expect(p.verifiedOn, p.id).toMatch(/^2026-12-\d\d$/);
       expect(p.modifications, p.id).toMatch(/Resized/);

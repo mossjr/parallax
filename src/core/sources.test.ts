@@ -24,7 +24,7 @@ describe("the registry is well formed", () => {
       expect(s.author.length, s.id).toBeGreaterThan(2);
       expect(["globe", "flat", "data"], s.id).toContain(s.side);
     }
-    expect(SOURCES_REVIEWED).toBe("2026-12-17");
+    expect(SOURCES_REVIEWED).toBe("2026-12-18");
     expect(ERROR_CONTACT).toBe("info@seriousgoosemedia.com");
   });
   it("both models are represented, with primary sources for the flat one (Rowbotham 1865 and 1881, the Gleason map and patent) and the Flat Earth Wiki pages", () => {

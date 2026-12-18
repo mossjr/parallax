@@ -24,10 +24,12 @@ const problems: string[] = [];
 const bad = (id: string, msg: string) => problems.push(`${id}: ${msg}`);
 
 const REQUIRED = ["id", "demo", "kind", "file", "width", "height", "caption", "author", "licence", "licenceUrl", "sourceUrl", "verifiedOn", "modifications"];
-const DEMOS = new Set(["star-trails", "sunrise-sunset", "moon-face", "over-the-horizon", "lunar-eclipse"]);
-const KINDS = new Set(["trails-north", "trails-south", "trails-equator", "sunset", "sunrise", "moon-north", "moon-south", "moon-equator", "hull-down", "skyline-across-water", "sail-away-series", "object-at-distance", "eclipse-sequence"]);
+const DEMOS = new Set(["star-trails", "sunrise-sunset", "moon-face", "over-the-horizon", "lunar-eclipse", "scale"]);
+const KINDS = new Set(["trails-north", "trails-south", "trails-equator", "sunset", "sunrise", "moon-north", "moon-south", "moon-equator", "hull-down", "skyline-across-water", "sail-away-series", "object-at-distance", "eclipse-sequence", "scale-view"]);
 // The ten ids of src/core/horizon-objects.ts (tests/horizon-photos.test.ts checks this list against the source).
 const HORIZON_OBJECT_IDS = new Set(["person", "pole", "buoy", "sailboat", "lighthouse", "container", "cruise", "turbine", "willis", "cntower"]);
+// The step ids of src/core/scale.ts (tests/scale-photos.test.ts checks this list against the source).
+const SCALE_STEP_IDS = new Set(["person", "car", "bus", "statue", "tree", "eiffel", "burj", "everest", "airliner", "trench", "concorde", "jump", "karman", "iss", "us", "earth-moon", "earth-moon-distance"]);
 const ALLOWED_LICENCE = /^(CC BY(-SA)? [0-9.]+|CC0( 1\.0)?|Public domain( \(NASA\))?)$/;
 const SOURCE_HOSTS = ["commons.wikimedia.org", "www.nasa.gov", "images.nasa.gov", "www.eso.org"];
 
@@ -82,6 +84,39 @@ for (const r of manifest) {
     if (typeof r.lat !== "number" || typeof r.lon !== "number" || !r.place) bad(id, "a lunar-eclipse photo needs place, lat and lon (where the photographer stood)");
     if (!/file page|photographer/i.test(String(r.caption))) bad(id, "the caption must say that the file page or photographer states the eclipse, place and sequence");
   } else if (r.eclipseId !== undefined) bad(id, "eclipseId is for lunar-eclipse photos only");
+  if (String(r.demo) === "scale") {
+    if (String(r.kind) !== "scale-view") bad(id, "a scale photo needs the scale-view kind");
+    const sc = r.scale as Record<string, unknown> | undefined;
+    if (!sc || !SCALE_STEP_IDS.has(String(sc.stepId))) bad(id, `scale.stepId ${String(sc?.stepId)} is not a step in src/core/scale.ts`);
+    // only what the file page or photographer states: known keys, positive numbers, and the caption has to say where the number comes from
+    for (const [k, v] of Object.entries(sc ?? {})) {
+      if (!["stepId", "viewFromM", "depthM", "viewFromStated", "lensFocalMm", "fovDeg", "looking", "title", "description", "alt", "taken", "thumbFile", "thumbWidth", "thumbHeight"].includes(k)) bad(id, `unknown scale field ${k}`);
+      if (["viewFromM", "depthM", "lensFocalMm", "fovDeg"].includes(k) && !(typeof v === "number" && v > 0)) bad(id, `scale.${k} must be a positive number`);
+      if (["viewFromStated", "looking", "title", "description", "alt", "taken", "thumbFile"].includes(k) && !(typeof v === "string" && v.length > 0)) bad(id, `scale.${k} must be text`);
+      if (["thumbWidth", "thumbHeight"].includes(k) && !(typeof v === "number" && Number.isInteger(v) && v > 0)) bad(id, `scale.${k} must be a whole number`);
+    }
+    // the gallery needs these on every photo (Aditya's gallery design): title, one-line description, alt text, when and where, and the 640-720 px copy
+    for (const k of ["title", "description", "alt", "taken", "thumbFile"]) if (!sc?.[k]) bad(id, `a scale photo needs scale.${k}`);
+    if (typeof sc?.thumbFile === "string") {
+      if (!/^[a-z0-9-]+\.jpg$/.test(sc.thumbFile) || sc.thumbFile === r.file) bad(id, `odd scale.thumbFile ${sc.thumbFile}`);
+      try {
+        const tp = `${dir}${sc.thumbFile}`;
+        if (statSync(tp).size > 200 * 1024) bad(id, `${sc.thumbFile} is over 200 KB`);
+        const td = jpegSize(readFileSync(tp));
+        if (!td) bad(id, `${sc.thumbFile} is not a readable JPEG`);
+        else {
+          if (td.w < 640 || td.w > 720) bad(id, `${sc.thumbFile} is ${td.w} px wide, not 640-720`);
+          if (td.w !== sc.thumbWidth || td.h !== sc.thumbHeight) bad(id, `manifest says thumb ${String(sc.thumbWidth)}x${String(sc.thumbHeight)}, file is ${td.w}x${td.h}`);
+          if (metadataSegments(readFileSync(tp)).length) bad(id, `${sc.thumbFile} still carries metadata segments`);
+        }
+      } catch {
+        bad(id, `thumb ${sc.thumbFile} is missing`);
+      }
+    }
+    if ((sc?.viewFromM !== undefined || sc?.depthM !== undefined) && !sc.viewFromStated) bad(id, "scale.viewFromM needs viewFromStated: the source's own words");
+    if ((sc?.viewFromM !== undefined || sc?.depthM !== undefined || sc?.lensFocalMm !== undefined || sc?.fovDeg !== undefined) && !/file page|photographer|source/i.test(String(r.caption))) bad(id, "a photo with a stated height or lens must say in its caption that the file page or photographer states it");
+    if (r.horizon !== undefined || r.objectId !== undefined || r.eclipseId !== undefined || r.takenAtUtc !== undefined) bad(id, "a scale photo carries no horizon setup, objectId, eclipseId or time");
+  } else if (r.scale !== undefined) bad(id, "scale info is for scale photos only");
   if (/\b(flat earth|globe earth|hoax|proves?|debunk|fake)\b/i.test(String(r.caption))) bad(id, "caption is not neutral");
   const file = String(r.file);
   if (!/^[a-z0-9-]+\.(jpg|webp)$/.test(file)) {
@@ -103,7 +138,8 @@ for (const r of manifest) {
   }
 }
 const files = readdirSync(dir).filter((f) => f !== "photos.json");
-for (const f of files) if (!manifest.some((r) => r.file === f)) bad(f, "file has no manifest entry (credit missing)");
+const thumbOf = new Set(manifest.map((r) => (r.scale as { thumbFile?: string } | undefined)?.thumbFile).filter(Boolean));
+for (const f of files) if (!manifest.some((r) => r.file === f) && !thumbOf.has(f)) bad(f, "file has no manifest entry (credit missing)");
 
 // The Satellite map style: public/earth/blue-marble.jpg with its credit record (up to 1.5 MB, the one exception to the 200 KB image rule).
 {

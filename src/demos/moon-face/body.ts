@@ -42,6 +42,8 @@ export interface MoonBall {
   readonly mesh: THREE.Mesh;
   /** The sphere is unit radius; the group's scale is the drawn radius. */
   setRadius(r: number): void;
+  /** Swaps the colour map (null: plain grey). The caller owns the textures. */
+  setTexture(t: THREE.Texture | null): void;
   dispose(): void;
 }
 
@@ -56,6 +58,12 @@ export function createMoonBall(texture: THREE.Texture | null): MoonBall {
     group,
     mesh,
     setRadius: (r) => group.scale.setScalar(r),
+    setTexture(t) {
+      if (mat.map === t) return;
+      mat.map = t;
+      mat.color.setHex(t ? 0xffffff : 0x8d8a84);
+      mat.needsUpdate = true;
+    },
     dispose() {
       geo.dispose();
       mat.dispose();
@@ -69,6 +77,23 @@ export function loadMoonTexture(signal?: AbortSignal): Promise<THREE.Texture | n
     if (signal?.aborted) return resolve(null);
     new THREE.TextureLoader().load(
       "/moon/moon-color.jpg",
+      (t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        resolve(t);
+      },
+      undefined,
+      () => resolve(null),
+    );
+  });
+}
+
+/** Loads a second colour map in the same layout as the Moon's (equirectangular, centred on the near side). Resolves null if it cannot be loaded. */
+export function loadMapTexture(url: string, signal?: AbortSignal): Promise<THREE.Texture | null> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) return resolve(null);
+    new THREE.TextureLoader().load(
+      url,
       (t) => {
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = 4;
