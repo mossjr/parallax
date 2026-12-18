@@ -436,3 +436,17 @@ Oracle: 11 eclipses vs the NASA catalogue (umbral magnitude worst 0.0018, penumb
 - ECL-5 (low): the outside-view label "Hervey Bay" overlaps the "Sun, this way, not to scale" label at 375 px.
 - ECL-6 (low, info): the worst computed contact is 57.6 s from NASA's published time (2029-06-26 P4); the chips and the clock use the published times and label the duration both ways, so it is not user-visible.
 - Not tested: audible output, GPU frame rate, real touch hardware, deployed headers.
+
+## Flights round 3 release test: origin/flights-3 @ 61d91a9 (contains main 9da8939), 2026-12-18
+READY TO SHIP: 61d91a9
+Verdict: PASS, no blockers. Run: typecheck clean, 1,015/1,015 tests (73 files), build OK, public-safe ok, muted, no console/CSP errors.
+- 2x2 oracle (scripts/flights-oracle/traced.py, my own projection and inverse, no shared code): the app's four numbers for all 19 routes at 7 matching latitudes (60, 30, 0, 26.3 S, 45 S, 60 S, 75 S): 532 values, worst relative difference 2.6e-06, 0 failures; the check fails when I perturb one value by 0.5 percent (so it is not vacuous). The app converged by 512 samples (worst doubling change 8.3e-06). Sanity inequalities hold in all 133 rows. Invariants hold: the flat route on the globe (SYD-SCL 23,587 km, +108.0 percent) and both percentages do not change with the matching latitude; at 26.3 S the SYD-SCL straight line is 11,341 km.
+- On screen: 304 cells of the 2x2 table (all 19 route buttons x 4 matching latitudes) match the dump within whole-km rounding; the primary card follows the model (Globe: "Globe route 11,340 km shortest on the globe" + "Flat route, traced on the globe 23,587 km +108.0%"; Flat: the mirror, 16,347 and 25,107 +53.6%), swatch colours equal the drawn paths (blue 141,182,221 and orange 227,154,104), the card switches with the model bead and the morph; the mini hover card shows the same two numbers for the active model (SYD-LAX 12,061 / 13,494 +11.9 percent); the all-routes table traced columns (off by default, checkbox "Show the traced figures") match the dump for all 19 rows (76 values and percentages).
+- Hover: with a real mouse over projected points of every route, on both models: 52 of 52 points of the active route hover it; points on the other routes never hover any id but the active one or none; after 22 route changes through the real list there were 0 stale or wrong-route hovers and the new route hovers at once (globe far-side points are not hoverable, by design); touch at 375 px: a tap on the active line shows the card (fits the viewport), a tap on empty space hides it, taps on other routes' lines show nothing (the only cards seen were the active route's at the shared SYD airport) and do not change the route.
+- Round 2 table unchanged: 323 values per set x 14 sets, 0 mismatches against modes.py (types on).
+- Phones 375 and 320 px: card and 2x2 table fit, no overflow, readable (12 px), beads clear. Regression: 5 other demos and the menu fine, 16 round trips leave 1 player, 1 panel, 1 model bead.
+Follow-ups (none blocking): FR3-1 the traced-figures checkbox is not remembered after reload (Arjun knows); FR3-2 the compare sheet has no traced columns yet (Arjun knows); FR3-3 the chart-marker hover can still light other routes (a chooser, Arjun agrees).
+Not tested: GPU frame rate, real touch hardware, deployed headers, audible output.
+
+## Demo 6 retest of ECL-4 / ECL-5
+Waiting for Rohan's hash on eclipse-ui. Until then Demo 6 stays PASS at 448dcee merged with 9da8939 (tree 853be69) except ECL-4. No READY TO SHIP line for Demo 6 yet.
