@@ -48,8 +48,22 @@ for i, S in enumerate(sc.STEPS):
         if not ok: bad.append(S['key'])
 
 # the sagitta of the United States arc
-w = 4600e3
+w = 4654.2e3
 close('US arc drop at each end (m)', sc.facts(14)['rows'][1][1] and R * (1 - math.cos(w / 2 / R)), R * (1 - math.cos(w / 2 / R)), 1e-12)
+
+# cross-check against Karan's table (docs/SCALE-DATA.md on origin/scale): horizon along the surface (km), dip (deg), the rounded values he prints
+KARAN = {'person': (4.72, .04), 'car': (4.28, .04), 'bus': (7.5, .07), 'statue': (34.42, .31), 'tree': (38.37, .35), 'eiffel': (64.84, .58), 'burj': (103, .92),
+         'everest': (336, 3.02), 'airliner': (368, 3.31), 'concorde': (482, 4.34), 'jump': (725, 6.52), 'karman': (1121, 10.09), 'iss': (2207, 19.85)}
+for S in sc.STEPS:
+    if S['key'] in KARAN:
+        h = S['v']
+        Rk = R / 1000.0
+        arc = Rk * math.acos(Rk / (Rk + h / 1000))          # km, along the surface
+        dip = math.degrees(math.acos(Rk / (Rk + h / 1000)))
+        ka, kd = KARAN[S['key']]
+        ok = abs(arc - ka) <= max(0.006 * ka, 0.01) and abs(dip - kd) <= 0.006
+        print(('ok   ' if ok else 'FAIL ') + f'Karan {S["key"]}: arc {arc:.2f} km (his {ka}), dip {dip:.3f} deg (his {kd})')
+        if not ok: bad.append('karan-' + S['key'])
 
 print('\nALL OK' if not bad else f'\n{len(bad)} FAILED: {bad}')
 raise SystemExit(1 if bad else 0)

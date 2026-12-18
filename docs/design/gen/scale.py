@@ -24,20 +24,20 @@ INK = '#07090D'
 # v is metres (up, alt, down), or the width in metres (span).  marker = (silhouette key, drawn width in px, real length in m, name)
 STEPS = [
     dict(key='person', name='A person', sub='Standing, 1.75 m', kind='up', v=1.75, sil='person', hw=.35, w=.7, short='Person'),
-    dict(key='car', name='A car', sub='A family saloon, 1.45 m high', kind='up', v=1.45, sil='car', hw=2.3, w=4.5, short='Car'),
-    dict(key='house', name='A house', sub='Two storeys, to the ridge', kind='up', v=8.2, sil='house', hw=5.8, w=11.4, short='House'),
-    dict(key='tree', name='A very tall tree', sub='A coast redwood, 115.9 m', kind='up', v=115.9, sil='tree', hw=16, w=32, short='Redwood'),
-    dict(key='statue', name='The Statue of Liberty', sub='Ground to torch tip, 93 m', kind='up', v=93.0, sil='statue', hw=19, w=38, short='Statue'),
+    dict(key='car', name='A car', sub='A family saloon, 1.435 m high', kind='up', v=1.435, sil='car', hw=2.3, w=4.5, short='Car'),
+    dict(key='bus', name='A double-decker bus', sub='Unladen, 4.42 m high', kind='up', v=4.42, sil='bus', hw=5.6, w=11.2, short='Bus'),
+    dict(key='statue', name='The Statue of Liberty', sub='Ground to torch tip, 92.99 m', kind='up', v=92.99, sil='statue', hw=19, w=38, short='Statue'),
+    dict(key='tree', name='The tallest known tree', sub='A coast redwood, 115.52 m', kind='up', v=115.52, sil='tree', hw=16, w=32, short='Redwood'),
     dict(key='eiffel', name='The Eiffel Tower', sub='With its antennas, 330 m', kind='up', v=330.0, sil='lattice', hw=62, w=125, short='Eiffel'),
     dict(key='burj', name='Burj Khalifa', sub='To the tip of the needle, 828 m', kind='up', v=828.0, sil='tower', hw=38, w=76, short='Burj'),
     dict(key='everest', name='Mount Everest', sub='Summit above sea level, 8,849 m', kind='up', v=8848.86, sil='mountain', hw=12800, w=25600, short='Everest', dimlabel='8,849 m'),
     dict(key='airliner', name='An airliner at cruise', sub='About 35,000 ft', kind='alt', v=10668.0, marker=('airliner', 92, 66.0, 'airliner'), short='Airliner'),
     dict(key='trench', name='The Mariana Trench', sub='Challenger Deep, about 10.9 km below the line', kind='down', v=10935.0, short='Trench'),
     dict(key='concorde', name='Concorde at cruise', sub='About 60,000 ft', kind='alt', v=18288.0, marker=('concorde', 92, 61.7, 'Concorde'), short='Concorde'),
-    dict(key='jump', name='A stratospheric jump', sub='Balloon launch altitude, about 39 km', kind='alt', v=38969.0, marker=('balloon', 44, 130.0, 'balloon'), short='39 km jump'),
+    dict(key='jump', name='The highest freefall jump', sub='Alan Eustace, 2014, 41.4 km', kind='alt', v=41422.0, marker=('balloon', 44, 130.0, 'balloon'), short='41 km jump'),
     dict(key='karman', name='The Kármán line', sub='100 km, a convention', kind='alt', v=100000.0, marker=None, short='Kármán'),
-    dict(key='iss', name='The International Space Station', sub='About 420 km up', kind='alt', v=420000.0, marker=('station', 112, 109.0, 'station'), short='ISS'),
-    dict(key='usa', name='The width of the contiguous United States', sub='Coast to coast, about 4,600 km', kind='span', v=4600e3, short='United States'),
+    dict(key='iss', name='The International Space Station', sub='250 miles, 402 km up', kind='alt', v=402336.0, marker=('station', 112, 109.0, 'station'), short='ISS'),
+    dict(key='usa', name='The width of the contiguous United States', sub='Coast to coast, 4,654 km', kind='span', v=4654.2e3, short='United States'),
     dict(key='earthmoon', name='The whole Earth, and the Moon at true size', sub='Earth 12,742 km across, Moon 3,475 km', kind='earth', v=2 * R_M, short='Earth and Moon'),
     dict(key='moondist', name='The Moon at its true distance', sub='384,400 km, centre to centre (optional last frame)', kind='dist', v=MOON_DIST_KM * 1000, short='Moon distance'),
 ]
@@ -361,8 +361,10 @@ def facts(i, k=0.0, lay='desktop'):
     if kind in ('up', 'alt'):
         h = S['v']
         hd = horizon_km(h, k) * 1000
-        rows = [('Height' if kind == 'up' else 'Altitude', fmt_len(h)), ('Horizon from the top', fmt_len(hd)), ('Dip of the horizon', fmt_ang(dip_deg(h, k))),
+        arc = R_M * math.acos(R_M / (R_M + h)) if k == 0 else None      # along the surface; the row is added where it differs from the line of sight by 1% or more
+        rows = [('Height' if kind == 'up' else 'Altitude', fmt_len(h)), ('Line of sight to the horizon', fmt_len(hd)), ('Dip of the horizon', fmt_ang(dip_deg(h, k))),
                 ('Curve drop, edge of frame', fmt_len(dr))]
+        if arc and abs(hd - arc) / hd >= 0.01: rows.insert(2, ('Along the surface', fmt_len(arc)))
         fact = f'At this scale the curve falls {fmt_len(dr)} at each edge of a frame {fmt_len(frame_m)} wide: {fmt_px(dr * s)}.'
         if S['key'] == 'everest': fact = f'From the summit the horizon is about {fmt_len(hd)} away. The frame is {fmt_len(frame_m)} wide.'
         if S['key'] == 'airliner': fact = f'From cruise altitude the horizon is about {fmt_len(hd)} away, {fmt_ang(dip_deg(h, k))} below level.'

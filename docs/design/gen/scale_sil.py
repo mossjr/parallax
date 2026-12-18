@@ -61,6 +61,22 @@ def house():
     return ''.join(o)
 
 
+# ---- 3 a double-decker bus, 4.42 m high, about 11 m long (a generic two-deck bus: our drawing, no operator, livery or model)
+def bus():
+    o = [PATH('M-5.5,.55 L-5.5,4.05 Q-5.5,4.42 -5.1,4.42 L4.7,4.42 Q5.5,4.42 5.55,3.9 L5.55,.7 Q5.55,.45 5.3,.45 L-5.25,.45 Q-5.5,.45 -5.5,.55 Z')]
+    for x in (-4.6, -3.1, -1.6, -.1, 1.4, 2.9):                      # upper deck windows
+        o.append(R(x, 3.05, x + 1.3, 3.95, DARK, 'opacity=".6"'))
+    o.append(R(4.3, 3.05, 5.3, 3.95, DARK, 'opacity=".6"'))
+    for x in (-4.6, -3.1, -1.6, -.1):                                # lower deck windows
+        o.append(R(x, 1.45, x + 1.3, 2.35, DARK, 'opacity=".6"'))
+    o.append(R(1.6, .65, 2.7, 2.35, DARK, 'opacity=".6"'))           # door
+    o.append(R(4.1, 1.45, 5.3, 2.35, DARK, 'opacity=".6"'))          # driver's window
+    o.append(R(-5.5, 2.6, 5.55, 2.72, DARK, 'opacity=".35"'))        # the band between the decks
+    for cx in (-3.5, 3.4):
+        o.append(f'<circle cx="{cx}" cy=".5" r=".5" fill="{DARK}"/><circle cx="{cx}" cy=".5" r=".24" fill="{IVO}" opacity=".7"/>')
+    return ''.join(o)
+
+
 # ---- 4 a tall conifer, 115.9 m (a coast redwood; our own outline, not a survey of any one tree)
 def tree():
     o = [P([(-2.6, 0), (2.6, 0), (1.3, 70), (-1.3, 70)])]
@@ -198,7 +214,7 @@ def station():
     return ''.join(o)
 
 
-FUNCS = dict(person=person, car=car, house=house, tree=tree, statue=statue, lattice=lattice_tower, tower=tower, mountain=mountain,
+FUNCS = dict(person=person, car=car, house=house, bus=bus, tree=tree, statue=statue, lattice=lattice_tower, tower=tower, mountain=mountain,
              airliner=airliner, concorde=concorde, balloon=balloon, station=station)
 
 
