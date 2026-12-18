@@ -1,0 +1,93 @@
+// Methods & sources text for Demo 7, "A sense of scale". First draft by Karan from the sources; Vikram owns the wording. Numbers come from the constants the app uses. Pure data (no DOM, no three.js).
+// Not yet listed on the Methods page: add it to scripts/build-methods.ts and the demos list in src/app/methods-render.ts when the demo itself lands, so the page does not link to a demo that is not there.
+import type { MethodsBlock } from "../../contracts/app";
+import { DEFAULT_ASPECT, FRAME_FILL, REFRACTION_NOTE_MAX_HEIGHT_M, SCALE_STEPS, tourSteps } from "../../core/scale";
+import { HORIZON_EARTH_RADIUS_KM } from "../../core/horizon";
+
+export const methods: MethodsBlock = {
+  demoId: "scale",
+  summary:
+    "This demo is a tour of real sizes, from a person to the whole Earth with the Moon beside it. At every step the camera zooms out so the object fills the same share of the picture, and two lines are drawn together: a straight level line, which is the flat model's surface, and the curve of a sphere of radius 6,371 km, which is the globe model's. Nothing else is predicted: the picture shows how far the curve falls away from the line at that scale.",
+  globe: [
+    {
+      text: "On the globe model the surface is a sphere of radius 6,371 km. A straight line touching it directly under the object is the level line; the surface falls away from it by R − √(R² − x²) at a horizontal distance x, which is about x² / 2R when x is small.",
+      sources: ["iugg-mean-radius"],
+    },
+    {
+      text: "From a height h above the surface the horizon is the point where the line of sight just touches the sphere. Its distance along the surface is R × acos(R / (R + h)), and the horizon sits by that same angle below eye level. About 3.57 km × √h (h in metres) for small h.",
+      sources: ["iugg-mean-radius"],
+    },
+    {
+      text: "Light is treated as straight, so the figures are geometric (k = 0). An optional note shows how much farther the horizon would be with the standard refraction coefficient, for the steps up to 1,000 m, the range the Over the horizon calculator covers.",
+      sources: ["refraction-coefficient"],
+    },
+  ],
+  flat: [
+    {
+      text: "On the flat model the surface of the water is a flat plane, so the level line is straight at every scale. The Flat Earth Wiki explains the horizon as perspective: parallel lines appear to converge, and a distant object shrinks until the eye cannot resolve it.",
+      sources: ["fes-wiki-horizon"],
+    },
+  ],
+  params: [
+    { label: "Earth radius", unit: "km", default: HORIZON_EARTH_RADIUS_KM, basis: "measured", why: "The IUGG mean radius, the same sphere every demo uses.", sources: ["iugg-mean-radius"] },
+    { label: "Share of the frame the object fills", default: FRAME_FILL, basis: "ours", why: `An object's height (or depth, or width for the two widest steps) is ${FRAME_FILL * 100}% of the frame's height (width). A different share only changes how large the picture is, not the numbers on the card.` },
+    { label: "Stage shape (width over height)", default: DEFAULT_ASPECT.toFixed(3), basis: "ours", why: "16 to 9 unless the screen is different. A wider frame shows a little more drop at its edges." },
+    { label: "Refraction coefficient k", default: 0, basis: "measured", why: `0 by default, so the cards are a geometric cut. The note uses the standard 1/7 (a horizon about 8% farther) and is offered only up to ${REFRACTION_NOTE_MAX_HEIGHT_M.toLocaleString("en-US")} m.`, sources: ["refraction-coefficient"] },
+    {
+      label: "Step sizes",
+      default: tourSteps(true).map((s) => `${s.label}: ${s.extentM >= 1000 ? `${(s.extentM / 1000).toLocaleString("en-US", { maximumFractionDigits: 2 })} km` : `${s.extentM.toLocaleString("en-US", { maximumFractionDigits: 3 })} m`}`).join("; "),
+      basis: "measured",
+      why: "Each size is a published figure, read from the page named. Feet and miles are converted exactly (0.3048 m, 1,609.344 m). Heights are measured from the level line under the object; the trench is below it; the airliner, the jump, the line and the station are altitudes above it.",
+      sources: SCALE_STEPS.flatMap((s) => s.claimIds)
+        .filter((id) => id.startsWith("scale.") || id === "obj.person")
+        .map((id) => (id === "obj.person" ? "obj-person" : id.replace(/^scale\./, "scale-").replace(/\./g, "-")))
+        .filter((v, i, a) => a.indexOf(v) === i)
+        .filter((id) => id !== "scale-karman-80"),
+    },
+  ],
+  maths: {
+    plain:
+      "Each step's frame is set by its object: the object fills half the frame. The card then says how far the sphere falls below the straight line at the frame's edges, how far the horizon is from the object's top, and how far below eye level it sits, all from the same sphere.",
+    formulas: [
+      { label: "Drop of the curve below the level line", text: "d = R − √(R² − x²) = x² / (R + √(R² − x²))", where: "x is the horizontal distance from the point where the line touches the sphere; the second form has no rounding error for small x" },
+      { label: "Frame", text: "frame height = object size / 0.5;  frame width = frame height × aspect", where: "for the width of the contiguous United States the frame is set by the arc's width on screen, 2 R sin(W / 2R)" },
+      { label: "Horizon distance along the surface", text: "s = R · acos( R / (R + h) )", where: "h is the height of the object's top above the surface; the straight sight line is √(2Rh + h²)" },
+      { label: "Horizon dip", text: "dip = acos( R / (R + h) )", where: "the same angle as above" },
+      { label: "Zoom between steps", text: "frame height(t) = exp( (1 − t) ln H₁ + t ln H₂ )", where: "t runs from 0 to 1: the zoom feels even at every scale" },
+      { label: "Two objects of equal height h are hidden from each other beyond", text: "2 R · acos( R / (R + h) )" },
+    ],
+  },
+  cameras: {
+    text: "This demo shows drawn silhouettes, not photographs: every size is a published figure, and the pictures are not to be read for any detail but height.",
+    photoDemo: null,
+    sources: [],
+  },
+  limits: [
+    "The Earth is smooth: there are no hills, so a mountain is drawn as a height above the level line, and a trench as a depth below it.",
+    "Sizes are one example each: one car model, one bus, the tallest known tree (which the park says changes over time), the station's round altitude (it varies by tens of kilometres), the Karman line, which is a convention.",
+    "Everest's height is above sea level, and the trench's depth is below it. Sea level is treated as the sphere; the difference between the real mean sea level and a sphere is not modelled.",
+    "The refraction note uses one steady coefficient. It is offered only up to 1,000 m, where the values we cite were measured. Higher up there is little air to bend light.",
+    "The curve is shown at true scale and the level line is straight; the demo draws no flat-model prediction beyond that line. The last two frames show the Earth and the Moon at the sizes the globe sources give.",
+    "A house is not in the list. The pages that state a typical house height give ranges of several metres, so no single figure could be cited; a double-decker bus of similar height has a published one.",
+  ],
+  disagreements: [
+    {
+      what: "Where the boundary of space is",
+      values: [
+        { value: "100 km (the FAI's Karman line)", source: "scale-karman" },
+        { value: "80 km (argued for in analyses the same page reports)", source: "scale-karman" },
+      ],
+      chosen: "100 km",
+      why: "It is the figure the FAI's own page states. The page says analyses argue for 80 km; it does not say the FAI has changed it.",
+    },
+    {
+      what: "The height of Burj Khalifa",
+      values: [
+        { value: "828 m (architectural height)", source: "scale-burj" },
+        { value: "829.8 m (to the tip)", source: "scale-burj" },
+      ],
+      chosen: "828 m",
+      why: "The page lists both; the architectural height is the one we use for a building's height. The difference is 1.8 m.",
+    },
+  ],
+};
