@@ -21,7 +21,8 @@ const MOON_DISTANCE_M = claimKm("globe.moon.distance") * 1000;
 export const EARTH_R_M = EARTH_CLAIM_RADIUS_M;
 export { MOON_R_M, MOON_DISTANCE_M };
 
-export const layoutIdFor = (widthPx: number): LayoutId => (widthPx <= 640 ? "phone" : widthPx <= 1000 ? "tablet" : "desktop");
+/** The layout is chosen by the width of the free region (the stage beside the panel), not the screen: a portrait tablet's region is as narrow as a phone's. */
+export const layoutIdFor = (regionWidthPx: number): LayoutId => (regionWidthPx <= 640 ? "phone" : regionWidthPx <= 1000 ? "tablet" : "desktop");
 
 /** The stage's free region (to the left of the panel on a desktop; the whole width on a tablet and a phone) and the height below which the step bar sits. */
 export interface StageInput {
@@ -51,16 +52,19 @@ const TOP_FRAC: Readonly<Record<LayoutId, number>> = { desktop: 112 / 900, table
 const BASE_OFFSET_PX: Readonly<Record<LayoutId, number>> = { desktop: 44, tablet: 50, phone: 70 };
 
 /** The drawing area: the layout's own size when it fits across, smaller when it does not, centred in the free region. The height follows the width unless the screen is too short for the object. */
-export function stageBox(inp: StageInput, id: LayoutId = layoutIdFor(inp.w)): StageBox {
+export function stageBox(inp: StageInput, id: LayoutId = layoutIdFor(inp.x1 - inp.x0)): StageBox {
   const L = SCALE_LAYOUTS[id];
   const regionW = Math.max(120, inp.x1 - inp.x0);
-  const top = Math.min(TOP_FRAC[id] * inp.h, Math.max(8, inp.h * 0.12));
+  let top = Math.min(TOP_FRAC[id] * inp.h, Math.max(8, inp.h * 0.12));
   const availH = Math.max(120, inp.h - inp.reserveBottom - top);
   let shrink = Math.min(1, regionW / L.widthPx);
   // the object must fit with a little room above it (a short screen, or a phone with its sheet open): then the whole picture shrinks
   if (L.objectPx * shrink > availH - 24 - (id === "phone" ? 56 : 0)) shrink = Math.max(0.2, (availH - 24 - (id === "phone" ? 56 : 0)) / L.objectPx);
   const areaW = L.widthPx * shrink;
   const areaH = Math.min(L.heightPx * shrink, availH);
+  // a tall, narrow stage (a portrait tablet): the picture sits in the middle of the free height instead of at the top
+  const slack = inp.h - inp.reserveBottom - top - areaH;
+  if (inp.w > 640 && slack > 120) top += (slack - 40) / 2;
   return { layout: L, areaX0: inp.x0 + (regionW - areaW) / 2, areaW, areaTop: top, areaH, w: inp.w, h: inp.h, shrink };
 }
 

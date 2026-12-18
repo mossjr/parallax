@@ -9,6 +9,7 @@ import { currentUnits } from "../../app/units";
 import { el } from "../../ui/dom";
 import { Mover, TOUR_STEPS, frameAt, layoutIdFor, stageBox, travelSeconds, type LayoutId, type StageBox } from "./camera";
 import { DEFAULT_PALETTE, drawScene, type ModelMode, type Palette } from "./draw";
+import { createGallery } from "./gallery";
 import { meta } from "./meta";
 import { renderFactCard, renderSources, stepBar, stepCard } from "./ui";
 import "./scale.css";
@@ -62,9 +63,13 @@ function create(ctx: DemoContext): DemoInstance {
   const factHost = el("div", { class: "sc-fact", "aria-live": "polite", "aria-atomic": "true" });
   const sourcesHost = el("div", { class: "sc-sources-host" });
   const barSlot = el("div", { class: "sc-bar-slot" });
+  const galSlot = el("div", { class: "sc-gal-slot" });
+  const gallery = createGallery(ctx.photos, { startOpen: window.innerWidth - cssPx("--panel-w-expanded", 340) - 32 > 640 });
+  let galleryReduced = false;
+  gallery.onToggle = () => { dirty = true; };
   const root = ctx.overlayRoot;
   root.classList.add("sc-root");
-  root.append(scene, title, bar.root);
+  root.append(scene, title, bar.root, gallery.root, gallery.bead);
 
   const ctx2d = canvas.getContext("2d");
 
@@ -84,6 +89,7 @@ function create(ctx: DemoContext): DemoInstance {
     titleH.textContent = step.label;
     titleP.textContent = step.measuredAs;
     scene.setAttribute("aria-label", `${step.label}, drawn to scale with the globe surface and the flat level line`);
+    gallery.setStep(step.id);
   };
 
   const sync = (): void => {
@@ -102,22 +108,34 @@ function create(ctx: DemoContext): DemoInstance {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const phone = layoutIdFor(w) === "phone";
-    // on a phone the picture sits above the sheet, wherever the sheet is (open or collapsed)
-    const reserve = phone ? sheetReserve() : 132;
-    if (box && w === size.w && h === size.h && dpr === size.dpr && Math.abs(reserve - size.reserve) < 2) return;
-    size = { w, h, dpr, reserve };
-    layoutId = layoutIdFor(w);
     const margin = cssPx("--panel-margin", 16);
     const panelW = cssPx("--panel-w-expanded", 340);
-    const x1 = phone ? w : w - panelW - 2 * margin;
-    box = stageBox({ w, h, x0: 0, x1, reserveBottom: reserve });
+    const phoneScreen = w <= 640;
+    const x1 = phoneScreen ? w : w - panelW - 2 * margin;
+    const id = layoutIdFor(x1);
+    // compact: the free region is as narrow as a phone's, so the tour bar lives in the panel and the title is a small chip
+    const phone = id === "phone";
+    // on a phone the picture sits above the sheet, wherever the sheet is (open or collapsed)
+    const reserve = phoneScreen ? sheetReserve() : phone ? 24 : 132;
+    if (box && w === size.w && h === size.h && dpr === size.dpr && Math.abs(reserve - size.reserve) < 2) return;
+    size = { w, h, dpr, reserve };
+    layoutId = id;
+    box = stageBox({ w, h, x0: 0, x1, reserveBottom: reserve }, id);
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     // the step bar on the stage starts clear of the beads; on a phone it lives in the panel's sheet
-    root.classList.toggle("sc-phone", phone);
+    root.classList.toggle("sc-compact", phone);
+    root.classList.toggle("sc-phone", phoneScreen);
     if (phone) barSlot.append(bar.root);
     else if (bar.root.parentElement !== root) root.append(bar.root);
+    // the gallery is a row in the sheet on a phone (when the sheet has its slot), a corner card on the stage otherwise
+    if (phoneScreen && galSlot.isConnected) {
+      galSlot.append(gallery.root);
+      gallery.setPlace("panel");
+    } else {
+      if (gallery.root.parentElement !== root) root.append(gallery.root, gallery.bead);
+      gallery.setPlace("stage");
+    }
     root.style.setProperty("--sc-bar-right", `${w - x1 + margin}px`);
     factCache.clear();
     refreshCard();
@@ -198,6 +216,16 @@ function create(ctx: DemoContext): DemoInstance {
         { type: "custom", id: "sc-fact-host", label: "This step", mount(host) { host.append(factHost); return { dispose() {} }; } },
       ],
     },
+    ...(window.innerWidth <= 640
+      ? [{
+          id: "sc-gallery",
+          title: "View from here",
+          icon: "image" as const,
+          collapsible: true,
+          defaultOpen: false,
+          controls: [{ type: "custom" as const, id: "sc-gal-slot", label: "View from here", mount(host: HTMLElement) { host.append(galSlot); return { dispose() {} }; } }],
+        }]
+      : []),
     {
       id: "sc-air",
       title: "Light bending",
@@ -229,7 +257,13 @@ function create(ctx: DemoContext): DemoInstance {
     if (!ctx2d || !box) return;
     ctx2d.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
     ctx2d.clearRect(0, 0, size.w, size.h);
-    drawScene(ctx2d, { w: size.w, h: size.h, box, frame: frameAt(mover.p, box, steps), steps, facts: factsFor, mode: mode(), units, font, palette, fade });
+    // the open gallery card is on the page: tags keep clear of it
+    let avoid: { x0: number; y0: number; x1: number; y1: number } | null = null;
+    if (!gallery.root.hidden && !gallery.root.classList.contains("in-panel")) {
+      const r = gallery.root.getBoundingClientRect();
+      if (r.width > 0) avoid = { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom };
+    }
+    drawScene(ctx2d, { w: size.w, h: size.h, box, frame: frameAt(mover.p, box, steps), steps, facts: factsFor, mode: mode(), units, font, palette, fade, avoid });
   }
 
   function update(f: FrameInfo): void {
@@ -241,6 +275,12 @@ function create(ctx: DemoContext): DemoInstance {
       refreshCard();
       dirty = true;
     }
+    const rm = state.get().reducedMotion === true;
+    if (rm !== galleryReduced) {
+      galleryReduced = rm;
+      gallery.setReducedMotion(rm);
+    }
+    gallery.tick(f.dt);
     if (mover.tick(f.dt)) {
       bar.setP(mover.p);
       bar.setPlaying(mover.playing);
@@ -297,8 +337,10 @@ function create(ctx: DemoContext): DemoInstance {
       stage.setMainPassEnabled?.(false);
       window.addEventListener("keydown", onKey);
       scope.onDispose(() => window.removeEventListener("keydown", onKey));
-      scope.onDispose(() => { root.classList.remove("sc-root", "sc-phone"); root.style.removeProperty("--sc-bar-right"); });
+      scope.onDispose(() => { root.classList.remove("sc-root", "sc-phone", "sc-compact"); root.style.removeProperty("--sc-bar-right"); gallery.dispose(); });
       measure();
+      // wide enough for the card beside the picture: open; otherwise a bead (unless the person has chosen)
+      if (!gallery.remembered) gallery.setOpen(window.innerWidth - cssPx("--panel-w-expanded", 340) - 32 > 640, false);
       mover.set(initialStep());
       refreshCard();
       sync();

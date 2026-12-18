@@ -34,6 +34,8 @@ export interface DrawInput {
   palette: Palette;
   /** The whole picture's opacity (the reduced-motion cross-fade between whole steps). */
   fade?: number;
+  /** A rectangle (the open gallery card) the tags keep clear of: a tag that would sit under it moves left of it. */
+  avoid?: { x0: number; y0: number; x1: number; y1: number } | null;
 }
 
 const R = EARTH_R_M;
@@ -517,10 +519,21 @@ function drawObject(c: Ctx2, step: ScaleStep, place: Placement, alpha: number): 
           ctx.stroke();
           ctx.restore();
         }
-        if (fl) tag(c, edge, topY - c.th - 8, c.phone ? "level from top (flat)" : "level from the top (flat model)", palette.flat, "end");
+        // tags that would sit under the open gallery card move down below it (the right end of the lines is where they belong)
+        const av = inp.avoid;
+        let yFlat = topY - c.th - 8;
+        let yGlobe = topY + gap + 10;
+        if (av) {
+          const hits = (y: number): boolean => y < av.y1 + 4 && y + c.th > av.y0 - 4 && edge > av.x0 - 4;
+          if ((fl && hits(yFlat)) || (gl && hits(yGlobe))) {
+            yFlat = av.y1 + 8;
+            yGlobe = av.y1 + 8 + (fl ? c.th + 6 : 0);
+          }
+        }
+        if (fl) tag(c, edge, yFlat, c.phone ? "level from top (flat)" : "level from the top (flat model)", palette.flat, "end");
         if (gl) {
           const away = lengthIn(f.horizonArcM, inp.units);
-          tag(c, edge, topY + gap + 10, c.phone ? `globe: ${away}, ${angleText(f.dipDeg)} below` : `globe horizon: ${away} away, ${angleText(f.dipDeg)} below level`, palette.globe, "end");
+          tag(c, edge, yGlobe, c.phone ? `globe: ${away}, ${angleText(f.dipDeg)} below` : `globe horizon: ${away} away, ${angleText(f.dipDeg)} below level`, palette.globe, "end");
         }
       }
     }

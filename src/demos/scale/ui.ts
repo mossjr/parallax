@@ -22,7 +22,7 @@ export function sizeLabel(step: ScaleStep): string {
     case "height": return "Height";
     case "altitude": return "Altitude";
     case "depth": return "Depth";
-    case "span": return "Width, along the surface";
+    case "span": return "Width, on the surface";
     case "bodies": return step.id === "earth-moon-distance" ? "From the Earth's far edge to the Moon's" : "The two bodies, side by side";
   }
 }
@@ -175,12 +175,12 @@ export function factRows(inp: FactCardInput): [string, string][] {
   const size = s.id === "earth-moon-distance" ? MOON_DISTANCE_M : f.sizeM;
   rows.push([s.id === "earth-moon-distance" ? "Distance, centre to centre" : sizeLabel(s), `${lengthIn(size, units)}${FEET_STEPS.has(s.id) ? ` (${feetText(size)})` : ""}`]);
   if (f.horizonArcM !== null) {
-    rows.push(["Horizon distance, along the surface", lengthIn(f.horizonArcM, units)]);
-    if (f.horizonSightM !== null && Math.abs(f.horizonSightM - f.horizonArcM) / f.horizonArcM >= 0.01) rows.push(["Line of sight to the horizon", lengthIn(f.horizonSightM, units)]);
+    rows.push(["Horizon, along the surface", lengthIn(f.horizonArcM, units)]);
+    if (f.horizonSightM !== null && Math.abs(f.horizonSightM - f.horizonArcM) / f.horizonArcM >= 0.01) rows.push(["Line of sight to horizon", lengthIn(f.horizonSightM, units)]);
   }
-  if (f.dipDeg !== null) rows.push(["Horizon dip below level", angleText(f.dipDeg)]);
-  if (f.dropAtEdgeM !== null) rows.push(["Curve drop at the picture's edge", lengthIn(f.dropAtEdgeM, units)]);
-  if (inp.refraction && f.refraction) rows.push([`Horizon with refraction (k = ${f.refraction.k.toFixed(3)})`, lengthIn(f.refraction.horizonArcM, units)]);
+  if (f.dipDeg !== null) rows.push(["Horizon dip", angleText(f.dipDeg)]);
+  if (f.dropAtEdgeM !== null) rows.push(["Curve drop, picture edge", lengthIn(f.dropAtEdgeM, units)]);
+  if (inp.refraction && f.refraction) rows.push([`With refraction, k = ${f.refraction.k.toFixed(3)}`, lengthIn(f.refraction.horizonArcM, units)]);
   return rows;
 }
 
