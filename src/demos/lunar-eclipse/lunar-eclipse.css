@@ -5,7 +5,7 @@
 .ec-tiles { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: flex-start; }
 /* No backdrop blur and no background behind the window: the Moon is drawn into the canvas behind it, so anything over it would dim or smear it (the Moon demo's inset sits outside the glass for the same reason).
    The head and the text below have their own backgrounds; the window is a clear hole between them. */
-.ec-tile { display: grid; width: 176px; border-radius: var(--r-card); box-shadow: var(--glass-shadow); }
+.ec-tile { display: grid; width: 160px; border-radius: var(--r-card); box-shadow: var(--glass-shadow); }
 .ec-tile-head { background: rgba(12, 15, 22, 0.9); border: var(--card-rim); border-bottom: 0; border-radius: var(--r-card) var(--r-card) 0 0; padding: var(--s-2) var(--s-2) var(--s-1) var(--s-3); }
 .ec-tile-body { display: grid; gap: 3px; background: rgba(12, 15, 22, 0.9); border: var(--card-rim); border-top: 0; border-radius: 0 0 var(--r-card) var(--r-card); padding: var(--s-2) var(--s-3) var(--s-3); }
 .ec-tile-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: 24px; }
@@ -13,12 +13,14 @@
 .ec-tile-remove { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ivory-300); cursor: pointer; font: 400 18px/1 var(--font-ui); }
 .ec-tile-remove:hover { background: rgba(243, 238, 226, 0.12); color: var(--ivory-100); }
 .ec-tile-remove:focus-visible, .ec-chip:focus-visible, .ec-speed-btn:focus-visible, .ec-switch-btn:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
-.ec-window { position: relative; width: 176px; height: 176px; border-left: var(--card-rim); border-right: var(--card-rim); overflow: hidden; box-sizing: border-box; }
+.ec-window { position: relative; width: 160px; height: 160px; border-left: var(--card-rim); border-right: var(--card-rim); overflow: hidden; box-sizing: border-box; }
 .ec-below { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s-3); text-align: center; background: rgba(7, 9, 13, 0.62); font: 500 13px/1.3 var(--font-ui); color: var(--ivory-100); }
 .ec-below[hidden] { display: none; }
-.ec-tile-time, .ec-tile-alt, .ec-tile-stage { margin: 0; font: 400 12px/1.35 var(--font-ui); color: var(--ivory-200, var(--ivory-300)); }
+.ec-tile-time, .ec-tile-alt, .ec-tile-stage, .ec-tile-rise { margin: 0; font: 400 12px/1.35 var(--font-ui); color: var(--ivory-200, var(--ivory-300)); }
 .ec-tile-time { font-weight: 500; color: var(--ivory-100); font-variant-numeric: tabular-nums; }
 .ec-tile.is-below .ec-tile-alt { color: var(--ivory-300); }
+.ec-tile-rise:empty { display: none; }
+.ec-tile-rise { color: var(--ivory-300); }
 .ec-switch { display: none; gap: var(--s-2); flex-wrap: wrap; }
 .ec-switch-btn { padding: 6px 12px; border-radius: 999px; border: var(--card-rim); background: var(--card-fill); color: var(--ivory-200, var(--ivory-300)); cursor: pointer; font: 500 13px/1.2 var(--font-ui); }
 .ec-switch-btn[aria-pressed="true"] { color: var(--ink-900, #0c0f16); background: var(--ivory-100); }
@@ -78,7 +80,7 @@
   .ec-tile-head { grid-area: head; }
   .ec-window { grid-area: win; width: 124px; height: 124px; border-bottom: var(--card-rim); border-radius: 0 0 0 var(--r-card); }
   .ec-tile-body { grid-area: body; border-top: 0; border-radius: 0 0 var(--r-card) 0; padding: var(--s-2) var(--s-3); align-content: center; }
-  .ec-tile-time, .ec-tile-alt, .ec-tile-stage { font-size: 11.5px; }
+  .ec-tile-time, .ec-tile-alt, .ec-tile-stage, .ec-tile-rise { font-size: 11.5px; }
   .ec-clock { padding: var(--s-2) var(--s-3); gap: var(--s-1); }
   .ec-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
   .ec-chip { min-width: 54px; padding: 3px 6px; flex: 0 0 auto; }

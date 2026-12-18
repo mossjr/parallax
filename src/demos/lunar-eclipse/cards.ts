@@ -53,7 +53,7 @@ export function readoutCard(): ReadoutCard {
     rows.set(k, dd);
     dl.append(el("div", { class: "ec-readout-row" }, el("dt", { text: label }), dd));
   }
-  const note = el("p", { class: "hint", text: "Penumbra shading is an approximation. The Earth's shadow is enlarged by 1% for its air, as NASA does; the Methods page lists the other conventions." });
+  const note = el("p", { class: "hint", text: "The straight-looking edge of the shadow on the Moon is an arc of a circle that wide. Penumbra shading is an approximation. The Earth's shadow is enlarged by 1% for its air, as NASA does; the Methods page lists the other conventions." });
   const flatNote = el("p", { class: "ec-none", text: "The flat model's sources give no stage, magnitude or duration for an eclipse, so none is shown here. NASA's published contact times are in the clock below and in Contact times." });
   flatNote.hidden = true;
   const root = el("div", { class: "ec-card" }, dl, flatNote, note);

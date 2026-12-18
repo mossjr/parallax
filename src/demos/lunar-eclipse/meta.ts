@@ -8,7 +8,7 @@ export const meta: DemoMeta = {
   icon: "moon",
   // it has its own card: each photograph shows the eclipse and place it states, with what the geometry gives for that place
   photoDemo: null,
-  status: "soon",
+  status: "ready",
   // the observers are this demo's own list (up to four), not the one Place of the other demos: no Place search, no pin, no fly-to
   usesLocation: false,
 };

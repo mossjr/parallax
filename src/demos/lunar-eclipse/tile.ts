@@ -16,6 +16,8 @@ export interface TileElements {
   time: HTMLElement;
   alt: HTMLElement;
   stage: HTMLElement;
+  /** Whether the Moon rises or sets during the eclipse. */
+  rise: HTMLElement;
   remove: HTMLButtonElement;
 }
 
@@ -58,7 +60,8 @@ export function createTile(stage: StageApi, host: HTMLElement, texture: THREE.Te
   const time = el("p", { class: "ec-tile-time" });
   const alt = el("p", { class: "ec-tile-alt" });
   const stageEl = el("p", { class: "ec-tile-stage" });
-  const root = el("section", { class: "ec-tile" }, el("header", { class: "ec-tile-head" }, name, remove), window_, el("div", { class: "ec-tile-body" }, time, alt, stageEl));
+  const riseEl = el("p", { class: "ec-tile-rise" });
+  const root = el("section", { class: "ec-tile" }, el("header", { class: "ec-tile-head" }, name, remove), window_, el("div", { class: "ec-tile-body" }, time, alt, stageEl, riseEl));
   remove.addEventListener("click", onRemove);
   host.append(root);
 
@@ -77,7 +80,7 @@ export function createTile(stage: StageApi, host: HTMLElement, texture: THREE.Te
   const sunDir = new THREE.Vector3();
 
   return {
-    els: { root, name, time, alt, stage: stageEl, remove },
+    els: { root, name, time, alt, stage: stageEl, rise: riseEl, remove },
     show(n, o) {
       const v = n.view;
       const t = telescope(v.angularDiameterDeg);

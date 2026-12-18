@@ -23,7 +23,7 @@ import { outsideGeometry } from "./geometry";
 import { meta } from "./meta";
 import {
   DANJON_RANGE, DANJON_WORDS, DEFAULT_ECLIPSE_ID, STAGE_TEXT, addObserver, chipsFor, clampToWindow, defaultObservers, eclipseLabel, eclipseOrDefault, eclipseWindow, eclipses, presetObserver, removeObserver,
-  tileAt, localTime, type Chip, type Observer,
+  riseSetNote, tileAt, localTime, type Chip, type Observer,
 } from "./model";
 import { createOutsideScene, type OutsideScene } from "./scene";
 import { createTile, type Tile } from "./tile";
@@ -48,6 +48,8 @@ function create(ctx: DemoContext): DemoInstance {
   let dirtyKey = "";
   let activeTile = 0;
   let selenelionId: string | null = null;
+  /** Whether the Moon rises or sets during the eclipse, per observer (it only changes with the eclipse or the observers). */
+  const riseNotes = new Map<string, string>();
   const tiles = new Map<string, Tile>();
   const ts = new TrueScale();
   let outside: OutsideScene | null = null;
@@ -156,6 +158,8 @@ function create(ctx: DemoContext): DemoInstance {
 
   // ---------------------------------------------------------------- derived cards that depend on the eclipse, the enlargement or the observers
   function refreshDerived(): void {
+    riseNotes.clear();
+    for (const o of observers) riseNotes.set(o.id, riseSetNote(o, ec));
     chips = chipsFor(ec, enlargement);
     clock.setChips(chips);
     contactHost.replaceChildren(contactTable(chips));
@@ -432,6 +436,7 @@ function create(ctx: DemoContext): DemoInstance {
           : n.moonUp
             ? `Moon ${Math.round(v.altDeg)}\u00b0 above the horizon, azimuth ${Math.round(v.azDeg)}\u00b0`
             : `Moon ${Math.round(-v.altDeg)}\u00b0 below the horizon`;
+        t.els.rise.textContent = riseNotes.get(o.id) ?? "";
         t.els.stage.textContent = flatModel ? "Flat model: no shadow is stated" : `${STAGE_TEXT[n.stage]} \u00b7 ${pct(n.coverage)} of the disc in the umbra \u00b7 tilt ${Math.round(v.rollDeg)}\u00b0`;
       }
       note.hidden = !flatModel;
@@ -478,7 +483,19 @@ function create(ctx: DemoContext): DemoInstance {
       rebuildTiles();
       refreshDerived();
       stage.setPinVisible?.(false);
-      stage.setVerticalShift?.(window.matchMedia("(max-width: 640px)").matches ? -0.22 : -0.17);
+      // keep the picture centred in what the dock leaves free: shift it up by half the dock's height (and its margin)
+      const place = (): void => {
+        const h = dock.getBoundingClientRect().height;
+        stage.setVerticalShift?.(-(h + 16) / 2 / Math.max(320, window.innerHeight));
+      };
+      place();
+      const ro = new ResizeObserver(place);
+      ro.observe(dock);
+      addEventListener("resize", place);
+      scope.onDispose(() => {
+        ro.disconnect();
+        removeEventListener("resize", place);
+      });
       stage.layers.earth.userData["dayNight"] = true;
       const before = state.get();
       scope.onDispose(() => {
