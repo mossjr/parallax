@@ -1,0 +1,97 @@
+/* Demo 6: the lunar eclipse. Tokens only. The dock holds the observers' tiles above the clock, between the beads and the panel. */
+.ec-dock { position: absolute; left: calc(var(--panel-margin) + (var(--bead) + 12px) * 2 + var(--s-3)); right: calc(var(--panel-w-expanded) + var(--panel-margin) * 2); bottom: var(--panel-margin); display: grid; gap: var(--s-3); justify-items: start; pointer-events: none; transition: right var(--d-panel) var(--ease-out); }
+.screen.rail .ec-dock { right: calc(var(--panel-w-collapsed) + var(--panel-margin) * 2); }
+.ec-dock > * { pointer-events: auto; }
+.ec-dock { max-height: calc(100vh - 2 * var(--panel-margin)); overflow-y: auto; overscroll-behavior: contain; }
+.ec-tiles { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: flex-start; }
+/* From a tablet's width down the dock is narrow (the panel takes 340 px), so wrapped tiles would stack into one tall column that runs off the top.
+   Lay them in one row that scrolls sideways instead, so every tile, the active one included, can be reached. */
+@media (max-width: 1000px) and (min-width: 641px) {
+  .ec-tiles { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding-bottom: var(--s-2); scroll-snap-type: x proximity; }
+  .ec-tile { flex: 0 0 auto; scroll-snap-align: start; }
+}
+/* No backdrop blur and no background behind the window: the Moon is drawn into the canvas behind it, so anything over it would dim or smear it (the Moon demo's inset sits outside the glass for the same reason).
+   The head and the text below have their own backgrounds; the window is a clear hole between them. */
+.ec-tile { display: grid; width: 160px; border-radius: var(--r-card); box-shadow: var(--glass-shadow); }
+.ec-tile-head { background: rgba(12, 15, 22, 0.9); border: var(--card-rim); border-bottom: 0; border-radius: var(--r-card) var(--r-card) 0 0; padding: var(--s-2) var(--s-2) var(--s-1) var(--s-3); }
+.ec-tile-body { display: grid; gap: 3px; background: rgba(12, 15, 22, 0.9); border: var(--card-rim); border-top: 0; border-radius: 0 0 var(--r-card) var(--r-card); padding: var(--s-2) var(--s-3) var(--s-3); }
+.ec-tile-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: 24px; }
+.ec-tile-name { font: 600 14px/1.2 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ec-tile-remove { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ivory-300); cursor: pointer; font: 400 18px/1 var(--font-ui); }
+.ec-tile-remove:hover { background: rgba(243, 238, 226, 0.12); color: var(--ivory-100); }
+.ec-tile-remove:focus-visible, .ec-chip:focus-visible, .ec-speed-btn:focus-visible, .ec-switch-btn:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+.ec-window { position: relative; width: 160px; height: 160px; border-left: var(--card-rim); border-right: var(--card-rim); overflow: hidden; box-sizing: border-box; }
+.ec-below { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s-3); text-align: center; background: rgba(7, 9, 13, 0.62); font: 500 13px/1.3 var(--font-ui); color: var(--ivory-100); }
+.ec-below[hidden] { display: none; }
+.ec-tile-time, .ec-tile-alt, .ec-tile-stage, .ec-tile-rise { margin: 0; font: 400 12px/1.35 var(--font-ui); color: var(--ivory-200, var(--ivory-300)); }
+.ec-tile-time { font-weight: 500; color: var(--ivory-100); font-variant-numeric: tabular-nums; }
+.ec-tile.is-below .ec-tile-alt { color: var(--ivory-300); }
+.ec-tile-rise:empty { display: none; }
+.ec-tile-rise { color: var(--ivory-300); }
+.ec-switch { display: none; gap: var(--s-2); flex-wrap: wrap; }
+.ec-switch-btn { padding: 6px 12px; border-radius: 999px; border: var(--card-rim); background: var(--card-fill); color: var(--ivory-200, var(--ivory-300)); cursor: pointer; font: 500 13px/1.2 var(--font-ui); }
+.ec-switch-btn[aria-pressed="true"] { color: var(--ink-900, #0c0f16); background: var(--ivory-100); }
+.ec-flatnote { margin: 0; max-width: 520px; padding: var(--s-2) var(--s-3); border-radius: var(--r-card); border: var(--card-rim); background: rgba(12, 15, 22, 0.82); font: 400 12px/1.4 var(--font-ui); color: var(--ivory-200, var(--ivory-300)); }
+.ec-flatnote[hidden] { display: none; }
+
+.ec-clock { display: grid; gap: var(--s-2); width: 100%; max-width: 760px; padding: var(--s-3) var(--s-4); border-radius: var(--r-card); }
+.ec-clock-row { display: flex; align-items: center; gap: var(--s-3); }
+.ec-play { display: inline-flex; align-items: center; gap: var(--s-2); }
+.ec-play-icon { display: inline-flex; }
+.ec-scrub { flex: 1 1 140px; min-width: 120px; }
+.ec-clock-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
+.ec-now { font: 500 15px/1.2 var(--font-ui); font-variant-numeric: tabular-nums; }
+.ec-stage-now { font: 600 14px/1.2 var(--font-ui); }
+.ec-speed { display: flex; gap: 2px; }
+.ec-speed-btn { padding: 4px 8px; border-radius: 8px; border: var(--card-rim); background: transparent; color: var(--ivory-300); cursor: pointer; font: 500 12px/1.2 var(--font-ui); }
+.ec-speed-btn[aria-pressed="true"] { color: var(--ivory-100); background: rgba(243, 238, 226, 0.14); }
+.ec-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.ec-chip { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 62px; padding: 4px 8px; border-radius: 10px; border: var(--card-rim); background: var(--card-fill); color: var(--ivory-200, var(--ivory-300)); cursor: pointer; font: 500 12px/1.2 var(--font-ui); }
+.ec-chip:disabled { opacity: 0.4; cursor: default; }
+.ec-chip[aria-pressed="true"] { color: var(--ink-900, #0c0f16); background: var(--ivory-100); }
+.ec-chip-code { font-weight: 700; letter-spacing: 0.02em; }
+.ec-chip-time { font-variant-numeric: tabular-nums; font-size: 11px; }
+.ec-note { margin: 0; font: 400 12px/1.4 var(--font-ui); color: var(--ivory-300); }
+.ec-note[hidden] { display: none; }
+
+.ec-ts-readout { position: absolute; left: 50%; top: var(--panel-margin); transform: translateX(-50%); max-width: min(520px, calc(100% - 2 * var(--panel-margin))); margin: 0; padding: var(--s-2) var(--s-4); border-radius: var(--r-card); background: rgba(12, 15, 22, 0.86); border: var(--card-rim); font: 500 13px/1.4 var(--font-ui); color: var(--ivory-100); opacity: 0; pointer-events: none; text-align: center; }
+.ec-veil { position: absolute; inset: 0; background: var(--ink-900, #0c0f16); opacity: 0; pointer-events: none; }
+
+/* panel cards */
+.ec-card { display: grid; gap: var(--s-3); }
+.ec-readout { display: grid; gap: var(--s-2); margin: 0; }
+.ec-readout-row { display: grid; grid-template-columns: 1fr; gap: 1px; }
+.ec-readout dt { font: 400 12px/1.3 var(--font-ui); color: var(--ivory-300); }
+.ec-readout dd { margin: 0; font: 500 14px/1.35 var(--font-ui); font-variant-numeric: tabular-nums; }
+.ec-scroll { overflow-x: auto; max-width: 100%; border-radius: 8px; }
+.ec-table { width: 100%; border-collapse: collapse; font: 400 12px/1.35 var(--font-ui); font-variant-numeric: tabular-nums; }
+.ec-table th, .ec-table td { padding: 4px 6px; text-align: left; border-bottom: 1px solid var(--line-3); vertical-align: top; }
+.ec-table thead th { font-weight: 600; color: var(--ivory-300); white-space: normal; }
+.ec-table tbody th { font-weight: 500; white-space: nowrap; }
+.ec-obs-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.ec-obs-chip[aria-pressed="true"] { background: var(--ivory-100); color: var(--ink-900, #0c0f16); }
+.ec-claims { margin: 0; padding-left: 1.1em; display: grid; gap: var(--s-2); font: 400 13px/1.45 var(--font-ui); }
+.ec-none { margin: 0; font: 500 13px/1.45 var(--font-ui); }
+.ec-flat-head { margin: 0; font: 600 13px/1.3 var(--font-ui); }
+.ec-sel-head { margin: 0; font: 500 13px/1.4 var(--font-ui); }
+.ec-select { width: 100%; padding: 8px 10px; border-radius: 10px; border: var(--card-rim); background: var(--card-fill); }
+.ec-sources { margin: 0; padding-left: 1.1em; display: grid; gap: var(--s-1); font: 400 12px/1.4 var(--font-ui); }
+
+@media (max-width: 640px) {
+  /* one tile at a time on a phone, chosen with the switcher, laid out as a row (the Moon on the left, the numbers on the right) so the dock stays short; it clears the bottom sheet's collapsed bar */
+  .ec-dock, .screen.rail .ec-dock { left: var(--panel-margin); right: var(--panel-margin); bottom: calc(var(--panel-margin) + 72px); gap: var(--s-2); }
+  .ec-switch { display: flex; }
+  .ec-tiles { width: 100%; }
+  .ec-tile:not(.is-active) { display: none; }
+  .ec-tile { width: 100%; grid-template-columns: 124px 1fr; grid-template-areas: "head head" "win body"; }
+  .ec-tile-head { grid-area: head; }
+  .ec-window { grid-area: win; width: 124px; height: 124px; border-bottom: var(--card-rim); border-radius: 0 0 0 var(--r-card); }
+  .ec-tile-body { grid-area: body; border-top: 0; border-radius: 0 0 var(--r-card) 0; padding: var(--s-2) var(--s-3); align-content: center; }
+  .ec-tile-time, .ec-tile-alt, .ec-tile-stage, .ec-tile-rise { font-size: 11.5px; }
+  .ec-clock { padding: var(--s-2) var(--s-3); gap: var(--s-1); }
+  .ec-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+  .ec-chip { min-width: 54px; padding: 3px 6px; flex: 0 0 auto; }
+  .ec-flatnote { font-size: 11.5px; padding: var(--s-1) var(--s-3); }
+  .ec-speed-btn { padding: 3px 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .ec-dock { transition: none; } }

@@ -69,6 +69,8 @@ export class Stage implements StageApi {
     uSunPos: { value: new THREE.Vector3() },
     uFlat: { value: new THREE.Vector4(0.78, 2.22, 0.78, 1) },
     uAlphaGlobe: { value: 1 },
+    uMoonDir: { value: new THREE.Vector3(0, 0, 1) },
+    uMoonRegion: { value: 0 },
     uAlphaFlat: { value: 0 },
     uTime: { value: 0 },
   };
@@ -818,6 +820,12 @@ export class Stage implements StageApi {
   /** Sideways framing: the share of the width the scene's centre moves to the right (negative: left). The shell sets it per screen. */
   shiftTarget = 0;
   private shift = 0;
+  /** Demo 6. Vertical framing: the share of the height the scene's centre moves down (negative: up), so a demo with a dock along the bottom keeps its picture clear of it. Default 0. */
+  shiftTargetY = 0;
+  private shiftY = 0;
+  setVerticalShift(frac: number): void {
+    this.shiftTargetY = Math.max(-0.4, Math.min(0.4, frac));
+  }
   /** Dynamic resolution. Off with ?perf=off, which the automated browser needs because its frame rate is throttled. */
   autoPerfOn = true;
   private shifted = false;
@@ -826,9 +834,12 @@ export class Stage implements StageApi {
     const goal = observer ? 0 : this.shiftTarget;
     this.shift = reduced ? goal : this.shift + (goal - this.shift) * (1 - Math.exp(-4 * dt));
     const px = this.shift * this.width;
+    const goalY = observer ? 0 : this.shiftTargetY;
+    this.shiftY = reduced ? goalY : this.shiftY + (goalY - this.shiftY) * (1 - Math.exp(-4 * dt));
+    const py = this.shiftY * this.height;
     const cam = this.cam.camera;
-    if (Math.abs(px) > 0.5) {
-      cam.setViewOffset(this.width, this.height, -px, 0, this.width, this.height);
+    if (Math.abs(px) > 0.5 || Math.abs(py) > 0.5) {
+      cam.setViewOffset(this.width, this.height, -px, -py, this.width, this.height);
       this.shifted = true;
     } else if (this.shifted) {
       cam.clearViewOffset();

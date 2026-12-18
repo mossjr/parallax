@@ -48,6 +48,8 @@ const FRAG = /* glsl */ `
   uniform float uNight;        // how dark the unlit side gets
   uniform vec3 uSunDir;        // globe: unit vector from the centre toward the sun
   uniform vec3 uSunPos;        // flat: sun position in scene units (its ground point is xz)
+  uniform vec3 uMoonDir;       // Demo 6: unit vector toward the Moon (Earth-fixed)
+  uniform float uMoonRegion;   // Demo 6: 1 = tint the part of the globe where the Moon is above the horizon; 0 (default) changes nothing
   uniform vec4 uFlat;          // x sun height, y lit-circle radius, z star apex, w dome
   uniform float uLimb;         // 1 = soft atmospheric limb on the globe (title and outside views)
   uniform float uSat;          // 1 = satellite map (real colours, so the lighting is gentler)
@@ -87,6 +89,9 @@ const FRAG = /* glsl */ `
     // The limb: a thin atmosphere glow at the very edge, mixed toward a blue tint (adding grey haze washed out the oblique faces).
     float rim = pow(1.0 - max(dot(NV, normalize(V)), 0.0), 6.0) * (1.0 - uMorph) * uLimb;
     col = mix(col, vec3(0.42, 0.62, 0.95), clamp(rim * 0.30 * mix(0.55, 1.0, mix(dayGlobe, 1.0, 1.0 - uDayNight)), 0.0, 1.0));
+    // Demo 6, "who can see it": a faint steel-blue lift where the Moon is above the horizon (kept small so the night-side map still reads) (dot of the surface normal with the Moon's direction above 0; parallax and refraction ignored).
+    float moonUp = smoothstep(-0.02, 0.06, dot(normalize(vNGlobe), normalize(uMoonDir))) * (1.0 - uMorph) * uMoonRegion;
+    col = mix(col, vec3(0.42, 0.58, 0.85), 0.16 * moonUp);
     gl_FragColor = vec4(col, uOpacity);
     #include <colorspace_fragment>
   }
@@ -172,6 +177,8 @@ export class EarthMesh {
         uMorph: uniforms.uMorph,
         uSunDir: uniforms.uSunDir,
         uSunPos: uniforms.uSunPos,
+        uMoonDir: uniforms.uMoonDir,
+        uMoonRegion: uniforms.uMoonRegion,
         uFlat: uniforms.uFlat,
         uDayNight: { value: 0 },
         uNight: { value: 0.82 },

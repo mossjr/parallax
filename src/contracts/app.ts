@@ -167,6 +167,10 @@ export interface SkyUniforms {
   uAlphaFlat: IUniform<number>;
   /** Seconds, for shader noise only. Never drives the astronomy. */
   uTime: IUniform<number>;
+  /** Demo 6. Unit vector from the Earth's centre toward the Moon, Earth-fixed scene frame. Only read while uMoonRegion is on. */
+  uMoonDir: IUniform<Vector3>;
+  /** Demo 6. 0 (default) = off; 1 = tint the part of the globe where the Moon is above the horizon (the Moon's parallax and refraction ignored). */
+  uMoonRegion: IUniform<number>;
 }
 
 export interface LabelSpec {
@@ -227,6 +231,8 @@ export interface StageApi {
   readonly discScale?: number;
   /** Demos with no observer place (4 and 5) hide the pin; the module sets it back to true on dispose. */
   setPinVisible?(on: boolean): void;
+  /** Demo 6. Moves the outside picture's centre down (positive) or up (negative) by this share of the height, eased, so a dock along the bottom does not cover it. The module sets it back to 0 on dispose. */
+  setVerticalShift?(frac: number): void;
   /**
    * Demo 5. Optional until U5 lands, then required. false: the stage skips its own pass (Earth, sky, observer ground, labels) and only
    * clears the canvas and draws insets, so a demo that owns its picture (no place, no Earth) renders through `addInset` rectangles
