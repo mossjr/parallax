@@ -201,6 +201,28 @@ describe("A sense of scale: View from here", () => {
     g.dispose();
   });
 
+  it("the collapsed bead sits clear of the panel: its right edge is the card's, not 44 px further in (SC-1)", () => {
+    const css = readFileSync("src/demos/scale/scale.css", "utf8");
+    const card = /\.sc-gal \{[^}]*right: (calc\([^;]*\));/.exec(css)![1];
+    const bead = /\.sc-gal-bead \{[^}]*right: (calc\([^;]*\));/.exec(css)![1];
+    expect(bead).toBe(card);
+  });
+
+  it("a gallery with no place (a phone-sized window on a page opened wide) is hidden, bead too, and does not advance (SC-3)", () => {
+    const g = createGallery(photos, { startOpen: true });
+    document.body.append(g.root, g.bead);
+    g.setStep("jump");
+    g.setPlace("none");
+    expect(g.root.hidden).toBe(true);
+    expect(g.bead.hidden).toBe(true);
+    const first = g.root.querySelector("img")!.getAttribute("src");
+    g.tick(30);
+    expect(g.root.querySelector("img")!.getAttribute("src")).toBe(first);
+    g.setPlace("stage");
+    expect(g.root.hidden).toBe(false);
+    g.dispose();
+  });
+
   it("hide leaves a bead with the photo count and remembers the choice", () => {
     localStorage.clear();
     const g = createGallery(photos, { startOpen: true });

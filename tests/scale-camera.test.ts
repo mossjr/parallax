@@ -143,6 +143,19 @@ describe("A sense of scale: the moving number p", () => {
     expect(arrived).toEqual([9]);
   });
 
+  it("with reduced motion the tour still holds about 6 s on every step, then cuts, and ends on the last (SC-2)", () => {
+    const m = mk(true);
+    const seen: Array<[number, number]> = [];
+    m.onArrive = (i) => seen.push([i, Math.round(clock)]);
+    let clock = 0;
+    m.play();
+    for (; clock < 200 && m.playing; clock += 0.1) m.tick(0.1);
+    expect(m.p).toBe(16);
+    expect(m.playing).toBe(false);
+    expect(seen.map((x) => x[0])).toEqual(Array.from({ length: 16 }, (_, i) => i + 1));
+    for (let i = 1; i < seen.length; i++) expect(seen[i]![1] - seen[i - 1]![1]).toBeGreaterThanOrEqual(6);
+  });
+
   it("the tour holds on a step, moves to the next, stops at the last, and any manual move stops it", () => {
     const m = mk();
     m.play();

@@ -132,6 +132,9 @@ function create(ctx: DemoContext): DemoInstance {
     if (phoneScreen && galSlot.isConnected) {
       galSlot.append(gallery.root);
       gallery.setPlace("panel");
+    } else if (phoneScreen) {
+      // the window shrank to a phone's after the page loaded wide: the sheet has no row for it, so it is not shown rather than floating over the picture (a reload gives the row)
+      gallery.setPlace("none");
     } else {
       if (gallery.root.parentElement !== root) root.append(gallery.root, gallery.bead);
       gallery.setPlace("stage");

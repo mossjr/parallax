@@ -161,7 +161,7 @@ export const smoothstep = (t: number): number => {
 
 /** The tour's hold on each step, seconds (a longer hold with reduced motion). */
 export const TOUR_HOLD_S = 5;
-export const TOUR_HOLD_REDUCED_S = 7;
+export const TOUR_HOLD_REDUCED_S = 6;
 
 /**
  * The one thing that moves: p. `moveTo` starts an eased move to a whole step; `tick` advances it; a slider drag calls `set`, which cancels any move.
@@ -198,6 +198,8 @@ export class Mover {
       // reduced motion: no travel (the picture cross-fades between whole steps)
       this.p = to;
       this.moving = false;
+      // a tour that cuts from step to step still holds on each one
+      this.holdLeft = this.holdS;
       this.onArrive?.(to);
       return;
     }

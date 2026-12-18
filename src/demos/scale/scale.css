@@ -83,7 +83,7 @@ body:has(.hud-top) .sc-compact .sc-title { top: 16px; }
 .sc-gal-meta .cr { font: 400 12px/1.35 var(--font-ui); color: var(--ivory-300); }
 .sc-gal-meta .cr a, .sc-lb-meta a { color: var(--ivory-100); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--line-3); }
 .sc-gal-empty { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 22px; text-align: center; background: var(--inset-fill); color: var(--ivory-300); font: 500 14px/1.35 var(--font-ui); }
-.sc-gal-bead { position: absolute; z-index: 4; right: calc(var(--sc-bar-right, 400px) - 24px - 44px); top: 8px; width: 44px; height: 44px; }
+.sc-gal-bead { position: absolute; z-index: 4; right: calc(var(--sc-bar-right, 400px) - 24px); top: 8px; width: 44px; height: 44px; }
 .sc-gal-bead .n { position: absolute; right: -4px; top: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--ivory-100); color: var(--ink-900); font: 700 12px/18px var(--font-ui); text-align: center; }
 .sc-gal-bead .n:empty { display: none; }
 .sc-gal.in-panel { position: static; width: auto; height: auto; border-radius: var(--r-card); }
