@@ -630,7 +630,8 @@ export class Shell {
         moon.append("Moon map: ", safeLink("https://science.nasa.gov/svs/cgi-moon-kit/", "CGI Moon Kit (SVS 4720)"), ", NASA's Scientific Visualization Studio. Visualizer: Ernie Wright (USRA). Data: Lunar Reconnaissance Orbiter Camera (LROC), Arizona State University, with a laser-albedo fill beyond 70° latitude. NASA content is generally not subject to copyright in the United States (", safeLink("https://www.nasa.gov/nasa-brand-center/images-and-media/", "NASA Images and Media Usage Guidelines"), "). Metadata removed; picture unchanged. Made for looks, not for science. NASA does not endorse this site.");
         const moonSize = el("li");
         moonSize.append("Observed size of the Moon: ", safeLink("https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html", "NASA Moon Fact Sheet"), " (NSSDCA).");
-        ul.append(moon, moonSize);
+        const ball = el("li", { text: "Painted volleyball texture: original artwork made for Parallax, under the project's MIT licence." });
+        ul.append(moon, moonSize, ball);
         return ul;
       })(),
       this.photos.length ? el("h3", { text: "Photographs" }) : null,
