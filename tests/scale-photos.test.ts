@@ -183,4 +183,20 @@ describe("the gallery for a step", () => {
     expect(f.taken).toMatch(/^1984, in the photographer's description/);
     expect(f.taken).toMatch(/2018/);
   });
+
+  it("parsePhotos keeps one record of every demo in the real manifest (the horizon-photos bug dropped a whole demo's records), and a scale record keeps its scale block", () => {
+    const demos = ["star-trails", "sunrise-sunset", "moon-face", "over-the-horizon", "lunar-eclipse", "scale"];
+    for (const d of demos) {
+      const one = manifest.find((r) => r.demo === d);
+      expect(one, `the manifest has a ${d} photo`).toBeDefined();
+      const kept = parsePhotos([one]);
+      expect(kept, d).toHaveLength(1);
+      expect(kept[0]!.id).toBe(one!.id);
+      expect(kept[0]!.demo).toBe(d);
+    }
+    expect(parsePhotos(manifest)).toHaveLength(manifest.length);
+    const sc = parsePhotos(manifest).filter((r) => r.demo === "scale");
+    expect(sc).toHaveLength(15);
+    for (const r of sc) expect(r.scale?.stepId, r.id).toBe(photo(r.id).scale.stepId);
+  });
 });
