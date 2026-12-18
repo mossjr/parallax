@@ -13,7 +13,8 @@ import { morphFrame, type MorphFrame } from "../../engine/morph";
 import { SunSprite } from "../../engine/sun";
 import { el } from "../../ui/dom";
 import { icon } from "../../ui/icons";
-import { bodyBasis, createMoonBall, flatMoonRadius, loadMoonTexture, type MoonBall } from "./body";
+import { bodyBasis, createMoonBall, flatMoonRadius, loadMapTexture, loadMoonTexture, type MoonBall } from "./body";
+import { WILSON_TEXTURE_URL, loadWilson, saveWilson } from "./wilson";
 import { Drift, MAX_DRIFT_SECONDS, MIN_DRIFT_SECONDS } from "./drift";
 import { createInset, type InsetFrame } from "./inset";
 import { meta } from "./meta";
@@ -138,6 +139,29 @@ function create(ctx: DemoContext): DemoInstance {
 
   // ---- things drawn
   let texture: THREE.Texture | null = null;
+  // Wilson mode: the Moon's colour map swapped for a painted ball. Loaded the first time it is on; remembered per device.
+  let wilsonOn = loadWilson();
+  let wilsonTex: THREE.Texture | null = null;
+  let wilsonAsked = false;
+  const applyTexture = (): void => {
+    const t = wilsonOn && wilsonTex ? wilsonTex : texture;
+    ball?.setTexture(t);
+    inset?.setTexture(t);
+  };
+  const setWilson = (on: boolean): void => {
+    wilsonOn = on;
+    saveWilson(on);
+    if (on && !wilsonAsked) {
+      wilsonAsked = true;
+      void loadMapTexture(WILSON_TEXTURE_URL, ctx.signal).then((t) => {
+        if (!t) return;
+        wilsonTex = t;
+        scope.onDispose(() => wilsonTex?.dispose());
+        applyTexture();
+      });
+    }
+    applyTexture();
+  };
   let ball: MoonBall | null = null;
   let light: THREE.DirectionalLight | null = null;
   let sprG: SunSprite | null = null;
@@ -612,6 +636,7 @@ function create(ctx: DemoContext): DemoInstance {
           { type: "place", id: "lock-place", label: "Lock place", value: lockPlace, presets, onChange: (p) => setLockPlace(p) },
           { type: "readout", id: "lock-angle", label: "Angle between your view and the locked face", value: "…", tone: "model-flat", hint: "0° is looking straight at the middle of the face. Over 90° the face is turned away from you." },
           { type: "readout", id: "lock-far", label: "Far side visible", value: "…", tone: "model-flat", hint: "The share of the Moon's disc, as you see it, that is far side. It rises with the angle at the Moon between the locked place and you, not with how far away you are on the ground: with the lock on London, Quito (10,083 km away) is 20.8° and Calgary (7,220 km away) is 30.5°, because the Moon is not over the lock place." },
+          { type: "toggle", id: "wilson", label: "Wilson mode", value: wilsonOn, onChange: (v) => setWilson(v) },
         ],
       },
       {
@@ -1206,6 +1231,17 @@ function create(ctx: DemoContext): DemoInstance {
       start: startTrueScale,
       cancel: cancelTrueScale,
     },
+    wilson: {
+      get on() {
+        return wilsonOn;
+      },
+      /** The address of the picture on the Moon ball now (the one in the observer's inset is always the same). */
+      get ballMap() {
+        const m = (ball?.mesh.material as THREE.MeshLambertMaterial | undefined)?.map;
+        return (m?.image as HTMLImageElement | undefined)?.src ?? null;
+      },
+      set: setWilson,
+    },
     faceLock: {
       get on() {
         return lockOn;
@@ -1237,6 +1273,7 @@ function create(ctx: DemoContext): DemoInstance {
       if (texture) scope.onDispose(() => texture?.dispose());
       setupObjects();
       setupLabels();
+      if (wilsonOn) setWilson(true);
 
       // a link may carry the two places, how far along, the time, and the face rule
       const q = linkParams();
