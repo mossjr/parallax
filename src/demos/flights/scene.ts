@@ -199,8 +199,12 @@ export class FlightScene {
     return { group, body, halo };
   }
 
+  /** The id the picture's pick answers with: the chosen route's. Round 3: only the chosen route's lines and aircraft can be hovered. */
+  activeId = "active";
+
   /** New route or new matching latitude: the lines and the ring are rebuilt on the next `refresh`. */
-  setRoute(from: LatLon, to: LatLon, lines: RouteLines, matchLatDeg: number): void {
+  setRoute(from: LatLon, to: LatLon, lines: RouteLines, matchLatDeg: number, id = "active"): void {
+    this.activeId = id;
     this.from = from;
     this.to = to;
     this.route = lines;
@@ -253,28 +257,34 @@ export class FlightScene {
    * behind the camera; `hidden` says whether a scene point is behind the globe.
    */
   pick(px: number, py: number, tolPx: number, t: number, k: number, project: (p: THREE.Vector3, out: { x: number; y: number }) => boolean, hidden: (p: THREE.Vector3) => boolean): { id: string; distPx: number } | null {
-    let best: { id: string; distPx: number } | null = null;
+    // Round 3: only the CHOSEN route can be picked (its globe path, its flat path and its aircraft); every other route is ignored
+    if (!this.route) return null;
     const a = { x: 0, y: 0 };
     const b = { x: 0, y: 0 };
     const v = this.pickOut;
-    for (const r of this.bg) {
-      let d = Infinity;
-      for (const path of [r.globePath, r.flatPath]) {
-        let have = false;
-        const step = Math.max(1, Math.floor(path.length / 48));
-        for (let i = 0; i < path.length; i += step) {
-          const q = path[Math.min(i, path.length - 1)]!;
-          this.lifted(q.lat, q.lon, t, k, LIFT.route, v);
-          const ok = project(v, b) && !hidden(v);
-          if (ok && have) d = Math.min(d, segDist(px, py, a.x, a.y, b.x, b.y));
-          else if (ok && !have) d = Math.min(d, Math.hypot(px - b.x, py - b.y));
-          have = ok;
-          a.x = b.x;
-          a.y = b.y;
-        }
+    let d = Infinity;
+    for (const path of [this.route.globePath, this.route.flatPath]) {
+      let have = false;
+      const step = Math.max(1, Math.floor(path.length / 96));
+      for (let i = 0; i < path.length + step; i += step) {
+        const q = path[Math.min(i, path.length - 1)]!;
+        this.lifted(q.lat, q.lon, t, k, LIFT.route, v);
+        const ok = project(v, b) && !hidden(v);
+        if (ok && have) d = Math.min(d, segDist(px, py, a.x, a.y, b.x, b.y));
+        else if (ok && !have) d = Math.min(d, Math.hypot(px - b.x, py - b.y));
+        have = ok;
+        a.x = b.x;
+        a.y = b.y;
       }
-      if (d <= tolPx && (!best || d < best.distPx)) best = { id: r.id, distPx: d };
     }
+    // the aircraft count as part of the route: a disc of about 14 px about each
+    for (const kind of ["globe", "flat", "third"] as const) {
+      const ac = this.planes[kind];
+      if (!ac.group.visible) continue;
+      v.setFromMatrixPosition(ac.group.matrix);
+      if (project(v, b) && !hidden(v)) d = Math.min(d, Math.max(0, Math.hypot(px - b.x, py - b.y) - 14));
+    }
+    const best = d <= tolPx ? { id: this.activeId, distPx: d } : null;
     return best;
   }
 
@@ -341,7 +351,7 @@ export class FlightScene {
   private paintHover(t: number, k: number): void {
     if (!this.hlDirty) return;
     this.hlDirty = false;
-    const r = this.hoverId === null ? undefined : this.bg.find((x) => x.id === this.hoverId);
+    const r = this.hoverId === null ? undefined : this.hoverId === this.activeId && this.route ? this.route : this.bg.find((x) => x.id === this.hoverId);
     if (!r) return;
     this.hlGlobe.fill((i, out) => {
       const p = r.globePath[Math.round((i / (this.hlGlobe.samples - 1)) * (r.globePath.length - 1))]!;

@@ -57,6 +57,12 @@ export const methods: MethodsBlock = {
       sources: ["cruise-references"],
     },
     {
+      label: "Samples for the traced lengths",
+      default: "256 points to start, doubled until the length changes by 0.01% or less (at least 512 points are used)",
+      basis: "ours",
+      why: "A sampled path is a polyline, never longer than the curve it stands for, so we double the number of points until the length stops changing. The test suite checks the result against an independent integration of the curve's speed, and checks that doubling from 256 points up changes each length by less than 0.1%.",
+    },
+    {
       label: "Typical scheduled time of each route",
       default: "Typical scheduled time, with the page and the date we checked it",
       basis: "measured",
@@ -78,6 +84,9 @@ export const methods: MethodsBlock = {
       { label: "Mode 'cruise speed to time'", text: "t = d / c;  difference from the airline's time = t - T, and t / T - 1", where: "the same arithmetic for both models" },
       { label: "The two modes are one comparison", text: "t / T = (d / c) / (d / v) = v / c", where: "so the percentage is the same in both modes, for every route and both models; only the unit differs (km/h or minutes). They are not two independent checks" },
       { label: "Latitude of a route's midpoint (the chart's x axis)", text: "latitude of normalise( uA + uB )", where: "uA and uB are the unit vectors of the two airports. It is the same for both models and for the return flight, and is not the mean of the two latitudes" },
+      { label: "'Traced': each path measured on the other model", text: "the same ground points, drawn in the other model's geometry; the length of what results", where: "'Globe route, traced on the disc' is the great circle placed on the disc point by point. 'Flat route, traced on the globe' is the disc's straight line mapped back to places on the sphere. It is geometry only: no time, speed, wind or routing comes into it" },
+      { label: "Traced length on the disc", text: "L = Σ |P(sᵢ₊₁) − P(sᵢ)|  over points sᵢ along the great circle", where: "P is the place on the disc, radius k · R · c, direction = longitude; the segments are straight, so the sum approaches the curve's length from below" },
+      { label: "Traced length on the globe", text: "L = Σ great-circle distance( Q(uᵢ), Q(uᵢ₊₁) )  over points uᵢ along the disc's straight line", where: "Q is the place under a disc point (the inverse of P); it is never shorter than the great circle between the two airports, since that is the shortest path on the sphere" },
       { label: "Where flat equals globe, for one route", text: "k* = globe distance / flat distance at k = 1", where: "then the matching latitude follows from k = sin c₀ / c₀" },
     ],
   },
@@ -89,6 +98,7 @@ export const methods: MethodsBlock = {
   limits: [
     "Winds, air routes, taxiing, holding and traffic are not modelled. Scheduled and typical times include them; neither model does.",
     "The speeds shown are distance divided by time, not measured speeds.",
+    "The traced distances are geometric only. They say how long the same ground points are when drawn in the other model's geometry; they are not a flight time, not a route anyone flew, and they use no schedule, wind or speed. The times and speeds in the table use each model's own route.",
     "Real flights do not follow great circles exactly. We draw the shortest path on each model, not the path flown.",
     "Scheduled and typical times are a snapshot from third-party sites and change; the card shows the source and the date we checked.",
     "Spherical distances can differ from ellipsoidal ones by up to about 0.3%.",
