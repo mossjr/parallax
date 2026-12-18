@@ -5,7 +5,7 @@ Everything here is our own drawing, made from code: the panel pattern, the scuff
 Map conventions are the same as public/moon/moon-color.jpg: equirectangular, the middle of the image is longitude 0 (the sub-Earth point), east to the right, north up.
 The face sits on the near side, centred on longitude 0, latitude 0, with the top of the head toward the north pole, so it turns exactly as the real near-side face does.
 
-Run:  python3 scripts/wilson-texture/make_wilson.py   (needs numpy, scipy and Pillow). Writes public/moon/wilson-2048.jpg and wilson-1024.jpg (plus wilson-512.jpg).
+Run:  python3 scripts/wilson-texture/make_wilson.py   (needs numpy, scipy and Pillow). Writes public/moon/wilson-ball.jpg, 1024 x 512.
 """
 import os
 import sys
@@ -115,7 +115,8 @@ yel = np.clip(0.5 + 0.5 * fbm(900, 2, 60), 0, 1)
 img = img * (1 - 0.06 * yel[..., None]) + np.array([0.93, 0.84, 0.62]) * (0.06 * yel[..., None])
 
 # ---- the face. A hand-painted handprint on the near side, drawn on the view from Earth (orthographic, x east to the right, y north up)
-ys, xs = Y, X
+FS = 1.45  # the face is drawn in "face units" (the ball's radius divided by FS), so it fills about 28% of the map's width and still reads on a 160 px ball
+ys, xs = Y / FS, X / FS
 near = Z > 0.0
 
 
@@ -136,15 +137,15 @@ def blob(e, soft=0.05):
 
 
 # the palm: a wide, slightly lopsided oval, tilted a few degrees; the heel is the wider, lower part
-palm = blob(ellipse(0.01, -0.06, 0.40, 0.46, 0.05), 0.09)
-heel = blob(ellipse(-0.01, -0.27, 0.31, 0.22, 0.02), 0.10)
+palm = blob(ellipse(0.01, -0.03, 0.50, 0.40, 0.05), 0.09)
+heel = blob(ellipse(-0.01, -0.22, 0.38, 0.17, 0.02), 0.10)
 hand = np.maximum(palm, heel)
-# four fingers and a thumb, pressed above and to the side: each a long rounded smear
+# four fingers and a thumb, pressed above and to the side: short rounded smears
 fingers = np.zeros((H, W))
-fdefs = [(-0.26, 0.50, 0.080, 0.21, -0.22), (-0.085, 0.59, 0.084, 0.24, -0.07), (0.105, 0.60, 0.084, 0.24, 0.06), (0.285, 0.51, 0.076, 0.20, 0.24)]
+fdefs = [(-0.34, 0.37, 0.095, 0.15, -0.22), (-0.115, 0.44, 0.100, 0.17, -0.07), (0.12, 0.45, 0.100, 0.17, 0.06), (0.34, 0.38, 0.090, 0.15, 0.24)]
 for cx, cy, rx, ry, rot in fdefs:
     fingers = np.maximum(fingers, blob(ellipse(cx, cy, rx, ry, rot), 0.16))
-thumb = blob(ellipse(-0.36, 0.07, 0.065, 0.17, -0.7), 0.15)
+thumb = blob(ellipse(-0.50, 0.02, 0.085, 0.17, -0.8), 0.15)
 hand = np.maximum(hand, np.maximum(fingers, thumb))
 hand = hand * near
 
@@ -155,7 +156,7 @@ hand = np.clip(0.55 * hand + 0.45 * gaussian_filter(hand, (16, 3.5), mode="wrap"
 drag = fbm(6, 3, 80)
 streak_y = gaussian_filter(rng.standard_normal((H, W)), (26, 2.4), mode="wrap")
 streak_y /= np.abs(streak_y).max()
-inner = np.clip(1.0 - ellipse(0.0, -0.05, 0.40, 0.46), 0, 1)
+inner = np.clip(1.0 - ellipse(0.0, -0.03, 0.50, 0.40), 0, 1)
 thick = 0.50 + 0.28 * inner + 0.34 * streak_y + 0.14 * drag
 thick = np.clip(thick, 0, 1)
 # the fingertips and the very edge are thinner and patchy
@@ -163,11 +164,11 @@ edge_thin = np.clip(hand * 1.0, 0, 1) ** 0.7
 cover = hand * np.clip(thick * 1.2 * edge_thin + 0.04, 0, 1)
 # dry spots and bristle-like skips
 dry = fbm(10, 3, 81)
-cover *= np.clip(1.0 - np.clip((dry - 0.18) * 2.6, 0, 1), 0, 1)
+cover *= np.clip(1.0 - np.clip((dry - 0.30) * 2.6, 0, 1), 0, 1)
 skip = np.clip((streak_y - 0.45) * 3.0, 0, 1)
 cover *= 1.0 - 0.55 * skip
 # a smear trailing down and to the right from the heel, where the hand was pulled away
-trail = blob(ellipse(0.10, -0.48, 0.20, 0.12, -0.5), 0.30) * 0.45 * near
+trail = blob(ellipse(0.12, -0.42, 0.22, 0.10, -0.5), 0.30) * 0.45 * near
 cover = np.maximum(cover, trail * np.clip(0.6 + 0.5 * streak_y, 0, 1))
 cover = np.clip(cover, 0, 0.90)
 
@@ -189,19 +190,19 @@ def dab(cx, cy, rx, ry, rot, seed):
     return c
 
 
-eyeL = dab(-0.17, 0.14, 0.072, 0.090, 0.15, 90)
-eyeR = dab(0.15, 0.17, 0.066, 0.084, -0.2, 91)
+eyeL = dab(-0.21, 0.11, 0.080, 0.095, 0.15, 90)
+eyeR = dab(0.19, 0.13, 0.074, 0.090, -0.2, 91)
 eyes = np.clip(eyeL + eyeR, 0, 1)
 eyes = np.clip(0.6 * eyes + 0.4 * gaussian_filter(eyes, (9, 2.5), mode="wrap"), 0, 1) * (1.0 - 0.35 * np.clip((fbm(8, 2, 93) - 0.2) * 2, 0, 1))  # smeared, with a skip or two where the finger lifted
 img = img * (1 - 0.92 * eyes[..., None]) + eye_dark * (0.92 * eyes[..., None])
 
 # a nose smudge: one short dab of a lighter reddish brown (enough to read as a face, not a drawing of one)
-nose = np.clip((1.0 - ellipse(-0.01, -0.03, 0.045, 0.06, 0.1) + fbm(14, 2, 92) * 0.12) / 0.2, 0, 1) * near
+nose = np.clip((1.0 - ellipse(-0.01, -0.03, 0.05, 0.065, 0.1) + fbm(14, 2, 92) * 0.12) / 0.2, 0, 1) * near
 img = img * (1 - 0.42 * nose[..., None]) + paint_dark * (0.42 * nose[..., None])
 
 # the smile: one wide stroke of a finger, drawn as a curved band; thicker in the middle, ending in two small upturned ends
-smile_c = (0.015, 0.11)  # the centre of the arc's circle (a little off to one side: a hand-drawn smile is not centred)
-R = 0.30
+smile_c = (0.01, 0.07)  # the centre of the arc's circle (a little off to one side: a hand-drawn smile is not centred)
+R = 0.27
 ang = np.arctan2(ys - smile_c[1], xs - smile_c[0])  # the arc is the lower part of a circle
 dist = np.sqrt((xs - smile_c[0]) ** 2 + (ys - smile_c[1]) ** 2)
 a0, a1 = np.deg2rad(-152), np.deg2rad(-27)
@@ -219,7 +220,7 @@ img = img * (1 - 0.9 * mouth[..., None]) + eye_dark * (0.9 * mouth[..., None])
 
 # a few drips under the heel and the mouth: thin runs that follow gravity (down the map)
 drip = np.zeros((H, W))
-for cx, y0, ln, wd in [(-0.12, -0.50, 0.12, 0.012), (0.03, -0.56, 0.20, 0.010), (0.20, -0.42, 0.10, 0.010), (-0.28, -0.40, 0.08, 0.009)]:
+for cx, y0, ln, wd in [(-0.12, -0.38, 0.10, 0.012), (0.03, -0.42, 0.14, 0.010), (0.20, -0.33, 0.08, 0.010), (-0.28, -0.30, 0.07, 0.009)]:
     d = np.clip(1 - np.abs(xs - cx) / (wd * (1 + 0.8 * fbm(8, 2, 100))), 0, 1) * ((ys < y0 + 0.02) & (ys > y0 - ln))
     drip = np.maximum(drip, d * near)
 img = img * (1 - 0.55 * drip[..., None]) + paint * (0.55 * drip[..., None])
@@ -231,9 +232,8 @@ img = np.clip(img, 0, 1)
 im = Image.fromarray((img * 255 + 0.5).astype(np.uint8))
 
 os.makedirs(OUT, exist_ok=True)
-for w, name, q in [(2048, "wilson-2048.jpg", 86), (1024, "wilson-1024.jpg", 88), (512, "wilson-512.jpg", 90)]:
-    out = im.resize((w, w // 2), Image.LANCZOS)
-    p = os.path.join(OUT, name)
-    out.save(p, quality=q, optimize=True, progressive=True)
-    print(name, out.size, os.path.getsize(p), "bytes")
+out = im.resize((1024, 512), Image.LANCZOS)  # the same size as moon-color.jpg
+p = os.path.join(OUT, "wilson-ball.jpg")
+out.save(p, quality=84, optimize=True, progressive=True)
+print("wilson-ball.jpg", out.size, os.path.getsize(p), "bytes")
 sys.exit(0)
