@@ -970,6 +970,105 @@ Stage (penumbral, partial, total), local time per observer, Moon altitude per ob
 
 Acceptance, in addition to the per-task rows: (1) at the default, the same stage is shown at all observers at all times; (2) the inset's shadow circle radius divided by the Moon's radius equals `r_u / Rm` from core to 0.1%; (3) the true-scale animation returns to the exact starting pose; (4) switching to the flat model never shows a shadow unless the sources state one; (5) other demos are unchanged (the `uMoonRegion` flag defaults off).
 
+### 6.9 A sense of scale (Demo 7, working title)
+
+**Idea (Kyle, via Arjun).** A guided tour of side-view frames, each centred on one object at true size, standing on an Earth with no hills. A straight **level line** (the flat model's level surface) and the **globe's curve** are drawn together, touching at the object's foot. At every step the picture zooms out so the object fills about the same share of the screen, and the gap between line and curve changes with it: too small to see at human scale, plain at orbital scale. Very little else: one **step slider** (plus Previous and Next, the arrow keys, and "Play tour"). No commentary. The two lines are labelled "level line (flat model)" and "globe surface (R = 6,371 km)", and every other statement is a number or a cited fact. New files: `src/core/scale.ts` (Karan: the maths and the step data; the module may not do its own arithmetic) and `src/demos/sense-of-scale/` (the module, one full-stage 2D canvas in the overlay root, `usesLocation: false`, outside view only, the 3D main pass off through `setMainPassEnabled`, as Over the horizon does).
+
+#### 6.9.1 One number drives everything
+
+The whole picture is a pure function of one real number **p**, from 0 to N − 1 (N steps, 17 with the optional last one). A slider drag sets p directly. Previous, Next and the arrow keys animate p to the next whole number with an ease-in-out; "Play tour" animates p through the steps with a pause on each whole number. Nothing else is stored, so scrubbing, stepping and the tour can never disagree, there is no animation state to get stuck in, and a test can call `frameAt(p, steps)` and compare numbers.
+
+- **Between steps (p = i + t, 0 to 1):** frame height Hm = exp((1 − t) ln Ha + t ln Hb) (log zoom: equal ratios take equal time). The camera centre follows the zoom linearly in size: u = (Hm − Ha) / (Hb − Ha), cy = cya + (cyb − cya) u, cx = 0. Because the "foot stays on screen" condition (|cy| is at most 0.45 Hm) is linear in (Hm, cy), the interpolation of two frames that satisfy it satisfies it everywhere between them. Interpolating cy linearly in t instead puts the foot off the screen for the big jumps, as the arithmetic shows (a 100 times zoom, t = 0.3: offset 15 Ha against a half height of 2 Ha).
+- **Step animation length:** 0.8 s + 0.18 s per unit of |ln(Hb / Ha)|, at most 2.8 s, with a smoothstep ease. Tour: the same move, then a hold of 5 s, then the next. Reduced motion: no travel, a 0.25 s cross-fade between whole steps, and the tour holds 7 s.
+- **Slider:** 0 to N − 1, step 0.01 (a fine scrub), the keyboard moves by whole steps; `aria-valuetext` "Step 9 of 17: airliner at cruise, 10.7 km". Previous and Next are buttons (disabled at the ends); the card is a polite live region that updates only when a whole step is reached (or the drag stops), not on every move.
+- The link may carry `#step=9` (a number from 1 to N) to open on a step; the demo writes it when the step settles, so a step can be shared. No other state is remembered.
+
+#### 6.9.2 The frame
+
+Every step is **extent** [lo, hi] in metres above sea level: an object standing on the ground is [0, height]; an object at altitude (an airliner, the ISS) is [0, altitude + its own height]; the Mariana Trench is [−10,935 m, +8,849 m] (so the trench and an Everest ghost, the two things the card compares, are in one frame: 19.8 km of extent, a frame 33.0 km high, an edge drop of 67 m, 1.5 px on a 720 px frame). The frame is built by two rules.
+
+1. **The object fills 0.6 of the frame height:** Hm = (hi − lo) / 0.6 and cy = (hi + lo) / 2. (Steps 15 to 17 are the exceptions, below.)
+2. **The logical frame is always 16:9.** The numbers on the card refer to the 16:9 frame (width Wm = 16/9 Hm), whatever the screen. On a taller stage (a phone held upright) the 16:9 frame is fitted to the width and centred, and the card sits below it; on a wider stage the lines and the curve simply continue to the screen edges (the same maths), with small ticks marking the frame edges. So one step gives the same figures on every device, and the oracle needs no screen size.
+
+The ground and the sea are not drawn as fills. There is no terrain: the Earth is the level line and the curve, nothing else.
+
+**The curve in double precision, without cancellation.** The globe surface, in metres, with the foot at the origin and y up: for an angle θ from the foot, the point is (R sin θ, −R (1 − cos θ)) with 1 − cos θ written 2 sin²(θ/2). The drop at distance x along the tangent is the stable form `x² / (R + sqrt(R² − x²))`, not `R − sqrt(R² − x²)` (which loses every digit at human scale: at x = 2.6 m the drop is 5.3e-7 m and R² has no digits that small). The polyline is sampled in θ (not in x), 257 points across the visible θ range, so the same code draws a 5 m frame, a 1,000 km frame and the whole circle (θ from −π to π once half the frame width exceeds R). Everything is converted to pixels last, `(y − cy) × s` with s = pixels per metre, so the large offsets cancel at full double precision (the worst case, the whole Earth, has |cy| of 6.4 million metres against a pixel of 30 km: no problem).
+
+**Where the lines stop being invisible (k = 0, a 720 px high frame, my design check with draft heights; Karan's cited figures replace them).** The drop at the frame's edge as a share of the picture: person 0.0001 px, house 0.0007, Eiffel Tower 0.02, Burj Khalifa 0.06, Everest 0.66, airliner 0.79, Concorde 1.4, the jump 2.9, the Kármán line 7.4, the ISS 31 px. So the curve is under one pixel for the first nine steps and the card gives the true number; nothing is exaggerated, and there is no "exaggeration" control (Over the horizon has one because its strips need it; this demo's point is that nothing is magnified). An optional line on the card, "Gap at the edge of the picture: 0.0001 px", says so.
+
+**Steps 15 to 17 (no object height).**
+- **15, the width of the contiguous United States:** an arc of the stated length (Karan fixes what is measured: the east-west extent along a great circle through its middle, with the cited figure) drawn **on the curve**, with a bracket, beside the straight chord between its ends. The frame fits the arc: Hm = (the arc's length) / 0.6 / (16/9), so the arc fills 0.6 of the frame width, cy = the arc's mid-height. For 4,500 km that is a 4,219 km high, 7,500 km wide frame; the chord is 4,407 km and the middle of the chord is 393 km above the arc (all computed in `scale.ts`, and the card shows them).
+- **16, the whole Earth with the Moon at true size:** the Earth's circle and the Moon's circle (diameter 3,474.2 km, the Moon's mean figure, Moon-face's own constant) side by side, the level line as a tangent at the foot, the Earth's diameter filling 0.6 of the height (so the Moon is 118 px on a 720 px frame). They are drawn touching-distance apart with a visible break mark, and the label says "gap not to scale"; the real distance is the next step.
+- **17 (optional, last):** the Moon at its true average distance: Earth and Moon discs and a scale bar, 384,400 km centre to centre (the average; the card also shows the instant's distance from the Moon-face ephemeris if the user has been to Moon-face, otherwise only the average), frame width 1.25 times the distance: the Earth is 34 px and the Moon 9 px on a 1,280 px wide frame. No level line, no curve (there is no horizon at this scale), and the card says so. Arjun decides whether it ships (D55).
+
+#### 6.9.3 The card (all figures computed in `src/core/scale.ts` from `horizon.ts`)
+
+For each step, from the top of the object (for an altitude object, the altitude; for the trench, the sea surface, which is height 0):
+
+| Figure | Formula (k = 0, R = 6,371.0088 km, `HORIZON_EARTH_RADIUS_KM`) | Core function |
+|---|---|---|
+| Height | the cited figure, with its source | step data |
+| Distance to the horizon | d = sqrt(h (2 R + h)) | `horizonDistance(h)` |
+| Horizon dip | acos(R / (R + h)) | `horizonDip(h)` |
+| Drop of the curve at the frame's edge (distance W/2 from the foot) | x² / (R + sqrt(R² − x²)) | `edgeDropM(x)` (new, `scale.ts`) |
+| The same in screen pixels | edge drop × pixels per metre (a live readout, the one number that depends on the screen) | the module |
+| One fact | a sentence with a cited number (Karan) | step data |
+
+The Everest card checks against Arjun's brief: d = 335.9 km, dip 3.02°; the airliner (10,668 m): d = 368.8 km, dip 3.31°. The trench card shows its depth against Everest's height ("deeper than Everest is high": 10,935 m against 8,849 m), the horizon from sea level (0), and no dip. **Refraction is one optional line**, a switch "Include standard refraction (k = 1/7)" that is off by default: it changes only the distance and the dip (the same `horizonDistance(h, k)` and `horizonDip(h, k)`, with the card saying "light bending along the path; Over the horizon explains it"); the drawn sight line stays the geometric one.
+
+The units setting (km or miles) applies to every distance; heights keep their metres (feet in brackets for the airliner, Concorde and the jump, because the cited figures are in feet).
+
+#### 6.9.4 Drawing, layer by layer
+
+1. **Background and the frame ticks** (opaque, so the demo clears whatever sits below).
+2. **The gap between the two lines**, shaded faintly in one neutral colour (not a model colour) so that the difference is the thing the eye sees; its label is "gap" with the edge value. At steps where the gap is under a pixel nothing is drawn.
+3. **The level line** (1.5 px, solid, the flat model's colour) across the whole stage, labelled "level line (flat model)", and **the curve** (the globe model's colour, 3 px, translucent, drawn beneath the line) labelled "globe surface (R = 6,371 km)". Where they coincide both stay visible: the line is the thin one on top of the thicker translucent curve. The two labels sit at the right end, one above and one below, with at least 20 px between them (the label layout: place each wanted label, then push them apart vertically in order, never past the frame; labels are 12 px or more on phones, 13 px on desktop).
+4. **Ghosts:** for comparison, the earlier steps' objects whose on-screen height is at least 14 px and at most the frame height are drawn at 18% opacity, largest first, each shifted left by 4% of the frame width more than the one before, with a 12 px label each. (So at Everest, Burj Khalifa and the Eiffel Tower stand beside it, small; at the trench, Everest stands above the line.) Ghosts are for scale only and carry no figures.
+5. **The object:** the silhouette (Aditya, original art; one closed path per object in a unit box, scaled to the object's cited width and height; where only a height is cited the silhouette is stylised and the Methods says "only the height is a measurement"), standing on the foot. A **marker ring** (a 14 px circle, a dashed vertical altitude rule from the line to the object, and the label) is added when the silhouette is under 14 px high, as for the airliner (a 70 m object in a 17 km frame, 3 px), the Concorde, the jump and the ISS. The ring is the only exaggeration on the screen and it is a marker, not the object.
+6. **The sight line:** a thin dashed line from the object's top, sloping down by the dip angle, to the right edge, labelled "to the horizon: 368.8 km →" with its dip angle (the card says the same, so the picture can be read without the card). It meets the curve at the horizon, which is off the frame for every step up to the ISS (the horizon is 368 km away in a 31 km wide frame); the label's arrow says so. For the trench step (no height above the sea) there is no sight line.
+7. **The trench** is drawn as a depth rule (a vertical bar from the line down to −10,935 m, with ticks at 0 and the bottom, and its label), not a shape: no profile of the trench is cited, so none is drawn. The label reads "Challenger Deep, 10,935 m below sea level (about 10.9 km)".
+8. **Step 16 and 17 extras:** the Earth's centre (a small plus, "centre of the globe"), the circle's label "globe surface (R = 6,371 km)", the Moon's label "Moon, 3,474 km across", the 17 scale bar.
+9. **Text sizes:** nothing under 12 px; on phones the card is below the picture, the label font does not shrink with the zoom.
+
+Canvas size is CSS size times device pixel ratio (at most 2); the demo redraws only when p, the size, the units or the refraction switch change (not every frame), plus every frame during a move. Cost: about 300 path points and a handful of silhouettes, negligible.
+
+#### 6.9.5 Contract for Karan (`src/core/scale.ts`, `ScaleStep`)
+
+```
+interface ScaleStep {
+  id: string; label: string;          // "airliner at cruise"
+  kind: "stands" | "altitude" | "depth" | "arc" | "earth-moon" | "earth-moon-distance";
+  extentM: [number, number];          // [lo, hi] above sea level, metres (see 6.9.2)
+  heightM: number;                    // the cited figure the card shows (altitude for an altitude object)
+  widthM?: number;                    // the object's cited width for the silhouette, if cited
+  objectHeightM?: number;             // an altitude object's own height (airliner about 17 m), if cited
+  silhouetteId: string;
+  fact: { text: string; sourceIds: string[] };
+  sourceIds: string[];                // the height's sources (with the dates they were read)
+}
+export const SCALE_STEPS: readonly ScaleStep[];
+export function frameAt(p: number, steps = SCALE_STEPS): { hm: number; wm: number; cyM: number; stepIndex: number; t: number };
+export const edgeDropM: (xM: number) => number;     // the stable form above
+export function stepFigures(step, refractionK = 0): { heightM; horizonKm; dipDeg; edgeXKm; edgeDropM; frameHm; frameWm };
+```
+Rules the tests enforce: the extents are non-decreasing in frame height from step to step (a tour that zooms in for one step is wrong; the draft list breaks it three times, so: put the car first or use one whose roof is at least 1.75 m, use a tall lighthouse such as the 59.4 m Cape Hatteras one rather than the 116 m tree, which is taller than the Statue of Liberty, and **put the Mariana Trench after the Concorde**: its frame, with the Everest ghost, is 19.8 km of extent against the Concorde's 18.3 km, while the airliner's is 10.7 km. The tour order becomes person, car, house, lighthouse, Statue of Liberty, Eiffel Tower, Burj Khalifa, Everest, airliner, Concorde, trench, the jump, the Kármán line, the ISS, the United States, the Earth and Moon, the Moon's distance); `frameAt` is continuous and the foot is in the frame at every p in 0..N−1 on a fine grid; `edgeDropM` agrees with the exact `R − sqrt(R² − x²)` in high precision (Python `decimal`) to 1e-9 relative for x from 1 m to 3,000 km; horizon and dip agree with `horizon.ts` and with an independent calculation; every step's heights, widths and facts carry a source that was read, with the date. The Methods block: each size (measured, cited), the three formulas, the frame rules (ours: 16:9, fill 0.6), "the level line is the flat model's level surface; the Earth is drawn without hills", the refraction line, and the limits (silhouettes are stylised, the trench has no profile, the arc width's definition).
+
+#### 6.9.6 Tasks and acceptance
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| K7a | `scale.ts`: steps, cited sizes and facts, `frameAt`, `edgeDropM`, `stepFigures`, tests (monotone frames, foot in frame, stable drop, oracle values) | Karan | Every step cited; tests pass |
+| K7b | `methods.ts` for the demo and its sources (13 to 17 new ids) | Karan | The page builds; every claim has a source |
+| U7a | `src/demos/sense-of-scale/`: module, canvas drawing 6.9.4, slider, buttons, keys, tour, reduced motion, `#step`, the registry entry as "soon" until usable | Vikram or Rohan (after Wilson mode is live) | The acceptance below |
+| U7b | Layout: stage, slider and card at desktop, tablet and phone (the 16:9 frame letterboxed); the type scale and the line and curve styles | Aditya | Design handed over |
+| U7c | The 17 silhouettes (original art, no brand marks, a unit-box closed path each) | Aditya | Licence check passed |
+| Q7 | Test plan and an independent oracle: for every step the extent, frame, edge drop, horizon and dip, at several p | Siddharth | Passes against `scale.ts` and the page |
+| S7 | Art and licences; tone check ("level line (flat model)" and "globe surface" only, no judgement) | Kabir | Reviewed |
+
+**Acceptance:** (1) for every step the card's horizon distance and dip agree with Over the horizon's readout for the same height (Everest 335.9 km and 3.02°, airliner 368.8 km and 3.31°); (2) on a 1280 × 720 stage the edge drop in pixels is below 1 px up to the airliner and about 31 px for the ISS; (3) stepping Previous and Next from any step and back returns to exactly the same frame (a test on `frameAt`); (4) scrubbing the slider is continuous (no jump in the picture between neighbouring p); (5) the foot is visible at every p; (6) with reduced motion there is no travel; (7) at 375 px wide the card is below the picture and nothing is under 12 px; (8) the wording is exactly as above and no sentence judges a model; (9) the other demos still draw after this one (main pass off and back on); (10) no network call.
+
+**Open questions for Arjun (D51 to D55 below):** the list order (the car and the tree against the monotone rule), the optional step 17, and what "the width of the contiguous United States" measures.
+
 ## 7. Audio manager
 
 Web Audio API graph (`src/audio/manager.ts`):
@@ -1238,6 +1337,12 @@ Order: Karan K5a to K5c and Aditya A5 start when they have capacity; Rohan build
 - **D48 (Moon round 4). "Lock the Moon's face to a place" aims the face axis from the Moon at the chosen ground point and keeps, for an observer at that place, the tilt the flat model's own face rule gives them there; it is a what-if, off by default, flat model only, with its own place picker.** The only face statement we found in the flat sources (FES wiki, Electromagnetic Acceleration) says everyone sees the face pointing straight down because light bends upward; no source turns the Moon toward one place. Option: no tilt rule (north up at the lock place), which hides the changing tilt over the night. Recommended: as built.
 - **D49 (Moon round 4). The panel states what the wiki says (everyone sees the downward face because light bends), not "the Moon's face is turned toward observers".** The brief's sentence would attribute a claim the source does not make. Needs Arjun's nod for the neutral wording.
 - **D50 (Moon round 4). "Show true scale" keeps the viewer's own view direction (no orbit to side-on); distance and target only, via an optional engine override that never touches the camera's own state.** The return to the previous pose is therefore exact. Option: orbit side-on as 6.3.11 said (needs an orientation override as well). Recommended: as built.
+
+- **D51 (Demo 7). The whole picture is a pure function of one number p (0 to N − 1); the slider sets it, Previous, Next, the keys and the tour animate it.** No animation state, so scrubbing, stepping and the tour cannot disagree, and the oracle tests `frameAt(p)` directly. Option: a separate step index plus a tween (simpler to read, but it needs a second state for dragging).
+- **D52 (Demo 7). The logical frame is always 16:9 and every card figure refers to it; the screen only scales or letterboxes it.** The figures are then the same on every device. Option: the frame follows the stage's own shape (a phone would show a narrower, less curved frame and different numbers).
+- **D53 (Demo 7). Frames get larger or stay equal at every step, and the Mariana Trench moves after the Concorde, in a frame that also holds an Everest ghost.** The brief's order zooms in at the car (1.5 m after 1.75 m), the tree (116 m after the Statue of Liberty's 93 m) and, with an Everest ghost, the trench. Option: keep the brief's order and accept three small zoom-ins. Recommended: the new order.
+- **D54 (Demo 7). The curve is drawn from the stable drop `x² / (R + sqrt(R² − x²))` and sampled in angle; nothing is magnified, there is no exaggeration control.** The point of the demo is that the lines coincide until the scale is large; a gap under a pixel is stated on the card, not enlarged. Option: an "exaggerate the gap" control as in Over the horizon (rejected: it would undo the point).
+- **D55 (Demo 7). Step 17 (Earth and Moon at the Moon's true distance) is optional, and "the width of the contiguous United States" is an arc length along a great circle through its middle, with its cited figure and chord.** Arjun decides whether step 17 ships and Karan fixes the measurement and source for step 15.
 
 ## 14. Risks
 
