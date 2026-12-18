@@ -13,4 +13,14 @@
 
 Artist, licence and file page of both photos were read from the Wikimedia Commons API (extmetadata), not typed from memory. If the app keeps either photo, the credit shown in the card must stay (photographer, licence, link), and the enlarged view shows the full credit.
 
+### Demo 7, "View from here" (mock-up photos only)
+
+| File | Photo | Author | Licence | Page | Retrieved |
+|---|---|---|---|---|---|
+| `assets/scale/iss64-limb-western-australia.jpg` | ISS-64, Earth's limb above Western Australia (20 Nov 2020) | NASA | Public domain | commons.wikimedia.org/wiki/File:ISS-64_Earth%27s_limb,_Western_Australia.jpg | 18 Dec 2026 |
+| `assets/scale/apollo17-the-blue-marble.jpg` | The Earth seen from Apollo 17 (7 Dec 1972) | NASA / Apollo 17 crew | Public domain | commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17.jpg | 18 Dec 2026 |
+| `assets/scale/dscovr-epic-earth.jpg` | The Moon crossing in front of Earth, DSCOVR EPIC (2015) | NASA, DSCOVR EPIC team | Public domain | commons.wikimedia.org/wiki/File:Globe_epc_2015198_lrg.jpg | 18 Dec 2026 |
+
+Read from the Wikimedia Commons API (extmetadata). Shrunk to 640 to 720 px wide. These show the design only; the real photo list, with every stated altitude confirmed, is Karan's. The 29,400 km for the Apollo photo is on the Commons page and is not yet confirmed against NASA.
+
 No third-party UI kit, component library or stock imagery is used.

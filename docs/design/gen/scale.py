@@ -119,6 +119,7 @@ def frame(i, model='both', lay='desktop', k=0.0, tour=None):
     kind = S['kind']
     if kind in ('up', 'alt', 'down'): cx = L.get('ox', cx)     # on a phone the object stands left of centre, so the tags have room on the right
     compact = lay == 'phone'
+    narrow = lay != 'desktop'
     gl = model in ('both', 'globe')
     fl = model in ('both', 'flat')
     el = []
@@ -223,8 +224,8 @@ def frame(i, model='both', lay='desktop', k=0.0, tour=None):
             # the marker sits so that its middle is at the altitude
             el.append(f'<g transform="translate({cx:.1f},{top_y:.1f}) scale({ms:.6g},{-ms:.6g})">{ss.sil(key)}</g>')
             el.append(f'<circle cx="{cx:.1f}" cy="{top_y:.1f}" r="{wpx * .62:.1f}" fill="none" stroke="{IVORY3}" stroke-opacity=".55" stroke-dasharray="3 5"/>')
-            note = f'marker not to scale ({fmt_len(real)} long)' if compact else f'marker not to scale: the {nm} is about {fmt_len(real)} long, {fmt_px(real * s)} at this scale'
-            el.append(txt(cx + (60 if compact else 0), top_y - wpx * .62 - 10, note, fs - 1, 400, IVORY3, 'middle' if not compact else 'middle'))
+            note = f'marker not to scale ({fmt_len(real)} long)' if narrow else f'marker not to scale: the {nm} is {fmt_len(real)} long, {fmt_px(real * s)} here'
+            el.append(txt(cx + (60 if compact else -(wpx * .62 + 12)), top_y - wpx * .62 - 10 if compact else top_y - 8, note, fs - 1, 400, IVORY3, 'middle' if compact else 'end'))
         else:
             el.append(f'<line x1="0" x2="{W}" y1="{top_y:.1f}" y2="{top_y:.1f}" stroke="{IVORY}" stroke-opacity=".7" stroke-width="1.4" stroke-dasharray="2 6"/>')
             t, w = tag(24, top_y - th - 8, f'{S["name"]}, {fmt_len(S["v"])}', IVORY)
@@ -290,10 +291,10 @@ def frame(i, model='both', lay='desktop', k=0.0, tour=None):
                 el.append(f'<path d="M{cx + r0:.1f},{top_y:.1f}A{r0:.1f},{r0:.1f} 0 0 1 {cx + r0 * math.cos(math.radians(dipd)):.1f},{top_y + r0 * math.sin(math.radians(dipd)):.1f}" fill="none" stroke="{IVORY}" stroke-width="1.2"/>')
             tg = []
             if fl:
-                t, w = tag(edge, top_y - th - 8, 'level from top (flat)' if compact else 'level from the top (flat model)', FLAT, 'end')
+                t, w = tag(edge, top_y - th - 8, 'level from top (flat)' if narrow else 'level from the top (flat model)', FLAT, 'end')
                 tg.append(t)
             if gl:
-                gt = (f'globe: {fmt_len(horizon_km(S["v"], k) * 1000)}, {fmt_ang(dipd)} below' if compact
+                gt = (f'globe: {fmt_len(horizon_km(S["v"], k) * 1000)}, {fmt_ang(dipd)} below' if narrow
                       else f'globe horizon: {fmt_len(horizon_km(S["v"], k) * 1000)} away, {fmt_ang(dipd)} below level')
                 t, w = tag(edge, top_y + gap + 10, gt, GLOBE, 'end')
                 tg.append(t)
