@@ -10,7 +10,7 @@ import { FakeAudio, FakeContext, TRACKS, elements } from "./fake-audio";
 
 let audio: AudioManager;
 let player: Player;
-let opts: { saveMuted: ReturnType<typeof vi.fn>; saveMusic: ReturnType<typeof vi.fn>; saveShuffle: ReturnType<typeof vi.fn>; openCredits: ReturnType<typeof vi.fn> };
+let opts: { saveMuted: ReturnType<typeof vi.fn>; saveMusic: ReturnType<typeof vi.fn>; saveShuffle: ReturnType<typeof vi.fn> };
 
 const flush = async (): Promise<void> => {
   await vi.advanceTimersByTimeAsync(20);
@@ -34,7 +34,7 @@ function mount(over: Partial<PlayerOptions> = {}): void {
   document.body.innerHTML = "";
   audio = new AudioManager();
   audio.setMuted(true); // a first visit
-  opts = { saveMuted: vi.fn(), saveMusic: vi.fn(), saveShuffle: vi.fn(), openCredits: vi.fn() };
+  opts = { saveMuted: vi.fn(), saveMusic: vi.fn(), saveShuffle: vi.fn() };
   player = mountPlayer(document.body, audio, { ...opts, hoverOpens: false, ...over } as PlayerOptions);
 }
 
@@ -54,7 +54,7 @@ afterEach(() => {
 
 const press = (type: string, target: Element, init: { pointerType?: string; x?: number; y?: number; button?: number } = {}): void => {
   const e = new Event(type, { bubbles: true, cancelable: true });
-  Object.defineProperties(e, { pointerType: { value: init.pointerType ?? "mouse" }, button: { value: init.button ?? 0 }, isPrimary: { value: true }, clientX: { value: init.x ?? 0 }, clientY: { value: init.y ?? 0 } });
+  Object.defineProperties(e, { pointerType: { value: init.pointerType ?? "mouse" }, button: { value: init.button ?? 0 }, isPrimary: { value: true }, clientX: { value: init.x ?? 0 }, clientY: { value: init.y ?? 0 }, timeStamp: { value: performance.now() } });
   target.dispatchEvent(e);
 };
 /** A press on the bead that is held for `ms`, then released (and the click a browser sends after a release). */
@@ -128,6 +128,32 @@ describe("the bead: a short press mutes, a long press opens", () => {
     audio.setMuted(true);
     hold(LONG_PRESS_MS);
     expect(player.isOpen()).toBe(true);
+  });
+  it("a release that reaches the page late still counts by the page's own timestamps: held 500 ms or more by timestamp, with the timer not yet run, opens and does not mute (PL-1)", async () => {
+    const bead = q("#mute-toggle");
+    const down = performance.now();
+    press("pointerdown", bead);
+    // the 500 ms timer has not run (a busy frame); the release carries a timestamp 518 ms after the press
+    const up = new Event("pointerup", { bubbles: true, cancelable: true });
+    Object.defineProperties(up, { pointerType: { value: "mouse" }, button: { value: 0 }, isPrimary: { value: true }, clientX: { value: 0 }, clientY: { value: 0 }, timeStamp: { value: down + 518 } });
+    bead.dispatchEvent(up);
+    click(bead);
+    await flush();
+    expect(player.isOpen()).toBe(true);
+    expect(audio.isMuted).toBe(true); // unchanged
+    expect(opts.saveMuted).not.toHaveBeenCalled();
+  });
+  it("and by timestamp 495 ms is still a short press", async () => {
+    const bead = q("#mute-toggle");
+    const down = performance.now();
+    press("pointerdown", bead);
+    const up = new Event("pointerup", { bubbles: true, cancelable: true });
+    Object.defineProperties(up, { pointerType: { value: "mouse" }, button: { value: 0 }, isPrimary: { value: true }, clientX: { value: 0 }, clientY: { value: 0 }, timeStamp: { value: down + 495 } });
+    bead.dispatchEvent(up);
+    click(bead);
+    await flush();
+    expect(player.isOpen()).toBe(false);
+    expect(audio.isMuted).toBe(false);
   });
   it("the ring fills while the bead is held, and goes when it is released or the press is dragged away", () => {
     const bead = q("#mute-toggle");
@@ -258,6 +284,11 @@ describe("the keyboard and the context menu", () => {
     pointer("pointerdown", document.body);
     expect(player.isOpen()).toBe(false);
   });
+  it("a press on the player's own wrapper (the dim area behind the phone sheet) closes it", () => {
+    longPress();
+    pointer("pointerdown", q(".player"));
+    expect(player.isOpen()).toBe(false);
+  });
 });
 
 describe("hover and focus peek (desktop)", () => {
@@ -303,7 +334,8 @@ describe("playing, with no autoplay", () => {
     expect(audio.state).toBe("locked");
     expect(elements).toHaveLength(0);
     expect(q(".pl-play").getAttribute("aria-label")).toBe("Play");
-    expect(q(".pl-sub").textContent).toBe("Press play to listen");
+    expect(q(".pl-sub").textContent).toBe("Music by Kyle Davis. Press play");
+    expect(q<HTMLElement>("a.pl-lic").hidden).toBe(false); // the licence link is there before anything has played
   });
   it("Play from a first visit (muted, never started) unmutes, saves it, starts the sound and the title's track, and the button becomes Pause", async () => {
     audio.playScene("title");
@@ -337,16 +369,19 @@ describe("playing, with no autoplay", () => {
     expect(audio.isMuted).toBe(true);
     expect(opts.saveMuted).toHaveBeenLastCalledWith(true);
   });
-  it("the credit link names the licence and opens the Credits (and closes the player)", async () => {
+  it("the licence is a real link to the CC BY 4.0 text, opening in a new tab (and the player closes)", async () => {
     audio.playScene("title");
     longPress();
     click(q(".pl-play"));
     await flush();
-    const lic = q<HTMLButtonElement>(".pl-lic");
+    const lic = q<HTMLAnchorElement>("a.pl-lic");
     expect(lic.hidden).toBe(false);
     expect(lic.textContent).toBe("CC BY 4.0");
+    expect(lic.getAttribute("href")).toBe("https://creativecommons.org/licenses/by/4.0/");
+    expect(lic.target).toBe("_blank");
+    expect(lic.rel).toContain("noopener");
+    lic.addEventListener("click", (e) => e.preventDefault()); // jsdom: do not navigate
     click(lic);
-    expect(opts.openCredits).toHaveBeenCalledTimes(1);
     expect(player.isOpen()).toBe(false);
   });
 });

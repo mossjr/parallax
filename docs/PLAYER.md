@@ -8,7 +8,7 @@ A short press on the bead mutes or unmutes, exactly as before (a first visit sta
 
 Other ways in: Shift+Enter, the ContextMenu key, Shift+F10 or a right-click on the bead (Enter and Space still mute; the browser's own context menu never shows over the bead). Keyboard opening moves focus to Play. On a desktop, hovering the bead for about 0.3 s or tabbing onto it also opens it as a "peek" that closes when the pointer or keyboard focus leaves (focus left behind by a mouse click does not hold it open); a long press pins it, and it then stays until Esc, a press outside, or another long press. It uses the side panel's glass, ease and duration; with reduced motion it only fades. (The chevron badge from the first version is gone.)
 
-Inside: track title, "Parallax soundtrack, Kyle Davis" with the licence (CC BY 4.0) as a link that opens Credits, a seekable progress bar, shuffle, previous, play/pause, next, the track list, the mute toggle, and the music volume slider. The slider is the same setting as the one in Settings: both call `audio.setVolume("music")`, both save, and the player listens (`audio.onVolumeChange`) so a change made in the Settings sheet shows here.
+Inside: track title, "Parallax soundtrack, Kyle Davis" with the licence (CC BY 4.0) as a real link to the licence text (opens in a new tab; shown from the first open, since all the music is CC BY 4.0), a seekable progress bar, shuffle, previous, play/pause, next, the track list, the mute toggle, and the music volume slider. The slider is the same setting as the one in Settings: both call `audio.setVolume("music")`, both save, and the player listens (`audio.onVolumeChange`) so a change made in the Settings sheet shows here.
 
 ## The music rules
 
@@ -35,7 +35,7 @@ The panel is a labelled toolbar (`role="toolbar"`, "Music player"); every button
 
 `.player` is the one fixed 44 px box (bottom-left, `--panel-margin`) that holds the bead, the hold ring and the popover, so the bead's position is unchanged. Order along the bottom: mute bead, then the model bead (12 px right of it), then the Flights player bead. The popover opens above the bead (344 px wide, never wider than the screen).
 
-On a phone, a demo moves the bead to the top-left (as before). The player then drops down from the bead instead, in a compact spacing, so it stays above the bottom sheet and does not cover the sheet's own back and collapse beads on a 375 by 667 screen (it ends at the sheet's top edge). On the title and menu screens the bead is at the bottom-left and the player opens above it.
+On a phone demo the bead is at the top and the demo's own controls fill the rest of the screen (the sheet, and in Over the horizon a Globe/Flat switch at the top right), so a long press there opens the player as a compact sheet along the bottom edge over a dimmed screen, and nothing is half covered; tap the dim area, press Esc or use the bead to close it. On the title and menu screens the bead is at the bottom-left and the player opens above it.
 
 ## Decisions to confirm
 
