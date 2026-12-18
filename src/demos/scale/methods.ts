@@ -75,6 +75,9 @@ export const methods: MethodsBlock = {
     "The curve is shown at true scale and the level line is straight; the demo draws no flat-model prediction beyond that line. The last two frames show the Earth and the Moon at the sizes the globe sources give.",
     "A photograph is rarely taken from exactly a step's height: the caption gives the height the source states, which is nearer or further. The photographs come from different places, days, cameras and lenses, and several are cropped or lit very differently, so they are not comparable with one another.",
     "A house is not in the list. The pages that state a typical house height give ranges of several metres, so no single figure could be cited; a double-decker bus of similar height has a published one.",
+    "The silhouettes are our own stylised drawings: only the height (or, for the car and the bus, the length) from the source is a measurement, and the widths and shapes are not. The Statue of Liberty, the Eiffel Tower and Burj Khalifa are generic outlines, not copies of any drawing or photograph.",
+    "The airliner, Concorde, the balloon and the station are drawn as markers at a readable size and marked \"not to scale\": the ring and the marker are the one exaggeration on the screen. The Mariana Trench is drawn as a depth rule from the line, because no profile of it is cited.",
+    "The card's figures are for the layout's picture (the card says how wide it is); the one number that depends on the screen is the curve's drop at the picture's edge in pixels, which is worked out for the screen being used.",
   ],
   disagreements: [
     {
