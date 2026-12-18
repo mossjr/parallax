@@ -4,11 +4,15 @@ import { fmtKm } from "../../app/units";
 import { clear, el } from "../../ui/dom";
 import type { CompareMode, RouteCompare } from "./compare";
 import { deviationText, keyText } from "./compareView";
+import type { RouteMeasures } from "../../core/flight-traced";
+import { measureView, type MeasureModel } from "./measure";
 
 export interface HoverCard {
   root: HTMLElement;
   /** Fill and show it for this route; `touch` adds the select button. */
   show(c: RouteCompare, mode: CompareMode, x: number, y: number, touch: boolean): void;
+  /** Round 3: the chosen route under the pointer, the two numbers for the model being looked at (the route's own line there, the other model's line traced onto it). */
+  showMeasure(title: string, sub: string, m: RouteMeasures, model: MeasureModel, x: number, y: number): void;
   /** Follow the pointer. */
   move(x: number, y: number): void;
   hide(): void;
@@ -42,6 +46,19 @@ export function hoverCard(onSelect: (id: string) => void): HoverCard {
     },
     get id() {
       return id;
+    },
+    showMeasure(title, sub, m, model, x, y) {
+      id = "active";
+      clear(root);
+      const v = measureView(m, model);
+      const line = (l: typeof v.own): HTMLElement =>
+        el("div", { class: "fl-hover-line" }, el("i", { class: `fl-swatch fl-swatch-${l.path}`, "aria-hidden": "true" }), el("span", { class: "fl-hover-label", text: l.label }), el("strong", { text: fmtKm(l.km) }), l.note ? el("small", { text: l.note }) : null);
+      root.append(el("div", { class: "fl-hover-title" }, el("strong", { text: title }), sub ? el("span", { text: sub }) : null), el("p", { class: "fl-hover-head", text: v.heading }), line(v.own), line(v.traced));
+      root.classList.remove("is-touch");
+      root.hidden = false;
+      w = root.offsetWidth || 220;
+      h = root.offsetHeight || 140;
+      place(x, y, false);
     },
     show(c, mode, x, y, touch) {
       id = c.row.record.id;

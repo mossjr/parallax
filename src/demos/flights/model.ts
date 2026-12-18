@@ -1,5 +1,6 @@
 // Demo 4 (Flight paths): the numbers behind the panel, the card and the clock, with no DOM and no three.js so they can be tested on their own.
 // Every figure comes from core (flights.ts, flights-ui.ts, flight-routes.ts); nothing here is a model of its own.
+import { routeMeasures, type RouteMeasures } from "../../core/flight-traced";
 import type { LatLon } from "../../contracts/core";
 import type { Airport } from "../../core/flights-types";
 import type { RouteFileRecord } from "../../core/flight-routes";
@@ -47,6 +48,8 @@ export const defaultBasis = (record: RouteFileRecord | undefined): TimeBasis => 
 
 export interface Comparison {
   rc: RouteComparison;
+  /** Round 3: each path measured on each model (core/flight-traced.ts), at this matching latitude. */
+  measures: RouteMeasures;
   globeKm: number;
   flatKm: number;
   /** The time the "speed needed" lines use, or null (any two airports, or a route with no time of that kind). */
@@ -65,6 +68,7 @@ export function compare(sel: RouteSel, matchLatDeg: number, cruiseKmh: number, b
   const rc = compareRoute(a, b, { matchLatDeg: lat, cruiseKmh, ...(sel.record ? { scheduledMin: sel.record.blockMin } : {}), ...(sel.record?.typicalMin !== undefined ? { typicalMin: sel.record.typicalMin } : {}) });
   return {
     rc,
+    measures: routeMeasures(a, b, lat),
     globeKm: rc.globeKm,
     flatKm: rc.flatLineKm,
     time,

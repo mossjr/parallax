@@ -18,6 +18,7 @@ import * as THREE from "three";
 import { segmentHidesBehindSphere } from "../../engine/stage";
 import { COMPARE_MODES, DEFAULT_COMPARE_MODE, compareRow, type CompareMode } from "./compare";
 import { hoverCard } from "./hoverCard";
+import { viewedModel, type MeasureModel } from "./measure";
 import { compareView } from "./compareView";
 import { meta } from "./meta";
 import { FlightScene, type BackgroundRoute } from "./scene";
@@ -25,7 +26,7 @@ import {
   CLOCK_SECONDS_AT_1X, clockRate, compare, defaultBasis, latText, placeOf, planePlace, progressAt, tableRows, timing, timeOf, type TableRow,
   type Comparison, type PlaneKind, type RouteSel, type SpeedStep, type TimeBasis, type Timing,
 } from "./model";
-import { cityOf, clockBar, renderCard, renderTable, routePicker, routeTitle } from "./ui";
+import { cityOf, clockBar, renderCard, renderMeasure, renderTable, routePicker, routeTitle } from "./ui";
 import "./flights.css";
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
@@ -83,6 +84,15 @@ function create(ctx: DemoContext): DemoInstance {
   });
 
   const scene = new FlightScene();
+  // round 3: the distance card follows the model being looked at; the 2 x 2 under it shows all four numbers
+  const measureHost = el("div", { class: "fl-measure", "aria-label": "Each path measured on each model" });
+  let measureShown: MeasureModel | null = null;
+  let tracedCols = false;
+  const paintMeasure = (): void => {
+    const m = viewedModel(stage.morph);
+    renderMeasure(measureHost, cmp.measures, m);
+    measureShown = m;
+  };
   const cardHost = el("div", { class: "fl-card", "aria-label": "What each model predicts" });
   const tableHost = el("div", { class: "fl-table-host" });
   let pickerImpl: ReturnType<typeof routePicker> | null = null;
@@ -163,7 +173,7 @@ function create(ctx: DemoContext): DemoInstance {
     cmp = compare(sel, lat, cruise, basis);
     tm = timing(cmp.globeKm, cmp.flatKm, mapped.lengthKm, cruise, showThird);
     clockH = clamp(clockH, 0, tm.spanHours);
-    scene.setRoute(a, b, { globePath: fr.globePath, flatPath: fr.flatPath }, lat);
+    scene.setRoute(a, b, { globePath: fr.globePath, flatPath: fr.flatPath }, lat, sel.record?.id ?? "active");
     rowsNow = tableRows(routes, byIata, lat);
     const bgKey = `${lat}|${sel.record?.id ?? ""}`;
     if (bgKey !== bgLat) {
@@ -227,6 +237,7 @@ function create(ctx: DemoContext): DemoInstance {
   function paintPanel(): void {
     pickerImpl?.refresh();
     renderCard(cardHost, sel, cmp, basis);
+    paintMeasure();
     const d = describeDiscScale(matchLat);
     panel.update("fl-lat", { value: latText(matchLat) });
     panel.update("fl-scale", { value: d.k.toFixed(3) });
@@ -240,6 +251,10 @@ function create(ctx: DemoContext): DemoInstance {
     renderTable(tableHost, rowsNow, sel.record?.id, matchLat, (r) => {
       audio.sfx("select");
       setRoute({ from: r.from, to: r.to, record: r.record });
+    }, tracedCols, (on) => {
+      tracedCols = on;
+      audio.sfx("toggle");
+      paintPanel();
     });
   }
 
@@ -273,6 +288,7 @@ function create(ctx: DemoContext): DemoInstance {
         icon: "globe",
         defaultOpen: true,
         controls: [
+          { type: "custom", id: "fl-measure-host", label: "Distances", mount(host) { host.append(measureHost); return { dispose() {} }; } },
           { type: "custom", id: "fl-card-host", label: "Comparison", mount(host) { host.append(cardHost); return { dispose() {} }; } },
           {
             type: "segmented",
@@ -410,10 +426,10 @@ function create(ctx: DemoContext): DemoInstance {
     const hit = scene.pick(ptr.x, ptr.y, ptr.type === "touch" ? 10 : 6, stage.morph, stage.discScale ?? 1, project, hiddenByGlobe);
     return hit ? hit.id : null;
   };
-  const cardFor = (id: string, touch: boolean): void => {
-    const row = rowsNow.find((r) => r.record.id === id);
-    if (!row) return;
-    card.show(compareRow(row, basis), compareMode, ptr.x, ptr.y, touch);
+  const cardFor = (_id: string, touch: boolean): void => {
+    // round 3: the picture's hover is the chosen route only; its card carries the two numbers for the model being looked at
+    void touch;
+    card.showMeasure(sel.record ? `${sel.record.from} → ${sel.record.to}` : `${sel.from.iata} → ${sel.to.iata}`, sel.record ? `${sel.record.flightNumber} · ${sel.record.airline}` : "", cmp.measures, viewedModel(stage.morph), ptr.x, ptr.y);
   };
   let canvasEl: HTMLElement | null = null;
   const setCursor = (on: boolean): void => {
@@ -474,7 +490,7 @@ function create(ctx: DemoContext): DemoInstance {
     ptr.y = e.clientY;
     const id = pickRoute();
     if (ptr.type === "touch") {
-      // a tap shows the card for that route (with its button); a tap on empty picture hides it
+      // a tap on the chosen route shows its card; a tap on empty picture hides it
       if (id === null) {
         card.hide();
         scene.setHover(null);
@@ -484,14 +500,7 @@ function create(ctx: DemoContext): DemoInstance {
       }
       return;
     }
-    if (id !== null) {
-      // a click on a route chooses it
-      const row = rowsNow.find((r) => r.record.id === id);
-      if (row && sel.record?.id !== id) {
-        audio.sfx("select");
-        setRoute({ from: row.from, to: row.to, record: row.record });
-      }
-    }
+    // a click on the picture no longer chooses a route: only the chosen route can be hovered, and the picker, the table and the chart choose
   };
   const onLeave = (): void => {
     ptr.over = false;
@@ -514,6 +523,11 @@ function create(ctx: DemoContext): DemoInstance {
       }
     }
     hoverMouse();
+    // the distance card (and an open hover card) follow the model the picture is closer to
+    if (viewedModel(stage.morph) !== measureShown) {
+      paintMeasure();
+      if (card.visible && card.id === "active") cardFor("active", ptr.type === "touch");
+    }
     const t = stage.morph;
     const kk = stage.discScale ?? 1;
     scene.refresh(t, kk);

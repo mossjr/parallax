@@ -8,7 +8,9 @@ import { SLIDER_MATCH_LAT_MIN_DEG } from "../../core/flights-ui";
 import { fmtKm, fmtKmh } from "../../app/units";
 import { clear, el, nextId, safeLink } from "../../ui/dom";
 import { icon } from "../../ui/icons";
-import { SPEED_STEPS, hm, latText, minutesText, type Comparison, type RouteSel, type SpeedStep, type TableRow, type TimeBasis, type Timing } from "./model";
+import { routeMeasures, type RouteMeasures } from "../../core/flight-traced";
+import { measureTable, measureView, pctText, TRACED_NOTE, type MeasureModel } from "./measure";
+import { SPEED_STEPS, hm, latText, minutesText, placeOf, type Comparison, type RouteSel, type SpeedStep, type TableRow, type TimeBasis, type Timing } from "./model";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "2026-12-17" as "17 Dec 2026". */
@@ -212,6 +214,38 @@ export function routePicker(d: PickerDeps): Picker {
   };
 }
 
+/* ------------------------------------------------------------------ each path measured on each model (round 3) */
+
+const swatch = (path: "globe" | "flat"): HTMLElement => el("i", { class: `fl-swatch fl-swatch-${path}`, "aria-hidden": "true" });
+
+/**
+ * The route's distance in the model being looked at, with the other model's path traced onto it, then all four numbers in a 2 x 2 so nothing is hidden.
+ * The swatches are the colours of the drawn paths (steel for the globe route, clay for the flat route) whichever model measures them.
+ */
+export function renderMeasure(host: HTMLElement, m: RouteMeasures, model: MeasureModel): void {
+  clear(host);
+  const v = measureView(m, model);
+  const line = (l: typeof v.own, cls: string): HTMLElement =>
+    el("div", { class: `fl-measure-line ${cls}` }, swatch(l.path), el("span", { class: "fl-measure-label", text: l.label }), el("strong", { text: fmtKm(l.km) }), l.note ? el("small", { text: l.note }) : null);
+  const head = el("p", { class: "fl-measure-head", "aria-live": "polite", text: v.heading });
+  const t = measureTable(m);
+  const cell = (c: { km: number; kind: "own" | "traced" }, path: "globe" | "flat", col: MeasureModel): HTMLElement => {
+    const word = c.kind === "traced" ? "traced" : path === "globe" ? "great circle" : "straight line";
+    return el("td", { class: col === model ? "is-current" : "" }, el("strong", { text: fmtKm(c.km) }), el("small", { text: word }));
+  };
+  const table = el("table", { class: "fl-measure-table" });
+  table.append(
+    el("caption", { class: "fl-sr", text: "Each path measured on each model" }),
+    el("thead", {}, el("tr", {}, el("td"), el("th", { scope: "col", class: model === "globe" ? "is-current" : "", text: "On the globe" }), el("th", { scope: "col", class: model === "flat" ? "is-current" : "", text: "On the flat disc" }))),
+    el(
+      "tbody",
+      {},
+      ...t.rows.map((r) => el("tr", {}, el("th", { scope: "row" }, swatch(r.path), r.label), cell(r.onGlobe, r.path, "globe"), cell(r.onDisc, r.path, "flat"))),
+    ),
+  );
+  host.append(head, line(v.own, "is-own"), line(v.traced, "is-traced"), table, el("p", { class: "fl-foot", text: TRACED_NOTE }));
+}
+
 /* ------------------------------------------------------------------ the comparison card */
 
 export function renderCard(host: HTMLElement, sel: RouteSel, c: Comparison, basis: TimeBasis): void {
@@ -265,16 +299,41 @@ function scheduleBlock(sel: RouteSel): HTMLElement {
 
 /* ------------------------------------------------------------------ all routes at this scale */
 
-export function renderTable(host: HTMLElement, rows: readonly TableRow[], selectedId: string | undefined, matchLatDeg: number, onPick: (r: TableRow) => void): void {
+const measureCache = new Map<string, RouteMeasures>();
+/** The four numbers for a listed route at a matching latitude, kept so a repaint does not redo the sampling. */
+export function measuresFor(r: TableRow, matchLatDeg: number): RouteMeasures {
+  const key = `${r.record.id}|${matchLatDeg}`;
+  let m = measureCache.get(key);
+  if (!m) {
+    m = routeMeasures(placeOf(r.from), placeOf(r.to), matchLatDeg);
+    measureCache.set(key, m);
+    if (measureCache.size > 400) measureCache.delete(measureCache.keys().next().value as string);
+  }
+  return m;
+}
+
+const tracedCells = (m: RouteMeasures): HTMLElement[] => [
+  el("td", {}, `${fmtKm(m.flatOnGlobeKm)} `, el("small", { text: pctText(m.flatOnGlobeExtraPct) })),
+  el("td", {}, `${fmtKm(m.globeOnDiscKm)} `, el("small", { text: pctText(m.globeOnDiscExtraPct) })),
+];
+
+export function renderTable(host: HTMLElement, rows: readonly TableRow[], selectedId: string | undefined, matchLatDeg: number, onPick: (r: TableRow) => void, traced = false, onTraced?: (on: boolean) => void): void {
   clear(host);
   host.append(el("p", { class: "hint", text: `At the matching circle set above (${latText(matchLatDeg)}).` }));
+  const id = nextId("fl-traced");
+  const box = el("input", { type: "checkbox", id, class: "fl-traced-box" }) as HTMLInputElement;
+  box.checked = traced;
+  box.addEventListener("change", () => onTraced?.(box.checked));
+  host.append(el("label", { class: "fl-traced-toggle", for: id }, box, " Show the traced figures"));
   const table = el("table", { class: "fl-table" });
-  table.append(el("caption", { class: "fl-sr", text: "Every listed route at the current matching circle" }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: "Route" }), el("th", { scope: "col", text: "Globe" }), el("th", { scope: "col", text: "Flat" }), el("th", { scope: "col", text: "Flat ÷ globe" }))));
+  const heads = [el("th", { scope: "col", text: "Route" }), el("th", { scope: "col", text: "Globe" }), el("th", { scope: "col", text: "Flat" }), el("th", { scope: "col", text: "Flat ÷ globe" })];
+  if (traced) heads.push(el("th", { scope: "col", text: "Flat route on the globe" }), el("th", { scope: "col", text: "Globe route on the disc" }));
+  table.append(el("caption", { class: "fl-sr", text: "Every listed route at the current matching circle" }), el("thead", {}, el("tr", {}, ...heads)));
   const body = el("tbody");
   for (const r of rows) {
     const btn = el("button", { class: "fl-table-pick", type: "button", "aria-pressed": String(r.record.id === selectedId) }, `${r.record.from} to ${r.record.to}`, el("small", { text: r.record.flightNumber }));
     btn.addEventListener("click", () => onPick(r));
-    body.append(el("tr", { class: r.record.id === selectedId ? "is-selected" : "" }, el("th", { scope: "row" }, btn), el("td", { text: fmtKm(r.globeKm) }), el("td", { text: fmtKm(r.flatKm) }), el("td", { text: `${(r.flatKm / r.globeKm).toFixed(2)}×` })));
+    body.append(el("tr", { class: r.record.id === selectedId ? "is-selected" : "" }, el("th", { scope: "row" }, btn), el("td", { text: fmtKm(r.globeKm) }), el("td", { text: fmtKm(r.flatKm) }), el("td", { text: `${(r.flatKm / r.globeKm).toFixed(2)}×` }), ...(traced ? tracedCells(measuresFor(r, matchLatDeg)) : [])));
   }
   table.append(body);
   host.append(table);
