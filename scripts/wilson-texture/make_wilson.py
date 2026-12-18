@@ -5,7 +5,7 @@ Everything here is our own drawing, made from code: the panel pattern, the scuff
 Map conventions are the same as public/moon/moon-color.jpg: equirectangular, the middle of the image is longitude 0 (the sub-Earth point), east to the right, north up.
 The face sits on the near side, centred on longitude 0, latitude 0, with the top of the head toward the north pole, so it turns exactly as the real near-side face does.
 
-Run:  python3 scripts/wilson-texture/make_wilson.py   (needs numpy, scipy and Pillow). Writes public/moon/wilson-ball.jpg, 1024 x 512.
+Run:  python3 scripts/wilson-texture/make_wilson.py   (needs numpy, scipy and Pillow). Writes public/moon/wilson-1024.jpg, 1024 x 512.
 """
 import os
 import sys
@@ -233,7 +233,7 @@ im = Image.fromarray((img * 255 + 0.5).astype(np.uint8))
 
 os.makedirs(OUT, exist_ok=True)
 out = im.resize((1024, 512), Image.LANCZOS)  # the same size as moon-color.jpg
-p = os.path.join(OUT, "wilson-ball.jpg")
+p = os.path.join(OUT, "wilson-1024.jpg")
 out.save(p, quality=84, optimize=True, progressive=True)
-print("wilson-ball.jpg", out.size, os.path.getsize(p), "bytes")
+print("wilson-1024.jpg", out.size, os.path.getsize(p), "bytes")
 sys.exit(0)
