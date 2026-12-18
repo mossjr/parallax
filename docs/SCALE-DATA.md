@@ -77,12 +77,14 @@ The main figures are geometric (k = 0). An optional note gives the horizon with 
 - Methods block: written, tested, not wired to the page. Add the section to `scripts/build-methods.ts` and the demos list in `src/app/methods-render.ts` when the demo is routable.
 - `SOURCES_REVIEWED` is now 2026-12-18 (these sources were read today).
 
-## The Mariana Trench section (scale-2, Rohan)
+## The Mariana Trench cut (scale-2; design and data by Aditya, built by Rohan)
 
-The trench step draws a sideways cut below the level line. What is cited and what is ours is in the header of `src/demos/scale/trench.ts`:
+The trench step draws a sideways cut from one bathymetric profile. The numbers are in `src/demos/scale/trench.ts` (112 [latitude, elevation m] pairs, copied unedited from `docs/design/gen/trench_gebco2020.json` on `design-scale`, 9475e40).
 
-- Depth of Challenger Deep, 10,935 m: the step's own cited figure (`scale.trench`, NOAA). Drawn to scale.
-- Wall slopes: NOAA Fisheries, Marianas Trench Marine National Monument, "Tectonic Evolution" lesson plan, answer key (https://media.fisheries.noaa.gov/dam-migration/mtmnm-tectonic-evolution-lesson-plan.pdf, read 2026-12-18). For a bathymetric profile "across the Marianas Trench region at ~17 N": east side rise 3.2 km (-8.4 km to -5.2 km) over 175 km, west side rise 4.5 km (-8.4 km to -3.9 km) over 55 km; the key rounds these to 1.8% and 8.1%.
-- Ours: straight walls with those two slopes meeting at the cited depth, stopping at -3.9 km (west) and -5.2 km (east). That profile is at about 17 N, where the trench is 8.4 km deep; Challenger Deep is near 11.4 N, so this is a schematic, not a survey of Challenger Deep. The horizontal is compressed x10 and the picture says so.
-- The source itself says both sides have "very gentle slopes" and that steep walls come from vertical exaggeration, which is why the compression is stated rather than hidden.
-- For Karan: these figures are constants in `trench.ts` and the Methods limits line, not registry claims. Move them into `scale-sources.ts` as claims (source id for the lesson plan) if you want the quote check to cover them.
+- Source: GEBCO_2020 Grid (GEBCO Compilation Group, 2020), 15 arc-second, public domain with acknowledgement. Documentation and terms of use: https://dap.ceda.ac.uk/bodc/gebco/global/gebco_2020/ (both PDFs, URLs in the header of `trench.ts`). Read through the Open Topo Data public API on 2026-12-18. The DOI of the 2020 grid has NOT been checked, so none is quoted.
+- Line: north-south along 142.592 E; 0.01 degree steps (about 1.1 km) from 10.97 to 11.77 N, 0.05 degree (about 5.6 km) outside, 10.20 to 12.50 N. Nothing smoothed or edited. Lowest sample 10,927 m, 8 m above the cited 10,935 m (NOAA, `scale.trench`), which the label and the mark use.
+- Drawing: x px = (lat - 11.37) x 111,195 m x s / 8 from the Deep (south on the left); y = sea surface at that compressed distance + depth x s. Depth is to scale; the ground is compressed x8, said in a tag, on the scale bar and by a second strip with nothing compressed. The sea surface follows the globe curve over the same compressed distance (about 1.3 km down at the south edge).
+- Computed, not cited: wall slopes 5.8 degrees (south) and 8.4 degrees (north) over 44.5 km each side.
+- For Karan: these are constants in `trench.ts` and one limits line in `methods.ts`, not registry claims. Add a source entry (GEBCO_2020 Grid, its terms of use, the NOAA 10,935 m record) in `scale-sources.ts` if you want the quote check to cover them.
+- Not built: Aditya's "real length and how many pixels it is here" second line under the symbol captions (for example "66 m is 2.5 px"). No cited length for the drawn airliner, Concorde, balloon and station exists in core; needs Karan, then one line each in `markerNote`.
+- Not built: the car and the bus "zoomed out a little" (269 and 261 px tall) and standing right of centre. That changes `frameFor` in core (the frame width the card's drop figures refer to), so it is Karan's change.

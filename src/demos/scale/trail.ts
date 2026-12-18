@@ -1,7 +1,13 @@
-// Demo 7: the earlier objects stay on the stage. As the tour moves on, each object already visited keeps its true size at the current scale and stands to the left of the current one:
-// the person shrinks beside the car, then the bus, and so on. Pure: this file turns a frame into positions, fades and label places; draw.ts only paints them.
-// Continuity: every position is a function of the same p as the camera. At a whole step the chain is (current object, then the one before it, then the one before that ...) from the
-// object's own centre leftwards; part-way to the next step the object being left slides left by (its width + a gap + the next object's width) in proportion to how far the move has gone.
+// Demo 7: the earlier objects stay on the stage (Aditya's round 2 rules, docs/design/gen/scale_trail.py on design-scale; this is that spec in code).
+//  1. Every earlier object that stands on the ground is drawn with its own silhouette at the CURRENT scale, so its height on screen is its cited height times s.
+//  2. They line up right to left from the current object, nearest first, GAP px apart.
+//  3. Under 2 px tall a silhouette is a tick (1.4 px wide, at least 3 px tall): a symbol, enlarged, and the legend says so.
+//  4. Other earlier objects: a marker at its altitude on a dotted stem (enlarged symbol), a depth bar below the line (the trench), or, for the Karman line, a dashed line across the frame (no slot).
+//  5. The last four earlier objects keep a label above them. In a zoom the fifth label fades out as the next fades in.
+//  6. Placement stops when the next slot would end less than EDGE px from the left edge of the drawing area; the rest are counted ("+7 not shown"). A slot may run off the left edge (a wide mountain does): clipped, not shrunk.
+//  7. No trail on the trench cut, the United States, the Earth and Moon, or the Moon's distance.
+//  8. In a zoom the leaving object slides from the centre to its slot, finishing at 62% of the way, while everything shrinks with the log zoom; the new object fades in at the centre.
+// Pure: positions, fades and counts only. draw.ts paints them.
 import type { ScaleStep } from "../../core/scale";
 
 /** The short name over the slider's knob, also the label on a trailing object. */
@@ -10,40 +16,42 @@ export const SHORT_NAME: Readonly<Record<string, string>> = Object.freeze({
   concorde: "Concorde", jump: "41 km jump", karman: "K\u00e1rm\u00e1n", iss: "ISS", us: "United States", "earth-moon": "Earth and Moon", "earth-moon-distance": "Moon distance",
 });
 
-/** How many of the nearest earlier objects keep a label; the next one fades its label out. */
+export const TRAIL_GAP_PX = 12;
+export const TRAIL_EDGE_PX = 40;
+export const TRAIL_TICK_MIN_PX = 3;
+export const TRAIL_SMALL_PX = 2;
 export const TRAIL_LABELLED = 4;
-/** Gap between neighbours, px, and the widest a neighbour is allowed to push the chain (a mountain's flank is overlapped by the small things standing in front of it). */
-export const TRAIL_GAP_PX = 14;
-export const TRAIL_TICK_GAP_PX = 6;
-export const TRAIL_CHAIN_CAP_PX = 60;
-/** Below this many pixels tall a standing object is shown as a tick (a silhouette fades into it between TICK_FADE_PX and the next two pixels). */
-export const TRAIL_TICK_PX = 2;
-export const TRAIL_TICK_FADE_PX = 4;
-/** A tick is at least this tall on screen so it can be seen and labelled. */
-export const TRAIL_MIN_TICK_PX = 6;
+/** The slide finishes at this share of the move (rule 8). */
+export const TRAIL_SLIDE_DONE = 0.62;
+/** A small symbol on the trail is this wide, px (16 on a phone). */
+export const TRAIL_MARKER_PX = 24;
+export const TRAIL_MARKER_COMPACT_PX = 16;
+export const TRAIL_BAR_PX = 4;
 
-/** The kinds that leave something behind: things that stand, float or are below the line. The span and the two bodies do not. */
+export type TrailKind = "up" | "alt" | "line" | "down";
+
+/** The kinds of step that have a trail on their own frame: things that stand or float. */
+export const trailOnFrame = (st: ScaleStep): boolean => st.kind === "height" || st.kind === "altitude";
+/** The kinds that can be left behind. */
 export const leavesTrail = (st: ScaleStep): boolean => st.kind === "height" || st.kind === "altitude" || st.kind === "depth";
+/** The altitude steps that have a marker; the other altitude (the Karman line) is a line across the frame. */
+const MARKER_STEPS = new Set(["airliner", "concorde", "jump", "iss"]);
+const kindOf = (st: ScaleStep): TrailKind => (st.kind === "height" ? "up" : st.kind === "depth" ? "down" : MARKER_STEPS.has(st.id) ? "alt" : "line");
 
 export interface TrailEntry {
   step: ScaleStep;
   index: number;
-  /** Screen x of the object's centre, px. */
-  x: number;
-  /** Drawn half width, px (a tick is 0). */
-  halfPx: number;
-  /** The width this object takes in the chain, px. */
-  chainHalfPx: number;
-  /** The object's own extent at this scale, px (a height, an altitude or a depth). */
+  kind: TrailKind;
+  /** Screen x of the slot's centre (the foot's x); null for a line across the frame. */
+  x: number | null;
+  /** The slot's width, px. */
+  slotPx: number;
+  /** The object's own extent at this scale, px. */
   extentPx: number;
-  /** Where it stands in the order: 0 is the nearest to the current object. Fractional part-way through a move. */
-  rank: number;
-  /** Fade of the object (the whole trail fades on the steps that have none), 0 to 1. */
-  alpha: number;
-  /** Fade of its label, 0 (none) to 1. */
+  /** Fade of its label, 0 to 1. */
   labelAlpha: number;
-  /** 0 = a tick, 1 = a full silhouette. */
-  bodyAlpha: number;
+  /** A silhouette under 2 px is a tick. */
+  tick: boolean;
 }
 
 export interface TrailInput {
@@ -53,116 +61,108 @@ export interface TrailInput {
   t: number;
   /** px per metre at this frame. */
   s: number;
-  /** Screen x of the current object's foot. */
   cx: number;
-  /** The width a step's object takes on the stage when it is the current one, at this scale, px (a standing object's half width; a marker's ring; 0 for a depth or a line). */
-  halfOf: (step: ScaleStep, s: number) => number;
+  /** Where the drawing area's left edge is; the trail stops EDGE px in from it. */
+  areaX0: number;
+  compact: boolean;
+  /** Half the width the object takes when it is the current one, px (a standing silhouette's half width, a marker's ring, 0 for a depth). */
+  frontHalf: (st: ScaleStep, s: number) => number;
+  /** Half the object's own drawn width at this scale, px (a standing silhouette). */
+  ownHalf: (st: ScaleStep, s: number) => number;
+  /** Width of the label's text, px. */
+  labelW: (st: ScaleStep) => number;
 }
 
 export interface TrailResult {
   entries: TrailEntry[];
-  /** x of the step being left, part-way through a move (equals cx at a whole step). */
-  xa: number;
-  /** Whole-trail fade from the kinds of the two steps either side of p. */
+  /** How many earlier objects did not fit before the left edge. */
+  dropped: number;
+  /** Whole-trail fade from the frames either side of p (rule 7). */
   alpha: number;
+  /** Where the step being left is drawn (the centre at a whole step). */
+  xa: number;
+  /** Anything to show or to count (the legend). */
+  any: boolean;
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
-export function trailFor(inp: TrailInput): TrailResult {
-  const { steps, a, b, t, s, cx, halfOf } = inp;
-  const sa = steps[a]!;
-  const sb = steps[b]!;
-  const e = t > 1e-9 ? clamp(t, 0, 1) : 0;
-  const alphaOf = (st: ScaleStep): number => (leavesTrail(st) ? 1 : 0);
-  const alpha = alphaOf(sa) * (1 - e) + alphaOf(sb) * e;
-  const chainHalf = (half: number): number => Math.min(half, TRAIL_CHAIN_CAP_PX);
-  // once left behind, only a standing object keeps a width (a marker, a depth and a line are a dot or a tick)
-  const own = (st: ScaleStep): number => (st.kind === "height" ? halfOf(st, s) : 0);
-  const mainA = leavesTrail(sa) ? halfOf(sa, s) : 0;
-  const ownA = leavesTrail(sa) ? own(sa) : 0;
-  const mainB = e > 0 && leavesTrail(sb) ? halfOf(sb, s) : 0;
-  const gapFor = (half: number): number => (half >= 8 ? TRAIL_GAP_PX : TRAIL_TICK_GAP_PX);
-  // the step being left slides left in proportion to the move; at e = 0 it IS the current object, at cx
-  const xa = cx - e * (chainHalf(ownA) + gapFor(chainHalf(ownA)) + chainHalf(mainB));
-  const entries: TrailEntry[] = [];
-  // the chain starts at the left edge of the step being left: its marker ring at e = 0, its own width at e = 1
-  let cursor = xa - chainHalf(mainA + (ownA - mainA) * e);
-  // at a whole step the current object (a) is drawn by drawObject; only earlier steps are in the trail. Part-way, a is the nearest member.
-  const first = e > 0 ? a : a - 1;
-  for (let i = first; i >= 0; i--) {
-    const st = steps[i]!;
-    if (!leavesTrail(st)) continue;
-    const half = own(st);
-    const ch = chainHalf(half);
-    const x = i === a ? xa : cursor - gapFor(ch) - ch;
-    if (i !== a) cursor = x - ch;
-    const extentPx = st.extentM * s;
-    const rank = a - i - 1 + e;
-    const bodyAlpha = st.kind === "height" ? clamp((extentPx - TRAIL_TICK_PX) / (TRAIL_TICK_FADE_PX - TRAIL_TICK_PX), 0, 1) : 0;
-    entries.push({
-      step: st, index: i, x, halfPx: bodyAlpha > 0 ? half : 0, chainHalfPx: ch, extentPx,
-      rank, alpha, labelAlpha: clamp(TRAIL_LABELLED - rank, 0, 1) * alpha, bodyAlpha,
-    });
-  }
-  return { entries, xa, alpha };
-}
-
-/* ------------------------------------------------------------------ labels */
-
-export interface Rect {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
-export interface LabelAt {
-  entry: TrailEntry;
-  text: string;
-  /** Baseline-left origin of the text, px. */
-  x: number;
-  y: number;
-  w: number;
-  /** A leader from the label down to the object's top, when the label is not right above it. */
-  leader: { x: number; y0: number; y1: number } | null;
-}
-
-const overlaps = (r: Rect, q: Rect, pad: number): boolean => r.x0 < q.x1 + pad && r.x1 > q.x0 - pad && r.y0 < q.y1 + pad && r.y1 > q.y0 - pad;
-
-/**
- * Greedy label places, nearest object first: right above the object's top where it is tall enough, else in rows stacked above the line with a leader.
- * A label is dropped (not shifted onto something) when no place is free. `measure` gives a text width in px.
- */
-export function placeTrailLabels(
-  entries: readonly TrailEntry[],
-  o: { by: number; footY: (x: number) => number; measure: (s: string) => number; lineH: number; bounds: Rect; obstacles: readonly Rect[]; text: (st: ScaleStep) => string },
-): LabelAt[] {
-  const placed: Rect[] = [...o.obstacles];
-  // standing objects that are big enough to see are obstacles too
-  for (const en of entries) {
-    // a backdrop (a mountain wider than its slot in the chain) is stood in front of, so it is not an obstacle
-    if (en.bodyAlpha > 0.4 && en.step.kind === "height" && en.halfPx <= en.chainHalfPx + 0.5 && en.alpha > 0.3) placed.push({ x0: en.x - en.halfPx, x1: en.x + en.halfPx, y0: o.footY(en.x) - en.extentPx, y1: o.footY(en.x) });
-  }
-  const out: LabelAt[] = [];
-  const ordered = [...entries].filter((en) => en.labelAlpha > 0.05).sort((p, q) => p.rank - q.rank);
-  for (const en of ordered) {
-    const text = o.text(en.step);
-    const w = o.measure(text);
-    const foot = o.footY(en.x);
-    const top = en.step.kind === "depth" ? foot : foot - Math.max(en.extentPx, TRAIL_MIN_TICK_PX);
-    // an object whose top is off the picture (Everest, once the line is near the top for the trench) is not named
-    if (en.step.kind !== "depth" && top < o.bounds.y0 + o.lineH) continue;
-    const cands: { y: number; leader: boolean }[] = [];
-    if (en.step.kind !== "depth" && foot - top >= 22) cands.push({ y: top - 6, leader: false });
-    for (let k = 0; k < 5; k++) cands.push({ y: foot - 14 - k * (o.lineH + 4), leader: true });
-    for (const c of cands) {
-      const r: Rect = { x0: en.x - w / 2, x1: en.x + w / 2, y0: c.y - o.lineH + 3, y1: c.y + 3 };
-      if (r.x0 < o.bounds.x0 || r.x1 > o.bounds.x1 || r.y0 < o.bounds.y0 || r.y1 > o.bounds.y1) continue;
-      if (placed.some((q) => overlaps(r, q, 3))) continue;
-      placed.push(r);
-      out.push({ entry: en, text, x: r.x0, y: c.y, w, leader: c.leader ? { x: en.x, y0: c.y + 4, y1: en.step.kind === "depth" ? foot : top } : null });
-      break;
-    }
-  }
+/** The earlier steps that can be on the trail, nearest first. */
+export const previousOf = (steps: readonly ScaleStep[], front: number): number[] => {
+  const out: number[] = [];
+  for (let j = front - 1; j >= 0; j--) if (leavesTrail(steps[j]!)) out.push(j);
   return out;
+};
+
+/** Label alpha of each earlier step: the nearest four are 1, the fifth fades out as the next arrives; mid-move the leaving object's label fades in with the move. */
+export function labelAlphas(steps: readonly ScaleStep[], front: number, t: number): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const j of previousOf(steps, front)) {
+    const age = front - 1 - j + (t - 1);
+    out.set(j, clamp(TRAIL_LABELLED - age, 0, 1));
+  }
+  if (front >= 1 && t < 1 && leavesTrail(steps[front - 1]!)) out.set(front - 1, t);
+  return out;
+}
+
+interface Slot {
+  x: number;
+  w: number;
+}
+
+function layoutAt(inp: TrailInput, front: number, alphaOf: Map<number, number>): { slots: Map<number, Slot>; dropped: number } {
+  const { steps, s, cx, areaX0, compact, frontHalf, ownHalf, labelW } = inp;
+  const slots = new Map<number, Slot>();
+  let dropped = 0;
+  const fs = steps[front]!;
+  let edge = cx - (trailOnFrame(fs) ? frontHalf(fs, s) : 0) - TRAIL_GAP_PX;
+  for (const j of previousOf(steps, front)) {
+    const st = steps[j]!;
+    const kind = kindOf(st);
+    if (kind === "line") continue;
+    const alpha = alphaOf.get(j) ?? 0;
+    const base = kind === "up" ? Math.max(2 * ownHalf(st, s), 6) : kind === "alt" ? (compact ? TRAIL_MARKER_COMPACT_PX : TRAIL_MARKER_PX) : TRAIL_BAR_PX;
+    const w = alpha > 0 ? Math.max(base, 6 + (labelW(st) - 6) * alpha) : base;
+    if (edge < areaX0 + TRAIL_EDGE_PX) {
+      dropped++;
+      continue;
+    }
+    slots.set(j, { x: edge - w / 2, w });
+    edge -= w + TRAIL_GAP_PX;
+  }
+  return { slots, dropped };
+}
+
+export function trailFor(inp: TrailInput): TrailResult {
+  const { steps, a, b, t, s } = inp;
+  const moving = t > 1e-9 && b !== a;
+  const e = moving ? clamp(t / TRAIL_SLIDE_DONE, 0, 1) : 0;
+  const front = moving ? b : a;
+  const alphaOf = labelAlphas(steps, front, moving ? t : 1);
+  const lb = layoutAt(inp, front, alphaOf);
+  const la = moving ? layoutAt(inp, a, labelAlphas(steps, a, 1)) : null;
+  const on = (st: ScaleStep): number => (trailOnFrame(st) ? 1 : 0);
+  const alpha = moving ? on(steps[a]!) * (1 - t) + on(steps[b]!) * t : on(steps[a]!);
+  const entries: TrailEntry[] = [];
+  let xa = inp.cx;
+  for (const j of previousOf(steps, front)) {
+    const st = steps[j]!;
+    const kind = kindOf(st);
+    const extentPx = st.extentM * s;
+    const labelAlpha = alphaOf.get(j) ?? 0;
+    if (kind === "line") {
+      entries.push({ step: st, index: j, kind, x: null, slotPx: 0, extentPx, labelAlpha, tick: false });
+      continue;
+    }
+    const sb = lb.slots.get(j);
+    if (!sb) continue;
+    let x = sb.x;
+    if (la) {
+      const from = j === a ? inp.cx : la.slots.get(j)?.x ?? sb.x;
+      x = from + (sb.x - from) * e;
+    }
+    if (j === a && moving) xa = x;
+    entries.push({ step: st, index: j, kind, x, slotPx: sb.w, extentPx, labelAlpha, tick: kind === "up" && extentPx < TRAIL_SMALL_PX });
+  }
+  return { entries, dropped: lb.dropped, alpha, xa, any: entries.length > 0 || lb.dropped > 0 };
 }
