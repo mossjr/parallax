@@ -14,8 +14,6 @@ export interface PlayerOptions {
   saveMuted(muted: boolean): void;
   saveMusic(v01: number): void;
   saveShuffle(on: boolean): void;
-  /** The credit link under the track title opens the Credits sheet. */
-  openCredits(): void;
   /** Hover opens the player on a desktop. Tests turn it off. Default: when the device has a hover-capable fine pointer. */
   hoverOpens?: boolean;
 }
@@ -44,6 +42,8 @@ const HOVER_IN_MS = 280;
 const HOVER_OUT_MS = 480;
 /** A press on the bead held this long opens the player instead of muting. */
 export const LONG_PRESS_MS = 500;
+/** The licence text the "CC BY 4.0" link under the track goes to. */
+export const CC_BY_URL = "https://creativecommons.org/licenses/by/4.0/";
 /** A finger or mouse that moves further than this during the press is a drag, not a press. */
 const HOLD_SLOP_PX = 10;
 
@@ -65,7 +65,7 @@ export function mountPlayer(host: HTMLElement, audio: AudioManager, o: PlayerOpt
 
   // ---- the track
   const title = el("p", { class: "pl-title" });
-  const lic = el("button", { class: "pl-lic", type: "button", "aria-label": "CC BY 4.0 licence. Open the credits." }, "CC BY 4.0");
+  const lic = el("a", { class: "pl-lic", href: CC_BY_URL, target: "_blank", rel: "noopener noreferrer", "aria-label": "CC BY 4.0 licence (opens in a new tab)" }, "CC BY 4.0");
   const sub = el("p", { class: "pl-sub" });
   const subLine = el("div", { class: "pl-subline" }, sub, lic);
   const status = el("span", { class: "sr-only", role: "status", "aria-live": "polite" });
@@ -181,9 +181,9 @@ export function mountPlayer(host: HTMLElement, audio: AudioManager, o: PlayerOpt
     const playing = audio.isPlaying;
     const has = audio.tracks.length > 0;
     title.textContent = t ? t.title : playing ? "Ambient sound" : "Parallax soundtrack";
-    sub.textContent = t ? `${SESSION_ALBUM}, ${t.artist || SESSION_ARTIST}` : playing ? "Generated, no soundtrack file" : "Press play to listen";
-    lic.hidden = !t;
-    if (t) lic.textContent = t.licence;
+    sub.textContent = t ? `${SESSION_ALBUM}, ${t.artist || SESSION_ARTIST}` : playing ? "Generated, no soundtrack file" : `Music by ${SESSION_ARTIST}. Press play`;
+    lic.hidden = playing && !t; // the licence link is there before the first play too: all the music is CC BY 4.0
+    lic.textContent = t ? t.licence : "CC BY 4.0";
     playBtn.replaceChildren(icon(playing ? "pause" : "play", 26));
     playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
     prevBtn.disabled = nextBtn.disabled = !has;
@@ -226,10 +226,7 @@ export function mountPlayer(host: HTMLElement, audio: AudioManager, o: PlayerOpt
   prevBtn.addEventListener("click", () => void prev());
   shuffleBtn.addEventListener("click", () => audio.setShuffle(!audio.shuffle));
   muteBtn.addEventListener("click", () => bead.toggle());
-  lic.addEventListener("click", () => {
-    close();
-    o.openCredits();
-  });
+  lic.addEventListener("click", () => close()); // the link opens in a new tab; the player does not stay open over this one
   listBtn.addEventListener("click", () => {
     const show = Boolean(listWrap.hidden);
     listWrap.hidden = !show;
@@ -310,22 +307,27 @@ export function mountPlayer(host: HTMLElement, audio: AudioManager, o: PlayerOpt
     holdFrom = null;
     root.classList.remove("is-holding");
   };
+  let holdStart = 0;
+  const fireLong = (): void => {
+    longFired = true;
+    endHold();
+    toggleFromBead(false);
+  };
   bead.button.addEventListener("pointerdown", (e) => {
     endHold();
     longFired = false;
     if (e.button !== 0 || !e.isPrimary) return;
     holdFrom = { x: e.clientX, y: e.clientY };
+    holdStart = e.timeStamp;
     root.classList.add("is-holding"); // the ring fills over LONG_PRESS_MS
-    holdTimer = setTimeout(() => {
-      longFired = true;
-      endHold();
-      toggleFromBead(false);
-    }, LONG_PRESS_MS);
+    holdTimer = setTimeout(fireLong, LONG_PRESS_MS);
   });
   bead.button.addEventListener("pointermove", (e) => {
     if (holdFrom && Math.hypot(e.clientX - holdFrom.x, e.clientY - holdFrom.y) > HOLD_SLOP_PX) endHold(); // a drag off the bead is not a press
   });
-  bead.button.addEventListener("pointerup", () => {
+  bead.button.addEventListener("pointerup", (e) => {
+    // The page's own timestamps decide, not only the timer: under load the 500 ms timer can run a frame after the release, and a hold of 500 ms or more is a long press either way.
+    if (holdTimer !== undefined && !longFired && e.timeStamp - holdStart >= LONG_PRESS_MS) fireLong();
     endHold();
     if (longFired) {
       eatClick = true; // the click that follows this release must not flip the mute
@@ -398,7 +400,7 @@ export function mountPlayer(host: HTMLElement, audio: AudioManager, o: PlayerOpt
   });
 
   const onDown = (e: Event): void => {
-    if (isOpen && !root.contains(e.target as Node | null)) close();
+    if (isOpen && (!root.contains(e.target as Node | null) || e.target === root)) close(); // e.target === root is the phone's dim area behind the sheet
   };
   const onKey = (e: KeyboardEvent): void => {
     if (e.key === "Escape" && isOpen) {

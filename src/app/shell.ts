@@ -7,7 +7,7 @@ import { Panel } from "../ui/panel";
 import { el, safeLink } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { demoById, demos } from "../demos/registry";
-import { buildSections, fmtDeg, lensStateText, mountPlaceSearch, pickedPlace, type SharedDeps } from "./shared";
+import { buildSections, followVolume, fmtDeg, lensStateText, mountPlaceSearch, pickedPlace, type SharedDeps } from "./shared";
 import { buildHud } from "./hud";
 import { PROJECT_CREDIT, STUDIO_CREDIT, creditStack, methodsButton, methodsLink, panelFooterExtras, supportSlot } from "./credits";
 import { SOUNDTRACK_LABEL, SOUNDTRACK_MB, downloadSoundtrack } from "./soundtrack";
@@ -77,7 +77,7 @@ export interface ShellDeps {
   stage: Stage;
   state: Store<SharedState>;
   core: SkyCoreApi;
-  audio: AudioApi & { tracks?: readonly { title: string; artist: string; licence: string; file: string }[] };
+  audio: AudioApi & { tracks?: readonly { title: string; artist: string; licence: string; file: string }[]; onVolumeChange?: (cb: (bus: "music" | "sfx", v: number) => void) => () => void };
   settings: () => Settings;
   saveSettings: (patch: Partial<Settings>) => void;
 }
@@ -501,6 +501,7 @@ export class Shell {
         }
         hud.update(f);
       }),
+      followVolume(this.d.audio, panel), // the player's volume slider (and the Settings sheet's) move the panel's Sound sliders too
     );
     stage.shiftTarget = shiftFor(-0.12);
     stage.syncCameraToState(true);
