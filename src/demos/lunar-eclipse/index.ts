@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import type { DemoContext, DemoInstance, DemoModule, FrameInfo, PanelSection } from "../../contracts/app";
 import type { Place } from "../../contracts/core";
-import { ENLARGEMENT_RANGE, DEFAULT_ENLARGEMENT, shadowAt } from "../../core/eclipse";
+import { DEFAULT_ENLARGEMENT, shadowAt } from "../../core/eclipse";
 import { greatestMs } from "../../core/eclipses";
 import { flatMoonPosition, moonScenePole, moonSceneDirection, resolveMoonParams } from "../../core/moon";
 import { selenelionAt } from "../../core/selenelion";
@@ -19,10 +19,11 @@ import { TrueScale, trueScaleCamera, logLerp } from "../moon-face/truescale";
 import { methods } from "./methods";
 import { acrossEclipsesCard, contactTable, eclipsePhotoCard, flatCard, readoutCard, selenelionCard } from "./cards";
 import { clockBar } from "./clock";
+import { buildSections } from "./panel";
 import { outsideGeometry } from "./geometry";
 import { meta } from "./meta";
 import {
-  DANJON_RANGE, DANJON_WORDS, DEFAULT_ECLIPSE_ID, STAGE_TEXT, addObserver, chipsFor, clampToWindow, defaultObservers, eclipseLabel, eclipseOrDefault, eclipseWindow, eclipses, presetObserver, removeObserver,
+  DANJON_RANGE, DEFAULT_ECLIPSE_ID, STAGE_TEXT, addObserver, chipsFor, clampToWindow, defaultObservers, eclipseLabel, eclipseOrDefault, eclipseWindow, eclipses, presetObserver, removeObserver,
   riseSetNote, tileAt, localTime, type Chip, type Observer,
 } from "./model";
 import { createOutsideScene, type OutsideScene } from "./scene";
@@ -242,102 +243,40 @@ function create(ctx: DemoContext): DemoInstance {
   }
   const selNote = el("p", { class: "hint", "aria-live": "polite" });
 
-  const sections = (): PanelSection[] => [
-    {
-      id: "ec-eclipse",
-      title: "Eclipse",
-      icon: "moon",
-      defaultOpen: true,
-      controls: [
-        { type: "custom", id: "ec-pick", label: "Eclipse", mount(h) { h.append(pickerHost); return { dispose() {} }; } },
-        { type: "custom", id: "ec-readout", label: "Now", mount(h) { h.append(readout.root); return { dispose() {} }; } },
-      ],
-    },
-    {
-      id: "ec-observers",
-      title: "Who is watching",
-      icon: "eye",
-      collapsible: true,
-      defaultOpen: true,
-      controls: [
-        { type: "custom", id: "ec-obs-list", label: "Observers", mount(h) { refreshObserverPanel(); h.append(obsHost, obsNote); return { dispose() {} }; } },
-        { type: "place", id: "ec-add-place", label: "Add a place", value: null, onChange: addPickedPlace, hint: "Up to four observers at once." },
-      ],
-    },
-    {
-      id: "ec-contacts",
-      title: "Contact times",
-      icon: "clock",
-      collapsible: true,
-      defaultOpen: false,
-      controls: [{ type: "custom", id: "ec-contact-table", label: "Contacts", mount(h) { h.append(contactHost); return { dispose() {} }; } }],
-    },
-    {
-      id: "ec-shadow",
-      title: "Shadow and colour",
-      icon: "sliders",
-      collapsible: true,
-      defaultOpen: true,
-      controls: [
-        {
-          type: "slider", id: "ec-enl", label: "Allow for the Earth's atmosphere", hint: "The Earth's shadow is enlarged by this share for its air. NASA uses 1% (Danjon's rule). 0% is the bare geometric shadow, 2% an older convention.",
-          min: ENLARGEMENT_RANGE.min * 100, max: ENLARGEMENT_RANGE.max * 100, step: 0.1, value: enlargement * 100,
-          format: (v) => `${v.toFixed(1)}%`, shortFormat: (v) => `${v.toFixed(1)}%`,
-          marks: [{ value: 0, label: "0%" }, { value: 1, label: "1%", emphasis: true }, { value: 2, label: "2%" }],
-          snapWithin: 0.08,
-          onChange: (v) => { enlargement = v / 100; refreshDerived(); dirtyKey = ""; },
-        },
-        {
-          type: "slider", id: "ec-danjon", label: "Colour of totality (illustration)", hint: "How dark and red totality looks depends on the Earth's air at that eclipse and is not predicted. This draws the Danjon scale at the value you choose; it changes no number.",
-          min: DANJON_RANGE.min, max: DANJON_RANGE.max, step: DANJON_RANGE.step, value: danjon,
-          format: (v) => `L = ${v.toFixed(1)}: ${DANJON_WORDS[Math.min(4, Math.round(v))]}`, shortFormat: (v) => `L = ${v.toFixed(1)}`,
-          marks: [0, 1, 2, 3, 4].map((m) => ({ value: m, label: String(m), emphasis: m === DANJON_RANGE.default })),
-          snapWithin: 0.1,
-          onChange: (v) => { danjon = v; dirtyKey = ""; },
-        },
-        { type: "toggle", id: "ec-edge", label: "Draw the umbra's edge as a line", value: edgeLine, hint: "A circle about 2.7 Moon diameters across, drawn over each Moon so the curve of the shadow's edge can be read.", onChange: (v) => { edgeLine = v; dirtyKey = ""; } },
-        { type: "button", id: "ec-truescale", label: "Show true scale", variant: "secondary", icon: "expand", onClick: toggleTrueScale, hint: "Moves the Moon out to its real distance, with the cones at their real length, then back." },
-        { type: "note", id: "ec-footnote", label: "", text: "Penumbra shading is an approximation. The colour of totality is an illustration of the Danjon scale." },
-      ],
-    },
-    {
-      id: "ec-selenelion",
-      title: "Selenelion",
-      icon: "sun",
-      collapsible: true,
-      defaultOpen: false,
-      controls: [
-        { type: "note", id: "ec-sel-intro", label: "", text: "A selenelion is an eclipsed Moon and the Sun both above the horizon at once. Refraction lifts each by about 34 arc-minutes at the horizon, which makes it possible." },
-        { type: "button", id: "ec-sel-margin", label: "Selenelion: Sun and eclipsed Moon both up", variant: "secondary", onClick: () => showSelenelion("margin") },
-        { type: "button", id: "ec-sel-deep", label: "Deepest eclipse with both up", variant: "ghost", onClick: () => showSelenelion("deepest"), hint: "At high latitude, where the Sun skims the horizon for hours." },
-        { type: "custom", id: "ec-sel-card", label: "Selenelion numbers", mount(h) { h.append(selNote, selCard.root); return { dispose() {} }; } },
-      ],
-    },
-    {
-      id: "ec-flat",
-      title: "The flat model",
-      icon: "flat",
-      collapsible: true,
-      defaultOpen: false,
-      controls: [{ type: "custom", id: "ec-flat-card", label: "What the flat model states", mount(h) { h.append(flat.root); return { dispose() {} }; } }],
-    },
-    {
-      id: "ec-across",
-      title: "Shadow edge across eclipses",
-      icon: "sliders",
-      collapsible: true,
-      defaultOpen: false,
-      controls: [{ type: "custom", id: "ec-across-card", label: "Across eclipses", mount(h) { h.append(acrossHost); return { dispose() {} }; } }],
-    },
-    {
-      id: "ec-photos",
-      title: "What cameras record",
-      icon: "image",
-      collapsible: true,
-      defaultOpen: true,
-      controls: [{ type: "custom", id: "ec-photo-card", label: "Photographs", mount(h) { h.append(photos.root); return { dispose() {} }; } }],
-    },
-  ];
+  const sections = (): PanelSection[] =>
+    buildSections({
+      enlargement,
+      danjon,
+      edgeLine,
+      pickerHost,
+      readoutRoot: readout.root,
+      contactHost,
+      selenelionNote: selNote,
+      selenelionRoot: selCard.root,
+      flatRoot: flat.root,
+      acrossHost,
+      photosRoot: photos.root,
+      mountObservers: (h) => {
+        refreshObserverPanel();
+        h.append(obsHost, obsNote);
+      },
+      addPlace: addPickedPlace,
+      setEnlargement: (v) => {
+        enlargement = v;
+        refreshDerived();
+        dirtyKey = "";
+      },
+      setDanjon: (v) => {
+        danjon = v;
+        dirtyKey = "";
+      },
+      setEdgeLine: (v) => {
+        edgeLine = v;
+        dirtyKey = "";
+      },
+      toggleTrueScale,
+      showSelenelion,
+    });
 
   // ---------------------------------------------------------------- true scale
   const reduced = (): boolean => state.get().reducedMotion === true;
