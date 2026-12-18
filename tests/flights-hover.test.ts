@@ -22,7 +22,7 @@ const bg: BackgroundRoute[] = [
 describe("picking a flight path on the screen", () => {
   // an orthographic stand-in for the camera: x = lon, y = -lat, in "pixels" (the pick only needs a function from a scene point to the screen)
   const scene = new FlightScene();
-  scene.setRoute({ lat: 0, lon: 0 }, { lat: 0, lon: 10 }, { globePath: line(0, 0, 10), flatPath: line(0, 0, 10) }, 0);
+  scene.setRoute({ lat: 0, lon: 0 }, { lat: 0, lon: 10 }, { globePath: line(0, 0, 10), flatPath: line(0, 0, 10) }, 0, "eq");
   scene.setBackground(bg);
   const project = (p: { x: number; y: number; z: number }, out: { x: number; y: number }): boolean => {
     out.x = 400 + p.x * 300;
@@ -38,20 +38,31 @@ describe("picking a flight path on the screen", () => {
     return o;
   };
 
-  it("finds the route whose line passes within the tolerance, and says which", () => {
+  it("finds the chosen route when the pointer is within the tolerance, and says which (its id)", () => {
     const p = at(0, 10);
     const hit = scene.pick(p.x, p.y + 3, 6, 0, 1, project as never, never);
     expect(hit?.id).toBe("eq");
     expect(hit!.distPx).toBeLessThan(6);
-    const q = at(40, -10);
-    expect(scene.pick(q.x + 2, q.y - 2, 6, 0, 1, project as never, never)?.id).toBe("n40");
+  });
+  it("round 3: every other route is ignored, even right on its line", () => {
+    const q = at(40, -10); // on the faint route "n40", which is not the chosen one
+    expect(scene.pick(q.x, q.y, 6, 0, 1, project as never, never)).toBeNull();
+    expect(scene.pick(q.x + 2, q.y - 2, 16, 0, 1, project as never, never)).toBeNull();
   });
   it("finds nothing farther than the tolerance, and a bigger tolerance (touch) finds what a mouse's misses", () => {
-    const p = at(20, 0); // halfway between the two lines, far from both
+    const p = at(20, 0); // far from the chosen line
     expect(scene.pick(p.x, p.y, 6, 0, 1, project as never, never)).toBeNull();
     const near = at(0, 10);
     expect(scene.pick(near.x, near.y + 12, 6, 0, 1, project as never, never)).toBeNull();
     expect(scene.pick(near.x, near.y + 12, 16, 0, 1, project as never, never)?.id).toBe("eq");
+  });
+  it("a route chosen later takes over the hover: the pick answers with the new route's id and its line", () => {
+    const other = new FlightScene();
+    other.setRoute({ lat: 40, lon: -30 }, { lat: 40, lon: 30 }, { globePath: line(40, -30, 30), flatPath: line(40, -30, 30) }, 0, "n40");
+    const q = at(40, -10);
+    expect(other.pick(q.x + 2, q.y - 2, 6, 0, 1, project as never, never)?.id).toBe("n40");
+    const p = at(0, 10);
+    expect(other.pick(p.x, p.y, 6, 0, 1, project as never, never)).toBeNull();
   });
   it("cannot pick a line through the globe: a hidden point does not count", () => {
     const p = at(0, 10);

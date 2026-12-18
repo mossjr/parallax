@@ -179,3 +179,31 @@ html.reduced-motion .fl-bead, html.reduced-motion .fl-bead.is-shown { transition
 html.reduced-motion .fl-clock.is-collapsed, html.reduced-motion .fl-bead, html.reduced-motion .fl-bead.is-shown { transform: none; }
 /* while the compare sheet is open the flight clock steps aside (it keeps its place and its time) so its bottom edge does not peek out from under the sheet */
 .screen:has(.fl-compare:not([hidden])) .fl-clock { visibility: hidden; }
+
+/* Round 3: each path measured on each model. The swatch is the drawn path's colour (steel for the globe route, clay for the flat route), whichever model measures it. */
+.fl-swatch { display: inline-block; flex: none; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: var(--s-2); }
+.fl-swatch-globe { background: var(--model-globe); }
+.fl-swatch-flat { background: var(--model-flat); }
+.fl-measure { display: grid; gap: var(--s-2); padding-bottom: var(--s-3); }
+.fl-measure-head { margin: 0; font: 600 12px/1.2 var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ivory-300); }
+.fl-measure-line { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 2px var(--s-2); }
+.fl-measure-line .fl-swatch { margin: 0; align-self: center; }
+.fl-measure-label { font: 400 13px/1.3 var(--font-ui); }
+.fl-measure-line strong { font: 500 16px/1.2 var(--font-ui); font-variant-numeric: tabular-nums; text-align: right; }
+.fl-measure-line small { grid-column: 2 / 4; font: 400 11px/1.3 var(--font-ui); color: var(--ivory-300); }
+.fl-measure-table { width: 100%; margin-top: var(--s-2); border-collapse: collapse; font: 400 12px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; }
+.fl-measure-table th, .fl-measure-table td { padding: var(--s-2) var(--s-1); text-align: right; border-top: 1px solid var(--line-1, rgba(243, 238, 226, 0.12)); vertical-align: top; }
+.fl-measure-table thead th, .fl-measure-table thead td { border-top: 0; font-weight: 500; color: var(--ivory-300); }
+.fl-measure-table th[scope="row"] { text-align: left; font-weight: 500; white-space: nowrap; }
+.fl-measure-table td strong { display: block; font: 500 13px/1.2 var(--font-ui); }
+.fl-measure-table small { font: 400 10px/1.2 var(--font-ui); color: var(--ivory-300); }
+.fl-measure-table .is-current { background: rgba(243, 238, 226, 0.08); }
+.fl-measure-table thead th.is-current { color: var(--ivory-100); }
+.fl-hover-head { margin: var(--s-2) 0 var(--s-1); font: 600 11px/1.2 var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ivory-300); }
+.fl-hover-line { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 2px var(--s-2); font: 400 12px/1.3 var(--font-ui); }
+.fl-hover-line .fl-swatch { margin: 0; align-self: center; }
+.fl-hover-line strong { font: 500 14px/1.2 var(--font-ui); font-variant-numeric: tabular-nums; text-align: right; }
+.fl-hover-line small { grid-column: 2 / 4; font: 400 11px/1.3 var(--font-ui); color: var(--ivory-300); }
+.fl-traced-toggle { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-2); font: 400 12px/1.3 var(--font-ui); cursor: pointer; }
+.fl-table small { font: 400 10px/1.2 var(--font-ui); color: var(--ivory-300); }
+@media (prefers-reduced-motion: no-preference) { .fl-measure { animation: flmeasure 160ms var(--ease-out, ease-out) both; } @keyframes flmeasure { from { opacity: 0.4; } to { opacity: 1; } } }
