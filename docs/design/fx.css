@@ -1,0 +1,121 @@
+/* Flight paths, round 2: the comparison table and chart, the collapsible player, the plane bead, the route hover card. Prefix fx-. Tokens only. Nothing under 12 px. */
+.fx-player { z-index: 4; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 14px; box-sizing: border-box; transform-origin: left bottom; }
+.fx-head { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.fx-head h2 { margin: 0; font: var(--t-h3); }
+.fx-head .grow { flex: 1; min-width: 0; }
+.fx-head .caption { font-size: 13px; }
+.fx-tools { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
+.fx-tools .seg { height: 40px; }
+.fx-tools .seg button { font-size: 14px; padding: 0 14px; }
+.fx-lab { font: 600 12px/1 var(--font-ui); letter-spacing: .04em; color: var(--ivory-300); }
+.fx-how { margin: 0; font: 400 13px/1.45 var(--font-ui); color: var(--ivory-300); }
+.fx-how b { color: var(--ivory-100); font-weight: 600; }
+.fx-chart { border: 1px solid var(--line-1); border-radius: 12px; background: rgba(243, 238, 226, .03); padding: 8px 10px 2px; flex: none; }
+.fx-chart-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font: 600 13px/1.2 var(--font-ui); padding: 0 4px 2px; }
+.fx-chart-head .lg { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--ivory-300); }
+.fx-chart svg { display: block; }
+.fx-tablewrap { flex: 1; min-height: 0; overflow: auto; border-radius: 12px; border: 1px solid var(--line-1); scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.fx-t { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.fx-t th, .fx-t td { padding: 6px 12px; text-align: right; border-bottom: 1px solid var(--line-1); vertical-align: middle; white-space: nowrap; }
+.fx-t th:first-child, .fx-t td:first-child { text-align: left; padding-left: 14px; }
+.fx-t thead th { position: sticky; z-index: 2; background: var(--glass-fill-solid); font-weight: 600; }
+.fx-t thead tr.top th { top: 0; height: 28px; padding-top: 6px; padding-bottom: 0; border-bottom: 0; font: 600 12px/1.2 var(--font-ui); color: var(--ivory-300); text-align: center; letter-spacing: .02em; }
+.fx-t thead tr.sub th { top: 28px; border-bottom: 1px solid var(--line-2); padding-top: 0; padding-bottom: 2px; }
+.fx-sort { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 2px; background: none; border: 0; color: var(--ivory-300); font: 600 13px/1.2 var(--font-ui); cursor: pointer; border-radius: 8px; }
+.fx-sort:hover { color: var(--ivory-100); }
+.fx-sort .ar { width: 14px; height: 14px; flex: none; opacity: .4; }
+th[aria-sort="ascending"] .fx-sort, th[aria-sort="descending"] .fx-sort { color: var(--ivory-100); }
+th[aria-sort="ascending"] .ar, th[aria-sort="descending"] .ar { opacity: 1; }
+.fx-sort.kbd { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fx-t td strong { display: block; font: 600 14px/1.25 var(--font-ui); }
+.fx-t td small { display: block; font: 400 12px/1.3 var(--font-ui); color: var(--ivory-300); }
+.fx-t td.route strong { letter-spacing: .01em; }
+.fx-t tr.fx-group td { background: rgba(243, 238, 226, .07); padding: 8px 14px; text-align: left; font: 600 12px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ivory-300); }
+.fx-t tr.fx-group td .n { margin-left: 8px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.fx-t tbody tr:not(.fx-group) { cursor: pointer; }
+.fx-t tbody tr.sel td { background: rgba(243, 238, 226, .11); }
+.fx-t tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--ivory-100); }
+.fx-t tbody tr.hov td { background: rgba(243, 238, 226, .06); }
+.fx-t td.m-globe { box-shadow: inset 2px 0 0 rgba(141, 182, 221, .55); }
+.fx-t td.m-flat { box-shadow: inset 2px 0 0 rgba(227, 154, 104, .55); }
+.fx-t th.m-globe .fx-sort::before, .fx-t th.m-flat .fx-sort::before, .fx-dot { content: ""; width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.fx-t th.m-globe .fx-sort::before { background: var(--model-globe); }
+.fx-t th.m-flat .fx-sort::before { background: var(--model-flat); transform: rotate(45deg); border-radius: 2px; width: 8px; height: 8px; }
+.fx-dot.g { background: var(--model-globe); }
+.fx-dot.f { background: var(--model-flat); transform: rotate(45deg); border-radius: 2px; width: 8px; height: 8px; }
+.fx-assume { margin: 0; font: 400 12px/1.4 var(--font-ui); color: var(--ivory-300); }
+.fx-assume a { color: var(--ivory-100); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
+.fx-clock { display: flex; align-items: center; gap: 14px; padding-top: 10px; border-top: 1px solid var(--line-1); flex: none; }
+.fx-clock .clk { display: flex; flex-direction: column; gap: 2px; width: 120px; flex: none; white-space: nowrap; }
+.fx-clock .clk .num { font: 600 18px/1 var(--font-ui); }
+.fx-scrub { position: relative; flex: 1; height: 28px; min-width: 80px; }
+.fx-scrub .line { position: absolute; left: 0; right: 0; top: 13px; height: 3px; border-radius: 2px; background: var(--line-2); }
+.fx-scrub .done { position: absolute; left: 0; top: 13px; height: 3px; border-radius: 2px; background: var(--ivory-100); }
+.fx-scrub .head { position: absolute; top: 4px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--ivory-100); box-shadow: 0 0 0 3px rgba(12, 15, 22, .8); }
+.fx-scrub i.tk { position: absolute; top: 8px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; }
+.fx-scrub i.tk.g { background: var(--model-globe); } .fx-scrub i.tk.f { background: var(--model-flat); } .fx-scrub i.tk.a { background: var(--match, #EE4E5E); }
+.fx-chips .chip { height: 40px; padding: 0 14px; }
+
+/* the plane bead, beside the mute bead */
+.fx-bead { position: absolute; z-index: 9; left: 136px; bottom: 24px; width: var(--bead); height: var(--bead); border-radius: var(--r-full); display: inline-flex; align-items: center; justify-content: center; background: var(--glass-fill); backdrop-filter: var(--glass-blur); border: var(--glass-rim); box-shadow: var(--glass-shadow); color: var(--ivory-100); }
+.fx-bead:hover { background: rgba(32, 38, 52, .88); }
+.fx-bead.focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fx-bead .ico { width: 22px; height: 22px; }
+.fx-bead .ring { position: absolute; inset: -4px; pointer-events: none; }
+.fx-bead .tip { position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 6px 10px; border-radius: 8px; background: rgba(12, 15, 22, .92); border: 1px solid var(--line-3); font: 500 13px/1 var(--font-ui); color: var(--ivory-100); pointer-events: none; }
+.fx-bead .tip kbd { margin-left: 8px; padding: 2px 6px; border: 1px solid var(--line-3); border-radius: 5px; font: 600 12px/1 var(--font-ui); }
+.stage.phone .fx-bead { left: auto; right: 124px; bottom: auto; top: 12px; }
+
+/* the hover card for a route */
+.fx-mini { position: absolute; z-index: 7; width: 300px; box-sizing: border-box; padding: 12px 14px 12px; pointer-events: none; }
+.fx-mini.touch { pointer-events: auto; }
+.fx-mini h4 { margin: 0; display: flex; align-items: baseline; gap: 10px; font: 600 16px/1.2 var(--font-ui); letter-spacing: .01em; }
+.fx-mini h4 small { font: 400 13px/1.2 var(--font-ui); color: var(--ivory-300); }
+.fx-mini .g3 { display: grid; grid-template-columns: auto 1fr 1fr; column-gap: 12px; row-gap: 3px; margin-top: 8px; font-variant-numeric: tabular-nums; align-items: baseline; }
+.fx-mini .g3 .k { font: 400 12px/1.3 var(--font-ui); color: var(--ivory-300); }
+.fx-mini .g3 .hd { font: 600 12px/1.3 var(--font-ui); display: inline-flex; align-items: center; gap: 6px; }
+.fx-mini .g3 b { font: 600 14px/1.3 var(--font-ui); }
+.fx-mini .g3 .dv { font: 400 12px/1.3 var(--font-ui); color: var(--ivory-300); display: block; }
+.fx-mini .sep { grid-column: 1 / -1; height: 1px; background: var(--line-1); margin: 3px 0; }
+.fx-mini .foot { margin: 8px 0 0; font: 400 12px/1.3 var(--font-ui); color: var(--ivory-300); }
+.fx-mini .acts { display: flex; gap: 8px; margin-top: 10px; }
+.fx-mini .acts .btn { height: 44px; font-size: 14px; padding: 0 16px; flex: 1; }
+.fx-ptr { position: absolute; z-index: 8; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid var(--ivory-100); box-shadow: 0 0 0 3px rgba(7, 9, 13, .6); pointer-events: none; }
+
+/* phone and tablet: each route is a card */
+.fx-card { border: 1px solid var(--line-1); border-radius: 14px; padding: 10px 12px; background: rgba(243, 238, 226, .03); }
+.fx-card.sel { border-color: var(--ivory-100); background: rgba(243, 238, 226, .09); }
+.fx-card .top { display: flex; align-items: baseline; gap: 8px; }
+.fx-card .top strong { font: 600 15px/1.2 var(--font-ui); }
+.fx-card .top small { font: 400 12px/1.2 var(--font-ui); color: var(--ivory-300); }
+.fx-card .top .r { margin-left: auto; font: 400 12px/1.2 var(--font-ui); color: var(--ivory-300); }
+.fx-card .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.fx-card .cols > div { padding-left: 8px; border-left: 2px solid var(--model-globe); }
+.fx-card .cols > div.f { border-left-color: var(--model-flat); }
+.fx-card .cols .h { font: 600 12px/1.2 var(--font-ui); color: var(--ivory-300); }
+.fx-card .cols b { display: block; font: 600 15px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; }
+.fx-card .cols small { display: block; font: 400 12px/1.3 var(--font-ui); color: var(--ivory-300); font-variant-numeric: tabular-nums; }
+.fx-card .air { margin-top: 6px; font: 400 12px/1.3 var(--font-ui); color: var(--ivory-300); }
+.fx-cards { display: flex; flex-direction: column; gap: 8px; }
+.fx-gh { margin: 10px 2px 2px; font: 600 12px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ivory-300); }
+.fx-sheet { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 10px; padding: 8px 14px 14px; box-sizing: border-box; border-radius: 24px 24px 0 0; background: var(--glass-fill-solid); border: var(--glass-rim); }
+.fx-sheet .grab { align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--line-3); margin: 2px 0 2px; flex: none; }
+.fx-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; }
+.fx-small button { font-size: 13px !important; padding: 0 4px !important; letter-spacing: -.01em; }
+@media (prefers-reduced-motion: reduce) { .fx-player, .fx-bead { transition: none !important; } }
+
+/* the model bead: the mute bead's glass and size, 12 px to its right (24 + 44 + 12 = 80). Order, left to right: mute, model, Flights player. */
+.mb-bead { position: absolute; z-index: 9; left: 80px; bottom: 24px; width: var(--bead); height: var(--bead); border-radius: var(--r-full); display: inline-flex; align-items: center; justify-content: center; background: var(--glass-fill); backdrop-filter: var(--glass-blur); border: var(--glass-rim); box-shadow: var(--glass-shadow); color: var(--ivory-100); cursor: pointer; }
+.mb-bead:hover { background: rgba(32, 38, 52, .88); }
+.mb-bead.focus, .mb-bead:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mb-bead .mb-ico { width: 22px; height: 22px; display: block; }
+.mb-bead .tip { position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 6px 10px; border-radius: 8px; background: rgba(12, 15, 22, .92); border: 1px solid var(--line-3); font: 500 13px/1 var(--font-ui); color: var(--ivory-100); pointer-events: none; z-index: 2; }
+.mb-bead .tip kbd { margin-left: 8px; padding: 2px 6px; border: 1px solid var(--line-3); border-radius: 5px; font: 600 12px/1 var(--font-ui); }
+.stage.phone .mb-bead { left: auto; right: 124px; bottom: auto; top: 12px; }
+.stage.phone .mb-bead.three { right: 180px; }
+.stage.phone .fx-bead { right: 124px; }
+.stage.phone .fx-bead.with-model { right: 180px; }
+/* the swap: the old icon fades and turns a little, the new one comes in; reduced motion: no movement, a 100 ms fade */
+.mb-swap { display: inline-block; position: relative; width: 22px; height: 22px; }
+.mb-swap > .mb-ico { position: absolute; inset: 0; }
+@media (prefers-reduced-motion: reduce) { .mb-bead * { transition-duration: 100ms !important; } }

@@ -23,6 +23,7 @@
   --model-globe: #8DB6DD;      /* steel blue */
   --model-flat:  #E39A68;      /* clay */
   --sun:         #F2C56E;      /* the sun, nothing else */
+  --match:       #EE4E5E;      /* the matching circle in Flight paths, nothing else. Not the clay of the Flat model: cooler and pinker, and always a closed ring */
   --star:        #F6F1E6;
   --focus:       #FFFFFF;      /* solid 2px ring + 2px offset, never translucent */
 

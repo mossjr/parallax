@@ -1,0 +1,36 @@
+/* Demo 7, A sense of scale: the title card, the step bar (slider, previous, next, Play tour), the fact card, the thumbnails. Prefix sc-. Tokens only. Nothing under 12 px; controls 44 px. */
+.sc-title { position: absolute; z-index: 4; left: 24px; top: 24px; width: 380px; box-sizing: border-box; padding: 14px 18px 14px; }
+.sc-title .eyebrow { display: block; margin: 0 0 4px; }
+.sc-title h2 { margin: 0; font: 400 28px/1.12 var(--font-display); letter-spacing: -0.015em; }
+.sc-title p { margin: 6px 0 0; font: 400 14px/1.4 var(--font-ui); color: var(--ivory-300); }
+.sc-bar { position: absolute; z-index: 6; display: flex; align-items: center; gap: 14px; padding: 12px 18px; height: 80px; box-sizing: border-box; }
+.sc-bar .btn.primary { flex: none; height: 48px; padding: 0 22px; }
+.sc-bar .bead { flex: none; width: 44px; height: 44px; }
+.sc-slider { position: relative; flex: 1; min-width: 0; padding-top: 18px; }
+.sc-slider .slider { height: 28px; }
+.sc-slider .slider .tick { top: 11px; height: 12px; width: 1.5px; background: var(--line-3); }
+.sc-slider .slider .tick.cur { opacity: 0; }
+.sc-name { position: absolute; top: -10px; white-space: nowrap; font: 600 14px/1 var(--font-ui); pointer-events: none; padding: 4px 10px; border-radius: 999px; background: var(--ink-900); border: 1px solid var(--line-2); }
+.sc-ends { display: flex; justify-content: space-between; margin-top: 1px; font: 400 12px/1 var(--font-ui); color: var(--ivory-300); font-variant-numeric: tabular-nums; }
+.sc-bar.focus .slider .knob { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sc-bar .btn.primary.playing { background: var(--ivory-100); }
+.sc-fact .readout { grid-template-columns: 1fr auto; gap: 8px 16px; }
+.sc-fact .readout .v { font-size: 19px; }
+.sc-fact p { margin: 12px 0 0; font: 400 14px/1.5 var(--font-ui); color: var(--ivory-100); }
+.sc-step { display: flex; flex-direction: column; gap: 10px; }
+.sc-step h3 { margin: 0; font: 400 26px/1.15 var(--font-display); letter-spacing: -0.012em; }
+.sc-step small { font: 400 13px/1.4 var(--font-ui); color: var(--ivory-300); }
+.sc-pn { display: flex; gap: 10px; }
+.sc-pn .btn { flex: 1 1 0; height: 44px; padding: 0 12px; min-width: 0; }
+.sc-pn kbd { margin-left: 8px; }
+.sc-thumb { position: relative; width: 340px; height: 212px; overflow: hidden; border-radius: 8px; border: 1px solid var(--line-2); background: var(--ink-950); }
+.sc-thumb svg.scene { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; transform: scale(.236); }
+.sc-thumb b { position: absolute; left: 8px; top: 6px; z-index: 2; font: 600 12px/1 var(--font-ui); padding: 4px 8px; border-radius: 999px; background: rgba(12,15,22,.85); border: 1px solid var(--line-2); }
+.sc-thumbs { display: grid; grid-template-columns: repeat(4, 340px); gap: 14px; }
+.sc-thumbs > div > small { display: block; margin-top: 6px; font: 400 12px/1.4 var(--font-ui); color: var(--ivory-300); }
+.sc-note-chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line-2); font: 500 12px/1 var(--font-ui); color: var(--ivory-300); }
+.sc-sheet-bar { display: flex; flex-direction: column; gap: 10px; }
+.sc-sheet-bar .sc-slider { padding-top: 22px; }
+.sc-mini { display: flex; align-items: center; gap: 10px; }
+.sc-mini .bead { flex: none; width: 44px; height: 44px; }
+@media (prefers-reduced-motion: reduce) { .sc-bar *, .sc-title * { transition-duration: 100ms !important; } }
