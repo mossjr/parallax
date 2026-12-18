@@ -110,11 +110,33 @@ export interface NamedStar {
   role: string;
 }
 
+/** What a "View from here" photo says about itself (see PhotoRecord.scale). */
+export interface ScalePhotoInfo {
+  /** A step id from src/core/scale.ts. */
+  stepId: string;
+  /** The height or altitude the photo was taken from, metres, as the file page or photographer states it. */
+  viewFromM?: number;
+  /** For a step below the level line: the depth the photo was taken at, metres, as the file page states it (an estimate, if the page says so). */
+  depthM?: number;
+  /** The same, in the source's own words and units (for example "about 1.6 m", "55,000 feet"), so the caption can quote it. */
+  viewFromStated?: string;
+  /** The lens focal length (35 mm equivalent where the source says so) or the angle of view, only if the source states one. */
+  lensFocalMm?: number;
+  fovDeg?: number;
+  /** What the picture looks at, from the file page, in a few words ("towards the horizon over the sea", "the Earth's limb"). */
+  looking?: string;
+}
+
 export interface PhotoRecord {
   id: string;
   /** Which demo shows it. */
-  demo: 'star-trails' | 'sunrise-sunset' | 'moon-face' | 'over-the-horizon' | 'lunar-eclipse';
-  kind: 'trails-north' | 'trails-south' | 'trails-equator' | 'sunset' | 'sunrise' | 'moon-north' | 'moon-south' | 'moon-equator' | 'hull-down' | 'skyline-across-water' | 'sail-away-series' | 'object-at-distance' | 'eclipse-sequence';
+  demo: 'star-trails' | 'sunrise-sunset' | 'moon-face' | 'over-the-horizon' | 'lunar-eclipse' | 'scale';
+  kind: 'trails-north' | 'trails-south' | 'trails-equator' | 'sunset' | 'sunrise' | 'moon-north' | 'moon-south' | 'moon-equator' | 'hull-down' | 'skyline-across-water' | 'sail-away-series' | 'object-at-distance' | 'eclipse-sequence' | 'scale-view';
+  /**
+   * "A sense of scale" photos only: which step (src/core/scale.ts) the view belongs to, and what the file page or photographer states about it.
+   * Every field but stepId is filled only where the source says it; the caption says so. No prediction is ever attached to a scale photo.
+   */
+  scale?: ScalePhotoInfo;
   /** Lunar-eclipse photos only: the catalogue id (`LunarEclipse.id`, the UT date of greatest eclipse) of the eclipse the photograph shows. place, lat and lon say where the photographer stood. */
   eclipseId?: string;
   /**

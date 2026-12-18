@@ -27,10 +27,12 @@ const strip = (s: unknown) =>
 interface Entry {
   id: string;
   title: string;
-  demo: "star-trails" | "sunrise-sunset" | "moon-face" | "over-the-horizon" | "lunar-eclipse";
-  kind: "trails-north" | "trails-south" | "trails-equator" | "sunset" | "sunrise" | "moon-north" | "moon-south" | "moon-equator" | "hull-down" | "skyline-across-water" | "sail-away-series" | "object-at-distance" | "eclipse-sequence";
+  demo: "star-trails" | "sunrise-sunset" | "moon-face" | "over-the-horizon" | "lunar-eclipse" | "scale";
+  kind: "trails-north" | "trails-south" | "trails-equator" | "sunset" | "sunrise" | "moon-north" | "moon-south" | "moon-equator" | "hull-down" | "skyline-across-water" | "sail-away-series" | "object-at-distance" | "eclipse-sequence" | "scale-view";
   /** Over the horizon: which of the ten objects the photo shows (src/core/horizon-objects.ts ids). */
   objectId?: string;
+  /** A sense of scale: the step, and the view-from height / lens only as the file page states them. */
+  scale?: { stepId: string; viewFromM?: number; depthM?: number; viewFromStated?: string; lensFocalMm?: number; fovDeg?: number; looking?: string };
   /** Lunar eclipse photos: the catalogue id of the eclipse (src/core/eclipses.ts). */
   eclipseId?: string;
   /** Over the horizon: the setup, only the fields the file page or the photographer states. */
@@ -85,7 +87,7 @@ for (const e of entries) {
   const licence = val("LicenseShortName");
   // A NASA photograph on Commons is marked "Public domain" with no licence URL: the page that states NASA's terms for its images and the credit wording is NASA's media guidelines.
   const NASA_MEDIA_URL = "https://www.nasa.gov/nasa-brand-center/images-and-media/";
-  const licenceUrl: string = String(m.LicenseUrl?.value ?? "").replace(/^http:\/\//, "https://") || (/^Public domain/i.test(licence) && /PD NASA/.test(val("Categories")) ? NASA_MEDIA_URL : "");
+  const licenceUrl: string = String(m.LicenseUrl?.value ?? "").replace(/^http:\/\//, "https://") || (/^Public domain/i.test(licence) && /PD NASA/.test(val("Categories")) ? NASA_MEDIA_URL : /^Public domain/i.test(licence) ? `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, "_")).replace(/%3A/g, ":").replace(/%2C/g, ",")}` : ""); // a public-domain file that is not NASA's (a U.S. government work, say): the file page itself states the tag, so it is the licence page
   // The rules in ARCHITECTURE 8: no NC, no ND, nothing unclear.
   if (!licence || /NC|ND|non-?commercial|no ?deriv|all rights|fair use/i.test(licence + " " + val("UsageTerms")) || val("NonFree") === "true") throw new Error(`${e.id}: licence not acceptable: "${licence}"`);
   if (!/^CC BY(-SA)? [0-9.]+$|^CC0|^Public domain/i.test(licence)) throw new Error(`${e.id}: unexpected licence wording "${licence}", check by hand`);
@@ -131,6 +133,7 @@ for (const e of entries) {
     ...(e.facingAzDeg !== undefined ? { facingAzDeg: e.facingAzDeg } : {}),
     ...(e.objectId ? { objectId: e.objectId } : {}),
     ...(e.horizon ? { horizon: e.horizon } : {}),
+    ...(e.scale ? { scale: e.scale } : {}),
     ...(e.eclipseId ? { eclipseId: e.eclipseId } : {}),
     ...(e.takenAtLocal !== undefined && e.utcOffsetHours !== undefined ? { takenAtUtc: new Date(Date.parse(`${e.takenAtLocal}Z`) - e.utcOffsetHours * 3_600_000).toISOString().replace(".000Z", "Z") } : {}),
     author,

@@ -58,8 +58,8 @@ export const methods: MethodsBlock = {
     ],
   },
   cameras: {
-    text: "This demo shows drawn silhouettes, not photographs: every size is a published figure, and the pictures are not to be read for any detail but height.",
-    photoDemo: null,
+    text: "The stage shows drawn silhouettes at true size. A small \"View from here\" gallery shows real photographs taken from about each step's height, each credited. A caption gives the height or altitude and the lens only where the file page or the photographer states them, and says \"not stated\" otherwise. Nothing is drawn over a photograph and no prediction is attached to it. Where no openly licensed photograph was found for a step, the gallery says so instead of showing a stand-in.",
+    photoDemo: "scale",
     sources: [],
   },
   limits: [
@@ -68,6 +68,7 @@ export const methods: MethodsBlock = {
     "Everest's height is above sea level, and the trench's depth is below it. Sea level is treated as the sphere; the difference between the real mean sea level and a sphere is not modelled.",
     "The refraction note uses one steady coefficient. It is offered only up to 1,000 m, where the values we cite were measured. Higher up there is little air to bend light.",
     "The curve is shown at true scale and the level line is straight; the demo draws no flat-model prediction beyond that line. The last two frames show the Earth and the Moon at the sizes the globe sources give.",
+    "A photograph is rarely taken from exactly a step's height: the caption gives the height the source states, which is nearer or further. The photographs come from different places, days, cameras and lenses, and several are cropped or lit very differently, so they are not comparable with one another.",
     "A house is not in the list. The pages that state a typical house height give ranges of several metres, so no single figure could be cited; a double-decker bus of similar height has a published one.",
   ],
   disagreements: [
