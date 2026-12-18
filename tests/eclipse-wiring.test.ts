@@ -51,6 +51,13 @@ describe("what the picture draws (source checks: the DOM and WebGL are not in th
 });
 
 describe("what leaves the other demos untouched", () => {
+  it("ECL-4: between 641 and 1000 px the tiles are one row that scrolls sideways and the dock is capped in height, so the active tile is always reachable", () => {
+    expect(css).toMatch(/@media \(max-width: 1000px\) and \(min-width: 641px\) \{\s+\.ec-tiles \{ flex-wrap: nowrap; overflow-x: auto;/);
+    expect(css).toMatch(/\.ec-dock \{ max-height: calc\(100vh - 2 \* var\(--panel-margin\)\); overflow-y: auto;/);
+  });
+  it("ECL-5: on a phone the observers are named in their tiles only, so the picture's labels never land on each other", () => {
+    expect(scene).toMatch(/window\.innerWidth <= 640\) return false/);
+  });
   it("the Earth's Moon-region tint is off by default and is switched off on the way out", () => {
     expect(stage).toMatch(/uMoonRegion: \{ value: 0 \}/);
     expect(earth).toMatch(/\* uMoonRegion/);

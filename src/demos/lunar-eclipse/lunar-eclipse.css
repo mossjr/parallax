@@ -2,7 +2,14 @@
 .ec-dock { position: absolute; left: calc(var(--panel-margin) + (var(--bead) + 12px) * 2 + var(--s-3)); right: calc(var(--panel-w-expanded) + var(--panel-margin) * 2); bottom: var(--panel-margin); display: grid; gap: var(--s-3); justify-items: start; pointer-events: none; transition: right var(--d-panel) var(--ease-out); }
 .screen.rail .ec-dock { right: calc(var(--panel-w-collapsed) + var(--panel-margin) * 2); }
 .ec-dock > * { pointer-events: auto; }
+.ec-dock { max-height: calc(100vh - 2 * var(--panel-margin)); overflow-y: auto; overscroll-behavior: contain; }
 .ec-tiles { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: flex-start; }
+/* From a tablet's width down the dock is narrow (the panel takes 340 px), so wrapped tiles would stack into one tall column that runs off the top.
+   Lay them in one row that scrolls sideways instead, so every tile, the active one included, can be reached. */
+@media (max-width: 1000px) and (min-width: 641px) {
+  .ec-tiles { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding-bottom: var(--s-2); scroll-snap-type: x proximity; }
+  .ec-tile { flex: 0 0 auto; scroll-snap-align: start; }
+}
 /* No backdrop blur and no background behind the window: the Moon is drawn into the canvas behind it, so anything over it would dim or smear it (the Moon demo's inset sits outside the glass for the same reason).
    The head and the text below have their own backgrounds; the window is a clear hole between them. */
 .ec-tile { display: grid; width: 160px; border-radius: var(--r-card); box-shadow: var(--glass-shadow); }

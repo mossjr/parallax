@@ -128,7 +128,8 @@ export function createOutsideScene(stage: StageApi, labels: LabelApi, scope: Dis
         text: o.name,
         kind: "place",
         anchor: (out) => {
-          if (!root.visible || !mk.mesh.visible) return false;
+          // on a phone the places are named in the tiles below; naming them on the small picture as well makes the labels land on each other
+          if (!root.visible || !mk.mesh.visible || window.innerWidth <= 640) return false;
           out.copy(mk.mesh.position).multiplyScalar(1.04);
           return true;
         },
@@ -141,7 +142,7 @@ export function createOutsideScene(stage: StageApi, labels: LabelApi, scope: Dis
   let coneOn = false;
   labels.set({ id: "ec-umbra", text: "Umbra", kind: "place", anchor: (out) => coneOn && root.visible && (out.copy(labelPos.umbra), true) });
   labels.set({ id: "ec-penumbra", text: "Penumbra", kind: "place", anchor: (out) => coneOn && root.visible && (out.copy(labelPos.penumbra), true) });
-  labels.set({ id: "ec-sun", text: "Sun", detail: "this way, not to scale", kind: "sun", anchor: (out) => coneOn && root.visible && (out.copy(labelPos.sun), true) });
+  labels.set({ id: "ec-sun", text: "Sun", detail: window.innerWidth <= 640 ? "not to scale" : "this way, not to scale", kind: "sun", anchor: (out) => coneOn && root.visible && (out.copy(labelPos.sun), true) });
   labels.set({ id: "ec-moon", text: "Moon", kind: "moon", anchor: (out) => root.visible && (out.copy(labelPos.moon), true) });
   scope.onDispose(() => {
     for (const id of ["ec-umbra", "ec-penumbra", "ec-sun", "ec-moon"]) labels.remove(id);
@@ -195,7 +196,7 @@ export function createOutsideScene(stage: StageApi, labels: LabelApi, scope: Dis
         sunArrow.setDirection(tmp.set(g.sunDir[0], g.sunDir[1], g.sunDir[2]));
         sunArrow.position.set(0, 0, 0);
         sunArrow.setLength(3.2, 0.3, 0.16);
-        labelPos.sun.set(g.sunDir[0] * 3.5, g.sunDir[1] * 3.5, g.sunDir[2] * 3.5);
+        labelPos.sun.set(g.sunDir[0] * 4, g.sunDir[1] * 4, g.sunDir[2] * 4);
         // labels sit on a fixed side of the axis: perpendicular to it and to the world's up (or +x near the poles)
         side.set(0, 1, 0).cross(axisV);
         if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
