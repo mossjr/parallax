@@ -11,9 +11,32 @@ import { CLAIMS } from "./sources";
 
 const R_M = EARTH_RADIUS_M;
 
-/** The fraction of the frame the step's object (its height, depth or width) takes up. */
+/**
+ * The picture's size is the layout's (ARCHITECTURE 6.9.2, D52; Aditya's gen/scale.py LAYOUTS): the drawing area in pixels and how high the object is drawn in it.
+ * The oracle and the card pass a layout; the two constants below are only a documented stand-in for a caller that has none (they were the first draft's frame).
+ */
+export interface ScaleLayout {
+  id: "desktop" | "tablet" | "phone";
+  widthPx: number;
+  heightPx: number;
+  /** How high a standing object is drawn, px. */
+  objectPx: number;
+  /** widthPx / heightPx */
+  aspect: number;
+  /** objectPx / heightPx: the share of the picture's height the object takes. */
+  fill: number;
+}
+const layout = (id: ScaleLayout["id"], widthPx: number, heightPx: number, objectPx: number): ScaleLayout => ({ id, widthPx, heightPx, objectPx, aspect: widthPx / heightPx, fill: objectPx / heightPx });
+export const SCALE_LAYOUTS: Readonly<Record<ScaleLayout["id"], ScaleLayout>> = Object.freeze({
+  desktop: layout("desktop", 1064, 632, 400),
+  tablet: layout("tablet", 820, 514, 360),
+  phone: layout("phone", 390, 394, 210),
+});
+export const layoutOf = (id: ScaleLayout["id"]): ScaleLayout => SCALE_LAYOUTS[id];
+/** The widest share of the picture a wide object takes: the car, the bus, the United States' arc and the two bodies (ARCHITECTURE 6.9.2 rule 2). */
+export const WIDE_OBJECT_MAX_FRACTION = 0.86;
+/** Stand-in only: the share of the frame an object fills, and the stage shape, for a caller with no layout. */
 export const FRAME_FILL = 0.5;
-/** The stage's width over its height. A caller with a real stage passes its own. */
 export const DEFAULT_ASPECT = 16 / 9;
 
 export type StepKind =
@@ -41,6 +64,13 @@ export interface ScaleStep {
   measuredAs: string;
   /** True for a step the tour can skip (the Moon's distance). */
   optional?: boolean;
+  /**
+   * Metres. The object's width where a source gives one (the car's and the bus's length): the frame is widened so the object takes at most WIDE_OBJECT_MAX_FRACTION of
+   * the picture's width. A width that is only the drawing's (Everest's base, the tree, the towers) is NOT here and never changes the frame.
+   */
+  widthM?: number;
+  /** The claim that carries that width. */
+  widthClaimId?: string;
 }
 
 const KM = 1000;
@@ -59,6 +89,8 @@ const metresOf = (id: string): number => {
 const EARTH_R_M = claim("globe.earth.mean").value! * KM;
 const MOON_R_M = claim("globe.moon.radius").value! * KM;
 const MOON_DISTANCE_M = claim("globe.moon.distance").value! * KM;
+/** The Moon's diameter, two radii of 1,737.4 km: 3,474.8 km, shown as 3,475 km. */
+export const MOON_DIAMETER_M = 2 * MOON_R_M;
 /** The sphere the steps use is the horizon core's; this is a check that the Earth claim and the core agree (scale.test.ts). */
 export const EARTH_CLAIM_RADIUS_M = EARTH_R_M;
 
@@ -67,8 +99,8 @@ export const spanScreenWidthM = (arcM: number, radiusM: number = R_M): number =>
 
 export const SCALE_STEPS: readonly ScaleStep[] = Object.freeze([
   { id: "person", label: "A person", kind: "height", extentM: metresOf("obj.person"), claimIds: ["obj.person"], measuredAs: "mean height of US men aged 20 and over" },
-  { id: "car", label: "A car", kind: "height", extentM: metresOf("scale.car"), claimIds: ["scale.car"], measuredAs: "overall height of one car model" },
-  { id: "bus", label: "A double-decker bus", kind: "height", extentM: metresOf("scale.bus"), claimIds: ["scale.bus"], measuredAs: "maximum height, unladen" },
+  { id: "car", label: "A car", kind: "height", extentM: metresOf("scale.car"), claimIds: ["scale.car"], measuredAs: "overall height of one car model", widthM: metresOf("scale.car.length"), widthClaimId: "scale.car.length" },
+  { id: "bus", label: "A double-decker bus", kind: "height", extentM: metresOf("scale.bus"), claimIds: ["scale.bus"], measuredAs: "maximum height, unladen", widthM: metresOf("scale.bus.length"), widthClaimId: "scale.bus.length" },
   { id: "statue", label: "The Statue of Liberty", kind: "height", extentM: metresOf("scale.statue"), claimIds: ["scale.statue"], measuredAs: "ground to the tip of the torch" },
   { id: "tree", label: "The tallest known tree", kind: "height", extentM: metresOf("scale.tree"), claimIds: ["scale.tree"], measuredAs: "the tallest known tree, a coast redwood" },
   { id: "eiffel", label: "The Eiffel Tower", kind: "height", extentM: metresOf("scale.eiffel"), claimIds: ["scale.eiffel"], measuredAs: "total height with its antennas" },
@@ -93,21 +125,37 @@ export const tourSteps = (includeOptional = false): readonly ScaleStep[] => SCAL
 
 export interface ScaleFrame {
   aspect: number;
+  /** The share of the height a standing object was asked to fill (the layout's, or the stand-in). */
   fill: number;
   widthM: number;
   heightM: number;
   /** Half the width: the horizontal reach of the frame either side of the object. */
   halfWidthM: number;
+  /** What sets the frame: the object's height (or depth) at the layout's fill, or its width (a cited width, a span, the two bodies). */
+  setBy: "height" | "width";
 }
 
-/** The frame a step is drawn in: the object (its height, depth or width) fills `fill` of the frame's height (its width for a span or the two bodies). */
+/**
+ * The frame a step is drawn in. A standing, hanging or sinking object fills `fill` of the frame's height, and the frame's width is aspect x height. If the step has a cited width
+ * (the car's and the bus's length) that would take more than WIDE_OBJECT_MAX_FRACTION of that width, the frame is widened until it takes exactly that. A span (the United States) or the
+ * two bodies take WIDE_OBJECT_MAX_FRACTION of the width. A drawn width never enters. Pass a layout's aspect and fill (SCALE_LAYOUTS).
+ */
 export function frameFor(step: ScaleStep, aspect: number = DEFAULT_ASPECT, fill: number = FRAME_FILL): ScaleFrame {
   const a = Number.isFinite(aspect) && aspect > 0 ? aspect : DEFAULT_ASPECT;
   const f = Number.isFinite(fill) && fill > 0 && fill <= 1 ? fill : FRAME_FILL;
-  const wide = step.kind === "span" || step.kind === "bodies";
-  const widthM = wide ? (step.kind === "span" ? spanScreenWidthM(step.extentM) : step.extentM) / f : (step.extentM / f) * a;
-  const heightM = widthM / a;
-  return { aspect: a, fill: f, widthM, heightM, halfWidthM: widthM / 2 };
+  let widthM: number;
+  let setBy: ScaleFrame["setBy"] = "height";
+  if (step.kind === "span" || step.kind === "bodies") {
+    widthM = (step.kind === "span" ? spanScreenWidthM(step.extentM) : step.extentM) / WIDE_OBJECT_MAX_FRACTION;
+    setBy = "width";
+  } else {
+    widthM = (step.extentM / f) * a;
+    if (step.widthM !== undefined && step.widthM / widthM > WIDE_OBJECT_MAX_FRACTION) {
+      widthM = step.widthM / WIDE_OBJECT_MAX_FRACTION;
+      setBy = "width";
+    }
+  }
+  return { aspect: a, fill: f, widthM, heightM: widthM / a, halfWidthM: widthM / 2, setBy };
 }
 
 /** Log-zoom between two frames: the frame height at fraction t (0 to 1) is the geometric interpolation, so the zoom feels even at every scale. */
@@ -200,6 +248,8 @@ export interface ScaleFacts {
   /** True when the frame is wider than the Earth's radius, so the curve is drawn as more than a shallow arc. */
   curveTurnsPast: boolean;
   fact: FactText;
+  /** "in this picture, W wide": every figure on the card refers to this frame (the layout's), so the card says so (D52). */
+  pictureWidth: FactText;
   refraction: RefractionNote | null;
 }
 
@@ -256,10 +306,20 @@ function factFor(s: ScaleStep): FactText {
 export const REFRACTION_NOTE_MAX_HEIGHT_M = EYE_HEIGHT_RANGE_M.max;
 const STANDARD_K = K_PRESETS.find((p) => p.id === "standard")!.k;
 
+export interface ScaleOptions {
+  /** A layout's preset (desktop, tablet, phone); aspect and fill, if also given, override it. With none of the three the stand-in 16:9 and 0.5 are used. */
+  layout?: ScaleLayout["id"];
+  aspect?: number;
+  fill?: number;
+  /** The refraction coefficient for the optional note only. */
+  k?: number;
+}
+
 /** Everything a step's card and stage need. `k` is the refraction coefficient for the optional note only; the main figures are always geometric (k = 0). */
-export function scaleFacts(id: string, opts: { aspect?: number; fill?: number; k?: number } = {}): ScaleFacts {
+export function scaleFacts(id: string, opts: ScaleOptions = {}): ScaleFacts {
   const s = step(id);
-  const frame = frameFor(s, opts.aspect, opts.fill);
+  const lay = opts.layout ? SCALE_LAYOUTS[opts.layout] : undefined;
+  const frame = frameFor(s, opts.aspect ?? lay?.aspect, opts.fill ?? lay?.fill);
   const standing = s.kind === "height" || s.kind === "altitude";
   const hM = standing ? s.extentM : null;
   const drop = dropAtM(frame.halfWidthM);
@@ -281,9 +341,10 @@ export function scaleFacts(id: string, opts: { aspect?: number; fill?: number; k
     dropFractionOfFrame: drop === null ? null : drop / frame.heightM,
     curveTurnsPast: drop === null,
     fact: factFor(s),
+    pictureWidth: fact("in this picture, {w} wide", { w: mQ(frame.widthM) }, []),
     refraction,
   };
 }
 
-export const allScaleFacts = (opts: { aspect?: number; fill?: number; k?: number } = {}): ScaleFacts[] => SCALE_STEPS.map((s) => scaleFacts(s.id, opts));
+export const allScaleFacts = (opts: ScaleOptions = {}): ScaleFacts[] => SCALE_STEPS.map((s) => scaleFacts(s.id, opts));
 

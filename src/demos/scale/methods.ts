@@ -1,7 +1,7 @@
 // Methods & sources text for Demo 7, "A sense of scale". First draft by Karan from the sources; Vikram owns the wording. Numbers come from the constants the app uses. Pure data (no DOM, no three.js).
 // Not yet listed on the Methods page: add it to scripts/build-methods.ts and the demos list in src/app/methods-render.ts when the demo itself lands, so the page does not link to a demo that is not there.
 import type { MethodsBlock } from "../../contracts/app";
-import { DEFAULT_ASPECT, FRAME_FILL, REFRACTION_NOTE_MAX_HEIGHT_M, SCALE_STEPS, tourSteps } from "../../core/scale";
+import { REFRACTION_NOTE_MAX_HEIGHT_M, SCALE_LAYOUTS, SCALE_STEPS, WIDE_OBJECT_MAX_FRACTION, tourSteps } from "../../core/scale";
 import { HORIZON_EARTH_RADIUS_KM } from "../../core/horizon";
 
 export const methods: MethodsBlock = {
@@ -30,8 +30,13 @@ export const methods: MethodsBlock = {
   ],
   params: [
     { label: "Earth radius", unit: "km", default: HORIZON_EARTH_RADIUS_KM, basis: "measured", why: "The IUGG mean radius, the same sphere every demo uses.", sources: ["iugg-mean-radius"] },
-    { label: "Share of the frame the object fills", default: FRAME_FILL, basis: "ours", why: `An object's height (or depth, or width for the two widest steps) is ${FRAME_FILL * 100}% of the frame's height (width). A different share only changes how large the picture is, not the numbers on the card.` },
-    { label: "Stage shape (width over height)", default: DEFAULT_ASPECT.toFixed(3), basis: "ours", why: "16 to 9 unless the screen is different. A wider frame shows a little more drop at its edges." },
+    {
+      label: "Picture size and how high the object is drawn",
+      default: Object.values(SCALE_LAYOUTS).map((l) => `${l.id} ${l.widthPx} x ${l.heightPx} px, object ${l.objectPx} px high`).join("; "),
+      basis: "ours",
+      why: "The picture is the layout's drawing area, so the figures on a card are for that picture and the card says so (\"in this picture, 1,070 km wide\"). A different layout changes how large the picture is, so the drop of the curve at its edges changes with it.",
+    },
+    { label: "Widest share a wide object takes", default: WIDE_OBJECT_MAX_FRACTION, basis: "ours", why: "A cited width (the car's and the bus's length, the United States' arc, the Earth and Moon side by side) is shown at most this share of the picture's width, so the frame is widened to fit it. A width that is only the drawing's never changes the frame." },
     { label: "Refraction coefficient k", default: 0, basis: "measured", why: `0 by default, so the cards are a geometric cut. The note uses the standard 1/7 (a horizon about 8% farther) and is offered only up to ${REFRACTION_NOTE_MAX_HEIGHT_M.toLocaleString("en-US")} m.`, sources: ["refraction-coefficient"] },
     {
       label: "Step sizes",
@@ -47,10 +52,10 @@ export const methods: MethodsBlock = {
   ],
   maths: {
     plain:
-      "Each step's frame is set by its object: the object fills half the frame. The card then says how far the sphere falls below the straight line at the frame's edges, how far the horizon is from the object's top, and how far below eye level it sits, all from the same sphere.",
+      "Each step's frame is set by its object and the layout: the object fills a set share of the picture's height. The card then says how far the sphere falls below the straight line at the frame's edges, how far the horizon is from the object's top, and how far below eye level it sits, all from the same sphere.",
     formulas: [
       { label: "Drop of the curve below the level line", text: "d = R − √(R² − x²) = x² / (R + √(R² − x²))", where: "x is the horizontal distance from the point where the line touches the sphere; the second form has no rounding error for small x" },
-      { label: "Frame", text: "frame height = object size / 0.5;  frame width = frame height × aspect", where: "for the width of the contiguous United States the frame is set by the arc's width on screen, 2 R sin(W / 2R)" },
+      { label: "Frame", text: "frame height = object size / fill;  frame width = frame height × aspect (the layout's aspect and fill)", where: "if a cited width W would take more than 0.86 of that width, the frame width is W / 0.86 instead. For the contiguous United States the width is the arc's on screen, 2 R sin(W / 2R), and for the Earth and Moon the width of the two together; both take 0.86" },
       { label: "Horizon distance along the surface", text: "s = R · acos( R / (R + h) )", where: "h is the height of the object's top above the surface; the straight sight line is √(2Rh + h²)" },
       { label: "Horizon dip", text: "dip = acos( R / (R + h) )", where: "the same angle as above" },
       { label: "Zoom between steps", text: "frame height(t) = exp( (1 − t) ln H₁ + t ln H₂ )", where: "t runs from 0 to 1: the zoom feels even at every scale" },

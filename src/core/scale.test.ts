@@ -2,7 +2,7 @@
 // The oracle is written separately from scale.ts: the horizon quantities come from the triangle eye - Earth's centre - horizon point (R, R + h, tangent), not from horizon.ts.
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_ASPECT, FRAME_FILL, REFRACTION_NOTE_MAX_HEIGHT_M, SCALE_STEPS, allScaleFacts, dropAtM, dropPixels, frameFor, interpolateFrameHeightM, lengthText, quantityText, scaleFacts,
+  DEFAULT_ASPECT, FRAME_FILL, MOON_DIAMETER_M, SCALE_LAYOUTS, WIDE_OBJECT_MAX_FRACTION, layoutOf, REFRACTION_NOTE_MAX_HEIGHT_M, SCALE_STEPS, allScaleFacts, dropAtM, dropPixels, frameFor, interpolateFrameHeightM, lengthText, quantityText, scaleFacts,
   scaleStepById, spanScreenWidthM, tourSteps,
 } from "./scale";
 import { SCALE_CLAIMS, SCALE_SOURCES } from "./scale-sources";
@@ -89,16 +89,17 @@ describe("the steps and their cited sizes", () => {
 });
 
 describe("the frame", () => {
-  it("an object that stands (or hangs, or sinks) fills half the frame's height; a span or the two bodies fill half its width; width = aspect x height", () => {
+  it("stand-in frame (16:9, fill 0.5): a standing object fills half the height unless a cited width widens the frame; a span or the two bodies take 0.86 of the width; width = aspect x height", () => {
     for (const s of SCALE_STEPS) {
       const f = frameFor(s);
       expect(f.fill).toBe(FRAME_FILL);
       expect(f.aspect).toBe(DEFAULT_ASPECT);
       expect(f.widthM / f.heightM, s.id).toBeCloseTo(DEFAULT_ASPECT, 12);
       expect(f.halfWidthM).toBeCloseTo(f.widthM / 2, 12);
-      if (s.kind === "span") expect(spanScreenWidthM(s.extentM) / f.widthM).toBeCloseTo(FRAME_FILL, 12);
-      else if (s.kind === "bodies") expect(s.extentM / f.widthM).toBeCloseTo(FRAME_FILL, 12);
-      else expect(s.extentM / f.heightM, s.id).toBeCloseTo(FRAME_FILL, 12);
+      if (s.kind === "span") expect(spanScreenWidthM(s.extentM) / f.widthM).toBeCloseTo(WIDE_OBJECT_MAX_FRACTION, 12);
+      else if (s.kind === "bodies") expect(s.extentM / f.widthM).toBeCloseTo(WIDE_OBJECT_MAX_FRACTION, 12);
+      else if (f.setBy === "height") expect(s.extentM / f.heightM, s.id).toBeCloseTo(FRAME_FILL, 12);
+      else expect(s.widthM! / f.widthM, s.id).toBeCloseTo(WIDE_OBJECT_MAX_FRACTION, 12);
     }
   });
   it("another stage shape or fill changes the frame as asked, and bad input falls back", () => {
@@ -130,6 +131,111 @@ describe("the frame", () => {
       expect(v).toBeGreaterThan(prev);
       prev = v;
     }
+  });
+});
+
+describe("the picture's size is the layout's (ARCHITECTURE 6.9.2, D52)", () => {
+  const LAYOUTS = ["desktop", "tablet", "phone"] as const;
+  it("the three layouts: desktop 1064 x 632 with a 400 px object, tablet 820 x 514 with 360 px, phone 390 x 394 with 210 px", () => {
+    expect(SCALE_LAYOUTS.desktop).toMatchObject({ widthPx: 1064, heightPx: 632, objectPx: 400 });
+    expect(SCALE_LAYOUTS.tablet).toMatchObject({ widthPx: 820, heightPx: 514, objectPx: 360 });
+    expect(SCALE_LAYOUTS.phone).toMatchObject({ widthPx: 390, heightPx: 394, objectPx: 210 });
+    expect(layoutOf("desktop").aspect).toBeCloseTo(1.684, 3);
+    expect(layoutOf("desktop").fill).toBeCloseTo(0.633, 3);
+    expect(layoutOf("tablet").aspect).toBeCloseTo(1.595, 3);
+    expect(layoutOf("tablet").fill).toBeCloseTo(0.7, 3);
+    expect(layoutOf("phone").aspect).toBeCloseTo(0.99, 3);
+    expect(layoutOf("phone").fill).toBeCloseTo(0.533, 3);
+  });
+  it("scaleFacts takes a layout (or aspect and fill, which override it); the frame is the layout's drawing area", () => {
+    for (const id of LAYOUTS) {
+      const L = SCALE_LAYOUTS[id];
+      const f = scaleFacts("everest", { layout: id });
+      expect(f.frame.aspect).toBeCloseTo(L.aspect, 12);
+      expect(f.frame.fill).toBeCloseTo(L.fill, 12);
+      expect(f.frame.heightM).toBeCloseTo(8848.86 / L.fill, 6);
+      expect(f.frame.widthM / f.frame.heightM).toBeCloseTo(L.aspect, 12);
+      // at the layout's pixel size the object is objectPx high
+      expect((f.sizeM / f.frame.heightM) * L.heightPx).toBeCloseTo(L.objectPx, 6);
+    }
+    expect(scaleFacts("everest", { layout: "phone", fill: 0.5 }).frame.fill).toBe(0.5);
+    expect(scaleFacts("everest").frame.fill).toBe(FRAME_FILL); // the documented stand-in
+  });
+  it("Vikram's checks on the desktop layout: the ISS at 402.3 km falls about 22.5 km at the frame's edge (Aditya's 420 km: 24.5 km), Everest about 11 m, half a pixel", () => {
+    const iss = scaleFacts("iss", { layout: "desktop" });
+    expect(iss.dropAtEdgeM! / 1000).toBeCloseTo(22.5, 1);
+    const L = SCALE_LAYOUTS.desktop;
+    const at420 = frameFor({ ...step("iss"), extentM: 420_000 }, L.aspect, L.fill);
+    expect(dropAtM(at420.halfWidthM)! / 1000).toBeCloseTo(24.5, 1);
+    const ev = scaleFacts("everest", { layout: "desktop" });
+    expect(ev.dropAtEdgeM!).toBeCloseTo(10.9, 1);
+    expect(dropPixels(ev.dropAtEdgeM!, ev.frame, L.heightPx)).toBeCloseTo(0.5, 1);
+  });
+  it("a cited width may widen the frame: the car's length (4.63 m) and the bus's (11.232 m); the car widens it on every layout, the bus where the height rule is narrower than its length / 0.86", () => {
+    expect(step("car").widthM).toBe(4.63);
+    expect(step("bus").widthM).toBe(11.232);
+    for (const id of LAYOUTS) {
+      const L = SCALE_LAYOUTS[id];
+      for (const sid of ["car", "bus"]) {
+        const s = step(sid);
+        const f = scaleFacts(sid, { layout: id }).frame;
+        const byHeight = (s.extentM / L.fill) * L.aspect;
+        if (s.widthM! / byHeight > WIDE_OBJECT_MAX_FRACTION) {
+          expect(f.setBy, `${sid} ${id}`).toBe("width");
+          expect(s.widthM! / f.widthM, `${sid} ${id}`).toBeCloseTo(WIDE_OBJECT_MAX_FRACTION, 12);
+        } else {
+          expect(f.setBy, `${sid} ${id}`).toBe("height");
+          expect(f.widthM, `${sid} ${id}`).toBeCloseTo(byHeight, 9);
+        }
+        expect(s.widthM! / f.widthM, `${sid} ${id}`).toBeLessThanOrEqual(WIDE_OBJECT_MAX_FRACTION + 1e-12);
+      }
+    }
+    expect(scaleFacts("car", { layout: "desktop" }).frame.setBy).toBe("width");
+    expect(scaleFacts("car", { layout: "desktop" }).frame.widthM).toBeCloseTo(4.63 / 0.86, 9);
+    expect(scaleFacts("bus", { layout: "desktop" }).frame.setBy).toBe("width");
+    expect(scaleFacts("bus", { layout: "desktop" }).frame.widthM).toBeCloseTo(11.232 / 0.86, 9);
+  });
+  it("a width that is only the art's does not change the frame: no other standing step carries a width, so Everest, the tree and the towers are set by height alone", () => {
+    const withWidth = SCALE_STEPS.filter((s) => s.widthM !== undefined).map((s) => s.id);
+    expect(withWidth).toEqual(["car", "bus"]);
+    for (const id of ["person", "statue", "tree", "eiffel", "burj", "everest", "airliner", "trench", "concorde", "jump", "karman", "iss"]) {
+      for (const lay of LAYOUTS) {
+        const f = scaleFacts(id, { layout: lay }).frame;
+        expect(f.setBy, `${id} ${lay}`).toBe("height");
+        expect(f.heightM, `${id} ${lay}`).toBeCloseTo(step(id).extentM / SCALE_LAYOUTS[lay].fill, 6);
+      }
+    }
+  });
+  it("the widths that widen the frame are cited claims with a source and a quote", () => {
+    for (const s of SCALE_STEPS.filter((x) => x.widthM !== undefined)) {
+      const c = claimOf(s.widthClaimId!);
+      expect(c.value).toBe(s.widthM);
+      expect(c.sourceIds.length).toBeGreaterThan(0);
+      expect(c.quote!.split(/\s+/).length).toBeLessThan(25);
+    }
+  });
+  it("the United States' arc and the Earth-Moon pair take 0.86 of the width on every layout; the Moon's diameter is 3,474.8 km, shown as 3,475 km", () => {
+    for (const lay of LAYOUTS) {
+      expect(spanScreenWidthM(step("us").extentM) / scaleFacts("us", { layout: lay }).frame.widthM).toBeCloseTo(0.86, 12);
+      expect(step("earth-moon").extentM / scaleFacts("earth-moon", { layout: lay }).frame.widthM).toBeCloseTo(0.86, 12);
+    }
+    expect(scaleFacts("earth-moon", { layout: "desktop" }).frame.widthM / 1000).toBeCloseTo(18_857, -1);
+    expect(MOON_DIAMETER_M).toBeCloseTo(3_474_800, 6);
+    expect(lengthText(MOON_DIAMETER_M)).toBe("3,475 km");
+  });
+  it("from the car on, every step zooms out on every layout (the first move, person to car, depends on the layout)", () => {
+    for (const lay of LAYOUTS) {
+      const steps = tourSteps(true);
+      const h = steps.map((s) => scaleFacts(s.id, { layout: lay }).frame.heightM);
+      for (let i = 2; i < h.length; i++) expect(h[i]!, `${steps[i]!.id} ${lay}`).toBeGreaterThan(h[i - 1]!);
+    }
+  });
+  it("the card says what it refers to: 'in this picture, W wide', in the layout's own frame", () => {
+    expect(scaleFacts("iss", { layout: "desktop" }).pictureWidth.text).toBe("in this picture, 1,070 km wide");
+    expect(scaleFacts("person", { layout: "desktop" }).pictureWidth.text).toBe("in this picture, 4.655 m wide");
+    expect(scaleFacts("iss", { layout: "phone" }).pictureWidth.text).not.toBe(scaleFacts("iss", { layout: "desktop" }).pictureWidth.text);
+    expect(scaleFacts("us", { layout: "desktop" }).pictureWidth.quantities.w!.value).toBeCloseTo(scaleFacts("us", { layout: "desktop" }).frame.widthM, 6);
+    for (const f of allScaleFacts({ layout: "tablet" })) expect(f.pictureWidth.text, f.step.id).toMatch(/^in this picture, .+ wide$/);
   });
 });
 

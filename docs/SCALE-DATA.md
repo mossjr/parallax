@@ -10,8 +10,8 @@ The brief's order is kept except that the Statue of Liberty (92.99 m) comes befo
 | Step | Size and source (read 2026-12-18) |
 |---|---|
 | Person | 1.75 m: CDC, mean height of US men 20 and over (as Over the horizon) |
-| Car | 1.435 m: Toyota Corolla saloon, Toyota Ireland specifications |
-| Double-decker bus | 4.42 m: New Routemaster, unladen, Transport for London specification (PDF). Stands in for "a house", see below |
+| Car | 1.435 m high, 4.63 m long: Toyota Corolla saloon, Toyota Ireland specifications |
+| Double-decker bus | 4.42 m high, 11.232 m long: New Routemaster, unladen, Transport for London specification (PDF). Stands in for "a house", see below |
 | Statue of Liberty | 92.99 m ground to the tip of the torch: National Park Service, Statue Statistics |
 | Tallest known tree | 379 ft = 115.52 m: NPS Redwood National and State Parks FAQ. The page says the title changes over time and does not name the tree |
 | Eiffel Tower | 330 m (1,083 ft) since 15 March 2022: the Tower's own page |
@@ -24,7 +24,7 @@ The brief's order is kept except that the Statue of Liberty (92.99 m) comes befo
 | Karman line | 100 km: FAI statement. The same page reports analyses arguing for 80 km: listed as a disagreement |
 | ISS | 250 miles = 402.3 km: NASA Station Science 101. Varies by tens of km; the brief's "~420 km" is not on a NASA page we read, so it is not used |
 | Width of the contiguous US | 2,892 statute miles = 4,654.2 km, West Quoddy Head to Point Arena, computed to mean sea level: USGS (PDF) |
-| Earth and Moon | radii 6,371.0088 and 1,737.4 km (existing Earth and Moon claims) |
+| Earth and Moon | radii 6,371.0088 and 1,737.4 km (existing Earth and Moon claims); the Moon's diameter is two radii, 3,474.8 km, shown as 3,475 km |
 | Moon's distance (optional) | 384,400 km mean distance (existing claim); frame width = distance plus both radii |
 
 ## Not included, and why
@@ -35,47 +35,35 @@ The brief's order is kept except that the Statue of Liberty (92.99 m) comes befo
 
 ## What each card computes (all on the IUGG sphere, R = 6,371.0088 km, k = 0)
 
-Frame: the object fills half the frame's height (the width for the United States and the two bodies); width = aspect x height (16:9). The horizon distance is along the surface, R acos(R/(R+h)); the sight line is sqrt(2Rh + h^2); the dip is the same central angle. The drop is R - sqrt(R^2 - x^2) at the frame's half-width x, computed without cancellation, and the card also gives it as a share of the frame height (`dropFractionOfFrame`), so a renderer can say how many pixels it is (`dropPixels`). The curve "turns past vertical" once the half-width reaches R (the two Earth-Moon frames), and then there is no single drop.
+**The picture is the layout's** (ARCHITECTURE 6.9.2, D52): desktop 1064 x 632 px with the object 400 px high (aspect 1.684, fill 0.633), tablet 820 x 514 with 360 px (1.595, 0.700), phone 390 x 394 with 210 px (0.990, 0.533). `scaleFacts(id, { layout })` takes the preset (or `aspect` and `fill`, which override it); with none of them it uses the first draft's 16:9 and 0.5 as a documented stand-in. Frame: height = object size / fill, width = aspect x height. **A cited width may widen the frame**: the car's length (4.63 m, Toyota Ireland) and the bus's length (11.232 m, TfL) are in the data (`widthM`, each a claim with a quote), and if such a width would take more than 0.86 of the picture's width the frame is widened until it takes exactly 0.86. The United States' arc (its width on screen, 2R sin(W/2R)) and the two Earth-Moon frames take 0.86 of the width. A width that is only the drawing's (Everest's base, the tree, the towers) is not in the data and never changes the frame; a test checks that only the car and the bus carry one. The card says "in this picture, W wide" (`pictureWidth`), so each figure refers to the picture it is printed beside.
 
-At 1,080 px the drop is under a thousandth of a pixel for a person, about 0.1 px at Burj Khalifa, about 1.2 px at Everest, 13 px at the Karman line and 54 px at the ISS.
+The horizon distance is along the surface, R acos(R/(R+h)); the sight line is sqrt(2Rh + h^2); the dip is the same central angle. The drop is x^2 / (R + sqrt(R^2 - x^2)) at the picture's half-width x (no cancellation; the naive R - sqrt(R^2 - x^2) is wrong in the third figure at x = 1 m), also given as a share of the frame height (`dropFractionOfFrame`) and in pixels (`dropPixels`). The curve "turns past vertical" once the half-width reaches R (the two Earth-Moon frames), and then there is no single drop.
 
-| # | Step | Size | Horizon from the top (surface) | Dip | Frame (w x h) | Drop at the frame's edge | Drop / frame height |
+Desktop layout (the figures Vikram asked to be confirmed are in the Everest and ISS rows: Everest 10.9 m = 0.49 px, the ISS at 402.3 km 22.5 km; at Aditya's 420 km it would be 24.5 km; both are tests):
+
+| # | Step | Size | Horizon from the top (surface) | Dip | Picture (w x h) | Drop at the picture's edge | Drop in px (632 px high) |
 |---|---|---|---|---|---|---|---|
-| 1 | A person | 1.75 m | 4.72 km | 0.04° | 6.22 m x 3.5 m | 0.76 µm | 2.2e-7 |
-| 2 | A car | 1.435 m | 4.28 km | 0.04° | 5.1 m x 2.87 m | 0.511 µm | 1.8e-7 |
-| 3 | A double-decker bus | 4.42 m | 7.5 km | 0.07° | 15.7 m x 8.84 m | 4.85 µm | 5.5e-7 |
-| 4 | The Statue of Liberty | 92.99 m | 34.42 km | 0.31° | 330.6 m x 186 m | 2.14 mm | 1.2e-5 |
-| 5 | The tallest known tree | 115.5 m | 38.37 km | 0.35° | 410.7 m x 231 m | 3.31 mm | 1.4e-5 |
-| 6 | The Eiffel Tower | 330 m | 64.84 km | 0.58° | 1.17 km x 660 m | 27 mm | 4.1e-5 |
-| 7 | Burj Khalifa | 828 m | 103 km | 0.92° | 2.94 km x 1.66 km | 170 mm | 1.0e-4 |
-| 8 | Mount Everest | 8.85 km | 336 km | 3.02° | 31.46 km x 17.7 km | 19.4 m | 0.1% |
-| 9 | An airliner at cruise | 10.67 km | 368 km | 3.31° | 37.93 km x 21.34 km | 28.2 m | 0.1% |
-| 10 | The Mariana Trench | 10.94 km | n/a | n/a | 38.88 km x 21.87 km | 29.7 m | 0.1% |
-| 11 | Concorde at cruise | 18.29 km | 482 km | 4.34° | 65.02 km x 36.58 km | 83 m | 0.2% |
-| 12 | The highest freefall jump | 41.42 km | 725 km | 6.52° | 147 km x 82.84 km | 425.6 m | 0.5% |
-| 13 | The Karman line | 100 km | 1,121 km | 10.09° | 356 km x 200 km | 2.48 km | 1.2% |
-| 14 | The International Space Station | 402 km | 2,207 km | 19.85° | 1,431 km x 805 km | 40.28 km | 5.0% |
-| 15 | The width of the contiguous United States | 4,654 km | n/a | n/a | 9,103 km x 5,120 km | 1,913 km | 37.4% |
-| 16 | The Earth and the Moon | 16,217 km | n/a | n/a | 32,434 km x 18,244 km | curve turns past vertical | n/a |
-| 17 | The Moon's distance (optional) | 392,508 km | n/a | n/a | 785,017 km x 441,572 km | curve turns past vertical | n/a |
+| 1 | A person | 1.75 m | 4.72 km | 0.04° | 4.655 m x 2.765 m | 0.425 µm | <0.001 |
+| 2 | A car | 1.435 m | 4.28 km | 0.04° | 5.384 m x 3.198 m (set by a width) | 0.569 µm | <0.001 |
+| 3 | A double-decker bus | 4.42 m | 7.5 km | 0.07° | 13.06 m x 7.758 m (set by a width) | 3.35 µm | <0.001 |
+| 4 | The Statue of Liberty | 92.99 m | 34.42 km | 0.31° | 247.4 m x 146.9 m | 1.2 mm | 0.0052 |
+| 5 | The tallest known tree | 115.5 m | 38.37 km | 0.35° | 307.3 m x 182.5 m | 1.85 mm | 0.0064 |
+| 6 | The Eiffel Tower | 330 m | 64.84 km | 0.58° | 877.8 m x 521.4 m | 15.1 mm | 0.018 |
+| 7 | Burj Khalifa | 828 m | 103 km | 0.92° | 2.2 km x 1.31 km | 95.2 mm | 0.046 |
+| 8 | Mount Everest | 8.85 km | 336 km | 3.02° | 23.54 km x 13.98 km | 10.87 m | 0.49 |
+| 9 | An airliner at cruise | 10.67 km | 368 km | 3.31° | 28.38 km x 16.86 km | 15.8 m | 0.59 |
+| 10 | The Mariana Trench | 10.94 km | n/a | n/a | 29.09 km x 17.28 km | 16.6 m | 0.61 |
+| 11 | Concorde at cruise | 18.29 km | 482 km | 4.34° | 48.65 km x 28.9 km | 46.43 m | 1.0 |
+| 12 | The highest freefall jump | 41.42 km | 725 km | 6.52° | 110 km x 65.45 km | 238.2 m | 2.3 |
+| 13 | The Karman line | 100 km | 1,121 km | 10.09° | 266 km x 158 km | 1.39 km | 5.6 |
+| 14 | The International Space Station | 402 km | 2,207 km | 19.85° | 1,070 km x 636 km | 22.51 km | 22 |
+| 15 | The width of the contiguous United States | 4,654 km | n/a | n/a | 5,292 km x 3,144 km (set by a width) | 576 km | 120 |
+| 16 | The Earth and the Moon | 16,217 km | n/a | n/a | 18,857 km x 11,201 km (set by a width) | curve turns past vertical | n/a |
+| 17 | The Moon's distance (optional) | 392,508 km | n/a | n/a | 456,405 km x 271,098 km (set by a width) | curve turns past vertical | n/a |
 
-- A person: Two people this tall, standing on calm water, are hidden from each other by the curve beyond 9.44 km, with no refraction.
-- A car: A standing person (1.75 m) is 1.22 times the height of this car.
-- A double-decker bus: This bus is 2.53 times the height of a person.
-- The Statue of Liberty: The tallest known tree (115.5 m) is 22.5 m taller than the Statue of Liberty from the ground to the torch.
-- The tallest known tree: The tallest known tree is 1.97 times the height of the Cape Hatteras light (58.6 m).
-- The Eiffel Tower: The Eiffel Tower is 3.55 times the height of the Statue of Liberty from the ground to the torch.
-- Burj Khalifa: Burj Khalifa is 2.51 times the height of the Eiffel Tower.
-- Mount Everest: From the summit the horizon is 336 km away along the surface.
-- An airliner at cruise: From a cruising airliner the horizon is 368 km away along the surface, and it sits 3.31° below eye level.
-- The Mariana Trench: The Mariana Trench is 2.09 km deeper than Mount Everest is high.
-- Concorde at cruise: Concorde's cruise altitude is 1.71 times that of an airliner.
-- The highest freefall jump: Felix Baumgartner stepped out at 38.97 km (FAI). Alan Eustace's exit was 2.45 km higher.
-- The Karman line: The line is a convention. The FAI uses 100 km, and the same page reports analyses that argue for 80 km.
-- The International Space Station: The station orbits at 4.02 times the height of the Karman line.
-- The width of the contiguous United States: The widest line across the 48 states is 41.9° of the globe's surface, 4,654 km of arc. A straight line between its ends is 103 km shorter, and passes 420 km below the surface at its middle.
-- The Earth and the Moon: The Earth's diameter is 3.67 times the Moon's. From a 2 m eye height over a smooth surface, the horizon is 5.05 km away along the surface on the Earth and 2.64 km on the Moon.
-- The Moon's distance: The Moon is 384,400 km away, 30.2 Earth diameters, measured centre to centre.
+Tablet and phone, drop in px at the picture's edge (820 x 514 and 390 x 394):
+- tablet: person 0.000064, burj 0.030, everest 0.32, airliner 0.39, karman 3.7, iss 15, us 89
+- phone: person 0.000025, burj 0.012, everest 0.13, airliner 0.15, karman 1.4, iss 5.7, us 42
 
 
 ## Refraction
@@ -84,7 +72,7 @@ The main figures are geometric (k = 0). An optional note gives the horizon with 
 
 ## Open questions
 
-- Order and fill: the brief's order puts the tree before the statue; swapped here so the zoom is monotone. The fill (0.5) and the stage shape are parameters of `frameFor`.
+- Order: the brief's order puts the tree before the statue; swapped here so the zoom is outward from the car on, on all three layouts (the first move, person to car, depends on the layout). Fill and shape are settled by D52 (the layout's).
 - The flat model draws no Earth or Moon sphere, so the last two frames show the globe sources' sizes; Methods says so. Whether the flat model should show its own Moon figure there is Vikram's and Aditya's call (the figures are in `flat-figures.ts`).
 - Methods block: written, tested, not wired to the page. Add the section to `scripts/build-methods.ts` and the demos list in `src/app/methods-render.ts` when the demo is routable.
 - `SOURCES_REVIEWED` is now 2026-12-18 (these sources were read today).
