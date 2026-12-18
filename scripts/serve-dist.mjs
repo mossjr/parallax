@@ -12,7 +12,7 @@ for (const line of headerBlock.split("\n").slice(1)) {
   const m = /^\s+([\w-]+):\s*(.+)$/.exec(line);
   if (m) headers[m[1]] = m[2];
 }
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".woff2": "font/woff2", ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".mp3": "audio/mpeg" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".woff2": "font/woff2", ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json", ".mp3": "audio/mpeg" };
 
 createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
