@@ -29,6 +29,6 @@ describe("A sense of scale: Methods block", () => {
     expect(JSON.stringify(methods)).not.toMatch(/\b(impossible|fake|hoax|lying|liars?|debunk\w*|proves?|wrong|obviously)\b/i);
   });
   it("lists the disagreements it knows of with both values and the one chosen", () => {
-    expect(methods.disagreements!.map((d) => d.chosen)).toEqual(["100 km", "828 m"]);
+    expect(methods.disagreements!.map((d) => d.chosen)).toEqual(["100 km", "10,935 m", "828 m"]);
   });
 });

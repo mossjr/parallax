@@ -76,3 +76,17 @@ The main figures are geometric (k = 0). An optional note gives the horizon with 
 - The flat model draws no Earth or Moon sphere, so the last two frames show the globe sources' sizes; Methods says so. Whether the flat model should show its own Moon figure there is Vikram's and Aditya's call (the figures are in `flat-figures.ts`).
 - Methods block: written, tested, not wired to the page. Add the section to `scripts/build-methods.ts` and the demos list in `src/app/methods-render.ts` when the demo is routable.
 - `SOURCES_REVIEWED` is now 2026-12-18 (these sources were read today).
+
+## The Mariana Trench cross-section (round 2, Aditya's design)
+
+`public/data/trench-gebco2020.json` holds the profile (112 points, [latitude, elevation m] along 142.592 E through the Challenger Deep; Aditya read them on 2026-12-18 through the Open Topo Data service, which interpolates the GEBCO_2020 Grid; I read four of them again the same day and they matched: 10.97 N 6,371 m, 11.37 N 10,927 m, 11.77 N 4,330 m, 12.5 N 3,906 m). `src/core/trench.ts` parses it (`parseTrenchProfile` refuses an unsorted, non-numeric or sourceless file), gives it as [km from the Deep, depth] (`trenchKmDepth`; a degree of latitude is 111.195 km on the demo's sphere), the depth at a distance (`trenchDepthAtKm`, linear, null outside), the lowest sample and the mean wall slopes. `tests/trench.test.ts` checks them with a second route (interpolation done in latitude, in degrees).
+
+Sources (all on the Methods page; quotes checked on the pages by `check-sources.ts`):
+- GEBCO_2020 Grid page: 15 arc-second, 43,200 x 86,400; how to cite it, with the DOI **10.5285/a29c5465-b138-234d-e053-6c86abc040b9**. The DOI is now checked: the GEBCO page and the British Oceanographic Data Centre's record give the same one.
+- GEBCO terms of use: "placed in the public domain and may be used free of charge"; acknowledge the source; not for navigation or safety at sea (not used for that here).
+- Open Topo Data's GEBCO 2020 page: a cell is about 450 m wide at the equator.
+- NOAA's paper on the 2020 dives (Greenaway et al., NOAA repository record 33477, abstract): the deepest observed depth 10,935 m (plus or minus 6 m at 95%) below mean sea level. Read through the repository page; the quote was found by script.
+
+Disagreement, listed on the Methods page: the grid's lowest sample on the profile is 10,927 m (a cell is about 450 m wide, so the narrow floor is smoothed), NOAA's observed depth is 10,935 m. The marker and the step's size use NOAA's; the drawn profile is the grid's as it stands (8 m, one part in 1,400).
+
+Not cited, computed from the profile: the wall slopes, the mean slope from the Deep to 44.5 km either side at true distance: south 5.8, north 8.4 degrees (tested). One note for the design: the sample spacing is 0.01 degree from 10.97 to 11.77 N and 0.05 degree outside, with two joins (0.02 degree from 10.95 to 10.97, 0.03 from 11.77 to 11.80), not uniform as the notes say.

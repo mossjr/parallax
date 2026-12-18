@@ -49,6 +49,13 @@ export const methods: MethodsBlock = {
         .filter((v, i, a) => a.indexOf(v) === i)
         .filter((id) => id !== "scale-karman-80"),
     },
+    {
+      label: "The Mariana Trench cross-section",
+      default: "one profile: 112 points along 142.592 E through the Challenger Deep, depth to scale, ground distance compressed 8 times (the frame says so)",
+      basis: "measured",
+      why: "A real profile from the GEBCO_2020 Grid (15 arc-second, public domain with acknowledgement, DOI 10.5285/a29c5465-b138-234d-e053-6c86abc040b9), read through a public service that interpolates the grid, nothing smoothed or edited. The marker for the Deep uses NOAA's 10,935 m from the 2020 dives, not the grid's lowest sample (10,927 m). The two wall slopes shown (about 5.8 and 8.4 degrees) are the mean slope from the Deep to 44.5 km either side, worked out from the profile, not cited. The grid's terms ask for the source to be acknowledged and say it must not be used for navigation; it is not used for that.",
+      sources: ["scale-trench-grid", "scale-trench-doi", "scale-trench-terms", "scale-trench-cell", "scale-trench-record"],
+    },
   ],
   maths: {
     plain:
@@ -76,7 +83,7 @@ export const methods: MethodsBlock = {
     "A photograph is rarely taken from exactly a step's height: the caption gives the height the source states, which is nearer or further. The photographs come from different places, days, cameras and lenses, and several are cropped or lit very differently, so they are not comparable with one another.",
     "A house is not in the list. The pages that state a typical house height give ranges of several metres, so no single figure could be cited; a double-decker bus of similar height has a published one.",
     "The silhouettes are our own stylised drawings: only the height (or, for the car and the bus, the length) from the source is a measurement, and the widths and shapes are not. The Statue of Liberty, the Eiffel Tower and Burj Khalifa are generic outlines, not copies of any drawing or photograph.",
-    "The airliner, Concorde, the balloon and the station are drawn as markers at a readable size and marked \"not to scale\": the ring and the marker are the one exaggeration on the screen. The Mariana Trench is drawn as a depth rule from the line, because no profile of it is cited.",
+    "The airliner, Concorde, the balloon and the station are drawn as markers at a readable size and marked \"not to scale\": the ring and the marker are the one exaggeration on the screen. The Mariana Trench is drawn as a cut through one cited profile, with the ground distance compressed 8 times and the frame saying so.",
     "The card's figures are for the layout's picture (the card says how wide it is); the one number that depends on the screen is the curve's drop at the picture's edge in pixels, which is worked out for the screen being used.",
   ],
   disagreements: [
@@ -88,6 +95,15 @@ export const methods: MethodsBlock = {
       ],
       chosen: "100 km",
       why: "It is the figure the FAI's own page states. The page says analyses argue for 80 km; it does not say the FAI has changed it.",
+    },
+    {
+      what: "The depth of the Challenger Deep",
+      values: [
+        { value: "10,935 m, plus or minus 6 m at 95% (NOAA, the 2020 submersible dives)", source: "scale-trench-record" },
+        { value: "10,927 m (the GEBCO_2020 Grid's lowest sample on the profile; a cell is about 450 m wide)", source: "scale-trench-grid" },
+      ],
+      chosen: "10,935 m",
+      why: "It is a measured depth with a stated uncertainty, and the grid's cell is wider than the narrow floor of the Deep. The step's size and the marker use it; the drawn profile is the grid's, as it stands. The difference is 8 m, about one part in 1,400 of the depth.",
     },
     {
       what: "The height of Burj Khalifa",

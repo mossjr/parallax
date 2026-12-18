@@ -47,7 +47,7 @@ describe("the steps and their cited sizes", () => {
       expect(c.quote!.split(/\s+/).length, `${c.id} quote length`).toBeLessThan(25);
       expect(c.locator, c.id).toBeTruthy();
       expect(c.demos, c.id).toEqual(["scale"]);
-      expect(c.value, c.id).toBeGreaterThan(0);
+      if (c.value !== undefined) expect(c.value, c.id).toBeGreaterThan(0); // a citation or a licence claim has no number
     }
     for (const s of SCALE_SOURCES) expect(SOURCES.find((x) => x.id === s.id), s.id).toBeDefined();
   });
