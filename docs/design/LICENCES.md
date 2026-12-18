@@ -13,14 +13,8 @@
 
 Artist, licence and file page of both photos were read from the Wikimedia Commons API (extmetadata), not typed from memory. If the app keeps either photo, the credit shown in the card must stay (photographer, licence, link), and the enlarged view shows the full credit.
 
-### Demo 7, "View from here" (mock-up photos only)
+### Demo 7, "View from here" (mock-up photographs)
 
-| File | Photo | Author | Licence | Page | Retrieved |
-|---|---|---|---|---|---|
-| `assets/scale/iss64-limb-western-australia.jpg` | ISS-64, Earth's limb above Western Australia (20 Nov 2020) | NASA | Public domain | commons.wikimedia.org/wiki/File:ISS-64_Earth%27s_limb,_Western_Australia.jpg | 18 Dec 2026 |
-| `assets/scale/apollo17-the-blue-marble.jpg` | The Earth seen from Apollo 17 (7 Dec 1972) | NASA / Apollo 17 crew | Public domain | commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17.jpg | 18 Dec 2026 |
-| `assets/scale/dscovr-epic-earth.jpg` | The Moon crossing in front of Earth, DSCOVR EPIC (2015) | NASA, DSCOVR EPIC team | Public domain | commons.wikimedia.org/wiki/File:Globe_epc_2015198_lrg.jpg | 18 Dec 2026 |
-
-Read from the Wikimedia Commons API (extmetadata). Shrunk to 640 to 720 px wide. These show the design only; the real photo list, with every stated altitude confirmed, is Karan's. The 29,400 km for the Apollo photo is on the Commons page and is not yet confirmed against NASA.
+The 15 photographs in `assets/scale/` and the records in `gen/scale_photos.json` are Karan's, copied unchanged from `public/photos/` and `public/photos/photos.json` on `origin/scale` (7ce50f1). Author, licence, licence address, source page, the changes made and the date each was checked are in the records, and are what the card and the enlarged view show. The wording and licence notes are in `docs/SCALE-PHOTOS.md` on that branch (CC BY 2.0 and 3.0, CC BY-SA 2.0 and 4.0, public domain for NASA and one U.S. Army photograph). Nothing on this page was added to them.
 
 No third-party UI kit, component library or stock imagery is used.

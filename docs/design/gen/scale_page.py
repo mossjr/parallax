@@ -2,7 +2,7 @@
 import scale as sc
 from ui_parts import *
 import model_bead as mbd
-
+from scale_gallery import gallery, lightbox, photos_for
 LINK = '<link rel="stylesheet" href="fx.css"><link rel="stylesheet" href="scale.css">'
 N = sc.N
 BEAD_STATE = {'both': 'split', 'globe': 'globe', 'flat': 'flat'}
@@ -10,78 +10,6 @@ BEAD_STATE = {'both': 'split', 'globe': 'globe', 'flat': 'flat'}
 
 def row(f):
     return '<div class="row-of">' + f + '</div>'
-
-
-# ---------------------------------------------------------------- "View from here": real, openly licensed photos from each step's height (sources are Karan's; these three only show the design)
-RET = 'Retrieved 18 Dec 2026'
-ISS = dict(src='assets/scale/iss64-limb-western-australia.jpg', fit='cover', kind='Observed', title='Earth’s limb, Western Australia', by='NASA', lic='Public domain',
-           url='https://commons.wikimedia.org/wiki/File:ISS-64_Earth%27s_limb,_Western_Australia.jpg', when='Taken 20 Nov 2020, from the International Space Station',
-           stated='Altitude: not stated', desc='The Earth’s limb, or horizon, is pictured as the International Space Station orbited above a cloudy Western Australia.',
-           alt='The curved edge of the Earth with a thin blue atmosphere, seen from the International Space Station above clouds')
-APOLLO = dict(src='assets/scale/apollo17-the-blue-marble.jpg', fit='contain', kind='Observed', title='The Blue Marble, from Apollo 17', by='NASA / Apollo 17 crew', lic='Public domain',
-              url='https://commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17.jpg', when='Taken 7 Dec 1972, on the way to the Moon',
-              stated='Distance: about 29,400 km (stated)', desc='The whole Earth in one view, with Africa, Antarctica and the Arabian Peninsula.',
-              alt='The whole Earth as a bright blue and white disc against black space')
-EPIC = dict(src='assets/scale/dscovr-epic-earth.jpg', fit='contain', kind='Observed', title='The Moon crossing in front of Earth', by='NASA, DSCOVR EPIC team', lic='Public domain',
-            url='https://commons.wikimedia.org/wiki/File:Globe_epc_2015198_lrg.jpg', when='Imaged in 2015 by the EPIC camera on the DSCOVR spacecraft (exact date to confirm)',
-            stated='Distance: not stated', desc='A NASA camera aboard the Deep Space Climate Observatory captured the Moon as it passed between the spacecraft and Earth, showing the side of the Moon that is not visible from Earth.', alt='The Earth as a full disc with the grey Moon passing in front of it, lower left')
-PHOTOS = {13: [ISS], 15: [APOLLO, EPIC]}
-NA = {9}
-
-
-def gal_sub(i):
-    S = sc.STEPS[i]
-    if S['kind'] in ('up', 'alt'): return f'Step: {sc.fmt_len(S["v"])}'
-    return ''
-
-
-def gal_photo(p, n, tot, prog=0, paused=False, big=False):
-    step = ''
-    if tot > 1:
-        step = (f'<div class="step"><button aria-label="Previous photo">{ico("chevron-left","sm")}</button>'
-                f'<button aria-label="{"Start" if paused else "Pause"} the slideshow">{ico("play" if paused else "pause","sm")}</button>'
-                f'<span class="n">{n + 1} of {tot}</span><button aria-label="Next photo">{ico("chevron-right","sm")}</button></div>')
-    pr = f'<i class="sc-gal-prog" style="--p:{prog}%"></i>' if tot > 1 and not paused else ''
-    img = (f'<div class="sc-gal-img"><img class="{p["fit"]}" src="{p["src"]}" alt="{p["alt"]}"><span class="kind">{p["kind"]}</span>'
-           f'<button class="enlarge" aria-label="Enlarge photo">{ico("maximize-2","sm")}</button>{step}{pr}</div>')
-    meta = (f'<div class="sc-gal-meta"><b>{p["title"]}</b><span class="cr">{p["by"]} · {p["lic"]}</span>'
-            f'<span class="cr">{p["stated"]} · <a href="{p["url"]}">Source</a></span></div>')
-    return img + meta
-
-
-def gallery(i, n=0, state='open', where='corner', prog=40, paused=False, right=400, top=16):
-    """the corner gallery for step i. state: open | closed. where: corner | panel"""
-    ph = PHOTOS.get(i, [])
-    tot = len(ph)
-    st = f'right:{right}px;top:{top}px;' if where == 'corner' else ''
-    if state == 'closed':
-        badge = f'<span class="n">{tot}</span>' if tot else ''
-        return (f'<button class="bead sc-gal-bead" style="{st}" aria-label="Show the view from here" aria-expanded="false" aria-controls="sc-gal">{ico("image")}{badge}</button>')
-    hide = f'<button class="bead" aria-label="Hide the view from here" aria-expanded="true" aria-controls="sc-gal">{ico("chevron-up","sm")}</button>'
-    head_ = f'<header><span class="eyebrow">View from here</span><span class="sc-gal-h"></span>{hide}</header>'
-    if ph:
-        body = gal_photo(ph[n % tot], n % tot, tot, prog, paused)
-    elif i in NA:
-        body = '<div class="sc-gal-empty">' + ico('image') + 'Not applicable for this step</div><div class="sc-gal-meta"><span class="cr">No photograph is shown here.</span></div>'
-    else:
-        body = ('<div class="sc-gal-empty">' + ico('image') + 'No openly licensed photo found yet</div>'
-                '<div class="sc-gal-meta"><span class="cr">Photos here are real and openly licensed. A stand-in is never used.</span></div>')
-    return f'<section id="sc-gal" class="sc-gal{" in-panel" if where == "panel" else ""}" style="{st}" aria-label="View from here" aria-roledescription="carousel">{head_}{body}</section>'
-
-
-def lightbox(i, n=0):
-    from build import stage
-    ph = PHOTOS[i]
-    p = ph[n % len(ph)]
-    svg, info = sc.frame(i, 'both', 'desktop')
-    meta = (f'<dl class="sc-lb-meta"><dt>Photographer</dt><dd>{p["by"]}</dd><dt>Licence</dt><dd>{p["lic"]}</dd><dt>When and where</dt><dd>{p["when"]}</dd>'
-            f'<dt>Stated height</dt><dd>{p["stated"].split(": ", 1)[1].replace("(stated)", "(stated on the Commons page; to confirm with NASA)")}</dd><dt>Source</dt><dd><a href="{p["url"]}">{p["url"].replace("https://", "")}</a></dd><dt>Retrieved</dt><dd>{RET.replace("Retrieved ", "")}</dd></dl>')
-    box = ('<div style="position:absolute;z-index:6;inset:0;background:rgba(7,9,13,.62)"></div>'
-           f'<figure class="card" style="position:absolute;z-index:7;left:96px;top:44px;width:900px;margin:0;background:var(--glass-fill);border:var(--glass-rim);box-shadow:var(--glass-shadow);backdrop-filter:var(--glass-blur);padding:16px;display:flex;flex-direction:column;gap:12px">'
-           f'<div style="position:relative;background:#05070b;border-radius:12px;overflow:hidden;height:540px"><img src="{p["src"]}" alt="{p["alt"]}" style="width:100%;height:100%;object-fit:contain;display:block"><button class="bead" style="position:absolute;right:12px;top:12px;background:rgba(12,15,22,.85)" aria-label="Close">{ico("x")}</button></div>'
-           f'<figcaption style="display:flex;align-items:flex-end;justify-content:space-between;gap:24px"><div style="min-width:0"><b style="font:600 18px/1.3 var(--font-ui)">{p["title"]}</b><div class="caption" style="margin:4px 0 10px;max-width:70ch">{p["desc"]}</div>{meta}</div>'
-           f'<div style="display:flex;gap:8px;align-items:center;flex:none"><button class="bead" aria-label="Previous">{ico("chevron-left")}</button><span class="num caption">{n % len(ph) + 1} of {len(ph)}</span><button class="bead" aria-label="Next">{ico("chevron-right")}</button></div></figcaption></figure>')
-    return stage(svg, box, label='Enlarged photo, View from here')
 
 
 def pct(i):
@@ -187,7 +115,7 @@ def phone(i, kind='peek'):
     else:
         f = sc.facts(i, 0.0, 'phone')
         rows = ''.join(f'<span class="k">{a}</span><span class="v num" style="font-size:17px">{b}</span>' for a, b in f['rows'])
-        gal_row = (f'<details class="accordion"><summary>View from here<span style="display:flex;align-items:center;gap:8px;color:var(--ivory-300)">{len(PHOTOS.get(i, []))} photo{"s" if len(PHOTOS.get(i, [])) != 1 else ""}<span class="chev">{ico("chevron-down")}</span></span></summary></details>')
+        gal_row = (f'<details class="accordion"><summary>View from here<span style="display:flex;align-items:center;gap:8px;color:var(--ivory-300)">{len(photos_for(i))} photo{"s" if len(photos_for(i)) != 1 else ""}<span class="chev">{ico("chevron-down")}</span></span></summary></details>')
         sheet = (f'<div class="panel" style="left:8px;right:8px;top:auto;bottom:8px;width:auto;height:480px;border-radius:24px 24px 20px 20px">{handle}'
                  f'<div class="panel-body" style="padding:4px 14px 12px">{step_bar(i, mini=True)}'
                  f'<div class="card pad sc-fact"><div class="readout" style="grid-template-columns:1fr auto;gap:6px 12px">{rows}</div><p style="font-size:14px">{f["fact"]}</p></div>'
@@ -228,20 +156,26 @@ def build_scale():
     # refraction
     b += cap('13 · Light bending: Standard (k = 0.143), step 9', 'Optional and off by default. Only the numbers change: the card adds "Horizon, with refraction", and says by how much it is farther. The drawing stays a geometric cut, as the brief says.')
     b += row(stage_full(8, k=0.143))
+    # View from here
+    b += cap('14 · View from here: a step with two photographs (step 12, the highest jump)', 'A small card in the top-right corner of the stage, clear of the title, the sightline tags and the step bar. It shows real, openly licensed photographs, nearest to the step\'s own height first. Under the photo, in this order: what the picture looks at, the photographer and licence, "Taken from" in the source\'s own words (here with its caveat: the altitude on the file page is the balloon\'s burst altitude, "not necessarily this exposure"), and "Lens: not stated" with the Source link. The card is a fixed 244 px tall, so a long caveat takes room from the photo (down to 72 px) and never from the words. Previous, pause and next with "1 of 2" sit over the photo, and a thin progress line shows the 6 seconds to the next one. Nothing is drawn on a photograph: no prediction, no overlay, no horizon line.')
+    b += row(stage_full(11, gn=0, gprog=55) + stage_full(11, gn=1, gprog=15))
+    b += cap('15 · Portrait photographs (step 9, the airliner window; step 10, the trench wall)', 'Two of the photographs are tall. In the card a photograph that is not clearly landscape (under 1.3 wide to 1 high) is shown whole, centred on the dark ground, never cropped; the enlarged view gives it the full height. The trench photo is the wall in the submersible\'s light, not a view towards a horizon, and its caption says so (the "Looking at" line is the picture\'s title); it says "Taken at an estimated depth of 10,800 m", not "from".')
+    b += row(stage_full(8) + stage_full(9))
+    b += cap('16 · One photograph, and dark discs (step 1, the person; step 15, the United States from orbit; step 17, the Moon from Mars)', 'One photo: no arrows, no pause, no progress line. Photographs that are mostly a dark disc (Suomi NPP, HiRISE at Mars) are shown whole on the dark ground, so a small disc stays a small disc: nothing is zoomed to make it look bigger. The Moon-distance photo is 142 million km from the Earth, and says so.')
+    b += row(stage_full(0) + stage_full(14))
+    b += row(stage_full(16))
+    b += cap('17 · No photograph found yet (step 2, the car; step 8, Everest)', 'Five steps have no openly licensed photograph (car, Statue of Liberty, tallest tree, Eiffel Tower, Everest). The card says "No openly licensed photo found yet" and nothing else: no stand-in, no illustration, no leftover photo from the step before.')
+    b += row(stage_full(1) + stage_full(7))
+    b += cap('18 · Collapsed, and enlarged', 'Hide leaves a 44 px bead with the photo count in the same corner, so the stage is never blocked. The choice is remembered on this device. Enlarging a photo opens the same viewer as the other demos (a glass card over a scrim, previous and next, close): the photo at full size, Karan\'s full caption, and the whole credit: photographer, licence (a link), what is stated about the height or depth, the lens, what it looks at, how the stated height compares with the step ("1.03 times the size of this step"), the source address, the date we checked it, and the changes we made (resized, recompressed, metadata removed).')
+    b += row(stage_full(12, gal='closed') + lightbox(13, 0))
+    b += cap('19 · Enlarged, a portrait photograph (step 9)', 'A tall photograph takes the left half at full height; the words go on the right, with the close button at their top.')
+    b += row(lightbox(8, 0))
     # close-ups
-    b += cap('14 · View from here: a step with photographs (step 16, two photos, auto-advancing)', 'A small card in the top-right corner of the stage, clear of the title, the sightline tags and the step bar. It shows real, openly licensed photographs taken from about the step\'s height, looking toward the horizon. Header: "View from here", the step\'s height ("From about 420 km", or "The whole Earth"), and a hide button. The photo has the existing "Observed" tag, an enlarge button, and previous, pause and next with "1 of 2" over the picture. A thin progress line shows the 6 seconds to the next photo. The caption gives the title, the photographer, the licence, a Source link and, only where the source states it, the altitude or distance ("about 29,400 km, as the source states"). Nothing is drawn on a photo: no predictions, no overlays, no horizon line.')
-    b += row(stage_full(15, gn=0, gprog=55) + stage_full(15, gn=1, gprog=15))
-    b += cap('15 · A single photograph (step 14, the station), and no photograph yet (step 1)', 'One photo: no arrows, no pause, no progress line. The caption says "Altitude: not stated by the source" rather than supplying the figure, because the rule is that only what the source states is shown. When no openly licensed photo has been found the card says so plainly, in the same box, and does not use a stand-in. Step 10 says "Not applicable for this step".')
-    b += row(stage_full(13) + stage_full(0))
-    b += cap('16 · Collapsed, and enlarged', 'Hide leaves a 44 px bead (with the photo count) in the same corner, so the stage is never blocked. The choice is remembered on the device. Enlarging a photo opens the same viewer as the other demos (a glass card over a scrim, previous and next, close): the photo at full size, a longer description, and the whole credit: photographer, licence, when and where, the stated height, the source address and the date we retrieved it.')
-    b += row(stage_full(15, gal='closed') + lightbox(15, 0))
-    b += cap('17 · The step changes, the photos change', 'Step 15 and step 17 beside step 16: the gallery follows the slider. A step with no photograph shows the plain notice; there is no leftover photo from the step before. When the step changes the gallery restarts at its first photo and its progress line.')
-    b += row(stage_full(14) + stage_full(16))
-    b += cap('18 · The step bar, close up, with keyboard focus on the slider', 'Play tour (the one primary button on the screen), previous, the slider with 17 marks and a name tag over the knob, next. The ends say what the slider spans. The slider is a real slider (role, value text "Step 9 of 17: An airliner at cruise"); Left and Right step, Home and End jump, Page Up and Page Down move by three.')
+    b += cap('20 · The step bar, close up, with keyboard focus on the slider', 'Play tour (the one primary button on the screen), previous, the slider with 17 marks and a name tag over the knob, next. The ends say what the slider spans. The slider is a real slider (role, value text "Step 9 of 17: An airliner at cruise"); Left and Right step, Home and End jump, Page Up and Page Down move by three.')
     b += row(f'<div class="stage" style="width:904px;height:140px;position:relative">' + step_bar(8, focus=True, style='left:0;right:0;top:30px') + '</div>')
-    b += cap('19 · Tablet, 820 px: the gallery closed, and open over the scene', 'On a tablet the gallery starts as a bead under the panel button, and opens as a card over the right of the scene (which covers the flat-line tag while it is open; Hide returns it). The panel is a button at the top right and opens over a scrim, as in every demo.')
+    b += cap('21 · Tablet, 820 px: the gallery closed, and open over the scene', 'On a tablet the gallery starts as a bead under the panel button, and opens as a card over the right of the scene (which covers the flat-line tag while it is open; Hide returns it). The panel is a button at the top right and opens over a scrim, as in every demo.')
     b += row('<div style="display:flex;gap:24px;align-items:flex-start">' + tablet(13) + tablet(13, open_gallery=True) + '</div>')
-    b += cap('20 · Phone, 390 px: the gallery lives in the panel', 'On a phone the corner would cover the scene, so the gallery is a row in the open sheet ("View from here, 1 photo") that opens into the same card at full sheet width, with a taller picture. The peek sheet is unchanged. The scene keeps all of its height. Buttons are 44 px or more (the in-card arrows are 28 px inside a 32 px pill, so on a phone they become 44 px).')
+    b += cap('22 · Phone, 390 px: the gallery lives in the panel', 'On a phone the corner would cover the scene, so the gallery is a row in the open sheet ("View from here, 1 photo") that opens into the same card at full sheet width, with a taller picture. The peek sheet is unchanged. The scene keeps all of its height. Buttons are 44 px or more (the in-card arrows are 28 px inside a 32 px pill, so on a phone they become 44 px).')
     b += row('<div style="display:flex;gap:24px;align-items:flex-start">' + phone(13, 'peek') + phone(13, 'open') + phone(13, 'gallery') + '</div>')
     b += spec('A sense of scale (Demo 7): build notes', NOTES)
     return b
@@ -264,9 +198,10 @@ NOTES = [
     ('Keyboard and screen readers', 'Left and Right (or A and D) step; Home and End jump; Space or K plays and pauses the tour; G cycles the model (the same bead). The slider has a role, min, max, value and a value text that names the step. The scene is an image with a label that names the object. The fact card is a polite live region, so a change is read once.'),
     ('Beads', 'Mute bead at 24 px, model bead at 80 px, as everywhere. In this demo the model bead cycles Globe, Flat, Side by side (default), like Over the horizon. The player opens above the mute bead and does not cover the step bar (the bar starts at x 136).'),
     ('Tablet and phone', 'Tablet (820): scene on top, step bar, a four-column fact card, the model switch; the panel is a slide-over. Phone (390): the scene fills the screen with the object standing left of centre (x 120) so the tags have room on the right, the sheet peeks with the slider and Play tour, and opens to the facts and the model switch (the scene stays visible above it). The object keeps 210 px of height. Phone tags are shortened ("level from top (flat)", "globe: 369 km, 3.3° below") and the marker is drawn at 62% size.'),
-    ('View from here (the gallery)', 'A corner card, top right of the stage (16 px from the top, clear of the 400 px panel column), 272 px wide, about 226 px tall: header 40, photo 112, caption 74. It never sits over the object or the step bar; the sightline tags start at y 266, under it, and the "marker not to scale" note now sits left of the marker so it never runs under the card. Header: "View from here" and a hide button; the height of the step is already in the title card, so the header does not repeat it. It is the existing photo card (the same "Observed" tag, enlarge button and photo stepper as What cameras record) with a header, a pause button and a progress line. 1 to 3 photos per step; with one photo there are no arrows, no pause and no progress line. Auto-advances every 6 s, pauses on hover and on keyboard focus, has a Pause button (WCAG 2.2.2), and does not auto-advance at all under reduced motion. Hide leaves a 44 px bead with the count; the choice is remembered on the device. Phones: it is a row in the open sheet, not a corner card.'),
-    ('The gallery rules', 'Real, openly licensed photographs only. The caption shows the title, the photographer, the licence, a Source link and, only where the source states it, the altitude or distance and the lens or field of view: if the source does not state it, the caption says so ("Altitude: not stated"). No prediction, no overlay, no drawn horizon on a photo. If no openly licensed photo has been found for a step the card says "No openly licensed photo found yet": no stand-in, no illustration. "Not applicable for this step" is used where no photograph makes sense (the trench). The enlarged viewer shows the full credit: photographer, licence, when and where, stated height, source address and the date we retrieved it.'),
-    ('The three photos in this mock-up', 'Only to show the design; Karan\'s list replaces them. ISS-64 "Earth\'s limb, Western Australia" (NASA, public domain, taken 20 Nov 2020); "The Earth seen from Apollo 17" (NASA / Apollo 17 crew, public domain, 7 Dec 1972, "about 29,400 km" as the source states); DSCOVR EPIC image of the Moon crossing in front of Earth (NASA; Commons gives 2015, exact date to confirm). The 29,400 km is stated on the Commons page, so Karan should confirm it against NASA before it ships. All three from Wikimedia Commons, retrieved 18 Dec 2026, shrunk to 640 to 720 px wide; credits are in LICENCES.md. Every other step in the mock-up shows the empty notice, which is the honest state.'),
+    ('View from here (the gallery)', 'A corner card, top right of the stage (8 px from the top, clear of the 400 px panel column), 272 px wide and a fixed 252 px tall: header 40, then the photograph (it takes whatever height the words leave, never less than 72 px), then the words. It never sits over the object or the step bar; the sightline tags start at y 266, under it, and the "marker not to scale" note sits left of the marker so it never runs under the card. The words, in this order, are Karan\'s: what the picture looks at (bold), the photographer and licence, "Taken from" and the height in the source\'s own words (with the source\'s own caveat where it has one), then "Lens: not stated" (or the focal length or field of view, if a source ever states one) and the Source link. Nothing is cut off with an ellipsis: if the words are long the photo shrinks. It is the existing photo card (the same "Observed" tag, enlarge button and stepper as What cameras record) with a header, a pause button and a progress line. 1 to 3 photos per step, nearest to the step\'s own height first (galleryFor); with one photo there are no arrows, no pause and no progress line. Auto-advances every 6 s, pauses on hover and on keyboard focus, has a Pause button (WCAG 2.2.2), and does not advance by itself under reduced motion. Hide leaves a 44 px bead with the count; the choice is remembered on the device. Phones: it is a row in the open sheet, not a corner card.'),
+    ('The gallery rules', 'Real, openly licensed photographs only. The caption shows only what the source states: "Taken from ..." in the source\'s words or "Height not stated by the source", and "Lens: not stated". No prediction, no overlay, no drawn horizon on a photo. If no openly licensed photo has been found the card says "No openly licensed photo found yet" and nothing else (five steps now: car, Statue of Liberty, tallest tree, Eiffel Tower, Everest): no stand-in, no illustration. The enlarged viewer shows the full credit: photographer, licence (a link), what is stated about the height, the lens, what it looks at, how the stated height compares with the step\'s own size (viewFacts ratioToStep), the source address, the date we checked it, and the changes we made. Photographs that are not a view towards a horizon (the trench wall) say so in the looking-at line.'),
+    ('Photographs: shapes and darkness', 'Landscape photographs (1.3 wide to 1 high or wider) fill the photo area and are cropped to it; the enlarged view shows the whole picture. Tall photographs (the airliner window and the trench wall) and square or dark-disc photographs (Suomi NPP, Apollo 17, HiRISE at Mars) are shown whole, centred on the dark ground, never cropped or enlarged, so a small disc stays small. The enlarged viewer puts a tall photograph on the left at full height with the words on the right.'),
+    ('The photographs in this mock-up', 'All 15 of Karan\'s photographs for the scale demo (origin/scale 7ce50f1, public/photos/scale-*.jpg and gen/scale_photos.json, copied from photos.json) are used as they are, with his credits, so the mock-up shows the real captions. docs/SCALE-PHOTOS.md there is the source of truth for licences and wording; Kabir checks them. The Apollo 17 distance (about 29,400 km) and the airliner altitude are quoted from the file pages, as he records.'),
     ('Karan\'s data (docs/SCALE-DATA.md, origin/scale 904421d)', 'The mock-up now uses his sourced sizes and order: car 1.435 m; a double-decker bus (4.42 m, TfL) instead of a house, because no primary page gives a house height; the Statue of Liberty (92.99 m) before the tallest known tree (115.52 m) so every zoom is outward; Eustace\'s 41.42 km for the jump (Baumgartner\'s 38.97 km goes in the sentence); the ISS at 250 miles = 402 km (not 420); the US width 4,654.2 km. The golden check compares the horizon distance along the surface and the dip for all 13 standing or floating steps with his table: all agree to his rounding. The frame in the mock-up is the stage (1,064 by 900, object 400 px tall = 0.44 of the height); his frameFor takes aspect and fill, so the build passes the real stage shape and a fill of about 0.44. The 16:9 and 0.5 in his table are defaults, not a layout requirement.'),
-    ('Open questions', '1) The horizon figure: the card shows the line of sight, sqrt(h(2R + h)), the same as Over the horizon and the brief\'s 336 km and 369 km; Karan\'s table leads with the distance along the surface (368 km at cruise, 2,207 km at the ISS). They differ by 4% at the ISS. The mock-up shows the line of sight on every card, and adds "Along the surface" as a fifth row from the Kármán line up. Arjun or Vikram to confirm. 2) Karan\'s oracle prints the drop as R - sqrt(R² - x²); in double precision that loses everything below a micrometre (a person, a car, the bus), so Siddharth should use x²/(R + sqrt(R² - x²)) for those steps, which is what dropAtM does. 3) The last two frames: the flat model draws no sphere, so they show the globe\'s sizes; the mock-up shows the flat level line only. 4) Auto-advance of the photo gallery every 6 s is my number. 5) Should the gallery open by default on desktop? The mock-up says yes. 6) 16 steps or 17 (the optional Moon-distance frame).'),
+    ('Open questions', '1) The horizon figure: the card shows the line of sight, sqrt(h(2R + h)), the same as Over the horizon and the brief\'s 336 km and 369 km; Karan\'s table leads with the distance along the surface (368 km at cruise, 2,207 km at the ISS). They differ by 4% at the ISS. The mock-up shows the line of sight on every card, and adds "Along the surface" as a fifth row from the Kármán line up. Arjun or Vikram to confirm. 2) Karan\'s oracle prints the drop as R - sqrt(R² - x²); in double precision that loses everything below a micrometre (a person, a car, the bus), so Siddharth should use x²/(R + sqrt(R² - x²)) for those steps, which is what dropAtM does. 3) The last two frames: the flat model draws no sphere, so they show the globe\'s sizes; the mock-up shows the flat level line only. 4) The gallery now follows the records in docs/SCALE-PHOTOS.md: 15 photographs, five steps with none. 5) Auto-advance of the photo gallery every 6 s is my number, and should the gallery open by default on desktop? The mock-up says yes. 6) 16 steps or 17 (the optional Moon-distance frame).'),
 ]
