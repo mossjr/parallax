@@ -9,7 +9,8 @@ The maths is the same as the Over the horizon golden table (spherical, R = 6371.
 Every size below is a LAYOUT figure; Karan's cited dataset replaces them (see the notes on the page)."""
 import math
 import scale_sil as ss
-
+import scale_trench as st
+import scale_trail as tr
 R_KM = 6371.0088
 R_M = R_KM * 1000.0
 MOON_R_KM = 1737.4
@@ -43,6 +44,13 @@ STEPS = [
 ]
 N = len(STEPS)
 
+# the words on an enlarged symbol: what it is, and what is still true to scale (Arjun's wording, matched per object)
+CAPTIONS = {
+    'airliner': ('Aircraft', 'cruising altitude to scale'),
+    'concorde': ('Aircraft', 'cruising altitude to scale'),
+    'jump': ('Balloon and capsule', 'altitude to scale'),
+    'iss': ('Station', 'altitude to scale'),
+}
 
 # ---------------------------------------------------------------- maths
 def horizon_km(h_m, k=0.0):
@@ -117,12 +125,13 @@ def frame(i, model='both', lay='desktop', k=0.0, tour=None):
     W, H, cx, dw, tgt, base, ytop, ybot, fs, th = (L[x] for x in ('W', 'H', 'cx', 'dw', 'target', 'base', 'top', 'bot', 'fs', 'tag'))
     S = STEPS[i]
     kind = S['kind']
-    if kind in ('up', 'alt', 'down'): cx = L.get('ox', cx)     # on a phone the object stands left of centre, so the tags have room on the right
+    if kind in ('up', 'alt'): cx = L.get('ox', cx)     # on a phone the object stands left of centre, so the tags have room on the right
     compact = lay == 'phone'
     narrow = lay != 'desktop'
     gl = model in ('both', 'globe')
     fl = model in ('both', 'flat')
     el = []
+    trench_info = None
     # ---- the scale s (px per metre) and the baseline
     if tour:
         a, b, t = tour
@@ -130,6 +139,8 @@ def frame(i, model='both', lay='desktop', k=0.0, tour=None):
         s = math.exp((1 - t) * math.log(sa) + t * math.log(sb))
     else:
         s = scale_of(S, L)
+    if kind == 'up':          # the object may stand a little right of the middle, to leave room for the earlier objects on its left (see fit)
+        cx += (fit(tour[0], L)[1] * (1 - tour[2]) + fit(tour[1], L)[1] * tour[2]) if tour else fit(i, L)[1]
     by = base
     if kind == 'down': by = ytop + 96
     if kind == 'span': by = ytop + 0.30 * (ybot - ytop)
@@ -138,7 +149,8 @@ def frame(i, model='both', lay='desktop', k=0.0, tour=None):
 
     def curve_y(xpx):
         if kind in ('earth', 'dist'): return by
-        return by + drop_m(xpx / s) * s
+        # the trench cut compresses the ground distance by st.N (depth stays to scale), so the curve is drawn on the same compressed distance
+        return by + drop_m(xpx / (s / st.N if kind == 'down' else s)) * s
 
     def txt(x, y, t, size=fs, weight=500, fill=IVORY, anchor='start', extra=''):
         return (f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{anchor}" style="font:{weight} {size}px var(--font-ui);fill:{fill};paint-order:stroke;stroke:{INK};stroke-width:4px;stroke-linejoin:round" {extra}>{t}</text>')
@@ -161,7 +173,7 @@ def frame(i, model='both', lay='desktop', k=0.0, tour=None):
     if kind not in ('earth', 'dist'):
         gpts = ' '.join(f'{cx + x:.1f},{(curve_y(x) if gl else by):.1f}' for x in xs)
         if kind == 'down':
-            el.append(f'<polygon points="{cx + xs[0]:.1f},{by:.1f} {cx + xs[-1]:.1f},{by:.1f} {cx + xs[-1]:.1f},{H} {cx + xs[0]:.1f},{H}" fill="url(#sea)"/>')
+            el.append(st.under(dict(lay=lay, s=s, by=by, cx=cx, W=W, H=H, gl=gl, curve_y=curve_y)))
         else:
             el.append(f'<polygon points="{gpts} {cx + xs[-1]:.1f},{H} {cx + xs[0]:.1f},{H}" fill="url(#gr)"/>')
 
@@ -203,12 +215,10 @@ def frame(i, model='both', lay='desktop', k=0.0, tour=None):
     if kind == 'up':
         hw = S['hw']
         o = ss.sil(S['sil'])
-        op = tour[2] if tour else 1.0
-        if tour and STEPS[tour[0]]['kind'] == 'up':          # mid-zoom: the object we are leaving fades out as the next one fades in
-            el.append(f'<g opacity="{1 - op:.2f}" transform="translate({cx:.1f},{by:.1f}) scale({s:.8g},{-s:.8g})">{ss.sil(STEPS[tour[0]]["sil"])}</g>')
+        op = tour[2] if tour else 1.0          # mid-zoom: the object we are leaving slides to its place in the trail (scale_trail.py) while this one grows in at the centre
         el.append(f'<g opacity="{op:.2f}" transform="translate({cx:.1f},{by:.1f}) scale({s:.8g},{-s:.8g})">{o}</g>')
         top_y = by - S['v'] * s
-        wide = hw * s > (dw / 2 - 120)
+        wide = cx + hw * s + 140 > dw
         dx = cx if wide else cx + hw * s + 44
         el.append(f'<path d="M{dx:.1f},{by:.1f}V{top_y:.1f}M{dx - 7:.1f},{top_y:.1f}h14M{dx - 7:.1f},{by:.1f}h14" stroke="{IVORY}" stroke-width="1.4" fill="none" {"stroke-dasharray=\"4 4\"" if wide else ""}/>')
         lab = S.get('dimlabel') or fmt_len(S['v'])
@@ -224,8 +234,13 @@ def frame(i, model='both', lay='desktop', k=0.0, tour=None):
             # the marker sits so that its middle is at the altitude
             el.append(f'<g transform="translate({cx:.1f},{top_y:.1f}) scale({ms:.6g},{-ms:.6g})">{ss.sil(key)}</g>')
             el.append(f'<circle cx="{cx:.1f}" cy="{top_y:.1f}" r="{wpx * .62:.1f}" fill="none" stroke="{IVORY3}" stroke-opacity=".55" stroke-dasharray="3 5"/>')
-            note = f'marker not to scale ({fmt_len(real)} long)' if narrow else f'marker not to scale: the {nm} is {fmt_len(real)} long, {fmt_px(real * s)} here'
-            el.append(txt(cx + (60 if compact else -(wpx * .62 + 12)), top_y - wpx * .62 - 10 if compact else top_y - 8, note, fs - 1, 400, IVORY3, 'middle' if compact else 'end'))
+            # an enlarged symbol says so, on the object, in words that match it (the rule: wherever a symbol is drawn larger than the thing it stands for)
+            what, alt_phrase = CAPTIONS.get(S['key'], ('Symbol', 'altitude to scale'))
+            ring = wpx * .62
+            c1 = f'{what} drawn larger than scale'
+            c2 = f'{alt_phrase} · {fmt_len(real)} long, {fmt_px(real * s)} here' if not compact else alt_phrase
+            el.append(txt(cx, top_y - ring - 12 - (fs + 4), c1, fs, 600, IVORY, 'middle'))
+            el.append(txt(cx, top_y - ring - 12, c2, fs - 1, 400, IVORY3, 'middle'))
         else:
             el.append(f'<line x1="0" x2="{W}" y1="{top_y:.1f}" y2="{top_y:.1f}" stroke="{IVORY}" stroke-opacity=".7" stroke-width="1.4" stroke-dasharray="2 6"/>')
             t, w = tag(24, top_y - th - 8, f'{S["name"]}, {fmt_len(S["v"])}', IVORY)
@@ -233,24 +248,9 @@ def frame(i, model='both', lay='desktop', k=0.0, tour=None):
         el.append(txt(cx - 14 if compact else cx + 14, (by + top_y) / 2 + 5, fmt_len(S['v']), fs + 3, 600, IVORY, 'end' if compact else 'start'))
         el.append(f'<path d="M{cx - 7:.1f},{top_y:.1f}h14" stroke="{IVORY}" stroke-width="1.4"/>')
     elif kind == 'down':
-        d = S['v'] * s
-        pf = 4200.0 * s  # the abyssal plain, schematic
-        prof = [(-cx - 10, pf)]
-        for xk, dk in [(-11500, 4200), (-7000, 5200), (-3200, 8300), (-1100, 10400), (-250, 10935), (350, 10935), (1300, 10300), (3800, 7600), (7500, 5200), (11500, 4200)]:
-            prof.append((xk * s, dk * s))
-        prof.append((W - cx + 10, pf))
-        pts = ' '.join(f'{cx + x:.1f},{by + y:.1f}' for x, y in prof)
-        el.append(f'<polygon points="{pts} {W + 10},{H + 10} -10,{H + 10}" fill="#161b27" stroke="#2a3244" stroke-width="1.2"/>')
-        if gl:
-            el.append(f'<polyline points="{" ".join(f"{cx + x:.1f},{curve_y(x):.1f}" for x in xs)}" fill="none" stroke="{GLOBE}" stroke-width="2.6"/>')
-        if fl:
-            el.append(f'<line x1="0" x2="{W}" y1="{by:.1f}" y2="{by:.1f}" stroke="{FLAT}" stroke-width="2.2" stroke-dasharray="{"9 7" if gl else "none"}"/>')
-        ev = 8848.86 * s
-        el.append(f'<line x1="{cx + 40:.1f}" x2="{min(W, dw - 20):.1f}" y1="{by + ev:.1f}" y2="{by + ev:.1f}" stroke="{IVORY3}" stroke-opacity=".7" stroke-dasharray="3 6"/>')
-        el.append(txt(dw - 24, by + ev - 8, 'Everest’s height, 8,849 m, measured down from the line', fs - 1, 400, IVORY3, 'end'))
-        el.append(f'<path d="M{cx:.1f},{by:.1f}V{by + d:.1f}M{cx - 7:.1f},{by + d:.1f}h14M{cx - 7:.1f},{by:.1f}h14" stroke="{IVORY}" stroke-width="1.4" fill="none"/>')
-        el.append(txt(cx + 14, by + d / 2 + 5, fmt_len(S['v']), fs + 3, 600))
-        el.append(txt(cx - 14, by + d + 4, 'schematic profile', fs - 1, 400, IVORY3, 'end'))
+        ov, tinfo = st.over(dict(lay=lay, s=s, by=by, cx=cx, W=W, H=H, dw=dw, fs=fs, th=th, txt=txt, tag=tag, fmt_len=fmt_len, ybot=ybot, gl=gl, fl=fl, curve_y=curve_y, drop_m=drop_m))
+        el.append(ov)
+        trench_info = tinfo
         top_y = by
     elif kind == 'span':
         half = S['v'] / 2 * s
@@ -260,6 +260,7 @@ def frame(i, model='both', lay='desktop', k=0.0, tour=None):
             el.append(f'<path d="M{cx + sx:.1f},{curve_y(sx) - 22:.1f}V{curve_y(sx) + 22:.1f}" stroke="{IVORY}" stroke-width="1.6"/>')
         el.append(txt(cx, by - 56, 'Contiguous United States, coast to coast', fs + 1, 600, IVORY, 'middle'))
         el.append(txt(cx, by - 36, fmt_len(S['v']), fs + 3, 600, IVORY, 'middle'))
+        el.append(txt(cx, by + 38, 'Line drawn thicker than scale · length to scale', fs - 1, 400, IVORY3, 'middle'))
     elif kind == 'earth':
         ex, ey, Rpx, mx, mr = body_info
         el.append(txt(ex, ey + 6, 'Earth', fs + 4, 600, IVORY, 'middle'))
@@ -272,6 +273,18 @@ def frame(i, model='both', lay='desktop', k=0.0, tour=None):
         el.append(txt((ex + mx) / 2, ey - 14, f'{comma(MOON_DIST_KM)} km, centre to centre', fs + 3, 600, IVORY, 'middle'))
         el.append(txt(ex, ey - 28, 'Earth', fs, 500, IVORY, 'middle'))
         el.append(txt(mx, ey - 28, 'Moon', fs, 500, IVORY, 'middle'))
+
+    # ---- the trail: the earlier steps, at this scale, to the left of this object (scale_trail.py has the rules)
+    trail_info = None
+    if kind in ('up', 'alt') and (i > 0 or tour):
+        def front_hw(idx):
+            Sx = STEPS[idx]
+            if Sx['kind'] == 'up': return Sx['hw'] * s
+            if Sx['kind'] == 'alt' and Sx.get('marker'): return Sx['marker'][1] * (.62 if compact else 1.0) * .62
+            return 0.0
+        tsvg, trail_info = tr.draw(dict(steps=STEPS, front=(tour[1] if tour else i), tour=tour, s=s, cx=cx, by=by, dw=dw, fs=fs, compact=compact, gl=gl, curve_y=lambda xx: curve_y(xx),
+                                        txt=txt, ss=ss, front_hw=front_hw, fmt_len=fmt_len, ybot=ybot))
+        el.append(tsvg)
 
     # ---- the sightline from the top of the object (up and alt): globe horizon below level, flat model's horizon at level
     sight = None
@@ -301,35 +314,49 @@ def frame(i, model='both', lay='desktop', k=0.0, tour=None):
             el += tg
             sight = (dipd, gap)
 
-    # ---- the two surface labels: the level line named above the line, the globe's curve under it
+    # ---- the two surface labels. On the steps with objects (up, alt) both sit under the ground at the left, so the earlier objects and their labels have the sky side to themselves.
     lvl_y = (body_info[1] + body_info[2]) if kind in ('earth', 'dist') else by
+    below = kind in ('up', 'alt')
+    gy = None
     if fl:
         above = kind != 'dist'
-        t, w = tag(24 if sight is not None else dw - 24, (lvl_y - th - 8) if above else (lvl_y + 12), 'level line (flat model)', FLAT, 'start' if sight is not None else 'end')
+        if below:
+            t, w = tag(24, by + 12, 'level line (flat model)', FLAT)
+        else:
+            t, w = tag(24 if (sight is not None or kind == 'down') else dw - 24, (lvl_y - th - 8) if above else (lvl_y + 12), 'level line (flat model)', FLAT, 'start' if (sight is not None or kind == 'down') else 'end')
         el.append(t)
     if gl:
         gy = (lvl_y + 12) if kind in ('earth', 'dist') else curve_y(-cx + 24) + 12
+        if below and fl: gy = max(gy, by + 12 + th + 8)
         t, w = tag(24, gy, 'globe surface (R = 6,371 km)', GLOBE)
         el.append(t)
+    if trail_info and trail_info['any']:
+        ly = (gy if gy is not None else by + 12) + th + 22
+        nd = trail_info['dropped']
+        lg = ('Earlier steps, same scale' + (f' (+{nd} not shown)' if nd else '') + ' · marks enlarged') if compact else (
+            'Earlier steps drawn at this scale' + (f' (+{nd} not shown)' if nd else '') + ' · marks under 2 px and symbols are enlarged')
+        el.append(txt(24, ly, lg, fs - 1, 400, IVORY3))
 
     # ---- a scale bar
+    sb = s / st.N if kind == 'down' else s          # the trench cut's ground distance is compressed, so its bar is too
     bar_m = None
     for e10 in range(-9, 12):
         for f in (1, 2, 5):
             m = f * 10.0 ** e10
-            if 90 <= m * s <= 250 and bar_m is None:
+            if 90 <= m * sb <= 250 and bar_m is None:
                 bar_m = m
-    bar_m = bar_m or nice(100 / s)
+    bar_m = bar_m or nice(100 / sb)
     blabel = fmt_len(bar_m)
     if '.' in blabel: blabel = blabel.rstrip('0').rstrip('.') if blabel.endswith('0') else blabel
     blabel = blabel.replace('.00 ', ' ').replace('.0 ', ' ')
+    if kind == 'down': blabel += f' along the ground (×{st.N} compressed)' if not narrow else f' (×{st.N})'
     bx1, by1 = dw - 24, ybot + 28
-    bw = bar_m * s
+    bw = bar_m * sb
     el.append(f'<path d="M{bx1 - bw:.1f},{by1:.1f}h{bw:.1f}M{bx1 - bw:.1f},{by1 - 6:.1f}v12M{bx1:.1f},{by1 - 6:.1f}v12" stroke="{IVORY}" stroke-width="1.6" fill="none"/>')
     el.append(txt(bx1, by1 - 12, f'{blabel}', fs, 600, IVORY, 'end'))
 
     svg = f'<svg class="scene" viewBox="0 0 {W} {H}" role="img" aria-label="{S["name"]}, drawn to scale with the globe surface and the flat level line" preserveAspectRatio="xMidYMid slice">{defs}{"".join(el)}</svg>'
-    return svg, dict(s=s, by=by)
+    return svg, dict(s=s, by=by, cx=cx, trail=trail_info, trench=trench_info)
 
 
 def scale_of(S, L):
@@ -338,13 +365,36 @@ def scale_of(S, L):
     tgt = L['target']
     dw = L['dw']
     if kind in ('up', 'alt', 'down'):
-        s = tgt / S['v']
-        if S.get('w'): s = min(s, 0.86 * dw / S['w'])      # a wide object (a car, a mountain) shrinks to fit the width instead of running off both sides
-        return s
+        return fit(STEPS.index(S), L)[0]
     if kind == 'span': return 0.80 * dw / S['v']
     if kind == 'earth': return (tgt * .57 if L is LAYOUTS['desktop'] else 100) / R_M
     if kind == 'dist': return 0.86 * dw / (MOON_DIST_KM * 1000)
     return 1.0
+
+
+def fit(i, L):
+    """px per metre for a step, and how far the object stands to the right of the middle, so that the earlier objects fit beside it (the trail, scale_trail.py).
+    The object fills L['target'] px of height; a wide one shrinks to fit the width; and the two nearest earlier objects that stand on the ground have to fit to its left, so a wide object (the car, the bus) is zoomed out a little more and stands a little right of the middle."""
+    S = STEPS[i]
+    tgt, dw = L['target'], L['dw']
+    cx0 = L.get('ox', L['cx'])
+    s = tgt / S['v']
+    if S.get('w'): s = min(s, 0.86 * dw / S['w'])
+    if S['kind'] == 'down':
+        # the trench cut needs room under it for its label, the true-shape strip and the scale bar: depth + strip (depth x (dw - 48) / (N dw)) + the 86 px of labels must end above the bottom of the scene
+        room = L['bot'] - 12 - (L['top'] + 96) - 86
+        s = min(s, room / (S['v'] * (1 + (dw - 48.0) / (st.N * dw))))
+        return s, 0.0
+    if S['kind'] != 'up': return s, 0.0
+    prev = [STEPS[j] for j in range(i - 1, -1, -1) if STEPS[j]['kind'] == 'up'][:2]
+    if not prev: return s, 0.0
+    hw = S['hw']
+    for _ in range(300):
+        need = sum(2 * p['hw'] * s for p in prev) + tr.GAP * len(prev) + 24
+        cx = max(cx0, need + hw * s)
+        if cx + hw * s <= dw - 24: return s, cx - cx0
+        s *= 0.98
+    return s, 0.0
 
 
 # ---------------------------------------------------------------- the facts for each step (one function, so the card, the sheet and the oracle agree)
@@ -370,8 +420,12 @@ def facts(i, k=0.0, lay='desktop'):
         if S['key'] == 'airliner': fact = f'From cruise altitude the horizon is about {fmt_len(hd)} away, {fmt_ang(dip_deg(h, k))} below level.'
         if S['key'] == 'karman': fact = f'From 100 km up the horizon is about {fmt_len(hd)} away and the curve is plainly visible.' if dr * s > 4 else fact
     elif kind == 'down':
-        rows = [('Depth', fmt_len(S['v'])), ('Everest’s height', fmt_len(8848.86)), ('Depth minus Everest', fmt_len(S['v'] - 8848.86)), ('Curve drop, edge of frame', fmt_len(dr))]
-        fact = f'The trench is {fmt_len(S["v"] - 8848.86)} deeper than Everest is high.'
+        frame_m = L['dw'] / (s / st.N)                  # the cut compresses the ground distance
+        dr = drop_m(frame_m / 2)
+        sl_s, sl_n = st.tp.wall_slopes()
+        rows = [('Depth', fmt_len(S['v'])), ('Depth minus Everest’s height', fmt_len(S['v'] - 8848.86)), (f'Width shown (compressed ×{st.N})', fmt_len(frame_m)),
+                ('Wall slope, true', f'{sl_s:.0f}° south, {sl_n:.0f}° north')]
+        fact = f'The trench is {fmt_len(S["v"] - 8848.86)} deeper than Everest is high. Drawn without compression its walls slope about {sl_s:.0f}° to {sl_n:.0f}°.'
     elif kind == 'span':
         w = S['v']
         sag = R_M * (1 - math.cos(w / 2 / R_M))

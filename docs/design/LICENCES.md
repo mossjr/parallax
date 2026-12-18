@@ -17,4 +17,8 @@ Artist, licence and file page of both photos were read from the Wikimedia Common
 
 The 15 photographs in `assets/scale/` and the records in `gen/scale_photos.json` are Karan's, copied unchanged from `public/photos/` and `public/photos/photos.json` on `origin/scale` (7ce50f1). Author, licence, licence address, source page, the changes made and the date each was checked are in the records, and are what the card and the enlarged view show. The wording and licence notes are in `docs/SCALE-PHOTOS.md` on that branch (CC BY 2.0 and 3.0, CC BY-SA 2.0 and 4.0, public domain for NASA and one U.S. Army photograph). Nothing on this page was added to them.
 
+### Demo 7, the Mariana Trench cut (data, not an image)
+
+`gen/trench_gebco2020.json`: 112 elevation values read on 18 Dec 2026 from the GEBCO_2020 Grid (GEBCO Compilation Group, 15 arc-second global bathymetry) along 142.592° E, 10.20° N to 12.50° N, through the Open Topo Data public API (opentopodata.org, dataset gebco2020). GEBCO places the grid in the public domain on condition that the source is acknowledged, that it is not used to suggest any official status or endorsement by GEBCO, the IHO or the IOC, and that it is not misrepresented (terms: dap.ceda.ac.uk/bodc/gebco/global/gebco_2020/GEBCO_Grid_terms_of_use.pdf). The values are not smoothed or edited. The credit line the page uses is "GEBCO_2020 Grid". The grid's DOI has not been checked, so it is not quoted. The depth of Challenger Deep, 10,935 m (±6 m at 95%), is NOAA's 2020 submersible result, from the record Karan's data already cites.
+
 No third-party UI kit, component library or stock imagery is used.

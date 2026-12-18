@@ -42,9 +42,10 @@ L = sc.LAYOUTS['desktop']
 for i, S in enumerate(sc.STEPS):
     if S['kind'] in ('up', 'alt', 'down'):
         px = S['v'] * sc.scale_of(S, L)
-        wide = S.get('w') and 0.86 * L['dw'] / S['w'] < L['target'] / S['v']
-        ok = (abs(px - L['target']) < 1e-6) or wide
-        print(('ok   ' if ok else 'FAIL ') + f'step {i + 1} {S["key"]}: {px:.0f} px tall' + (' (shrunk to fit its width)' if wide else ''))
+        wide = bool(S.get('w')) and px < L['target'] - 1e-6        # a wide object shrinks to fit its width, and the car and bus a little more to leave room for the trail
+        cut = S['kind'] == 'down' and px < L['target'] - 1e-6      # the trench cut leaves room under it for its strip
+        ok = (abs(px - L['target']) < 1e-6) or wide or cut
+        print(('ok   ' if ok else 'FAIL ') + f'step {i + 1} {S["key"]}: {px:.0f} px tall' + (' (shrunk to fit its width and the trail)' if wide else ' (shortened for the strip under the cut)' if cut else ''))
         if not ok: bad.append(S['key'])
 
 # the sagitta of the United States arc
@@ -64,6 +65,96 @@ for S in sc.STEPS:
         ok = abs(arc - ka) <= max(0.006 * ka, 0.01) and abs(dip - kd) <= 0.006
         print(('ok   ' if ok else 'FAIL ') + f'Karan {S["key"]}: arc {arc:.2f} km (his {ka}), dip {dip:.3f} deg (his {kd})')
         if not ok: bad.append('karan-' + S['key'])
+
+# ---------------------------------------------------------------- round 2: the trail, the symbol captions, the trench cut
+import scale_trail as tr
+import trench_profile as tp
+import scale_trench as st
+
+fails = []
+
+
+def chk(cond, msg):
+    if not cond: fails.append(msg)
+
+
+for lay in ('desktop', 'tablet', 'phone'):
+    L = sc.LAYOUTS[lay]
+    compact = lay == 'phone'
+    n_checked = 0
+    for i, S in enumerate(sc.STEPS):
+        if S['kind'] not in ('up', 'alt') or i == 0: continue
+        svg, info = sc.frame(i, 'both', lay)
+        s, cx, t = info['s'], info['cx'], info['trail']
+        items = t['items']
+        # 1. heights: every silhouette is height * s px, so two heights on screen are in the ratio of the cited heights
+        for it in items:
+            Sj = sc.STEPS[it['j']]
+            if it['kind'] == 'up':
+                chk(abs(it['h_px'] - Sj['v'] * s) < 1e-9, f'{lay} {S["key"]}: {it["key"]} height')
+                chk(abs(it['h_px'] / (S['v'] * s) - Sj['v'] / S['v']) < 1e-12, f'{lay} {S["key"]}: {it["key"]} ratio')
+                chk(it['tick'] == (it['h_px'] < tr.SMALL_PX), f'{lay} {S["key"]}: {it["key"]} tick rule')
+            if it['kind'] in ('alt', 'down'):
+                chk(abs(it['h_px'] - Sj['v'] * s) < 1e-9, f'{lay} {S["key"]}: {it["key"]} altitude/depth')
+            n_checked += 1
+        # 2. order and spacing: nearest first, right to left, never overlapping, GAP apart, clear of the front object
+        placed = sorted([it for it in items if it['x'] is not None], key=lambda it: -it['x'])
+        chk([it['j'] for it in placed] == sorted([it['j'] for it in placed], reverse=True), f'{lay} {S["key"]}: slot order')
+        for a, b in zip(placed, placed[1:]):
+            chk((a['x'] - a['w'] / 2) - (b['x'] + b['w'] / 2) >= tr.GAP - 1e-6, f'{lay} {S["key"]}: {a["key"]} and {b["key"]} overlap')
+        if placed:
+            hw = S['hw'] * s if S['kind'] == 'up' else (S['marker'][1] * (.62 if compact else 1.0) * .62 if S.get('marker') else 0.0)
+            chk(placed[0]['x'] + placed[0]['w'] / 2 <= cx - hw - tr.GAP + 1e-6, f'{lay} {S["key"]}: first slot touches the object')
+        # 3. labels: the last four earlier objects, no more
+        chk(sum(1 for it in items if it['labelled']) <= tr.LABELLED, f'{lay} {S["key"]}: too many labels')
+        # 4. everything earlier is either placed, a line, or counted as not shown
+        prior = [j for j in tr.previous(sc.STEPS, i)]
+        lines = [j for j in prior if sc.STEPS[j]['kind'] == 'alt' and sc.STEPS[j].get('marker') is None]
+        chk(len(placed) + len(lines) + t['dropped'] == len(prior), f'{lay} {S["key"]}: slots + lines + not shown != earlier steps')
+    print(f'{"ok  " if not fails else "FAIL"} trail, {lay}: {n_checked} earlier objects checked across the steps')
+
+# the person beside the car: the ratio on screen is 1.75 / 1.435
+svg, info = sc.frame(1, 'both', 'desktop')
+pe = [it for it in info['trail']['items'] if it['key'] == 'person'][0]
+close('person height beside the car (px per car height)', pe['h_px'] / (sc.STEPS[1]['v'] * info['s']), 1.75 / 1.435, 1e-12)
+
+# a zoom keeps the earlier objects: person to car at t = 0.5, the person is in the trail and its height is on the log-interpolated scale
+svg, info = sc.frame(1, 'both', 'desktop', 0.0, (0, 1, 0.5))
+pe = [it for it in info['trail']['items'] if it['key'] == 'person'][0]
+close('mid-zoom person height (px)', pe['h_px'], 1.75 * info['s'], 1e-12)
+chk(abs(info['s'] - math.sqrt(sc.fit(0, sc.LAYOUTS['desktop'])[0] * sc.fit(1, sc.LAYOUTS['desktop'])[0])) < 1e-9, 'mid-zoom scale is the geometric mean')
+
+# the enlarged symbols say so, in words that match
+for key, want in (('airliner', 'Aircraft drawn larger than scale'), ('concorde', 'Aircraft drawn larger than scale'), ('jump', 'Balloon and capsule drawn larger than scale'), ('iss', 'Station drawn larger than scale')):
+    i = [k for k, S in enumerate(sc.STEPS) if S['key'] == key][0]
+    for lay in ('desktop', 'tablet', 'phone'):
+        svg, _ = sc.frame(i, 'both', lay)
+        chk(want in svg, f'{lay} {key}: caption "{want}" missing')
+chk('cruising altitude to scale' in sc.frame(8, 'both', 'desktop')[0], 'airliner caption lacks "cruising altitude to scale"')
+print('ok   symbol captions on the airliner, Concorde, the jump and the station (all three layouts)' if not fails else 'FAIL symbol captions')
+
+# the trench: the cited profile, depth to scale, ground distance compressed by N, the curve on the same distance
+chk(len(tp.PROFILE) == 112 and all(a[0] < b[0] for a, b in zip(tp.PROFILE, tp.PROFILE[1:])), 'profile: 112 points in order')
+chk(abs(max(d for _, d in tp.PROFILE) - 10927.0) < 1e-9, 'profile: deepest sample 10,927 m')
+chk(abs(tp.CITED_DEPTH_M - sc.STEPS[9]['v']) < 1e-9, 'marker depth equals the step depth')
+sl_s, sl_n = tp.wall_slopes()
+chk(5.5 < sl_s < 6.1 and 8.1 < sl_n < 8.7, f'wall slopes {sl_s:.2f}, {sl_n:.2f}')
+for lay in ('desktop', 'tablet', 'phone'):
+    L = sc.LAYOUTS[lay]
+    svg, info = sc.frame(9, 'both', lay)
+    s, hs = info['s'], info['s'] / st.N
+    edge_m = (L['dw'] / 2) / hs                                   # ground distance at the edge of the cut, metres
+    want = R - math.sqrt(R * R - edge_m * edge_m)                 # the independent form
+    got = sc.drop_m(edge_m)
+    chk(abs(got - want) < 1e-6 * want, f'{lay} trench: curve drop at the edge of the cut')
+    chk(abs(info['trench']['win_km'] * 1000 - L['dw'] / hs) < 1e-6, f'{lay} trench: window width')
+    x0, y0, sw, bh = info['trench']['strip']
+    chk(abs(info['trench']['k2'] * info['trench']['win_km'] - sw) < 1e-9, f'{lay} trench: strip scale is one scale both ways')
+    lo, hi = tp.SPAN_KM
+    chk(info['trench']['win_km'] / 2 <= min(-lo, hi), f'{lay} trench: the window lies inside the sampled profile ({info["trench"]["win_km"] / 2:.0f} km of {min(-lo, hi):.0f} km)')
+print(f'ok   trench cut: {len(tp.PROFILE)} GEBCO points, depth 10,935 m, walls {sl_s:.1f} and {sl_n:.1f} degrees, compressed x{st.N}' if not fails else 'FAIL trench')
+bad += fails
+for f in fails: print('FAIL', f)
 
 print('\nALL OK' if not bad else f'\n{len(bad)} FAILED: {bad}')
 raise SystemExit(1 if bad else 0)
