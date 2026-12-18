@@ -481,6 +481,11 @@ export function nowPlayingControl(audio: AudioApi): Control {
   };
 }
 
+/** Keeps the panel's Sound sliders in step with the volumes set anywhere else (the player, the Settings sheet). Returns the unsubscribe. */
+export function followVolume(audio: { onVolumeChange?: (cb: (bus: "music" | "sfx", v: number) => void) => () => void }, panel: { update(id: string, patch: { value: number }): void }): () => void {
+  return audio.onVolumeChange?.((bus, v) => panel.update(bus === "music" ? "vol-music" : "vol-sfx", { value: v })) ?? (() => undefined);
+}
+
 export function soundSection(d: SharedDeps): PanelSection {
   return {
     id: "sound",
