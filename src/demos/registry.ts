@@ -10,6 +10,7 @@ import { meta as moonFaceMeta } from './moon-face/meta';
 import { meta as flightsMeta } from './flights/meta';
 import { meta as horizonMeta } from './over-the-horizon/meta';
 import { meta as eclipseMeta } from './lunar-eclipse/meta';
+import { meta as scaleMeta } from './scale/meta';
 
 export const demos: DemoEntry[] = [
   { meta: starTrailsMeta, load: () => import('./star-trails') },
@@ -18,6 +19,7 @@ export const demos: DemoEntry[] = [
   { meta: flightsMeta, load: () => import('./flights') },
   { meta: horizonMeta, load: () => import('./over-the-horizon') },
   { meta: eclipseMeta, load: () => import('./lunar-eclipse') },
+  { meta: scaleMeta, load: () => import('./scale') },
 ];
 
 export const demoById = (id: string): DemoEntry | undefined => demos.find((d) => d.meta.id === id);
