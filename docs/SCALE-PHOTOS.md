@@ -21,7 +21,7 @@ Each record's `scale` block holds only what the source states: `viewFromM` (or `
 | Karman line | first photograph of Earth from space, V-2 rocket, 24 October 1946 (Public domain, PD-USGov on the file page) | 105 km (65 miles) |
 | ISS | two NASA photographs of the horizon (18 Nov 2024, 20 Apr 2025) | NASA's captions say 261 and 258 miles. These are 420 and 415 km, so they differ from the 250 miles (402 km) the step uses: NASA's own round figure |
 | Width of the contiguous US | Suomi NPP, most of North America (Public domain, NASA) | about 826 km (the file page); a composite of swaths, as the caption says |
-| Earth and Moon | Apollo 17, the whole Earth (Public domain, NASA); Artemis II, the Moon and the Earth in one frame, 6 April 2026 (Public domain, NASA) | Apollo 17: about 29,400 km; Artemis II: none stated. In the Artemis II frame the Moon looks larger than the Earth because the spacecraft is much nearer to it (NASA's caption says the Earth is "tiny compared to the Moon") |
+| Earth and Moon | Apollo 17, the whole Earth (Public domain, NASA); Artemis II, the Moon and the Earth in one frame, 6 April 2026 (Public domain, NASA) | Apollo 17: about 45,000 km per NASA Earth Observatory, about 29,400 km per the Commons file page (they disagree; the record uses NASA's and says so; NASA's image catalogue gives none); Artemis II: none stated. In the Artemis II frame the Moon looks larger than the Earth because the spacecraft is much nearer to it (NASA's caption says the Earth is "tiny compared to the Moon") |
 | Moon's distance (optional) | Earth and Moon photographed by HiRISE at Mars (Public domain, NASA/JPL-Caltech/University of Arizona) | 142 million km; the page says the Earth is about 90 pixels across and the Moon 24 |
 
 ## Not found, and what was tried
@@ -41,3 +41,11 @@ Also set aside: a Mars Global Surveyor image of the Earth and Moon (the file pag
 - NASA wording: the credit line names NASA; the NASA records link NASA's media-guidelines page as the licence page. None of the captions says "public domain" for NASA material in prose; the licence field repeats what Commons shows.
 - CC BY and CC BY-SA records carry the modification note (resized, recompressed, metadata removed). BY-SA photographs are shown with their attribution; nothing here relicenses them.
 - The Biarritz, Concorde and Thai-balloon descriptions are the photographers' own; nothing in the captions adds to them.
+
+## Gallery fields (Aditya's gallery design, 2026-12-18)
+
+Every scale photo's `scale` block now also carries `title`, `description` (one line), `alt` (what is visible; no prediction), `taken` (when and where, as the file page or NASA's caption gives it, as text), and `thumbFile` / `thumbWidth` / `thumbHeight` (a 720 px wide copy for the corner gallery, 31-164 KB; the full file, up to 1600 px, is for the enlarged view). `viewFacts()` returns all of them. `scripts/check-credits.ts` requires each of them, that the thumb exists, is 640-720 px wide, under 200 KB, with no metadata, and that the manifest's size matches. `node scripts/make-scale-thumbs.ts` makes the thumbs from the full files (run it after `build-photos.ts` rewrites a scale photo).
+
+Two things confirmed against NASA for the mock-up photos:
+- **Apollo 17 distance.** NASA's Earth Observatory ("History of the Blue Marble", read 2026-12-18) says "from a distance of about 45,000 km (28,000 mi)". The 29,400 km is the Commons file page's (and Wikipedia's, which cites a reference not read here). NASA's image catalogue (NSSDC) says "Distance/Range (km): N/A". The record gives NASA's figure and the file page's, and says they disagree.
+- **DSCOVR "Globe epc 2015198".** NASA's EPIC gallery says the Moon's transit was on 16 July 2015, 16:30 to 20:10 EDT (20:30 UT on 16 July to 00:10 UT on 17 July). The file name's 2015198 is day 198 = 17 July (UT), and the gallery's last transit frames are 2015198000709, 003208 and 004604 (UT), so the frame is from the last minutes of the transit; its exact time is not stated on the Commons page, whose date (4 August 2015) is when NASA published it, not when it was taken. This image is not in the gallery: it is Aditya's mock-up.

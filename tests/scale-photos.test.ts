@@ -43,7 +43,7 @@ describe("the photographs", () => {
 
   it("a scale photo carries no prediction, overlay, horizon setup, time or lat/lon-based claim: its scale block has only stated fields", () => {
     for (const p of scalePhotos) {
-      for (const k of Object.keys(p.scale)) expect(["stepId", "viewFromM", "depthM", "viewFromStated", "lensFocalMm", "fovDeg", "looking"], `${p.id}.${k}`).toContain(k);
+      for (const k of Object.keys(p.scale)) expect(["stepId", "viewFromM", "depthM", "viewFromStated", "lensFocalMm", "fovDeg", "looking", "title", "description", "alt", "taken", "thumbFile", "thumbWidth", "thumbHeight"], `${p.id}.${k}`).toContain(k);
       expect(p.horizon, p.id).toBeUndefined();
       expect(p.objectId, p.id).toBeUndefined();
       expect(p.takenAtUtc, p.id).toBeUndefined();
@@ -72,7 +72,7 @@ describe("the photographs", () => {
     expect(photo("scale-iss-261mi").scale.viewFromM).toBeCloseTo(261 * MI, -1);
     expect(photo("scale-iss-258mi").scale.viewFromM).toBeCloseTo(258 * MI, -1);
     expect(photo("scale-us-suomi").scale.viewFromM).toBe(826_000);
-    expect(photo("scale-earth-apollo17").scale.viewFromM).toBe(29_400_000);
+    expect(photo("scale-earth-apollo17").scale.viewFromM).toBe(45_000_000); // NASA Earth Observatory; the file page says 29,400 km (see below)
     expect(photo("scale-moon-distance-hirise").scale.viewFromM).toBe(142_000_000_000);
     expect(photo("scale-trench-wall").scale.depthM).toBe(10_800);
     expect(photo("scale-trench-wall").scale.viewFromM).toBeUndefined();
@@ -152,5 +152,35 @@ describe("the gallery for a step", () => {
     expect(viewFacts(withLens).lensText).toBe("Lens: 400 mm (stated by the source)");
     const withFov = { ...photo("scale-person-biarritz"), scale: { ...photo("scale-person-biarritz").scale, fovDeg: 8.5 } };
     expect(viewFacts(withFov).lensText).toBe("Field of view: 8.5\u00b0 (stated by the source)");
+  });
+
+  it("every photo has what the gallery design needs: title, one-line description, alt text, when and where, a 640-720 px copy that exists and a full file", () => {
+    for (const p of scalePhotos) {
+      const f = viewFacts(p);
+      expect(f.title.length, p.id).toBeGreaterThan(8);
+      expect(f.description.length, p.id).toBeGreaterThan(20);
+      expect(f.description.length, p.id).toBeLessThanOrEqual(140);
+      expect(f.alt.length, p.id).toBeGreaterThan(30);
+      expect(f.taken, p.id).not.toBe("Date and place not stated");
+      expect(f.thumbFile, p.id).not.toBe(f.fullFile);
+      expect(p.scale.thumbWidth!, p.id).toBeGreaterThanOrEqual(640);
+      expect(p.scale.thumbWidth!, p.id).toBeLessThanOrEqual(720);
+      expect(readFileSync(new URL(`../public/photos/${f.thumbFile}`, import.meta.url)).length, p.id).toBeLessThan(200 * 1024);
+      // alt text describes; it does not predict or argue
+      expect(f.alt + f.description, p.id).not.toMatch(/\b(proves?|impossible|hoax|debunk|flat earth|globe earth)\b/i);
+    }
+  });
+
+  it("the Apollo 17 distance: NASA's own page says about 45,000 km, the Commons file page about 29,400 km; the record uses NASA's and says the sources disagree", () => {
+    const a = photo("scale-earth-apollo17");
+    expect(a.scale.viewFromM).toBe(45_000_000);
+    expect(a.scale.viewFromStated).toMatch(/45,000 km.*NASA Earth Observatory.*29,400 km/);
+    expect(a.caption).toMatch(/disagree/);
+  });
+
+  it("the Concorde file page's date field (2018) is not given as the photo's date: the taken text says 1984, from the photographer", () => {
+    const f = viewFacts(photo("scale-concorde-55000"));
+    expect(f.taken).toMatch(/^1984, in the photographer's description/);
+    expect(f.taken).toMatch(/2018/);
   });
 });

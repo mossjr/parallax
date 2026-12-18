@@ -125,6 +125,18 @@ export interface ScalePhotoInfo {
   fovDeg?: number;
   /** What the picture looks at, from the file page, in a few words ("towards the horizon over the sea", "the Earth's limb"). */
   looking?: string;
+  /** The photo's title for the gallery (our wording, plain). */
+  title?: string;
+  /** One line saying what the photo shows and what the source states about it. */
+  description?: string;
+  /** Alt text: what is visible, for a screen reader. Nothing is predicted. */
+  alt?: string;
+  /** When and where it was taken, as the file page or NASA's caption gives it (text, not a parsed time). */
+  taken?: string;
+  /** A small copy for the corner gallery (720 px wide, in /photos/); the full file is for the enlarged view. */
+  thumbFile?: string;
+  thumbWidth?: number;
+  thumbHeight?: number;
 }
 
 export interface PhotoRecord {

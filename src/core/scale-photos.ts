@@ -56,6 +56,15 @@ export interface ViewFacts {
   statedM: number | null;
   /** The stated height over the step's own size: 1 means the photo was taken from the step's height. null where no height is stated. */
   ratioToStep: number | null;
+  /** The gallery's own wording for this photo (from scale.title, description, alt and taken); every one is required of a record by scripts/check-credits.ts. */
+  title: string;
+  description: string;
+  alt: string;
+  /** When and where it was taken, as the file page or NASA's caption gives it. */
+  taken: string;
+  /** The 720 px copy for the corner gallery, and the full file for the enlarged view (paths under /photos/). */
+  thumbFile: string;
+  fullFile: string;
 }
 
 /** What a caption may state about a photo: only what the source states, and "not stated" otherwise. Nothing is predicted or drawn over the picture. */
@@ -70,5 +79,11 @@ export function viewFacts(p: ScalePhoto): ViewFacts {
     looking: s.looking ?? null,
     statedM: stated,
     ratioToStep: stated !== null && step ? stated / step.extentM : null,
+    title: s.title ?? p.id,
+    description: s.description ?? p.caption,
+    alt: s.alt ?? p.caption,
+    taken: s.taken ?? "Date and place not stated",
+    thumbFile: s.thumbFile ?? p.file,
+    fullFile: p.file,
   };
 }

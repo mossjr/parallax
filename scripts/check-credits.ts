@@ -90,9 +90,28 @@ for (const r of manifest) {
     if (!sc || !SCALE_STEP_IDS.has(String(sc.stepId))) bad(id, `scale.stepId ${String(sc?.stepId)} is not a step in src/core/scale.ts`);
     // only what the file page or photographer states: known keys, positive numbers, and the caption has to say where the number comes from
     for (const [k, v] of Object.entries(sc ?? {})) {
-      if (!["stepId", "viewFromM", "depthM", "viewFromStated", "lensFocalMm", "fovDeg", "looking"].includes(k)) bad(id, `unknown scale field ${k}`);
+      if (!["stepId", "viewFromM", "depthM", "viewFromStated", "lensFocalMm", "fovDeg", "looking", "title", "description", "alt", "taken", "thumbFile", "thumbWidth", "thumbHeight"].includes(k)) bad(id, `unknown scale field ${k}`);
       if (["viewFromM", "depthM", "lensFocalMm", "fovDeg"].includes(k) && !(typeof v === "number" && v > 0)) bad(id, `scale.${k} must be a positive number`);
-      if (["viewFromStated", "looking"].includes(k) && !(typeof v === "string" && v.length > 0)) bad(id, `scale.${k} must be text`);
+      if (["viewFromStated", "looking", "title", "description", "alt", "taken", "thumbFile"].includes(k) && !(typeof v === "string" && v.length > 0)) bad(id, `scale.${k} must be text`);
+      if (["thumbWidth", "thumbHeight"].includes(k) && !(typeof v === "number" && Number.isInteger(v) && v > 0)) bad(id, `scale.${k} must be a whole number`);
+    }
+    // the gallery needs these on every photo (Aditya's gallery design): title, one-line description, alt text, when and where, and the 640-720 px copy
+    for (const k of ["title", "description", "alt", "taken", "thumbFile"]) if (!sc?.[k]) bad(id, `a scale photo needs scale.${k}`);
+    if (typeof sc?.thumbFile === "string") {
+      if (!/^[a-z0-9-]+\.jpg$/.test(sc.thumbFile) || sc.thumbFile === r.file) bad(id, `odd scale.thumbFile ${sc.thumbFile}`);
+      try {
+        const tp = `${dir}${sc.thumbFile}`;
+        if (statSync(tp).size > 200 * 1024) bad(id, `${sc.thumbFile} is over 200 KB`);
+        const td = jpegSize(readFileSync(tp));
+        if (!td) bad(id, `${sc.thumbFile} is not a readable JPEG`);
+        else {
+          if (td.w < 640 || td.w > 720) bad(id, `${sc.thumbFile} is ${td.w} px wide, not 640-720`);
+          if (td.w !== sc.thumbWidth || td.h !== sc.thumbHeight) bad(id, `manifest says thumb ${String(sc.thumbWidth)}x${String(sc.thumbHeight)}, file is ${td.w}x${td.h}`);
+          if (metadataSegments(readFileSync(tp)).length) bad(id, `${sc.thumbFile} still carries metadata segments`);
+        }
+      } catch {
+        bad(id, `thumb ${sc.thumbFile} is missing`);
+      }
     }
     if ((sc?.viewFromM !== undefined || sc?.depthM !== undefined) && !sc.viewFromStated) bad(id, "scale.viewFromM needs viewFromStated: the source's own words");
     if ((sc?.viewFromM !== undefined || sc?.depthM !== undefined || sc?.lensFocalMm !== undefined || sc?.fovDeg !== undefined) && !/file page|photographer|source/i.test(String(r.caption))) bad(id, "a photo with a stated height or lens must say in its caption that the file page or photographer states it");
@@ -119,7 +138,8 @@ for (const r of manifest) {
   }
 }
 const files = readdirSync(dir).filter((f) => f !== "photos.json");
-for (const f of files) if (!manifest.some((r) => r.file === f)) bad(f, "file has no manifest entry (credit missing)");
+const thumbOf = new Set(manifest.map((r) => (r.scale as { thumbFile?: string } | undefined)?.thumbFile).filter(Boolean));
+for (const f of files) if (!manifest.some((r) => r.file === f) && !thumbOf.has(f)) bad(f, "file has no manifest entry (credit missing)");
 
 // The Satellite map style: public/earth/blue-marble.jpg with its credit record (up to 1.5 MB, the one exception to the 200 KB image rule).
 {
