@@ -26,3 +26,27 @@
 .hz-switch-btn[aria-pressed="true"] { background: rgba(243, 238, 226, 0.22); box-shadow: inset 0 0 0 1px var(--ivory-100, #f3eee2); }
 .hz-view[hidden], .hz-strip[hidden] { display: none; }
 .hz-narrow .hz-flags { max-width: calc(100% - 150px); }
+
+/* The draggable divider between the views (top) and the side-profile strips (bottom).
+   DOM (Vikram builds it, one element across the content width, centred in the 12 px gap between views and strips):
+     <div class="hz-split" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Height of the views and the profiles" aria-valuemin aria-valuemax aria-valuenow aria-valuetext>
+       <span class="hz-split-grip" aria-hidden="true"></span>
+     </div>
+   Set its box with setBox (left, top = the gap's centre minus half its height, width = the content width). While a pointer drags, add .is-dragging to it and to document.body.
+   The hit area is 32 px tall (40 on a touch device), reaching about 10 px into the views and the strips on each side; only the pill and a hairline are drawn. */
+.hz-split { position: absolute; z-index: 3; box-sizing: border-box; height: 32px; display: grid; place-items: center; touch-action: none; cursor: row-resize; pointer-events: auto; border-radius: var(--r-control, 12px); outline-offset: -2px; -webkit-tap-highlight-color: transparent; }
+/* a finger needs more: 40 px, so the view's own bottom-corner controls (the Globe | Flat switch, the flags) lift clear of it */
+@media (pointer: coarse) { .hz-split { height: 40px; } .hz-switch, .hz-flags { bottom: 20px; } .hz-small .hz-flags { bottom: 18px; } }
+.hz-split::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line-2, rgba(243, 238, 226, 0.2)); transition: background 120ms ease-out; }
+.hz-split-grip { position: relative; width: 56px; height: 6px; border-radius: 3px; background: rgba(243, 238, 226, 0.72); box-shadow: 0 0 0 4px rgba(7, 9, 13, 0.82); transition: background 120ms ease-out, width 120ms ease-out; }
+.hz-split:hover::before, .hz-split.is-dragging::before { background: var(--line-3, rgba(243, 238, 226, 0.4)); }
+.hz-split:hover .hz-split-grip { background: var(--ivory-100, #f3eee2); }
+.hz-split.is-dragging .hz-split-grip { background: var(--ivory-100, #f3eee2); width: 72px; }
+.hz-split:focus-visible { outline: none; }
+.hz-split:focus-visible::before { background: var(--ivory-100, #f3eee2); }
+.hz-split:focus-visible .hz-split-grip { background: var(--ivory-100, #f3eee2); width: 72px; box-shadow: 0 0 0 3px rgba(7, 9, 13, 0.9), 0 0 0 5px var(--ivory-100, #f3eee2); }
+body.is-split-dragging { cursor: row-resize; user-select: none; -webkit-user-select: none; }
+body.is-split-dragging .hz-view { cursor: row-resize; }
+@media (max-width: 599px) { .hz-split-grip { width: 64px; height: 6px; } }
+@media (prefers-reduced-motion: reduce) { .hz-split::before, .hz-split-grip { transition: none; } }
+@media (prefers-reduced-transparency: reduce) { .hz-split-grip { box-shadow: 0 0 0 4px var(--ink-950, #07090d); } }
