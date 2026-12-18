@@ -448,5 +448,12 @@ Verdict: PASS, no blockers. Run: typecheck clean, 1,015/1,015 tests (73 files), 
 Follow-ups (none blocking): FR3-1 the traced-figures checkbox is not remembered after reload (Arjun knows); FR3-2 the compare sheet has no traced columns yet (Arjun knows); FR3-3 the chart-marker hover can still light other routes (a chooser, Arjun agrees).
 Not tested: GPU frame rate, real touch hardware, deployed headers, audible output.
 
-## Demo 6 retest of ECL-4 / ECL-5
-Waiting for Rohan's hash on eclipse-ui. Until then Demo 6 stays PASS at 448dcee merged with 9da8939 (tree 853be69) except ECL-4. No READY TO SHIP line for Demo 6 yet.
+## Demo 6 retest of ECL-4 / ECL-5 on main 1ecc7c4 (includes eclipse-ui 52da386 and flights-3 61d91a9), 2026-12-18
+READY TO SHIP: 1ecc7c4
+Verdict: PASS, no blockers; this one hash carries both Demo 6 and Flights round 3. Run on the merged main: typecheck clean, 1,146/1,146 tests (81 files), build OK, public-safe ok, credits ok (29 photos, 29 files), muted, no console/CSP errors.
+- ECL-4 FIXED: at 14 viewport sizes from 1440x900 to 320x568 (including 1024x600, 900x700, 820x1180, 768x1024, 700x900, 641x900) the active observer tile is fully in view and the dock top is on screen; from 641 to 1000 px the tiles sit in a sideways-scrolling row (a 4-observer row scrolls 399 px by wheel and reaches the last tile); no page overflow anywhere.
+- ECL-5 FIXED: the Hervey Bay label no longer overlaps the Sun label at 375 px.
+- Flights on main: the 2x2 table matches the oracle-checked dump for all 19 routes (76 cells, 0 mismatches); the other demos and the menu have 1 player each and no overflow.
+- ECL-7 (low, new): between about 700 and 1,000 px the observer dock is only about 270 px wide, so both the tiles row and the clock scroll sideways (a scrollbar under each); usable and not blocking, but cramped.
+- ECL-8 (low, new): at 375 px the "Moon" label in the outside view touches the left screen edge and the Penumbra label.
+Earlier statement superseded: the line "Waiting for Rohan's hash" above is now resolved by this section.
