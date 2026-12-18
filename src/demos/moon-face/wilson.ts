@@ -3,7 +3,7 @@
 // (equirectangular, centred on the near side, top toward the north pole) as the Moon's own, so it inherits the Moon's orientation maths.
 
 export const WILSON_KEY = "parallax:moon-face:wilson:v1";
-export const WILSON_TEXTURE_URL = "/moon/wilson-ball.jpg";
+export const WILSON_TEXTURE_URL = "/moon/wilson-1024.jpg";
 
 export interface WilsonStore {
   getItem(key: string): string | null;
