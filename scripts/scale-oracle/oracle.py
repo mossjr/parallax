@@ -50,7 +50,8 @@ def dip_deg(h_m, k=0.0):
 def sagitta_m(width_m, k=0.0):
     r = Re(k) * 1000.0; half = width_m / 2.0
     if half >= r: return float("nan")
-    return r - math.sqrt(r * r - half * half)
+    th = math.asin(half / r)            # half the central angle; R (1 - cos th) = 2 R sin^2(th / 2) has no cancellation at small widths
+    return 2.0 * r * math.sin(th / 2.0) ** 2
 
 
 def sagitta_small_m(width_m, k=0.0):
@@ -67,6 +68,8 @@ RANGES = {
     "person":        (1.5, 2.0, "an adult standing, 1.75 m is the brief's figure"),
     "car":           (1.35, 1.95, "a passenger car's roof height; an SUV tops 1.9 m"),
     "house":         (5.0, 12.0, "one to three storeys to the ridge"),
+    "double-decker bus": (4.2, 4.5, "a London double-decker, about 4.4 m"),
+    "tallest known tree": (114.0, 116.5, "the tallest known coast redwood, about 115.5 to 115.9 m (the park says the title changes)"),
     "tall tree or lighthouse": (20.0, 130.0, "a lighthouse (Cape Hatteras 63.7 m, Jeddah 133 m is the top end) or a tall tree (Hyperion 115.9 m)"),
     "statue of liberty": (46.0, 93.5, "the statue alone 46.05 m (heel to torch); with pedestal and foundation 93 m"),
     "eiffel tower":  (300.0, 331.0, "324 m before the 2022 antenna, 330 m after"),
@@ -74,20 +77,23 @@ RANGES = {
     "mount everest": (8848.0, 8849.5, "8,848.86 m (the 2020 China-Nepal figure); 8,848 m in the older survey"),
     "airliner at cruise": (10000.0, 12200.0, "about 33,000 to 40,000 ft; 10.7 km is 35,000 ft"),
     "mariana trench": (10900.0, 11000.0, "Challenger Deep depth, depending on the survey (10,9xx m), below the line"),
-    "concorde cruise": (15200.0, 18300.0, "50,000 to 60,000 ft; 18 km is the brief's figure"),
-    "stratospheric jump": (38900.0, 41500.0, "Baumgartner's exit about 39 km, Eustace's about 41.4 km"),
+    "concorde": (15200.0, 18300.0, "50,000 to 60,000 ft; 18 km is the brief's figure"),
+    "freefall jump": (38900.0, 41500.0, "Baumgartner's exit about 39 km, Eustace's about 41.4 km"),
     "karman line":   (100000.0, 100000.0, "100 km by definition (FAI)"),
-    "iss":           (370000.0, 460000.0, "the ISS orbit, about 400 to 420 km, varies with reboosts"),
+    "international space station": (370000.0, 460000.0, "the ISS orbit, about 400 to 420 km, varies with reboosts"),
     "width of the contiguous united states": (4200000.0, 4700000.0, "coast to coast, about 4,500 km"),
     "whole earth":   (6371000.0, 6371100.0, "the mean radius, 6,371.0 km"),
+    "the moon's distance": (392.3e6, 392.7e6, "the Earth's far edge to the Moon's near edge... at the mean distance 384,399 km: distance + R_earth + R_moon = 392,507 km"),
+    "the earth and the moon": (2 * 6371000.0 + 2 * 1737000.0, 2 * 6371100.0 + 2 * 1738000.0, "the two bodies side by side at true size: 2 R_earth + 2 R_moon, about 16,217 km"),
 }
 
 
 def range_for(label):
-    key = label.lower().strip()
+    key = label.lower().strip(); hit = None
     for k, v in RANGES.items():
-        if k in key or key in k: return k, v
-    return None, None
+        if k in key or key in k:
+            if hit is None or len(k) > len(hit[0]): hit = (k, v)
+    return hit if hit else (None, None)
 
 
 # a typical frame: the object fills 80 percent of the stage height, a 16:9 stage (the app states its own; check mode uses the app's frameWidthM)
@@ -152,7 +158,8 @@ def cmd_check(path, k=0.0):
         rk, rv = range_for(lab)
         if rv is None: print("  NOTE: no plausibility range for step %r (add one, or the label differs)" % lab)
         elif not (rv[0] <= h <= rv[1]): print("  FAIL %-34s height %.2f m outside my range %.2f..%.2f (%s)" % (lab, h, rv[0], rv[1], rv[2])); bad += 1
-        below = "trench" in lab.lower()
+        kind = d.get("kind", "depth" if "trench" in lab.lower() else "height")
+        below = kind in ("depth", "span", "bodies")
         want = {}
         if not below:
             want["horizonKm"] = horizon_tangent_km(h, k); want["horizonArcKm"] = horizon_arc_km(h, k); want["dipDeg"] = dip_deg(h, k)
@@ -160,6 +167,14 @@ def cmd_check(path, k=0.0):
             want["horizonKm"] = 0.0; want["horizonArcKm"] = 0.0; want["dipDeg"] = 0.0
         W = d.get(KEYS["frame"])
         if W: want["dropM"] = sagitta_m(W, k)
+        # the frame itself, from the app's own stated fill and aspect: the object fills `fill` of the frame height (of the width for a span or the bodies)
+        if W and d.get("extentM") and d.get("fill") and d.get("aspect"):
+            ext, fill, asp = d["extentM"], d["fill"], d["aspect"]
+            if kind == "span": exp_w = chord_of_arc_km(ext / 1000.0) * 1000.0 / fill
+            elif kind == "bodies": exp_w = ext / fill
+            else: exp_w = ext / fill * asp
+            n += 1; worst = max(worst, abs(W - exp_w) / max(1.0, 1e-6 * exp_w))
+            if abs(W - exp_w) > max(1e-3, 1e-6 * exp_w): print("  MISMATCH %-34s frameWidthM app %.6g oracle %.6g" % (lab, W, exp_w)); bad += 1
         for key, w in want.items():
             if key not in d or d[key] is None: continue
             got = d[key]; n += 1
