@@ -395,6 +395,9 @@ export class Shell {
     queueMicrotask(() => this.onScreenChange?.());
 
     state.set({ model: "globe", pickMode: false, time: { ...state.get().time, playing: false } });
+    // the still decorative starfield is title-screen scenery only: inside a demo, time moves the Sun and Moon,
+    // so fixed stars behind them would show a sky that never turns (reset to false on exit)
+    stage.layers.earth.userData["noBackdrop"] = true;
     try {
       await instance.enter();
     } catch (e) {
