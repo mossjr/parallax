@@ -395,6 +395,8 @@ function create(ctx: DemoContext): DemoInstance {
       stars.setBoost(0.9);
       for (const o of [stars.globeHeads]) scope.add(stage.layers.skyGlobe, o);
       for (const o of [stars.flatHeads]) scope.add(stage.layers.skyFlat, o);
+      // every star on screen here turns with the sky (as in Star trails): the still decorative starfield is off in this demo
+      stage.layers.earth.userData["noBackdrop"] = true;
       addObjects();
       stage.layers.earth.userData["dayNight"] = true;
       stage.layers.earth.userData["observerSky"] = sky;
