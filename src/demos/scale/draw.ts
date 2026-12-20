@@ -306,7 +306,7 @@ function drawTrenchCut(c: Ctx2, step: ScaleStep, place: Placement): void {
   const ss = (box.areaW - 48) / span;
   const stripH = D * ss;
   const stripTop = dy + (c.phone ? 28 : 40);
-  if (stripTop + stripH < bottom - (c.phone ? 40 : 40)) {
+  if (TRENCH_COMPRESSION > 1 && stripTop + stripH < bottom - (c.phone ? 40 : 40)) {
     ctx.save();
     ctx.fillStyle = "rgba(60,100,150,0.34)";
     ctx.beginPath();
@@ -331,10 +331,10 @@ function drawTrenchCut(c: Ctx2, step: ScaleStep, place: Placement): void {
   // what the picture is, in words, at the bottom of the frame
   const y2 = bottom - 8;
   if (c.phone) {
-    txt(c, `Depth to scale \u00b7 horizontal compressed \u00d7${TRENCH_COMPRESSION}`, x0, y2 - 14, { size: c.fs - 1, weight: 500, fill: inp.palette.ivory3 });
+    txt(c, TRENCH_COMPRESSION > 1 ? `Depth to scale \u00b7 horizontal compressed \u00d7${TRENCH_COMPRESSION}` : `Depth and distance both to scale`, x0, y2 - 14, { size: c.fs - 1, weight: 500, fill: inp.palette.ivory3 });
     txt(c, `GEBCO_2020 profile at 142.592\u00b0E`, x0, y2, { size: c.fs - 1, weight: 400, fill: inp.palette.ivory3 });
   } else {
-    txt(c, `Depth to scale \u00b7 horizontal compressed \u00d7${TRENCH_COMPRESSION} \u00b7 south on the left`, x0, y2 - 16, { size: c.fs - 1, weight: 500, fill: inp.palette.ivory3 });
+    txt(c, TRENCH_COMPRESSION > 1 ? `Depth to scale \u00b7 horizontal compressed \u00d7${TRENCH_COMPRESSION} \u00b7 south on the left` : `Depth and distance both to scale, the same as every step \u00b7 south on the left`, x0, y2 - 16, { size: c.fs - 1, weight: 500, fill: inp.palette.ivory3 });
     txt(c, `Profile: GEBCO_2020 Grid along 142.592\u00b0E, unsmoothed \u00b7 depth at Challenger Deep: NOAA`, x0, y2, { size: c.fs - 1, weight: 400, fill: inp.palette.ivory3 });
   }
 }
@@ -910,7 +910,7 @@ function drawScaleBar(c: Ctx2, place: Placement, depth = false): void {
     ctx.lineTo(x1 - bw, y1 + 6);
     ctx.moveTo(x1, y1 - 6);
     ctx.lineTo(x1, y1 + 6);
-    const hLabel = `${lengthIn(mh, inp.units)} along the seafloor (\u00d7${TRENCH_COMPRESSION} compressed)`;
+    const hLabel = TRENCH_COMPRESSION > 1 ? `${lengthIn(mh, inp.units)} along the seafloor (\u00d7${TRENCH_COMPRESSION} compressed)` : `${lengthIn(mh, inp.units)} along the seafloor`;
     ctx.stroke();
     ctx.restore();
     txt(c, hLabel, x1, y1 - 12, { weight: 600, align: "right", size: c.fs - 1 });

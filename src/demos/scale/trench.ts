@@ -9,7 +9,7 @@
 // The two sides are not alike: the wall slopes (about 5.8 degrees south, 8.4 degrees north over the 44 km either side of the Deep) are computed here from the profile, not cited.
 // The vertical is drawn to scale; the ground distance is compressed by TRENCH_COMPRESSION, and the frame says so. A second strip draws the same profile with nothing compressed.
 
-export const TRENCH_COMPRESSION = 8;
+export const TRENCH_COMPRESSION = 1; // true scale both ways, like every other step: a compressed cut exaggerated the globe's curve (Kyle, 2026-12-19)
 /** Latitude of the Deep on this profile, and the length of a degree of latitude on the sphere the demo uses everywhere (R = 6,371.0088 km). */
 export const TRENCH_LAT_DEEP = 11.37;
 export const TRENCH_M_PER_DEG = (6_371_008.8 * Math.PI) / 180;

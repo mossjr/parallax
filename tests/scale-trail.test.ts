@@ -182,24 +182,23 @@ describe("A sense of scale: the Mariana Trench cut (GEBCO_2020 profile)", () => 
     expect(north).toBeCloseTo(8.4, 1);
   });
 
-  it("is drawn with depth to scale and the ground distance compressed by 8: px x = (lat - 11.37) x 111,195 x s / 8, y = surface(x) + depth x s", () => {
+  it("is drawn at true scale both ways (no compression): px x = (lat - 11.37) x 111,195 x s, y = surface(x) + depth x s", () => {
     const b = desktop();
     const f = frameAt(9, b);
     const { s, cx, by } = f.place;
     const pts = trenchCutPoints(cx, by, s, b.w, dropM);
-    expect(TRENCH_COMPRESSION).toBe(8);
+    expect(TRENCH_COMPRESSION).toBe(1);
     for (const [i, p] of TRENCH_XY.entries()) {
-      const q = pts.find((z) => Math.abs(z.x - (cx + (p.x * s) / 8)) < 1e-6 && Math.abs(z.d - p.d) < 1e-9)!;
+      const q = pts.find((z) => Math.abs(z.x - (cx + (p.x * s) / TRENCH_COMPRESSION)) < 1e-6 && Math.abs(z.d - p.d) < 1e-9)!;
       expect(q, `point ${i}`).toBeDefined();
       expect(q.y).toBeCloseTo(by + (dropM(p.x) + p.d) * s, 6);
     }
     // the profile's own lat-to-px mapping, for the Deep's neighbour
     const lat = TRENCH_PROFILE[60]![0];
-    const px = cx + ((lat - 11.37) * 111_195 * s) / 8;
+    const px = cx + ((lat - 11.37) * 111_195 * s) / TRENCH_COMPRESSION;
     expect(pts.some((z) => Math.abs(z.x - px) < 0.01)).toBe(true);
-    // the sea surface falls at each edge of the profile because the curve is taken over the compressed distance: about 1 km on each side
-    expect(dropM(TRENCH_SPAN_M[0])).toBeGreaterThan(900);
-    expect(dropM(TRENCH_SPAN_M[0])).toBeLessThan(1400);
+    // at true scale the sea surface's curve over the profile is small: under 2 km at its far edge (R = 6,371 km, ~140 km out)
+    expect(dropM(TRENCH_SPAN_M[0])).toBeLessThan(2000);
     // the floor covers the whole width of the picture (it runs level past the ends of the profile where the profile is shorter)
     expect(pts[0]!.x).toBeLessThanOrEqual(0);
     expect(pts[pts.length - 1]!.x).toBeGreaterThanOrEqual(b.w);
