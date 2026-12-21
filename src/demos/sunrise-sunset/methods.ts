@@ -4,6 +4,7 @@ import type { MethodsBlock } from "../../contracts/app";
 import { SUN_RISE_SET_ALT_DEG } from "../../core/astro";
 import { DEFAULT_FLAT_PARAMS } from "../../core/flat";
 import { FLAT_PARAM_RANGES, MAGNIFY_RANGES } from "../../core/ranges";
+import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM } from "../../core/disc-scale-methods";
 
 export const methods: MethodsBlock = {
   demoId: "sunrise-sunset",
@@ -84,11 +85,13 @@ export const methods: MethodsBlock = {
       basis: "ours",
       why: "Draws the Sun larger so changes are easier to see. It changes the picture only, never a number or a calculation.",
     },
+    DISC_SCALE_PARAM,
   ],
   maths: {
     plain:
       "Globe: we compute where the Sun is for the date and time (Meeus's low-accuracy formulas, checked against an independent ephemeris), then its height and direction at your place, and find the moments it crosses the horizon. Flat: the Sun is at its stated height above a point of the disc; we measure the straight line from you to it, so its height above your horizon, its direction and its apparent size follow from simple geometry. You are in daylight when you are inside the lit area.",
     formulas: [
+      DISC_SCALE_FORMULA,
       { label: "Globe: height of the Sun", text: "sin(alt) = sin φ · sin δ + cos φ · cos δ · cos H", where: "φ latitude, δ the Sun's declination, H its hour angle" },
       { label: "Globe: sunrise and sunset", text: `alt = ${SUN_RISE_SET_ALT_DEG}°`, where: "Sun's radius 16′ plus standard refraction 34′. Meeus, ch. 15" },
       { label: "Flat: straight-line distance across the disc", text: "g = |P_you − P_sun| on the map, in km", where: "positions on the azimuthal equidistant map centred on the North Pole, true distances from the pole" },
@@ -102,6 +105,7 @@ export const methods: MethodsBlock = {
     photoDemo: "sunrise-sunset",
   },
   limits: [
+    DISC_SCALE_LIMIT,
     "Straight-line geometry in the flat model. Atmospheric refraction and perspective convergence are not modelled there.",
     "Globe: sunrise and sunset include standard refraction, but the height and direction readouts are geometric, so near the horizon they differ from what you see by up to about 0.6°.",
     "The soft band at the day/night edge in the picture is a drawing aid, not a model of twilight.",

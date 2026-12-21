@@ -156,11 +156,15 @@ describe("the demo is wired in", () => {
     expect(src("src/demos/flights/meta.ts")).toMatch(/usesLocation: false/);
     expect(src("src/demos/registry.ts")).toMatch(/load: \(\) => import\('\.\/flights'\)/);
   });
-  it("sets the disc scale and the pin on the way in and puts both back on the way out", () => {
+  it("hides the pin on the way in and puts it back on the way out; the disc scale is the shared setting, not this module's (ARCHITECTURE 6.10)", () => {
     const s = src("src/demos/flights/index.ts");
     expect(s).toMatch(/stage\.setPinVisible\?\.\(false\)/);
     expect(s.match(/stage\.setPinVisible\?\.\(true\)/g)?.length).toBeGreaterThanOrEqual(2);
-    expect(s.match(/stage\.setDiscScale\?\.\(1\)/g)?.length).toBeGreaterThanOrEqual(2);
+    // no module calls setDiscScale: the stage follows state.flat.matchLatDeg
+    expect(s).not.toMatch(/setDiscScale/);
+    expect(s).toMatch(/discSection\(state, panel/);
+    // Flights starts at the equator until the person chooses a scale, as it always has
+    expect(src("src/demos/flights/meta.ts")).not.toMatch(/defaultMatchLatDeg:/); // D58: no screen default; every screen starts at the shared Equator
   });
   it("uses the fixed, neutral wording", () => {
     const all = src("src/demos/flights/index.ts") + src("src/demos/flights/ui.ts");

@@ -15,7 +15,8 @@
 import type { FlatParams, LatLon, MoonFaceRule, MoonParams, MoonView, Vec3 } from "../contracts/core";
 import { sunEquatorial, subsolarPoint } from "./astro";
 import { FLAT_BODY_DIAMETER_KM, FLAT_BODY_HEIGHT_KM } from "./flat-figures";
-import { DEG, RAD, discPoint, globePoint, greatCircle, norm180, norm360 } from "./geo";
+import { discPointK, flatK } from "./disc-scale";
+import { DEG, RAD, globePoint, greatCircle, norm180, norm360 } from "./geo";
 import { TABLE_47A, TABLE_47B } from "./moon-terms";
 import { MS_PER_HOUR, centuriesSinceJ2000, gmstDeg } from "./time";
 
@@ -302,7 +303,7 @@ export function moonGroundPoint(epochMs: number): LatLon {
 export function flatMoonPosition(epochMs: number, params: FlatParams): Vec3 {
   const p = resolveMoonParams(params);
   const g = moonGroundPoint(epochMs);
-  const d = discPoint(g.lat, g.lon);
+  const d = discPointK(g.lat, g.lon, flatK(params));
   return [d[0], p.moonHeightKm / R_KM, d[2]];
 }
 
@@ -315,10 +316,11 @@ export function flatMoonPosition(epochMs: number, params: FlatParams): Vec3 {
  */
 export function flatMoonViewFor(obs: LatLon, moonGround: LatLon, sunGround: LatLon, params: FlatParams, lock?: LatLon | null): MoonView {
   const p = resolveMoonParams(params);
-  const O = discPoint(obs.lat, obs.lon) as V; // y = 0
-  const g = discPoint(moonGround.lat, moonGround.lon);
+  const k = flatK(params); // the disc scale (disc-scale.ts): only the map scales, the heights stay in km
+  const O = discPointK(obs.lat, obs.lon, k) as V; // y = 0
+  const g = discPointK(moonGround.lat, moonGround.lon, k);
   const M: V = [g[0], p.moonHeightKm / R_KM, g[2]];
-  const sg = discPoint(sunGround.lat, sunGround.lon);
+  const sg = discPointK(sunGround.lat, sunGround.lon, k);
   const sunH = (params.sunHeightKm ?? FLAT_BODY_HEIGHT_KM) / R_KM;
   const S: V = [sg[0], sunH, sg[2]];
 
@@ -371,7 +373,7 @@ export function flatMoonView(obs: LatLon, epochMs: number, params: FlatParams, l
  * stand: the face is turned away or foreshortened, and the limb and far side show. Axes are in the disc's scene frame (y up), like flatMoonPosition.
  */
 function lockedBodyAxes(lock: LatLon, M: V, moonGround: LatLon, sunGround: LatLon, params: FlatParams): { north: V; face: V } {
-  const L = discPoint(lock.lat, lock.lon) as V; // y = 0
+  const L = discPointK(lock.lat, lock.lon, flatK(params)) as V; // y = 0
   const face = unit(sub(L, M));
   const m = scale(face, -1); // from the lock place to the Moon
   const toCentre = unit([-L[0], 0, -L[2]]);
@@ -387,7 +389,7 @@ function lockedBodyAxes(lock: LatLon, M: V, moonGround: LatLon, sunGround: LatLo
 export function flatMoonLockAxesAt(lock: LatLon, epochMs: number, params: FlatParams): { north: Vec3; face: Vec3 } {
   const g = moonGroundPoint(epochMs);
   const p = resolveMoonParams(params);
-  const d = discPoint(g.lat, g.lon);
+  const d = discPointK(g.lat, g.lon, flatK(params));
   const M: V = [d[0], p.moonHeightKm / R_KM, d[2]];
   return lockedBodyAxes(lock, M, g, subsolarPoint(epochMs), params);
 }
@@ -417,7 +419,7 @@ function distanceFromOriginToSegment(a: V, b: V): number {
  * Globe: the unit sphere (a smooth ramp over 4% of the radius at the limb, so a Moon crossing the edge does not flicker).
  * Disc: the plane y = 0 inside radius PI (the same ramp at the rim).
  */
-export function earthOcclusion(a: Vec3, b: Vec3, morph: number): number {
+export function earthOcclusion(a: Vec3, b: Vec3, morph: number, discK = 1): number {
   const globe = 1 - smoothstep(0.98, 1.02, distanceFromOriginToSegment(a, b));
   let disc = 0;
   const ya = a[1];
@@ -426,7 +428,8 @@ export function earthOcclusion(a: Vec3, b: Vec3, morph: number): number {
     const t = ya / (ya - yb);
     const x = a[0] + (b[0] - a[0]) * t;
     const z = a[2] + (b[2] - a[2]) * t;
-    disc = 1 - smoothstep(Math.PI - 0.05, Math.PI + 0.05, Math.hypot(x, z));
+    const rim = Math.PI * discK; // the disc's rim is k * pi (the disc scale)
+    disc = 1 - smoothstep(rim - 0.05, rim + 0.05, Math.hypot(x, z));
   }
   const k = Math.max(0, Math.min(1, morph));
   return (1 - k) * globe + k * disc;

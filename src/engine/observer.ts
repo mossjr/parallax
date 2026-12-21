@@ -10,8 +10,8 @@ const tmpR = new THREE.Matrix4();
 const tmpT = new THREE.Matrix4();
 
 /** Rotation part: world vectors to observer space for a given model (morph 0 = globe frame, 1 = disc frame). */
-export function basisMatrix(lat: number, lon: number, model: 0 | 1, out: THREE.Matrix4): THREE.Matrix4 {
-  const f = morphFrame(lat, lon, model, frame);
+export function basisMatrix(lat: number, lon: number, model: 0 | 1, out: THREE.Matrix4, k = 1): THREE.Matrix4 {
+  const f = morphFrame(lat, lon, model, frame, k);
   return out.set(f.east.x, f.east.y, f.east.z, 0, f.up.x, f.up.y, f.up.z, 0, -f.north.x, -f.north.y, -f.north.z, 0, 0, 0, 0, 1);
 }
 
@@ -24,8 +24,8 @@ export function observerFromGlobeSky(lat: number, lon: number, gmstRad: number, 
 }
 
 /** The flat sky: real positions, so the observer's own position is subtracted too. Turned by -GMST about the disc's axis first. */
-export function observerFromFlatSky(lat: number, lon: number, gmstRad: number, out: THREE.Matrix4): THREE.Matrix4 {
-  basisMatrix(lat, lon, 1, out);
+export function observerFromFlatSky(lat: number, lon: number, gmstRad: number, out: THREE.Matrix4, k = 1): THREE.Matrix4 {
+  basisMatrix(lat, lon, 1, out, k);
   const p = frame.position; // set by basisMatrix for the disc frame
   out.multiply(tmpT.makeTranslation(-p.x, -p.y, -p.z));
   tmpR.makeRotationY(-gmstRad);

@@ -4,6 +4,7 @@
 import type { MethodsBlock } from "../../contracts/app";
 import { DEFAULT_FLAT_PARAMS } from "../../core/flat";
 import { FLAT_PARAM_RANGES } from "../../core/ranges";
+import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM } from "../../core/disc-scale-methods";
 
 export const methods: MethodsBlock = {
   demoId: "star-trails",
@@ -64,11 +65,13 @@ export const methods: MethodsBlock = {
       why: "All stars brighter than magnitude 6.0 in the Bright Star Catalogue, which is about the faintest a person can see under dark skies. Fainter stars are not drawn.",
       sources: ["bsc5"],
     },
+    DISC_SCALE_PARAM,
   ],
   maths: {
     plain:
       "For each star we take its catalogue position (right ascension and declination), correct it for the slow wobble of the Earth's axis (precession) to today's date, and work out where it is for the observer at the chosen moment. A trail is the arc the star sweeps while the Earth turns during the exposure. In both models a star is directly overhead at one place on Earth. The models differ only in what the star is: an infinitely distant direction (globe), or an object at a stated height above that place on the disc (flat).",
     formulas: [
+      DISC_SCALE_FORMULA,
       { label: "The place where a star is overhead", text: "latitude = δ   longitude = α − GMST", where: "α right ascension, δ declination, GMST Greenwich mean sidereal time" },
       { label: "Greenwich mean sidereal time", text: "GMST = 280.46061837° + 360.98564736629° × (JD − 2451545.0) + two small correction terms", where: "JD is the Julian date. Meeus, Astronomical Algorithms, ch. 12" },
       { label: "Globe: direction of a star", text: "d = (cos δ · sin α, sin δ, cos δ · cos α)", where: "a unit vector; the whole sky is turned about the vertical axis by −GMST" },
@@ -81,6 +84,7 @@ export const methods: MethodsBlock = {
     photoDemo: "star-trails",
   },
   limits: [
+    DISC_SCALE_LIMIT,
     "No atmospheric refraction. Stars near the horizon are drawn where geometry puts them, which is up to about 0.6° lower than where they are seen.",
     "Positions are the catalogue's year-2000 positions corrected for precession only. Proper motion, nutation and aberration are ignored; together they stay under about 0.05° until 2100.",
     "Only stars brighter than magnitude 6.0 are drawn. Colours come from each star's colour index and are approximate, and brightness is a visual aid, not a measurement of light.",

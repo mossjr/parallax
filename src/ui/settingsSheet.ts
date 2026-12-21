@@ -3,6 +3,8 @@ import type { AudioApi, SharedState, Store } from "../contracts/app";
 import type { MapStyle, Settings, Units } from "../app/settings";
 import { allLabels, labelsState } from "../app/settings";
 import { LENS_DEFAULT_DEG, LENS_MARKS, LENS_MAX_DEG, LENS_MIN_DEG, focalMmFromHFov } from "../core/lens";
+import { activeDiscScale } from "../app/discScale";
+import { buildDiscScaleRow } from "./discScaleControl";
 import { el, nextId } from "./dom";
 import { trackMap } from "./marks";
 
@@ -52,7 +54,9 @@ export function openSettingsSheet(d: SettingsSheetDeps): { close(): void } {
   const sheet = el("div", { class: "sheet st-sheet", role: "dialog", "aria-modal": "true", "aria-labelledby": "st-h" });
   backdrop.append(sheet);
 
+  let discScaleCtl: { root: HTMLElement; dispose(): void } | null = null;
   const close = (): void => {
+    discScaleCtl?.dispose();
     backdrop.remove();
     document.removeEventListener("keydown", onKey, true);
     opener?.focus?.({ preventScroll: true });
@@ -222,12 +226,22 @@ export function openSettingsSheet(d: SettingsSheetDeps): { close(): void } {
     }
     const lensRow = row("Default lens", "The same lens every demo starts from, and the one its slider moves.", el("div", { class: "st-lens" }, lens, marksRow, lensVal), true);
 
+    // the flat model's disc scale: the same shared setting the demo panels have (design: docs/design/disc-scale.html)
+    discScaleCtl?.dispose();
+    discScaleCtl = null;
+    let discRow: HTMLElement | null = null;
+    const binding = activeDiscScale();
+    if (binding) {
+      discScaleCtl = buildDiscScaleRow(d.state, binding);
+      discRow = discScaleCtl.root;
+    }
     out.push(
       group("View", [
         row("Map style", "Line art is a drawn outline. Satellite is a NASA photograph, the same on both models.", el("div", { class: "st-ctl" }, map, mapNote)),
         row("Labels", "Names for stars, the Sun, the Moon and the poles. Each demo's own switches still work.", el("div", { class: "st-ctl" }, labels, labelsNote)),
         UNITS_ROW ? row("Units", "Distances and speeds in every demo, and the flat-model parameters.", units) : null,
         lensRow,
+        discRow,
       ]),
     );
 

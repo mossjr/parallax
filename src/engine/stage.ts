@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { FrameInfo, InsetHandle, InsetSpec, QualityTier, SharedState, SkyUniforms, StageApi, Store } from "../contracts/app";
-import type { LatLon, SkyCoreApi, Vec3 } from "../contracts/core";
+import type { FlatParams, LatLon, SkyCoreApi, Vec3 } from "../contracts/core";
+import { clampMatchLat, lightRadiusScene, matchScale } from "../core/disc-scale";
 import { CameraController } from "./camera";
 import { EarthMesh } from "./earth";
 import { easeInOutCubic, smoothstep } from "./flight";
@@ -68,6 +69,7 @@ export class Stage implements StageApi {
     uSunDir: { value: new THREE.Vector3(0, 0, 1) },
     uSunPos: { value: new THREE.Vector3() },
     uFlat: { value: new THREE.Vector4(0.78, 2.22, 0.78, 1) },
+    uDiscK: { value: 1 },
     uAlphaGlobe: { value: 1 },
     uMoonDir: { value: new THREE.Vector3(0, 0, 1) },
     uMoonRegion: { value: 0 },
@@ -240,7 +242,12 @@ export class Stage implements StageApi {
     this.setQuality(s.quality);
     this.resize();
 
-    this.unsub = state.subscribe((next, prev) => this.onState(next, prev));
+    // the disc's scale follows state.flat.matchLatDeg (the one shared setting); the first value is taken at once, with no ease
+    this.discScaleT = this.discScaleNow = Stage.kOf(s.flat);
+    this.unsub = state.subscribe((next, prev) => {
+      if (next.flat.matchLatDeg !== prev.flat.matchLatDeg) this.setDiscScale(Stage.kOf(next.flat));
+      this.onState(next, prev);
+    });
     addEventListener("resize", this.resize);
     document.addEventListener("visibilitychange", this.onVisibility);
     canvas.addEventListener("webglcontextlost", (e) => {
@@ -328,10 +335,42 @@ export class Stage implements StageApi {
     this.requestRender();
   }
 
-  /** Demo 4: the disc's scale k (0.05 to 1), eased like the Earth opacity. The globe never changes. */
+  private static kOf(f: FlatParams): number {
+    return f.matchLatDeg === undefined ? 1 : matchScale(clampMatchLat(f.matchLatDeg));
+  }
+  /** The disc's scale k (0.05 to 1), eased like the Earth opacity. The globe never changes. Set only from state.flat.matchLatDeg (ARCHITECTURE 6.10): no module calls it. */
   setDiscScale(k: number): void {
     this.discScaleT = Math.max(0.05, Math.min(1, Number.isFinite(k) ? k : 1));
   }
+  /**
+   * What the flat maths takes while the disc eases to a new scale: the shared flat parameters plus the scale actually drawn this frame (`discK`), so the Sun, the
+   * stars, the Moon and the markers move with the ground (D59). Same object while nothing changes, so a cache keyed on it holds.
+   */
+  flatNow(): FlatParams {
+    const f = this.state.get().flat;
+    if (this.flatNowSrc !== f || this.flatNowK !== this.discScaleNow) {
+      this.flatNowSrc = f;
+      this.flatNowK = this.discScaleNow;
+      this.flatNowObj = { ...f, discK: this.discScaleNow };
+    }
+    return this.flatNowObj!;
+  }
+  /** The shared state with `flat` replaced by flatNow(): what FrameInfo.state carries, so a module that reads `f.state.flat` gets the eased scale without a change. */
+  private stateNowSrc: Readonly<SharedState> | null = null;
+  private stateNowFlat: FlatParams | null = null;
+  private stateNowObj: Readonly<SharedState> | null = null;
+  private stateNow(s: Readonly<SharedState>): Readonly<SharedState> {
+    const flat = this.flatNow();
+    if (this.stateNowSrc !== s || this.stateNowFlat !== flat) {
+      this.stateNowSrc = s;
+      this.stateNowFlat = flat;
+      this.stateNowObj = { ...s, flat };
+    }
+    return this.stateNowObj!;
+  }
+  private flatNowSrc: FlatParams | null = null;
+  private flatNowK = NaN;
+  private flatNowObj: FlatParams | null = null;
   /** The disc scale as drawn this frame (eased). */
   get discScale(): number {
     return this.discScaleNow;
@@ -556,7 +595,7 @@ export class Stage implements StageApi {
     const mode = this.cam.mode;
     this.pin.visible = mode !== "observer" && mode !== "title" && !this.pinHidden;
     if (!this.pin.visible) return;
-    const f = morphFrame(s.place.lat, s.place.lon, this._morph);
+    const f = morphFrame(s.place.lat, s.place.lon, this._morph, undefined, this.discScaleNow);
     // free orbit can take the camera round to the far side: the pin is not drawn through the model from there (it is only drawn over the surface)
     const cam = this.cam.camera.position;
     const toCam = this.tmpDir.set(cam.x - f.position.x, cam.y - f.position.y, cam.z - f.position.z);
@@ -603,6 +642,12 @@ export class Stage implements StageApi {
       this.state.set({ time: { ...s.time, epochMs: this.lastWritten } });
     }
 
+    // the disc's scale eases first, so the sky below is computed for the scale the ground is drawn at this frame (D59)
+    const kOp0 = reduced ? 1 - Math.exp(-dt / 0.12) : 1 - Math.exp(-dt / 0.3);
+    this.discScaleNow += (this.discScaleT - this.discScaleNow) * kOp0;
+    if (Math.abs(this.discScaleT - this.discScaleNow) < 0.0005) this.discScaleNow = this.discScaleT;
+    const flatK = this.flatNow();
+
     // shared uniforms
     const u = this.uniforms;
     u.uMorph.value = m;
@@ -610,9 +655,11 @@ export class Stage implements StageApi {
     const sub = this.core.subsolarPoint(this.epoch);
     const sd = this.core.globePoint(sub.lat, sub.lon);
     u.uSunDir.value.set(sd[0], sd[1], sd[2]);
-    const sp = this.core.flatSunPosition(this.epoch, s.flat);
+    const sp = this.core.flatSunPosition(this.epoch, flatK);
     u.uSunPos.value.set(sp[0], sp[1], sp[2]);
-    u.uFlat.value.set(s.flat.sunHeightKm / R_KM, s.flat.lightRadiusKm / R_KM, s.flat.starApexHeightKm / R_KM, s.flat.starSurface === "dome" ? 1 : 0);
+    // the lit circle is rescaled with k (D57); the dome's rim is at k pi (the shader reads uDiscK); heights stay in km
+    u.uFlat.value.set(s.flat.sunHeightKm / R_KM, lightRadiusScene(flatK), s.flat.starApexHeightKm / R_KM, s.flat.starSurface === "dome" ? 1 : 0);
+    u.uDiscK.value = this.discScaleNow;
     u.uAlphaGlobe.value = 1 - smoothstep(0.35, 0.65, m);
     u.uAlphaFlat.value = smoothstep(0.35, 0.65, m);
     u.uTime.value = t / 1000;
@@ -654,8 +701,6 @@ export class Stage implements StageApi {
     this.earthOpacityNow += (this.earthOpacityT - this.earthOpacityNow) * kOp;
     if (Math.abs(this.earthOpacityT - this.earthOpacityNow) < 0.002) this.earthOpacityNow = this.earthOpacityT;
     this.earth.setOpacity(this.earthOpacityNow);
-    this.discScaleNow += (this.discScaleT - this.discScaleNow) * kOp;
-    if (Math.abs(this.discScaleT - this.discScaleNow) < 0.0005) this.discScaleNow = this.discScaleT;
     this.earth.setDiscScale(this.discScaleNow);
     this.earth.setDayNight(!!this.layers.earth.userData["dayNight"]);
     this.earth.material.uniforms.uLimb!.value = observer ? 0 : 1;
@@ -666,7 +711,7 @@ export class Stage implements StageApi {
     info.epochMs = this.epoch;
     info.morph = m;
     info.mode = mode;
-    info.state = s;
+    info.state = this.stateNow(s);
 
     this.layout(observer);
     this.placePin(s);
@@ -721,7 +766,7 @@ export class Stage implements StageApi {
     observerFromGlobeSky(lat, lon, g, SKY_OBS, this.tmpM);
     L.skyGlobe.matrix.copy(this.tmpM);
     L.skyGlobe.matrixWorldNeedsUpdate = true;
-    observerFromFlatSky(lat, lon, g, this.tmpM2);
+    observerFromFlatSky(lat, lon, g, this.tmpM2, this.discScaleNow);
     L.skyFlat.matrix.copy(this.tmpM2);
     L.skyFlat.matrixWorldNeedsUpdate = true;
     void flat;
