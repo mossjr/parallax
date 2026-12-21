@@ -4,8 +4,8 @@
 import type { FlatModelId } from "../contracts/core";
 import { parseFlatModel } from "./flat-models";
 
-export type FlatBody = "map" | "distances" | "sun" | "moon" | "moon-face" | "stars" | "lit-area" | "eclipse-shadow";
-export type FlatModuleId = "flights" | "star-trails" | "sunrise-sunset" | "moon-face" | "lunar-eclipse" | "title";
+export type FlatBody = "map" | "distances" | "sun" | "moon" | "moon-face" | "stars" | "lit-area" | "eclipse-shadow" | "cyclone-spin";
+export type FlatModuleId = "flights" | "star-trails" | "sunrise-sunset" | "moon-face" | "lunar-eclipse" | "title" | "cyclones";
 /** The bodies each module reads from the flat side. */
 export const FLAT_MODULE_BODIES: Readonly<Record<FlatModuleId, readonly FlatBody[]>> = Object.freeze({
   flights: ["map", "distances"],
@@ -14,6 +14,7 @@ export const FLAT_MODULE_BODIES: Readonly<Record<FlatModuleId, readonly FlatBody
   "moon-face": ["map", "moon", "moon-face", "sun"],
   "lunar-eclipse": ["map", "sun", "moon", "eclipse-shadow"],
   title: ["map"],
+  cyclones: ["map", "cyclone-spin"],
 });
 
 export type FlatSupport =
@@ -27,6 +28,10 @@ export type FlatSupport =
 const stated = (claims: string[], notStated?: string): FlatSupport => ({ status: "stated", claims, ...(notStated ? { notStated } : {}) });
 const whatIf = (label: string, rule: string, claims?: string[]): FlatSupport => ({ status: "what-if", label, rule, ...(claims ? { claims } : {}) });
 const doesntSay = (why: string): FlatSupport => ({ status: "not-stated", why });
+
+/** Demo 8: the Flat Earth Society's wiki states a cause for the spin of cyclones, in words (claims in cyclone-sources.ts). It gives no calculation and ties the account to no particular map. */
+const CYCLONE_CLAIMS_FLAT = ["cyclone.flat.directions", "cyclone.flat.cause", "cyclone.flat.counter", "cyclone.flat.vortex"];
+const CYCLONE_NOT_STATED = "any calculation: the page gives no equation, speed or latitude rule, and ties the account to no particular map";
 
 const SUBPOINT = "sub-point rule";
 const SUBPOINT_LABEL = "each body above the ground point that is under it on the globe";
@@ -42,6 +47,7 @@ export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody
     stars: stated(["flat.mono.stars.height", "flat.mono.stars.rate"]),
     "lit-area": whatIf("a lit circle of 14,153 km x k (12-hour equator day)", "lit circle"),
     "eclipse-shadow": doesntSay("The sources state no shadow geometry for an eclipse."),
+    "cyclone-spin": stated(CYCLONE_CLAIMS_FLAT, CYCLONE_NOT_STATED),
   },
   bipolar: {
     map: whatIf("two discs side by side", "bipolar two discs", ["flat.bipolar.poles", "flat.bipolar.icewall", "flat.bipolar.layout.unknown"]),
@@ -52,6 +58,7 @@ export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody
     stars: stated(["flat.bipolar.centres.stars", "flat.bipolar.centres.wiki"], "the stars' height"),
     "lit-area": doesntSay("The wiki gives a figure-eight light area at the equinox only."),
     "eclipse-shadow": doesntSay("The sources state no shadow geometry for an eclipse."),
+    "cyclone-spin": stated(CYCLONE_CLAIMS_FLAT, CYCLONE_NOT_STATED),
   },
   periodic: {
     map: whatIf("a wrap-around rectangle", "periodic rectangle", ["flat.pacman.wrap", "flat.pacman.diamond"]),
@@ -62,6 +69,7 @@ export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody
     stars: whatIf(SUBPOINT_LABEL, SUBPOINT, ["flat.pacman.teleport"]),
     "lit-area": doesntSay("No source gives a lit area on this model."),
     "eclipse-shadow": doesntSay("The sources state no shadow geometry for an eclipse."),
+    "cyclone-spin": stated(CYCLONE_CLAIMS_FLAT, CYCLONE_NOT_STATED),
   },
   plane: {
     map: whatIf("the monopole's known region with no rim", "known region", ["flat.plane.sentence"]),
@@ -72,6 +80,7 @@ export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody
     stars: whatIf(SUBPOINT_LABEL, SUBPOINT, ["flat.plane.sentence"]),
     "lit-area": doesntSay("No source gives a lit area on this model."),
     "eclipse-shadow": doesntSay("The sources state no shadow geometry for an eclipse."),
+    "cyclone-spin": stated(CYCLONE_CLAIMS_FLAT, CYCLONE_NOT_STATED),
   },
 });
 

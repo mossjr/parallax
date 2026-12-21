@@ -10,7 +10,7 @@ describe("the support matrix (D63)", () => {
   const BODIES = Object.keys(FLAT_SUPPORT.monopole) as FlatBody[];
   it("every model has every body", () => {
     for (const id of FLAT_MODEL_IDS) expect(Object.keys(FLAT_SUPPORT[id]).sort(), id).toEqual([...BODIES].sort());
-    expect(BODIES.sort()).toEqual(["distances", "eclipse-shadow", "lit-area", "map", "moon", "moon-face", "stars", "sun"]);
+    expect(BODIES.sort()).toEqual(["cyclone-spin", "distances", "eclipse-shadow", "lit-area", "map", "moon", "moon-face", "stars", "sun"]);
   });
   it("a 'stated' cell names at least one claim, and every claim named anywhere exists, is on the flat side, has a source and a quote", () => {
     for (const id of FLAT_MODEL_IDS) {
@@ -55,5 +55,19 @@ describe("the support matrix (D63)", () => {
     expect(flatModuleSaysNothing("bipolar", "star-trails")).toBe(false);
     expect(flatModuleSaysNothing("periodic", "moon-face")).toBe(true);
     expect(flatSupport("nonsense", "sun").status).toBe("stated");
+  });
+});
+
+describe("Demo 8's cell (cyclone-spin)", () => {
+  it("is stated on all four maps, by the Flat Earth Society's wiki, with no calculation (the cause in words only); the module reads the map and this cell", () => {
+    for (const id of FLAT_MODEL_IDS) {
+      const c = FLAT_SUPPORT[id]["cyclone-spin"];
+      expect(c.status, id).toBe("stated");
+      if (c.status === "stated") {
+        expect(c.claims).toEqual(["cyclone.flat.directions", "cyclone.flat.cause", "cyclone.flat.counter", "cyclone.flat.vortex"]);
+        expect(c.notStated).toMatch(/no equation/);
+      }
+    }
+    expect(FLAT_MODULE_BODIES.cyclones).toEqual(["map", "cyclone-spin"]);
   });
 });
