@@ -4,7 +4,15 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { metadataSegments } from "./strip-jpeg-metadata.ts";
 import { LUNAR_ECLIPSES } from "../src/core/eclipses.ts";
-import { stormById, stormSeed, stormSpin } from "../src/core/cyclone-storms.ts";
+
+// The four storm presets of src/core/cyclone-storms.ts: id, hemisphere of the recorded track and the recorded spin (tests/cyclone-photos.test.ts checks this list against the source, because this script runs under plain node and cannot import src).
+const STORMS: Record<string, { hemisphere: string; spin: string }> = {
+  katrina: { hemisphere: "north", spin: "counter-clockwise" },
+  haiyan: { hemisphere: "north", spin: "counter-clockwise" },
+  yasi: { hemisphere: "south", spin: "clockwise" },
+  catarina: { hemisphere: "south", spin: "clockwise" },
+};
+const stormById = (id: unknown): { hemisphere: string; spin: string } | undefined => (typeof id === "string" ? STORMS[id] : undefined);
 
 const dir = new URL("../public/photos/", import.meta.url).pathname;
 const manifest = JSON.parse(readFileSync(`${dir}photos.json`, "utf8")) as Record<string, unknown>[];
@@ -91,9 +99,8 @@ for (const r of manifest) {
     const storm = stormById(cy?.stormId);
     if (!cy || !storm) bad(id, `cyclone.stormId ${String(cy?.stormId)} is not a storm in src/core/cyclone-storms.ts`);
     else {
-      if (cy.spin !== stormSpin(storm)) bad(id, `cyclone.spin ${String(cy.spin)} differs from the recorded spin for ${storm.id} (${stormSpin(storm)})`);
-      const hemisphere = stormSeed(storm).lat > 0 ? "north" : "south";
-      if (cy.hemisphere !== hemisphere) bad(id, `cyclone.hemisphere ${String(cy.hemisphere)} differs from the storm's (${hemisphere})`);
+      if (cy.spin !== storm.spin) bad(id, `cyclone.spin ${String(cy.spin)} differs from the recorded spin for ${String(cy.stormId)} (${storm.spin})`);
+      if (cy.hemisphere !== storm.hemisphere) bad(id, `cyclone.hemisphere ${String(cy.hemisphere)} differs from the storm's (${storm.hemisphere})`);
     }
     for (const k of Object.keys(cy ?? {})) if (!["stormId", "hemisphere", "spin", "instrument", "taken"].includes(k)) bad(id, `unknown cyclone field ${k}`);
   } else if (r.cyclone !== undefined) bad(id, "cyclone info is for cyclones photos only");

@@ -135,6 +135,7 @@ for (const e of entries) {
     ...(e.objectId ? { objectId: e.objectId } : {}),
     ...(e.horizon ? { horizon: e.horizon } : {}),
     ...(e.scale ? { scale: e.scale } : {}),
+    ...(e.cyclone ? { cyclone: e.cyclone } : {}),
     ...(e.eclipseId ? { eclipseId: e.eclipseId } : {}),
     ...(e.takenAtLocal !== undefined && e.utcOffsetHours !== undefined ? { takenAtUtc: new Date(Date.parse(`${e.takenAtLocal}Z`) - e.utcOffsetHours * 3_600_000).toISOString().replace(".000Z", "Z") } : {}),
     author,
