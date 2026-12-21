@@ -9,6 +9,7 @@
 | U1 | three.js app: title screen, menu, globe + flat disc, morph, fly-to, outside/observer views, star trails demo, sunrise/sunset demo, glass panel | Rohan | Both demos usable with a mouse locally |
 
 ## Next
+- **Demo 9 "Why don't we fly off?" (PROPOSED, after Demo 8):** spin vs gravity sliders, inertia (Space|Earth), the air gradient + graph. See docs/NEXT-DEMO-9.md. Owner: Arjun (awaiting Kyle's OK).
 | ID | Task | Owner |
 |---|---|---|
 | Q1 | Test plan + acceptance (both models, both demos, 375/768/1440, reduced motion, GPU perf) | Siddharth |
