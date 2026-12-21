@@ -55,7 +55,8 @@ export function flatMapDistanceKm(model: FlatModelId, a: LatLon, b: LatLon, s: n
 function splitAtSeam(a: Plane, bShifted: Plane, bReal: Plane, s: number, n: number): { segments: Plane[][]; wraps: number } {
   const half = Math.PI * s;
   const W = periodicWidth(s);
-  if (Math.abs(bShifted.x) <= half + EPS) return { segments: [straight(a, bReal, n)], wraps: 0 };
+  // No crossing: end on the copy of b the line actually reaches (the same place as b; they differ only when b is on the seam itself, at longitude 180 or -180)
+  if (Math.abs(bShifted.x) <= half + EPS) return { segments: [straight(a, Math.abs(bShifted.x - bReal.x) < 1e-12 ? bReal : bShifted, n)], wraps: 0 };
   const edge = bShifted.x > 0 ? half : -half;
   const tStar = (edge - a.x) / (bShifted.x - a.x);
   const zStar = a.z + (bShifted.z - a.z) * tStar;
@@ -84,9 +85,16 @@ export function flatMapPath(model: FlatModelId, a: LatLon, b: LatLon, s: number,
   const pb = m.toPlane(b.lat, b.lon, s);
   if (model !== "periodic") return { segments: [straight(pa, pb, n)], km, wraps: 0 };
   const dLon = wrap180(b.lon - a.lon);
-  const tie = Math.abs(Math.abs(pb.x - pa.x) - Math.PI * s) < EPS; // 180 degrees apart: both ways are the same length, take the one that stays on the map
-  const shifted = tie ? pb : pt(pa.x + s * dLon * DEG, pb.z);
-  const cut = splitAtSeam(pa, shifted, pb, s, n);
+  const half = Math.PI * s;
+  const tie = Math.abs(Math.abs(dLon) - 180) < 1e-9; // 180 degrees apart: both ways are the same length, take the one that stays on the map
+  let start = pa;
+  if (!tie) {
+    // A place on the seam (longitude 180 or -180) is on both edges: start from the edge the line leaves INTO the map from, so it is not drawn across the whole rectangle
+    if (pa.x >= half - EPS && dLon > 0) start = pt(-half, pa.z);
+    else if (pa.x <= -half + EPS && dLon < 0) start = pt(half, pa.z);
+  }
+  const shifted = tie ? pb : pt(start.x + s * dLon * DEG, pb.z);
+  const cut = splitAtSeam(start, shifted, pb, s, n);
   return { segments: cut.segments, km, wraps: cut.wraps, ...(cut.wraps ? { note: "The shortest line crosses the east-west seam and re-enters on the other side." } : {}) };
 }
 
@@ -100,8 +108,16 @@ export function flatMapTrace(model: FlatModelId, points: readonly LatLon[], s: n
     let cur: Plane[] = [];
     let wraps = 0;
     let prev: Plane | null = null;
-    for (const q of points) {
-      const p = m.toPlane(q.lat, q.lon, s);
+    // A point exactly on the seam (longitude 180 or -180) is on both edges: it takes the side its neighbours are on, so the line is not drawn across the whole map to reach it
+    const raw = points.map((q) => m.toPlane(q.lat, q.lon, s));
+    const onSeam = (p: Plane): boolean => Math.abs(p.x) >= half - EPS;
+    const firstOff = raw.find((p) => !onSeam(p));
+    let side = firstOff ? Math.sign(firstOff.x) || 1 : 1;
+    const placed: Plane[] = raw.map((p) => {
+      if (!onSeam(p)) { side = Math.sign(p.x) || side; return p; }
+      return pt(side * half, p.z);
+    });
+    for (const p of placed) {
       if (prev && Math.abs(p.x - prev.x) > W / 2) {
         const pu = pt(p.x + (p.x > prev.x ? -W : W), p.z); // p unwrapped next to prev
         const edge = pu.x > half ? half : -half;
