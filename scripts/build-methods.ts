@@ -9,7 +9,6 @@ import { methods as scale } from "../src/demos/scale/methods.ts";
 import { methods as cyclones } from "../src/demos/cyclones/methods.ts";
 import { methods as moon } from "../src/demos/moon-face/methods.ts";
 import { methods as stars } from "../src/demos/star-trails/methods.ts";
-import { methods as cyclones } from "../src/demos/cyclones/methods.ts";
 import { methods as sun } from "../src/demos/sunrise-sunset/methods.ts";
 import { SOURCE_ENTRIES } from "../src/core/sources.ts";
 import { renderMethodsPage } from "../src/app/methods-render.ts";
