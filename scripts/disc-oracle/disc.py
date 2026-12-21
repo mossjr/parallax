@@ -67,18 +67,29 @@ def selftest():
     print("selftest ok")
 
 def check(path, tol_deg=0.01, tol_km=0.5):
-    bad = 0; n = 0
+    bad = 0; n = 0; byk = {}
     for r in json.load(open(path)):
-        k = r["k"]
-        if r["kind"] in ("sun", "star", "moon"):
-            h = r["heightKm"]; v = look((r["obs"][0], r["obs"][1]), (r["ground"][0], r["ground"][1]), h, k)
+        k = r["k"]; kind = r["kind"]; key = (kind, round(k, 4)); byk.setdefault(key, [0, 0])
+        if kind in ("sun", "star", "moon"):
+            obs = (r["obs"][0], r["obs"][1]); g = (r["ground"][0], r["ground"][1])
+            if kind == "star":                                    # dome height from the star's colatitude on the disc at this k
+                _, _, rho = xy(g[0], g[1], k); h = dome_height_km(rho, k, r["apexKm"], "dome", "disc")
+            elif kind == "moon": h = 4828.032                     # the stated Moon height (FES 3,000 miles): default of the model
+            else: h = r["heightKm"]
+            v = look(obs, g, h, k)
             if v is None: continue
-            n += 1; ok = abs(v["alt"] - r["altDeg"]) <= tol_deg and abs(((v["az"] - r["azDeg"] + 180) % 360) - 180) <= tol_deg and abs(v["ground"] - r["groundKm"]) <= tol_km
-            if not ok: bad += 1; print("FAIL", r.get("id"), "k=%.4f" % k, "alt %.4f vs %.4f az %.4f vs %.4f ground %.1f vs %.1f" % (r["altDeg"], v["alt"], r["azDeg"], v["az"], r["groundKm"], v["ground"]))
-        elif r["kind"] == "dist":
-            d = flat_distance_km(r["a"], r["b"], k); n += 1
-            if abs(d - r["km"]) > tol_km: bad += 1; print("FAIL dist", r.get("id"), "k=%.4f" % k, r["km"], "vs", round(d, 3))
-    print("checked", n, "values;", "FAIL" if bad else "PASS", bad, "failures"); return bad
+            n += 1; byk[key][0] += 1
+            ok = abs(v["alt"] - r["altDeg"]) <= tol_deg and abs(((v["az"] - r["azDeg"] + 180) % 360) - 180) <= tol_deg
+            if kind == "sun":
+                ok = ok and abs(v["ground"] - r["groundKm"]) <= tol_km and (lit(obs, g, k) == r["inLight"] or abs(v["ground"] - 14153 * k) < 1.0)
+            if kind == "moon": ok = ok and abs(v["dist"] - r["distKm"]) <= tol_km
+            if not ok: bad += 1; byk[key][1] += 1; print("FAIL", kind, r.get("id"), "k=%.4f" % k, "obs", obs, "ground", g, "alt %.4f vs %.4f az %.4f vs %.4f" % (r["altDeg"], v["alt"], r["azDeg"], v["az"]))
+        elif kind == "dist":
+            d = flat_distance_km(r["a"], r["b"], k); n += 1; byk[key][0] += 1
+            if abs(d - r["km"]) > tol_km: bad += 1; byk[key][1] += 1; print("FAIL dist", r.get("id"), "k=%.4f" % k, r["km"], "vs", round(d, 3))
+    print("checked", n, "values;", "FAIL" if bad else "PASS", bad, "failures")
+    for kk in sorted(byk): print("   %-5s k=%.4f  %4d checked, %d failed" % (kk[0], kk[1], byk[kk][0], byk[kk][1]))
+    return bad
 if __name__ == "__main__":
     c = sys.argv[1] if len(sys.argv) > 1 else "selftest"
     if c == "selftest": selftest()
