@@ -31,7 +31,7 @@ export function parsePhotos(json: unknown): PhotoRecord[] {
     if (typeof r !== "object" || r === null) continue;
     const o = r as Record<string, unknown>;
     if (!PHOTO_FIELDS.every((k) => typeof o[k] === "string" && (o[k] as string).length > 0)) continue;
-    if (o["demo"] !== "star-trails" && o["demo"] !== "sunrise-sunset" && o["demo"] !== "moon-face" && o["demo"] !== "over-the-horizon" && o["demo"] !== "lunar-eclipse" && o["demo"] !== "scale") continue;
+    if (o["demo"] !== "star-trails" && o["demo"] !== "sunrise-sunset" && o["demo"] !== "moon-face" && o["demo"] !== "over-the-horizon" && o["demo"] !== "lunar-eclipse" && o["demo"] !== "scale" && o["demo"] !== "cyclones") continue;
     if (typeof o["file"] === "string" && /(^|\/)\.\.(\/|$)|^[a-z]+:|^\//i.test(o["file"] as string)) continue;
     out.push(o as unknown as PhotoRecord);
   }

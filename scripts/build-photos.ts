@@ -27,11 +27,12 @@ const strip = (s: unknown) =>
 interface Entry {
   id: string;
   title: string;
-  demo: "star-trails" | "sunrise-sunset" | "moon-face" | "over-the-horizon" | "lunar-eclipse" | "scale";
-  kind: "trails-north" | "trails-south" | "trails-equator" | "sunset" | "sunrise" | "moon-north" | "moon-south" | "moon-equator" | "hull-down" | "skyline-across-water" | "sail-away-series" | "object-at-distance" | "eclipse-sequence" | "scale-view";
+  demo: "star-trails" | "sunrise-sunset" | "moon-face" | "over-the-horizon" | "lunar-eclipse" | "scale" | "cyclones";
+  kind: "trails-north" | "trails-south" | "trails-equator" | "sunset" | "sunrise" | "moon-north" | "moon-south" | "moon-equator" | "hull-down" | "skyline-across-water" | "sail-away-series" | "object-at-distance" | "eclipse-sequence" | "scale-view" | "cyclone-satellite";
   /** Over the horizon: which of the ten objects the photo shows (src/core/horizon-objects.ts ids). */
   objectId?: string;
   /** A sense of scale: the step, and the view-from height / lens only as the file page states them. */
+  cyclone?: { stormId: string; hemisphere: "north" | "south"; spin: "counter-clockwise" | "clockwise"; instrument?: string; taken?: string };
   scale?: { stepId: string; viewFromM?: number; depthM?: number; viewFromStated?: string; lensFocalMm?: number; fovDeg?: number; looking?: string };
   /** Lunar eclipse photos: the catalogue id of the eclipse (src/core/eclipses.ts). */
   eclipseId?: string;
