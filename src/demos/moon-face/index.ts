@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { DemoContext, DemoInstance, DemoModule, FrameInfo, PanelSection } from "../../contracts/app";
 import type { MoonFaceRule, MoonView, Place } from "../../contracts/core";
 import { currentSettings, setLabelPref } from "../../app/settings";
-import { pickedPlace } from "../../app/shared";
+import { discSection, pickedPlace } from "../../app/shared";
 import { distanceUnit, fmtKm, fmtKmValue, kmSlider, kmToControl } from "../../app/units";
 import { MOON_PARAM_RANGES } from "../../core/ranges";
 import { OBSERVED_MOON_DIAMETER_DEG, MOON_TRUE_SCALE, farSideShare, flatMoonLockAxesAt, moonTrueScale, type MoonTrueScale } from "../../core";
@@ -193,7 +193,7 @@ function create(ctx: DemoContext): DemoInstance {
   /** Where the drawn Moon is for a model value 0 (globe) to 1 (disc), at this time. */
   function moonPositionFor(m: number, epochMs: number, out: THREE.Vector3): THREE.Vector3 {
     const d = core.moonSceneDirection(epochMs);
-    const fp = core.flatMoonPosition(epochMs, state.get().flat);
+    const fp = core.flatMoonPosition(epochMs, stage.flatNow?.() ?? state.get().flat);
     return out.set(d[0] * gDist * (1 - m) + fp[0] * m, d[1] * gDist * (1 - m) + fp[1] * m, d[2] * gDist * (1 - m) + fp[2] * m);
   }
 
@@ -449,7 +449,7 @@ function create(ctx: DemoContext): DemoInstance {
         kind: "place",
         anchor(out, f) {
           if (!lockOn || f.state.model !== "flat" || f.morph < 0.9 || !(f.mode === "outside" || f.mode === "transition")) return false;
-          const fr = morphFrame(lockPlace.lat, lockPlace.lon, f.morph, frame);
+          const fr = morphFrame(lockPlace.lat, lockPlace.lon, f.morph, frame, stage.discScale ?? 1);
           out.set(fr.position.x + fr.up.x * 0.3, fr.position.y + fr.up.y * 0.3, fr.position.z + fr.up.z * 0.3);
           return true;
         },
@@ -487,7 +487,7 @@ function create(ctx: DemoContext): DemoInstance {
           kind: "place",
           anchor(out, f) {
             if (!currentSettings().labels.cities || !(f.mode === "outside" || f.mode === "transition")) return false;
-            const fr = morphFrame(p.lat, p.lon, f.morph, frame);
+            const fr = morphFrame(p.lat, p.lon, f.morph, frame, stage.discScale ?? 1);
             // on the globe, a city on the far side is not named through the Earth
             if (f.morph < 0.5) {
               const c = stage.camera.position;
@@ -684,6 +684,7 @@ function create(ctx: DemoContext): DemoInstance {
           },
         ],
       },
+      discSection(state, panel, { observer: true }),
       {
         id: "params",
         title: "Flat model: the Moon",
@@ -931,7 +932,7 @@ function create(ctx: DemoContext): DemoInstance {
     const f: MorphFrame = frame;
     for (let i = 0; i < 200; i++) {
       const g = core.greatCircle(placeA, placeB, i / 199);
-      morphFrame(g.lat, g.lon, m, f);
+      morphFrame(g.lat, g.lon, m, f, stage.discScale ?? 1);
       pathPos[i * 3] = f.position.x + f.up.x * 0.006;
       pathPos[i * 3 + 1] = f.position.y + f.up.y * 0.006;
       pathPos[i * 3 + 2] = f.position.z + f.up.z * 0.006;
@@ -1050,7 +1051,7 @@ function create(ctx: DemoContext): DemoInstance {
       lockMarker.visible = on;
       lockLine.visible = on;
       if (on) {
-        const fr = morphFrame(lockPlace.lat, lockPlace.lon, m, frame);
+        const fr = morphFrame(lockPlace.lat, lockPlace.lon, m, frame, stage.discScale ?? 1);
         const px = fr.position.x + fr.up.x * 0.012;
         const py = fr.position.y + fr.up.y * 0.012;
         const pz = fr.position.z + fr.up.z * 0.012;
@@ -1085,7 +1086,7 @@ function create(ctx: DemoContext): DemoInstance {
 
     // ---- path, sightline, the observer's up
     updatePath(m);
-    const pf = morphFrame(place.lat, place.lon, m, pinFrame);
+    const pf = morphFrame(place.lat, place.lon, m, pinFrame, stage.discScale ?? 1);
     if (sight && sightPos) {
       sightPos[0] = pf.position.x;
       sightPos[1] = pf.position.y;

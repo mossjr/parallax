@@ -1089,6 +1089,55 @@ Rules the tests enforce: the extents are non-decreasing in frame height from ste
 
 **Decided as built:** the list order (D53) and what the United States step measures (D55: the 4,654 km arc, USGS). **Still Arjun's:** whether the optional step 17 ships.
 
+### 6.10 The disc scale: one shared setting (Kyle's request; D56 to D59)
+
+**Why.** No flat-model source publishes the disc's scale (how many km of the disc stand for a degree), so it has to be a stated, adjustable assumption. Until now only Flights had it (its own "matching latitude", `stage.setDiscScale`); every other module drew the disc at k = 1 (the standard azimuthal-equidistant map, true meridian distances, a 20,015 km radius) without saying it was a choice. This section makes it ONE setting used by every module that draws the disc: Star trails, Sunrise and sunset, Moon face, Flights, Lunar eclipse and the title screen. The globe model never reads it.
+
+#### 6.10.1 Definition (unchanged maths, moved to `src/core/disc-scale.ts`)
+
+The user picks the **match latitude** phi0: the latitude at which the disc's east-west distances equal the globe's. With c0 = 90 deg - phi0 (radians), **k = sin(c0) / c0**. A point at colatitude c (radians) is at disc radius k c (scene units, 1 unit = 6,371.0088 km); meridian (north-south) distances on the disc are k times the true ones. Range -75 to 90 (D24: k stays above 0.0899). **Default 0 (the Equator, k = 2/pi), Kyle's choice (D58).** Flights has always drawn this map, so it is unchanged; the other flat screens used k = 1 (the North Pole map) until this setting, so their flat numbers differ from before at the default. 90 (k = 1) stays one click away.
+
+| Match latitude | k | Disc radius (k pi R) | Equator ring on the disc (globe: 40,030 km) | Lit circle (D57: 14,153 km x k) |
+|---|---|---|---|---|
+| 90 N (preset "North Pole"; the map before this setting) | 1 | 20,015 km | 62,879 km | 14,153 km |
+| 45 N | 0.9003 | 18,020 km | 56,611 km | 12,742 km |
+| 0 (preset "Equator"; the default) | 2/pi = 0.6366 | 12,742 km | 40,030 km | 9,010 km |
+| 45 S | 0.3001 | 6,007 km | 18,870 km | 4,247 km |
+| 75 S (the limit) | 0.0899 | 1,799 km | 5,651 km | 1,272 km |
+
+(Computed with `disc-scale.ts`, checked by a separate calculation.) **Rule for stated figures: only the map scales.** Heights and sizes the model states in km stay in km: the Sun 4,828 km up and 51.5 km across, the Moon's height and size, the dome's 5,000 km apex, the lit-circle figure aside (D57). The result is that a smaller k brings every body closer to the observer horizontally, so elevations go up; that is the model's own consequence of the choice, and the readout says so.
+
+#### 6.10.2 Where k lives (D56)
+
+- **Persisted:** `Settings.matchLatDeg: number | null` in `parallax:settings:v1` (src/app/settings.ts), the same pattern as `lensFovDeg`. `null` = never chosen, which means the shared default, the Equator (D58). The key stays `v1` and the field is optional on read: an old blob without it parses to `null`, an out-of-range or non-number value parses to `null` (a test with the old shape). "Reset settings" sets it back to `null`.
+- **Live:** `state.flat.matchLatDeg?: number` (`FlatParams`, optional, the resolved value; undefined behaves as 90). `main.ts` seeds it from settings and mirrors changes both ways exactly as it does for the lens; nothing else writes `settings.matchLatDeg`.
+- **Resolved in one place:** `flatK(params)` in `core/disc-scale.ts` = `params.discK` if present (the engine's eased value, below), else `matchScale(clamp(matchLatDeg))`, else exactly 1. **No other file computes k.**
+- **Link:** the Flights `?match=` link parameter keeps working and, like `?lens=`, sets the live value for that visit only; it is not saved.
+- **Eased value:** when k changes the Earth eases to it over about 0.5 s (existing `Stage.setDiscScale`). The sky must move with the ground, so the engine exposes `stage.flatNow(): FlatParams` = `{ ...state.flat, discK: stage.discScale }` and every module passes THAT to the core while it draws. A module that caches core results per frame must treat `discK` as an input.
+
+#### 6.10.3 Core: how every flat function takes k (Karan)
+
+`disc-scale.ts` (done, with `tests/shared-disc-scale.test.ts`, 12 tests): `matchScale`, `matchLatForScale`, `flatK`, `discPointK(lat, lon, k)` (replaces `geo.discPoint` in flat maths), `surfaceFrameK(lat, lon, k)` (the observer's origin scales, the east/north/up directions do not, because the scaling is radial), `lightRadiusScene(params)`, `domeHeightScene(rho, params)` (the rim is at k pi, so the dome falls to 0 there), `discScaleReadout(matchLat, place)` (the figures the control prints), `DISC_SCALE_PRESETS`, `clampMatchLat`. `core/flights.ts` re-exports the matching-circle functions it used to define, so no import changed. `FlatParams` gains optional `matchLatDeg` and `discK`; every existing caller keeps compiling and keeps today's numbers.
+
+To change (Karan): `core/flat.ts` (`flatSunPosition`, `flatSunViewFor`, `flatLightDay` / the lit test, `flatStarPosition`, `flatStarView`, `flatAxisView`, `lookAt`, `flatDomeHeight`, `flatSunSizeRange`), `core/moon.ts` (`flatMoonPosition`, `flatMoonViewFor`, `lockedBodyAxes`, `flatMoonLockAxesAt`, every `discPoint`), `core/lunar-eclipse.ts` flat maths, `core/moon-scale.ts`, and the Methods text. The rule in each: replace `discPoint(lat, lon)` with `discPointK(lat, lon, k)`, `surfaceFrame(lat, lon, 1)` with `surfaceFrameK(lat, lon, k)`, any rim or dome radius PI with `PI * k`, and the lit radius with `lightRadiusScene`; heights stay as they are. **Acceptance (Siddharth's oracle takes the same):** (1) with `matchLatDeg` unset or 90, every existing flat golden passes unchanged, to the last digit (a test over star, sun, moon and eclipse functions at 5 places and 5 times); (2) at k = 2/pi the equator's disc ring is 40,030 km and an east-west hop along the equator equals the globe's; (3) at 45 N and 45 S: an independent calculation (own azimuthal-equidistant maths, own elevation maths) agrees with each function to 1e-9; (4) the 12 h equator day holds at every k (D57).
+
+#### 6.10.4 Engine and screens (Rohan)
+
+- The stage reads k from state: one subscription to `state.flat.matchLatDeg` calls `setDiscScale(matchScale(...))`. No module calls `setDiscScale` itself (Flights' calls are removed).
+- Everything the stage draws at scale: the Earth shader (done in Demo 4), picking and hit tests (done), the camera's framing (done), plus what Demo 4 did not need: the lit circle uniform (`uFlat.y` = `lightRadiusScene`), the star dome (apex and rim, `uFlat.z`, rim at k pi), the sky layers, the labels, the observer pin and every place marker (`surfacePointK`).
+- **One shared control** from `shared.ts` (`discScaleControl(state, core)`), included first in every flat-capable demo's "Model parameters" section (it is built into `flatParametersSection`; Moon face, Flights and Lunar eclipse, which build their own panels, add it the same way), and mirrored in the Settings sheet's View group. Two-way: the panel, the sheet and Flights all read and write `state.flat.matchLatDeg`; the Flights slider becomes this control (its own "Matching latitude" row, "Back to the equator" button and `matchLat` variable go).
+
+#### 6.10.5 The control (Aditya's design; wording neutral, labelled as an assumption)
+
+A slider by latitude, -75 to 90 with the four preset ticks (North Pole, 45 N, Equator, 45 S), a one-click reset (back to the Equator, D58), and readouts from `discScaleReadout`: "Disc radius 20,015 km", "Equator ring 62,879 km (globe 40,030 km)", "East-west x0.90 at your place" and "Lit circle 12,742 km on this disc". Neutral line: "No flat-model source gives the disc's scale, so it is an assumption you can change." Units follow Settings > Units.
+
+#### 6.10.6 Decisions
+
+- **D56. The shared scale is the match latitude, stored in Settings as `matchLatDeg: number | null` and mirrored into `state.flat.matchLatDeg`; k is computed only by `flatK`.** One number, no hidden second copy; it persists like the lens and syncs panel and sheet through the store.
+- **D57. The lit circle is rescaled with k (14,153 km x k), recommended over keeping 14,153 km.** Its 14,153 km is derived on the k = 1 map from the 12 h equator day (D3): the sun and an equatorial place both circle the centre, a quarter turn apart, a chord of sqrt(2) k (pi/2) R. At k = 2/pi that is 9,010 km. If the km figure were kept, the equator's ring (diameter 12,742 km) would sit entirely inside a 14,153 km lit circle and the equator would never have night, so the setting would break Sunrise and sunset. The Lit circle slider keeps its km range (6,000 to 20,000 km) and means "at the North Pole scale"; the panel prints the radius on this disc beside it. Option: keep the km and let k < 1 change the day length (not recommended).
+- **D58 (decided by Kyle, 2026-12-21). One default everywhere: the Equator (k = 2/pi).** Until a visitor moves the control, every flat screen draws the equator-matched disc (the equator ring is the globe's 40,030 km), and Reset returns to it. Options considered: the North Pole everywhere (k = 1, the map before this setting, but it moved Flights' numbers) and per-screen defaults (Flights at the equator, the rest at the pole, which made the same visitor see two scales). Consequences: Flights is unchanged; Star trails, Sunrise and sunset, the Moon and the eclipse flat numbers differ from the pre-setting live site at the default (they are checked against an independent calculation at k = 2/pi, not against live); the core still treats a `FlatParams` with no `matchLatDeg` as k = 1 bit for bit (the golden tests), the app always sets the field. The per-screen default mechanism (`meta.defaultMatchLatDeg`) stays in the shell but no screen uses it. The control's "changed" mark and the model pill's tag appear when the value is not the Equator.
+- **D59. The engine's eased scale is passed to the core as `discK`, and modules draw with `stage.flatNow()`.** Sun, stars, Moon and markers then move with the ground during the 0.5 s ease; without it they jump to the new k while the Earth is still easing.
+
 ## 7. Audio manager
 
 Web Audio API graph (`src/audio/manager.ts`):

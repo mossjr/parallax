@@ -1,5 +1,6 @@
 import type { QualityTier } from "../contracts/app";
 import { LENS_DEFAULT_DEG, LENS_MAX_DEG, LENS_MIN_DEG } from "../core/lens";
+import { MATCH_LAT_MAX_DEG, MATCH_LAT_MIN_DEG } from "../core/disc-scale";
 import { parseUnits, type Units } from "../core/units";
 
 // Settings live in localStorage under one versioned key. Nothing personal. A poisoned or old value falls back to defaults field by field.
@@ -38,14 +39,22 @@ export interface Settings {
   labels: LabelPrefs;
   /** Kilometres or miles, for every readout, the flat-model parameters and Flights distances and speeds. Default kilometres. */
   units: Units;
+  /**
+   * The flat model's disc scale (ARCHITECTURE 6.10, D56): the match latitude, -75 to 90, shared by every module that draws the disc.
+   * null = never chosen, so each screen starts from its own default (D58); the first change anywhere sets it for all screens. Reset returns it to null.
+   */
+  matchLatDeg: number | null;
 }
 
 export const DEFAULT_LABELS: Readonly<LabelPrefs> = { moon: true, cities: true, place: true, terminator: true, sun: true, polaris: true, sigma: true, cross: true };
-export const DEFAULT_SETTINGS: Readonly<Settings> = { music: 0.5, sfx: 0.6, muted: true, shuffle: true, lensFovDeg: LENS_DEFAULT_DEG, motion: "auto", quality: "balanced", mapStyle: "lines", labels: { ...DEFAULT_LABELS }, units: "km" };
+export const DEFAULT_SETTINGS: Readonly<Settings> = { music: 0.5, sfx: 0.6, muted: true, shuffle: true, lensFovDeg: LENS_DEFAULT_DEG, motion: "auto", quality: "balanced", mapStyle: "lines", labels: { ...DEFAULT_LABELS }, units: "km", matchLatDeg: null };
 const KEY = "parallax:settings:v1";
 
 const num01 = (v: unknown, d: number): number => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
 const bool = (v: unknown, d: boolean): boolean => (typeof v === "boolean" ? v : d);
+
+/** An old blob without the field, a non-number or an out-of-range value is "never chosen". */
+export const parseMatchLat = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v >= MATCH_LAT_MIN_DEG && v <= MATCH_LAT_MAX_DEG ? v : null);
 
 export function parseSettings(raw: string | null): Settings {
   const fresh = (): Settings => ({ ...DEFAULT_SETTINGS, labels: { ...DEFAULT_LABELS } });
@@ -69,6 +78,7 @@ export function parseSettings(raw: string | null): Settings {
     quality: r["quality"] === "low" || r["quality"] === "high" || r["quality"] === "balanced" ? r["quality"] : "balanced",
     mapStyle: r["mapStyle"] === "satellite" ? "satellite" : "lines",
     units: parseUnits(r["units"]),
+    matchLatDeg: parseMatchLat(r["matchLatDeg"]),
     labels: {
       moon: bool(l["moon"], DEFAULT_LABELS.moon),
       cities: bool(l["cities"], DEFAULT_LABELS.cities),

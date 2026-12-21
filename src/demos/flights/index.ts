@@ -5,12 +5,14 @@ import type { DemoContext, DemoInstance, DemoModule, FrameInfo, PanelSection } f
 import type { LatLon, Place } from "../../contracts/core";
 import { loadAirports } from "../../core/airports";
 import { CRUISE_KMH_MAX, CRUISE_KMH_MIN, DEFAULT_CRUISE_KMH, flightRoute, matchScale } from "../../core/flights";
-import { MATCH_LAT_DEFAULT_DEG, SLIDER_MATCH_LAT_MAX_DEG, SLIDER_MATCH_LAT_MIN_DEG, clampMatchLat, describeDiscScale, mapRouteToDisc, type MappedRoute } from "../../core/flights-ui";
+import { MATCH_LAT_DEFAULT_DEG, clampMatchLat, describeDiscScale, mapRouteToDisc, type MappedRoute } from "../../core/flights-ui";
 import { loadRoutes, type RouteFileRecord } from "../../core/flight-routes";
 import type { Airport, FlightRoute } from "../../core/flights-types";
 import { greatCircle } from "../../core/geo";
 import { SPEED_LABEL, displaySpeedSlider, formatNumber, kmToUnits, sliderValueToKm } from "../../core/units";
 import { currentUnits, fmtKm, fmtKmh } from "../../app/units";
+import { activeDiscScale } from "../../app/discScale";
+import { discSection } from "../../app/shared";
 import { el } from "../../ui/dom";
 import { isTyping } from "../../ui/muteButton";
 import { loadPrefs, savePrefs } from "./prefs";
@@ -23,7 +25,7 @@ import { compareView } from "./compareView";
 import { meta } from "./meta";
 import { FlightScene, type BackgroundRoute } from "./scene";
 import {
-  CLOCK_SECONDS_AT_1X, clockRate, compare, defaultBasis, latText, placeOf, planePlace, progressAt, tableRows, timing, timeOf, type TableRow,
+  CLOCK_SECONDS_AT_1X, clockRate, compare, defaultBasis, placeOf, planePlace, progressAt, tableRows, timing, timeOf, type TableRow,
   type Comparison, type PlaneKind, type RouteSel, type SpeedStep, type TimeBasis, type Timing,
 } from "./model";
 import { cityOf, clockBar, renderCard, renderMeasure, renderTable, routePicker, routeTitle } from "./ui";
@@ -55,7 +57,8 @@ function create(ctx: DemoContext): DemoInstance {
   let routes: readonly RouteFileRecord[] = [];
   let byIata = new Map<string, Airport>();
   let sel!: RouteSel;
-  let matchLat = MATCH_LAT_DEFAULT_DEG;
+  // the disc scale is the one shared setting (ARCHITECTURE 6.10): this mirrors state.flat.matchLatDeg, which only the shared control and the link write
+  let matchLat = clampMatchLat(state.get().flat.matchLatDeg ?? MATCH_LAT_DEFAULT_DEG);
   let cruise = DEFAULT_CRUISE_KMH;
   let basis: TimeBasis = "typical";
   let showRing = true;
@@ -192,7 +195,6 @@ function create(ctx: DemoContext): DemoInstance {
       });
       scene.setBackground(bg);
     }
-    stage.setDiscScale?.(k());
     setLabels();
     paintPanel();
   }
@@ -238,13 +240,7 @@ function create(ctx: DemoContext): DemoInstance {
     pickerImpl?.refresh();
     renderCard(cardHost, sel, cmp, basis);
     paintMeasure();
-    const d = describeDiscScale(matchLat);
-    panel.update("fl-lat", { value: latText(matchLat) });
-    panel.update("fl-scale", { value: d.k.toFixed(3) });
-    panel.update("fl-radius", { value: fmtKm(d.discRadiusKm) });
-    panel.update("fl-ring-len", { value: fmtKm(d.ringCircumferenceKm) });
-    panel.update("fl-match", { value: -matchLat });
-    panel.update("fl-match-reset", { disabled: Math.abs(matchLat - MATCH_LAT_DEFAULT_DEG) < 1e-9 });
+    panel.update("fl-ring-len", { value: fmtKm(describeDiscScale(matchLat).ringCircumferenceKm) });
     panel.update("fl-basis", { value: basis });
     panel.update("fl-mode", { value: compareMode });
     sheet.update({ rows: rowsNow, basis, mode: compareMode, matchLatDeg: matchLat, discScale: k(), ...(sel.record ? { selectedId: sel.record.id } : {}) });
@@ -308,41 +304,15 @@ function create(ctx: DemoContext): DemoInstance {
           },
         ],
       },
+      // the same section as every other demo and the Settings sheet: one shared value (Flights keeps it open)
+      discSection(state, panel, { defaultOpen: true }),
       {
         id: "fl-scale",
         title: "Matching circle",
         icon: "orbit",
         defaultOpen: true,
         controls: [
-          {
-            type: "slider",
-            id: "fl-match",
-            label: "Matching latitude",
-            hint: "The flat model does not say how big its disc is, so you choose the circle (the red ring) whose length is the same on both models. The slider stops at 75° S: beyond that the disc shrinks towards a point.",
-            // left to right as the disc is drawn: the North Pole is the centre, the south is the rim
-            min: -SLIDER_MATCH_LAT_MAX_DEG,
-            max: -SLIDER_MATCH_LAT_MIN_DEG,
-            step: 1,
-            value: -matchLat,
-            marks: [
-              { value: -SLIDER_MATCH_LAT_MAX_DEG, label: "N pole", detail: "North Pole · scale 1" },
-              { value: 0, label: "Equator", detail: "Equator · scale 0.637", emphasis: true },
-              { value: -SLIDER_MATCH_LAT_MIN_DEG, label: "75° S", detail: "75° S (limit)" },
-            ],
-            snapWithin: 1.5,
-            format: (v) => latText(-v),
-            shortFormat: (v) => latText(-v),
-            onChange: (v) => {
-              matchLat = -v;
-              recompute();
-              reframe();
-            },
-          },
-          { type: "readout", id: "fl-lat", label: "Matching latitude", value: latText(matchLat) },
-          { type: "readout", id: "fl-scale", label: "Disc scale", value: k().toFixed(3) },
-          { type: "readout", id: "fl-radius", label: "Disc radius", value: "" },
           { type: "readout", id: "fl-ring-len", label: "Length of the ring", value: "", hint: "R = 6,371.0088 km, so the equator is 40,030 km here (40,075 km belongs to the ellipsoid)." },
-          { type: "button", id: "fl-match-reset", label: "Back to the equator", variant: "secondary", onClick: () => { audio.sfx("tick"); matchLat = MATCH_LAT_DEFAULT_DEG; recompute(); reframe(); } },
         ],
       },
       {
@@ -574,7 +544,7 @@ function create(ctx: DemoContext): DemoInstance {
       setRoute({ from: a, to: b, ...(routes.find((r) => r.from === from && r.to === to) ? { record: routes.find((r) => r.from === from && r.to === to)! } : {}) });
       return true;
     },
-    setMatchLat: (v: number) => { matchLat = v; recompute(); reframe(); },
+    setMatchLat: (v: number) => { const b = activeDiscScale(); if (b) b.choose(v); else { matchLat = v; recompute(); reframe(); } },
     setClock: (h: number) => { clockH = clamp(h, 0, tm.spanHours); playing = false; },
     play: () => togglePlay(),
     CLOCK_SECONDS_AT_1X,
@@ -609,7 +579,11 @@ function create(ctx: DemoContext): DemoInstance {
         sel = { from: a, to: b };
       }
       const lat = parseLat(q.get("match"));
-      if (lat !== null) matchLat = clampMatchLat(lat);
+      // a link's ?match= moves the shared value for this visit only (like ?fov=): it is not saved
+      if (lat !== null) {
+        matchLat = clampMatchLat(lat);
+        activeDiscScale()?.setVisit(matchLat);
+      }
       const sp = Number(q.get("speed"));
       if (Number.isFinite(sp) && sp > 0) cruise = clamp(sp, CRUISE_KMH_MIN, CRUISE_KMH_MAX);
       basis = q.get("basis") === "scheduled" ? "scheduled" : defaultBasis(sel.record);
@@ -659,11 +633,15 @@ function create(ctx: DemoContext): DemoInstance {
       scope.onDispose(
         state.subscribe((n, p) => {
           if (n.model !== p.model) reframe();
+          if (n.flat.matchLatDeg !== p.flat.matchLatDeg) {
+            matchLat = clampMatchLat(n.flat.matchLatDeg ?? MATCH_LAT_DEFAULT_DEG);
+            recompute();
+            reframe();
+          }
           if (n.view !== "outside") state.set({ view: "outside" });
         }),
       );
       scope.onDispose(() => {
-        stage.setDiscScale?.(1);
         stage.setPinVisible?.(true);
         labels.remove("fl-from");
         labels.remove("fl-to");
@@ -676,7 +654,6 @@ function create(ctx: DemoContext): DemoInstance {
       playing = false;
     },
     dispose() {
-      stage.setDiscScale?.(1);
       stage.setPinVisible?.(true);
     },
   };
