@@ -512,8 +512,8 @@ function create(ctx: DemoContext): DemoInstance {
       set("sa-at", latText(s.latDeg, s.lonDeg));
       const rule = cycloneSpin(s.latDeg);
       // what the model gives: the measured sense on the surface showing
-      const meas = s.reading ? s.reading.sense : "none";
-      const globeSense: SpinSense = d ? (preset && SPIN_TABLE.find((r) => r.id === preset!.id)?.globe.sense) || rule : sim.inBand(s) ? "none" : meas;
+      const meas = sim.senseOf(s);
+      const globeSense: SpinSense = d ? (preset && SPIN_TABLE.find((r) => r.id === preset!.id)?.globe.sense) || rule : meas;
       set("sa-globe", d ? senseWord(globeSense) : senseWord(globeSense));
       const row = preset ? SPIN_TABLE.find((r) => r.id === preset!.id) : undefined;
       if (d) {
@@ -529,10 +529,9 @@ function create(ctx: DemoContext): DemoInstance {
       set("sa-ic-earth", Number.isFinite(per) ? per.toFixed(1) : "none");
       const sinl = d ? 1 : Math.abs(Math.sin(s.latDeg * DEG));
       set("sa-ic-screen", d && !sim.cfg.discSpinning ? "none" : sinl < 1e-3 ? "none" : (dayLen / (2 * sinl)).toFixed(0));
-      const band = sim.inBand(s);
       const m = s.reading ? s.reading.meanL : 0;
-      set("sa-spin", band ? "No turning" : `${senseWord(meas)} ${m >= 0 ? "+" : "\u2212"}${Math.abs(m) < 1e-3 ? Math.abs(m).toExponential(1) : Math.abs(m).toFixed(4)} R\u00b2 per s`);
-      const ph = band ? "filling" : sim.phaseOf(s); // near the equator the low fills at once (D79), so the life reads Filling from the start
+      set("sa-spin", meas === "none" ? "No turning (about 0)" : `${senseWord(meas)} ${m >= 0 ? "+" : "\u2212"}${Math.abs(m) < 1e-3 ? Math.abs(m).toExponential(1) : Math.abs(m).toFixed(4)} R\u00b2 per s`);
+      const ph = sim.stageOf(s); // a globe seed with no turning is in its Filling stage (D79)
       set("sa-life", `${ph === "forming" ? "Forming" : ph === "holding" ? "Holding" : ph === "filling" ? "Filling" : "Gone"} \u00b7 day ${sim.daysOf(s).toFixed(1)}`);
     } else {
       for (const id of ["sa-at", "sa-flat", "sa-f", "sa-ic-earth", "sa-ic-screen", "sa-spin", "sa-life", "sa-globe", "sa-observed"]) set(id, "\u2014");
@@ -575,8 +574,7 @@ function create(ctx: DemoContext): DemoInstance {
     for (let i = 0; i < MAX_SEEDS; i++) {
       const s = sim.seeds[i];
       if (!s) { labels.set({ id: `sa-seed-${i}`, text: "L", kind: "place", anchor: () => false }); continue; }
-      const band = sim.inBand(s);
-      const sense = band ? "Filling: too close to the equator to turn" : senseWord(sim.senseOf(s));
+      const sense = sim.inBand(s) ? "Filling: too close to the equator to turn" : senseWord(sim.senseOf(s));
       labels.set({ id: `sa-seed-${i}`, text: s.preset ? `${s.preset.name.replace("Severe Tropical Cyclone", "Cyclone")} \u00b7 low` : "L", detail: sense, kind: "place", anchor: (out, f) => { const q = sim.seeds[i]; if (!q || !surface || f.mode === "title") return false; rings.anchor(q, surface, stage.discScale ?? 1, out, AIR_SIM.r0); return true; } });
     }
     void v3;

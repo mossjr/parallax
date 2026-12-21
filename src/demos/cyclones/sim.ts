@@ -34,6 +34,9 @@ export type SimMode = "snow" | "reality";
 export const SNOW_AIR_FRICTION = 0.9;
 /** The most storm seeds at once (6.12.5). */
 export const MAX_SEEDS = 4;
+/** Under this size (R^2 per s) a measured spin is noise and reads "none": a thousandth of a Medium storm at 20 degrees. */
+export const SPIN_NOISE = 1e-5;
+
 /** Strength choices, as multiples of the tuned depth (Karan's table: the "Medium" one is the measured 0.12 Omega R at 20 degrees). */
 export const STRENGTH = Object.freeze({ weak: 0.6, medium: 1, strong: 1.6 });
 export type StrengthName = keyof typeof STRENGTH;
@@ -322,12 +325,26 @@ export class AirSim {
 
   /** The spin measured round each seed, now (a pass over the parcels; the module does it a few times a second). */
   measure(): void {
-    for (const s of this.seeds) s.reading = stormSpinReading(this.air, { c: s.c, r0: AIR_SIM.r0 }, 1e-5, this.surface);
+    for (const s of this.seeds) s.reading = stormSpinReading(this.air, { c: s.c, r0: AIR_SIM.r0 }, SPIN_NOISE, this.surface);
   }
 
-  /** The sense the model gives a seed: the measured one, or none where the fill rule has emptied the low (globe, near the equator). */
+  /**
+   * THE word for a seed's spin: the label, the rings, the Simulated spin readout and the Storm life readout all come from here (Vikram, CY-1). On the globe it is "none" when the storm cannot form at this
+   * latitude (core `canFormAt`, 5 degrees) and otherwise the sign of the measured spin, "none" only under the reading's own noise threshold (`SPIN_NOISE`). On the disc there is no latitude gate:
+   * Stationary measures about 0 and reads "none", Spinning has f = 2 Omega everywhere.
+   * Why no "a quarter of the 20-degree value" dead band: the measured spin is not linear in the day length or the strength choice (a Medium seed at 20 degrees gives 2.3e-3 at 12 s a day, 1.0e-3 at 24 s,
+   * 3.0e-4 at 48 s and 2.1e-4 at 60 s; Weak and Strong give 0.74 and 1.24 of Medium at 24 s), so one reference value would call a weak, slow storm "no turning" at 8 degrees. The sim has no noise
+   * (a seed at rest stays at rest), so the gate plus the noise floor decides every case the check list names (tests/cyclones-band-word.test.ts).
+   */
   senseOf(s: SimSeed): SpinSense {
-    return s.reading ? s.reading.sense : "none";
+    if (!s.reading) return "none";
+    if (this.surface === "globe" && !canFormAt(s.latDeg)) return "none";
+    return s.reading.sense;
+  }
+  /** The stage of a seed's life as the panel words it: on the globe a seed with no turning is in its Filling stage whenever it is past forming (the low fills within a fraction of a day there, D79). */
+  stageOf(s: SimSeed): "forming" | "holding" | "filling" | "gone" {
+    const ph = this.phaseOf(s);
+    return this.surface === "globe" && this.senseOf(s) === "none" && ph === "holding" ? "filling" : ph;
   }
 
   /** Is the person's seed inside the band near the equator where nothing turns (the observed rule, and the globe's fill rule)? Only the globe has it. */
