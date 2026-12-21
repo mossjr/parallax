@@ -2,6 +2,7 @@
 // time wording ("typical scheduled time, source and date checked", Arjun) and took the numbers from the constants the app uses.
 // Pure data (no DOM, no three.js).
 import type { MethodsBlock } from "../../contracts/app";
+import { FLAT_MAP_LIMIT, FLAT_MAP_PARAM } from "../../core/disc-scale-methods";
 import { CRUISE_KMH_MAX, CRUISE_KMH_MIN, DEFAULT_CRUISE_KMH, ISA_SPEED_OF_SOUND_11KM_MS } from "../../core/flights";
 import { AIRCRAFT_TYPES, machToKmh } from "../../core/flight-cruise";
 
@@ -23,6 +24,7 @@ export const methods: MethodsBlock = {
     },
   ],
   params: [
+    FLAT_MAP_PARAM,
     {
       label: "Matching latitude (the red circle)",
       unit: "°",
@@ -75,6 +77,7 @@ export const methods: MethodsBlock = {
     plain:
       "On the globe we measure the great-circle distance. On the disc we place each airport at its distance from the pole, scaled so the matching circle has the same circumference on both models, and measure the straight line between them. Time at cruise is distance divided by speed. The speed a model needs to match a published time is its distance divided by that time.",
     formulas: [
+      { label: "Flat distance on the wrap-around rectangle", text: "d = R · √( (s · Δλ)² + Δφ² ),  Δλ taken the short way round, −180° to 180°", where: "s = cos of the Match latitude; Δλ and Δφ in radians; north-south is the true distance" },
       { label: "Disc scale", text: "k = sin(c₀) / c₀", where: "c₀ is the colatitude of the matching circle in radians. k is 1 at the North Pole and 2/π at the equator" },
       { label: "Place on the disc", text: "radius = k · R · c;  direction = longitude", where: "c is the colatitude of the place and R the Earth's radius" },
       { label: "Flat distance", text: "d = |P₁ − P₂|", where: "the straight line between the two places on the disc; it scales exactly with k" },
@@ -96,6 +99,8 @@ export const methods: MethodsBlock = {
     sources: ["airportia"],
   },
   limits: [
+    FLAT_MAP_LIMIT,
+    "On the wrap-around rectangle the flat line is the shortest of the straight lines to the east and west copies of the destination, so a route may leave one edge and re-enter at the other. On the bi-polar discs a line from one disc to the other is not stated, so no flat figure is given for it; on the infinite plane the lines are the monopole's.",
     "Winds, air routes, taxiing, holding and traffic are not modelled. Scheduled and typical times include them; neither model does.",
     "The speeds shown are distance divided by time, not measured speeds.",
     "The traced distances are geometric only. They say how long the same ground points are when drawn in the other model's geometry; they are not a flight time, not a route anyone flew, and they use no schedule, wind or speed. The times and speeds in the table use each model's own route.",
