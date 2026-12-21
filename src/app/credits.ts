@@ -59,9 +59,3 @@ export function methodsButton(): HTMLAnchorElement {
 export function panelFooterExtras(): HTMLElement {
   return el("span", { class: "panel-foot-extras" }, el("a", { class: "link-quiet panel-foot-link", href: METHODS_HREF, text: METHODS_LABEL }), supportSlot());
 }
-
-/** Spinning air: where the storm tracks come from (the Credits sheet's Sources list). The photographs are credited from the photo manifest. */
-export const TRACK_CREDITS: readonly string[] = Object.freeze([
-  "Storm tracks: Hurricane Katrina from HURDAT2, NOAA National Hurricane Center (public domain).",
-  "Storm tracks: Typhoon Haiyan, Severe Tropical Cyclone Yasi and the March 2004 South Atlantic cyclone from IBTrACS v04r01, NOAA National Centers for Environmental Information (Knapp et al. 2010, doi:10.1175/2009BAMS2755.1; doi:10.25921/82ty-9e16).",
-]);

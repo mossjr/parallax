@@ -6,6 +6,7 @@ import { methods as flights } from "../src/demos/flights/methods.ts";
 import { methods as horizon } from "../src/demos/over-the-horizon/methods.ts";
 import { methods as eclipse } from "../src/demos/lunar-eclipse/methods.ts";
 import { methods as scale } from "../src/demos/scale/methods.ts";
+import { methods as cyclones } from "../src/demos/cyclones/methods.ts";
 import { methods as moon } from "../src/demos/moon-face/methods.ts";
 import { methods as stars } from "../src/demos/star-trails/methods.ts";
 import { methods as cyclones } from "../src/demos/cyclones/methods.ts";

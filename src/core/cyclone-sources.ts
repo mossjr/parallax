@@ -9,6 +9,9 @@ const R = "2026-12-21";
 /** The id of the Methods-page source entry that carries one claim's quote (sources.ts builds one per claim): cyclone.rotation.noaa is cyc-rotation-noaa. */
 export const cycEntryId = (claimId: string): string => `cyc-${claimId.replace(/\./g, "-").replace(/^cyclone-/, "")}`;
 
+/** The Credits sheet's line for the storm tracks (the photographs are listed there from photos.json). */
+export const STORM_TRACKS_CREDIT = "Storm tracks: Hurricane Katrina from NOAA's National Hurricane Center HURDAT2 best-track database; Typhoon Haiyan, Cyclone Yasi and the 2004 South Atlantic cyclone (Catarina) from IBTrACS v04r01, NOAA National Centers for Environmental Information (Knapp et al. 2010, doi:10.1175/2009BAMS2755.1). Positions every six hours, copied as recorded.";
+
 export const CYCLONE_SOURCES: readonly Source[] = Object.freeze([
   { id: "cy-noaa-faq", side: "data", kind: "web-page", title: "Hurricane FAQ: Anatomy and Life Cycle of a Hurricane", author: "NOAA Atlantic Oceanographic and Meteorological Laboratory, Hurricane Research Division", year: "n.d.", url: "https://www.aoml.noaa.gov/hrd-faq/", retrieved: R, read: "page", note: "The site answers scripts with an error, so the quotes were read in a browser-based reader." },
   { id: "cy-bom-what", side: "data", kind: "web-page", title: "What is a tropical cyclone?", author: "Bureau of Meteorology (Australia), Tropical Cyclone Knowledge Centre", year: "n.d.", url: "https://www.bom.gov.au/resources/learn-and-explore/tropical-cyclone-knowledge-centre/what-is-a-tropical-cyclone", retrieved: R, read: "page" },
