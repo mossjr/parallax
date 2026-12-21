@@ -162,6 +162,8 @@ export interface SkyUniforms {
   uSunPos: IUniform<Vector3>;
   /** x sunHeight, y lightRadius, z starApexHeight, w dome (1) or plane (0), all in scene units. */
   uFlat: IUniform<Vector4>;
+  /** The disc scale k as drawn this frame (ARCHITECTURE 6.10), 1 = the usual disc. The flat star dome is placed at k times the disc radius. */
+  uDiscK: IUniform<number>;
   /** Opacity of the globe star sphere and the flat dome; cross-faded during a model change. */
   uAlphaGlobe: IUniform<number>;
   uAlphaFlat: IUniform<number>;
@@ -229,6 +231,8 @@ export interface StageApi {
   setDiscScale?(k: number): void;
   /** Demo 4. The disc scale as drawn this frame (eased toward the last `setDiscScale`). 1 when never set. */
   readonly discScale?: number;
+  /** ARCHITECTURE 6.10 (D59). The shared flat parameters plus the scale actually drawn this frame (`discK`), so anything that moves with the ground (the Sun, stars, Moon, markers) is placed for the same scale as the Earth while it eases. FrameInfo.state.flat is the same object. */
+  flatNow?(): FlatParams;
   /** Demos with no observer place (4 and 5) hide the pin; the module sets it back to true on dispose. */
   setPinVisible?(on: boolean): void;
   /** Demo 6. Moves the outside picture's centre down (positive) or up (negative) by this share of the height, eased, so a dock along the bottom does not cover it. The module sets it back to 0 on dispose. */
@@ -316,6 +320,8 @@ export interface DemoMeta {
   /** Which photo set the shared "What cameras record" card draws from. Null for a demo with no photographs (it has its own card instead). */
   photoDemo: PhotoRecord['demo'] | null;
   status: 'ready' | 'soon';
+  /** ARCHITECTURE 6.10 (D58). Where the shared disc scale starts on this screen while the person has not chosen one: a match latitude, -75 to 90. Default 90 (the pole, k = 1). Flights: 0 (the equator). */
+  defaultMatchLatDeg?: number;
   /**
    * Demo 5 (round 3). Default true. false: the demo has no place on Earth (a controlled scene), so the shell hides the Place section
    * and the pin, and does not run the fly-to. The demo owns what is drawn (see StageApi.setMainPassEnabled).

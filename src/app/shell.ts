@@ -11,6 +11,7 @@ import { buildSections, followVolume, fmtDeg, lensStateText, mountPlaceSearch, p
 import { buildHud } from "./hud";
 import { PROJECT_CREDIT, STUDIO_CREDIT, creditStack, methodsButton, methodsLink, panelFooterExtras, supportSlot } from "./credits";
 import { SOUNDTRACK_LABEL, SOUNDTRACK_MB, downloadSoundtrack } from "./soundtrack";
+import type { DiscScaleBinding } from "./discScale";
 import { resetSettings, type Settings } from "./settings";
 import { kmToControl } from "./units";
 import { openSettingsSheet } from "../ui/settingsSheet";
@@ -80,6 +81,8 @@ export interface ShellDeps {
   audio: AudioApi & { tracks?: readonly { title: string; artist: string; licence: string; file: string }[]; onVolumeChange?: (cb: (bus: "music" | "sfx", v: number) => void) => () => void };
   settings: () => Settings;
   saveSettings: (patch: Partial<Settings>) => void;
+  /** The shared disc scale (ARCHITECTURE 6.10): the shell tells it which screen is open so a screen's own default applies while nothing is chosen. */
+  discScale?: DiscScaleBinding;
 }
 
 export class Shell {
@@ -206,6 +209,7 @@ export class Shell {
     this.d.stage.layers.earth.userData["noBackdrop"] = false;
     this.d.stage.setEarthOpacity(1);
     this.d.stage.releaseFraming();
+    this.d.discScale?.setScreenDefault(undefined);
     if (this.d.state.get().placeMotion) this.d.state.set({ placeMotion: "fly" });
     dm.panel.clearAll();
     this.d.state.set({ time: { ...this.d.state.get().time, playing: false } });
@@ -390,6 +394,8 @@ export class Shell {
     const unsub: Array<() => void> = [];
     const overlayRoot = el("div", { class: "overlay-root" });
     const ctx: DemoContext = { state, core, stage, panel, labels: stage.labels, audio, scope, photos: this.photos, signal: abort.signal, overlayRoot };
+    // this screen's own starting point for the disc scale applies while nothing is chosen (before the module is built, so it reads the right value)
+    this.d.discScale?.setScreenDefault(entry.meta.defaultMatchLatDeg);
     const instance = mod.create(ctx);
     this.demo = { entry, instance, scope, abort, panel, unsub };
     queueMicrotask(() => this.onScreenChange?.());
@@ -536,7 +542,11 @@ export class Shell {
       root: this.d.root,
       settings: this.d.settings,
       save: this.d.saveSettings,
-      reset: () => resetSettings(),
+      reset: () => {
+        const s = resetSettings();
+        this.d.discScale?.refresh();
+        return s;
+      },
       state: this.d.state,
       audio: this.d.audio,
       stage: this.d.stage,
