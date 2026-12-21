@@ -1,0 +1,85 @@
+/* Disc scale (assumed): styles for the shared control. Loaded after src/styles/app.css.
+   SHIP block: the rules Rohan merges into app.css (class names are the contract).
+   MOCK-UP block: only lays the frames out on the design page; do not ship.
+
+   Markup contract (reuse the live components; only these parts are new):
+   - Panel section: <section class="section" data-section="disc-scale"> with the normal .section-head.
+     The head gets one extra element between the title and the chevron:
+       <span class="section-value [is-changed]">North Pole</span>      (is-changed when not the default: Clay text + a dot)
+     Body: .ds-only note, .field (label + .slider-marked with five .slider-tick buttons, --p = position 0..1, left = 90 N), .ds-card, .field with the reset .btn.
+     .ds-only is the one-line note "Used by the flat model only." Show it on both models.
+   - .ds-card > dl.ds-facts > .ds-row > dt + dd(<small>): the readouts. role="group", aria-label "Disc at this scale". Values come from core, never typed.
+     Add .ds-wide (plan view .ds-prev + the dl side by side) only where the container is 440 px or wider (the Settings sheet), never in the panel.
+   - Settings row: .st-row.is-stacked.ds-row-st; the name and the reset link share .ds-st-top; the marks are <button class="st-mark"> (was <span>), 44 px tall.
+   - Model pill: when the flat model is on and the value is not the default, append <span class="ds-pilltag">Disc scale: Equator</span>.
+   - Reset: "Back to the <this screen's start>" (disabled while the stored value is null). Settings row: link "Back to each demo's start"; .ds-row-st.is-unset when the value is null (slider dimmed, no fill, card shows .ds-unset text).
+   - Lit circle (Sunrise and sunset): under the existing Lit circle radius slider add <p class="hint ds-onthis">At the North Pole scale. On this disc: <b>9,010 km</b>.</p>; the facts card gets a "Lit circle / on this disc" row (pass lit).
+   Focus: the existing white 2 px ring on the thumb and ticks; the reset link has the same ring. */
+
+/* ------------------------------------------------------------------ SHIP */
+.section-value { font: var(--t-caption); font-family: var(--font-ui); font-size: 13px; color: var(--ivory-300); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.section-value.is-changed { color: var(--model-flat); }
+.section-value.is-changed::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--model-flat); margin-right: 6px; vertical-align: 1px; }
+.section-head[aria-expanded="true"] .section-value { display: none; }
+
+.ds-only { margin: 0; font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
+
+.ds-card { display: grid; gap: var(--s-2); padding: var(--s-3); border-radius: var(--r-control); background: var(--card-fill); border: var(--card-rim); }
+.ds-facts { margin: 0; display: grid; gap: 2px; }
+.ds-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--s-3); min-height: 28px; }
+.ds-row dt { font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
+.ds-row dd { margin: 0; text-align: right; font: var(--t-readout); font-family: var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ivory-100); }
+.ds-row dd small { display: block; font: var(--t-caption); font-size: 12px; color: var(--ivory-300); font-weight: 400; }
+.ds-foot { margin: 0; padding-top: var(--s-2); border-top: 1px solid var(--line-1); font: var(--t-caption); font-family: var(--font-ui); font-size: 12px; color: var(--ivory-300); }
+.ds-wide { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-4); align-items: center; }
+.ds-prev { display: block; }
+.ds-reset { width: 100%; }
+
+.ds-pilltag { margin-left: var(--s-2); padding-left: var(--s-2); border-left: 1px solid var(--line-3); color: var(--model-flat); }
+
+.ds-st-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-3); }
+.ds-link { min-height: 44px; margin: -10px 0; padding: 0 var(--s-1); white-space: nowrap; background: none; border: 0; color: var(--ivory-100); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ds-link:disabled { color: var(--ivory-300); opacity: .55; text-decoration: none; cursor: default; }
+.ds-unset { margin: 0; font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
+.ds-row-st.is-unset .st-range { opacity: .55; }
+.ds-row-st.is-unset .st-range::-webkit-slider-runnable-track { background: var(--line-3); }
+.ds-onthis b { color: var(--ivory-100); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ds-link:focus-visible, .st-mark:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+button.st-mark { background: none; border: 0; padding: 0 4px; min-height: 44px; margin-top: -14px; display: inline-flex; align-items: flex-end; padding-bottom: 8px; font: inherit; font-size: 12px; color: var(--ivory-300); cursor: pointer; }
+button.st-mark.is-on { color: var(--ivory-100); font-weight: 600; }
+.ds-row-st .st-marks { height: 32px; }
+
+@media (max-width: 640px) { .ds-wide { grid-template-columns: 1fr; } .ds-wide .ds-prev { display: none; } .ds-link { padding-left: 0; } }
+
+/* ------------------------------------------------------------------ MOCK-UP */
+.ds-body { height: auto; background: var(--ink-950); }
+.ds-page { max-width: 1600px; margin: 0 auto; padding: 40px 32px 80px; font-family: var(--font-ui); }
+.ds-page h1 { font: 400 44px/1.1 var(--font-display); margin: 0 0 8px; }
+.ds-page h2 { font: 600 18px/1.3 var(--font-ui); margin: 44px 0 14px; color: var(--ivory-100); }
+.ds-lead { max-width: 80ch; color: var(--ivory-300); margin: 0; }
+.ds-row-f { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.ds-fig { margin: 0; width: max-content; max-width: 100%; }
+.ds-stage { position: relative; background: radial-gradient(ellipse at 50% 120%, #101a2b, var(--ink-950) 70%); border: 1px solid var(--line-1); border-radius: 18px; padding: 16px; display: flex; justify-content: center; }
+.ds-fig figcaption { width: 0; min-width: 100%; padding: 10px 4px 0; display: grid; gap: 2px; font-size: 13px; color: var(--ivory-300); box-sizing: border-box; }
+.ds-fig figcaption b { color: var(--ivory-100); font-size: 14px; }
+.ds-panel { position: relative !important; inset: auto !important; height: auto !important; max-height: none !important; z-index: 0; }
+.ds-panel .panel-body { overflow: visible; -webkit-mask-image: none; mask-image: none; }
+.ds-panel.is-phone { border-radius: 24px; }
+.ds-sheet { position: relative; max-height: none !important; }
+.ds-sheet .st-body { overflow: visible; }
+.ds-small .ds-stage { justify-content: flex-start; min-height: 90px; align-items: center; }
+.ds-pill { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 16px; border-radius: 999px; background: var(--glass-fill); border: var(--glass-rim); color: var(--ivory-100); font-size: 14px; }
+.ds-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--model-flat); }
+.ds-phone .ds-stage { padding: 16px 8px; }
+.ds-phone .st-row { grid-template-columns: 1fr; gap: var(--s-2); }
+.ds-phone .ds-wide { grid-template-columns: 1fr; }
+.ds-phone .ds-wide .ds-prev { display: none; }
+.ds-phone .ds-st-top { flex-wrap: wrap; }
+.ds-phone .ds-link { padding-left: 0; }
+.ds-phone .st-sheet { border-radius: 24px; }
+.ds-notes { width: 100%; max-width: 1100px; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+.ds-notes th, .ds-notes td { text-align: left; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--line-1); }
+.ds-notes th { color: var(--ivory-300); font-weight: 500; }
+.ds-notes td:first-child { width: 220px; color: var(--ivory-100); font-weight: 600; }
+.ds-notes td:last-child { color: var(--ivory-100); line-height: 1.5; }
+.slider-tick.is-kbd { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }

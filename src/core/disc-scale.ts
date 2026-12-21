@@ -8,8 +8,8 @@ import { DEG, EARTH_RADIUS_KM, RAD, clamp } from "./geo";
 
 const R = EARTH_RADIUS_KM;
 
-/** The North Pole: k = 1, the map every module drew before the setting existed. The default of the shared setting. */
-export const DISC_MATCH_LAT_DEFAULT_DEG = 90 as const;
+/** The Equator: k = 2/pi, the disc whose equator ring is the globe's 40,030 km. The default of the shared setting (Kyle's choice, D58). Not the same as "k unset" in the core: a FlatParams with no matchLatDeg is k = 1 bit for bit (the golden tests), and the app always sets the field. */
+export const DISC_MATCH_LAT_DEFAULT_DEG = 0 as const;
 export const EQUATOR_MATCH_LAT_DEG = 0 as const;
 /** Domain of the maths: the pole (k = 1, the ring is a point) down to 75 S (ARCHITECTURE D24; k = 0.0899). Past that sin(c0)/c0 heads to 0. */
 export const MATCH_LAT_MAX_DEG = 90 as const;
@@ -46,6 +46,9 @@ export const ringRadiusOnDiscKm = (matchLatDeg: number): number => matchScale(ma
 /** Circumference of the equator drawn on the disc, km: 2 * pi * k * R * (pi / 2). 62,875 km at k = 1 (the globe's is 40,030 km). */
 export const equatorRingOnDiscKm = (k: number): number => 2 * Math.PI * k * R * (Math.PI / 2);
 
+/** Whether a match latitude is the shared default (the Equator): the control shows "changed" and the model pill a tag only when it is not. */
+export const isDefaultMatchLat = (deg: number): boolean => Math.abs(deg - DISC_MATCH_LAT_DEFAULT_DEG) < 1e-9;
+
 /** Clamp to the allowed range; anything that is not a finite number is the default (the pole). */
 export const clampMatchLat = (deg: unknown): number =>
   typeof deg === "number" && Number.isFinite(deg) ? clamp(deg, MATCH_LAT_MIN_DEG, MATCH_LAT_MAX_DEG) : DISC_MATCH_LAT_DEFAULT_DEG;
@@ -64,7 +67,8 @@ export const DISC_SCALE_PRESETS: readonly { id: string; label: string; matchLatD
  */
 export function flatK(p: Pick<FlatParams, "matchLatDeg" | "discK">): number {
   if (p.discK !== undefined && Number.isFinite(p.discK) && p.discK > 0) return p.discK;
-  return p.matchLatDeg === undefined ? 1 : matchScale(clampMatchLat(p.matchLatDeg));
+  // not set, or not a number: k = 1 exactly (the golden tests). The app always sets the field, to the shared default (the Equator) or the visitor's choice.
+  return typeof p.matchLatDeg !== "number" || !Number.isFinite(p.matchLatDeg) ? 1 : matchScale(clampMatchLat(p.matchLatDeg));
 }
 
 /** geo.discPoint at scale k: the disc point under (lat, lon), scene units (x and z; y = 0). k = 1 is discPoint exactly. */

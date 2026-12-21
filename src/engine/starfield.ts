@@ -23,6 +23,7 @@ const COMMON = /* glsl */ `
   attribute vec3 aCol;
   uniform mat3 uPrecess;
   uniform vec4 uFlat;       // x sun height, y light radius, z star apex, w dome (1) or plane (0)
+  uniform float uDiscK;     // the disc scale k: the dome stands over a disc of radius k * PI
   uniform float uPx;
   uniform float uDim;       // 0 = full sky, 1 = stars washed out (daylight)
   uniform float uAlpha;
@@ -37,7 +38,7 @@ const COMMON = /* glsl */ `
       float rho = acos(clamp(d.y, -1.0, 1.0));
       float lon = atan(d.x, d.z);
       float h = uFlat.w > 0.5 ? uFlat.z * sqrt(max(0.0, 1.0 - pow(rho / PI, 2.0))) : uFlat.z;
-      d = vec3(rho * sin(lon), h, rho * cos(lon));
+      d = vec3(uDiscK * rho * sin(lon), h, uDiscK * rho * cos(lon));
     #endif
     return rotY(d, age);
   }
@@ -193,7 +194,7 @@ export class StarSky {
         vertexShader: vs,
         fragmentShader: fs,
         defines: flat ? { FLAT: "" } : {},
-        uniforms: { ...this.shared, uFlat: u.uFlat, uAlpha: alpha },
+        uniforms: { ...this.shared, uFlat: u.uFlat, uDiscK: u.uDiscK, uAlpha: alpha },
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,

@@ -12,6 +12,8 @@ export interface EclipsePanelDeps {
   enlargement: number;
   danjon: number;
   edgeLine: boolean;
+  /** The shared disc scale control (ARCHITECTURE 6.10): the flat model's map scale, an assumption, the same in every demo that draws the disc. */
+  discSection: PanelSection;
   /** Elements the module keeps up to date; mount them where the design puts them. */
   pickerHost: HTMLElement;
   readoutRoot: HTMLElement;
@@ -111,6 +113,7 @@ export function buildSections(d: EclipsePanelDeps): PanelSection[] {
       defaultOpen: false,
       controls: [{ type: "custom", id: "ec-flat-card", label: "What the flat model states", mount(h) { h.append(d.flatRoot); return { dispose() {} }; } }],
     },
+    d.discSection,
     {
       id: "ec-across",
       title: "Shadow edge across eclipses",

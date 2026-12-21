@@ -86,7 +86,7 @@ describe("shared disc scale: invariants at k = 2/pi (equator) and other latitude
   it("clampMatchLat", () => {
     expect(clampMatchLat(-80)).toBe(-75);
     expect(clampMatchLat(100)).toBe(90);
-    expect(clampMatchLat(NaN)).toBe(90);
-    expect(clampMatchLat("x")).toBe(90);
+    expect(clampMatchLat(NaN)).toBe(0); // the shared default, the Equator (D58)
+    expect(clampMatchLat("x")).toBe(0);
   });
 });
