@@ -3,7 +3,6 @@
 // eclipses, the photographs) are built by cards.ts and handed in as elements to mount; restyle them with the `ec-*` classes in lunar-eclipse.css.
 // Control ids other code writes to with panel.update: "ec-truescale" (its label flips between "Show true scale" and "Cancel").
 import type { PanelSection } from "../../contracts/app";
-import type { Control } from "../../contracts/app";
 import type { Place } from "../../contracts/core";
 import { ENLARGEMENT_RANGE } from "../../core/eclipse";
 import { DANJON_RANGE, DANJON_WORDS } from "./model";
@@ -14,7 +13,7 @@ export interface EclipsePanelDeps {
   danjon: number;
   edgeLine: boolean;
   /** The shared disc scale control (ARCHITECTURE 6.10): the flat model's map scale, an assumption, the same in every demo that draws the disc. */
-  discScaleControl: Control;
+  discSection: PanelSection;
   /** Elements the module keeps up to date; mount them where the design puts them. */
   pickerHost: HTMLElement;
   readoutRoot: HTMLElement;
@@ -112,8 +111,9 @@ export function buildSections(d: EclipsePanelDeps): PanelSection[] {
       icon: "flat",
       collapsible: true,
       defaultOpen: false,
-      controls: [d.discScaleControl, { type: "custom", id: "ec-flat-card", label: "What the flat model states", mount(h) { h.append(d.flatRoot); return { dispose() {} }; } }],
+      controls: [{ type: "custom", id: "ec-flat-card", label: "What the flat model states", mount(h) { h.append(d.flatRoot); return { dispose() {} }; } }],
     },
+    d.discSection,
     {
       id: "ec-across",
       title: "Shadow edge across eclipses",

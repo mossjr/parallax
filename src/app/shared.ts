@@ -1,4 +1,4 @@
-import type { AudioApi, Control, DemoEntry, PanelSection, SharedState, Store } from "../contracts/app";
+import type { AudioApi, Control, DemoEntry, PanelHandle, PanelSection, SharedState, Store } from "../contracts/app";
 import { LENS_MARKS, LENS_MAX_DEG, LENS_MIN_DEG, LENS_NOTES, RECTILINEAR_MAX_DEG, describeLens } from "../core/lens";
 import type { PhotoRecord, Place, PlaceSearch, SkyCoreApi } from "../contracts/core";
 import { clear, el, nextId } from "../ui/dom";
@@ -7,7 +7,7 @@ import type { Settings } from "./settings";
 import { fmtKm, kmSlider } from "./units";
 import { FLAT_PARAM_RANGES } from "../core/ranges";
 import { photoControl } from "./photo";
-import { mountDiscScaleControl } from "../ui/discScaleControl";
+import { discScaleSection, type DiscScaleSectionOptions } from "../ui/discScaleControl";
 import { activeDiscScale } from "./discScale";
 import { quickPlaceAt, quickPlaceGroups } from "./places";
 
@@ -401,20 +401,13 @@ export function lensControl(d: SharedDeps): Control {
   };
 }
 
-/** The shared disc scale (ARCHITECTURE 6.10): the first control in every flat-capable demo's Model parameters; the Settings sheet has the same one. */
-export function discScaleControl(state: Store<SharedState>): Control {
-  return {
-    type: "custom",
-    id: "p-disc-scale",
-    label: "Disc scale",
-    mount(host) {
-      const binding = activeDiscScale();
-      if (!binding) return { dispose() {} };
-      const m = mountDiscScaleControl(host, { state, binding });
-      return { dispose: () => m.dispose() };
-    },
-  };
+/** The shared disc scale (ARCHITECTURE 6.10, Aditya's design): its own panel section, in every demo that draws the flat disc. */
+export function discSection(state: Store<SharedState>, panel: PanelHandle, o: DiscScaleSectionOptions = {}): PanelSection {
+  return discScaleSection(state, panel, activeDiscScale(), o);
 }
+
+/** The Lit circle radius slider's own hint; Sunrise and sunset adds "On this disc: ..." to it (D57). */
+export const lightRadiusHint = (defaultKm: number): string => `How far from the point under the sun the ground is lit. The default gives the equator a 12-hour day at the equinox. Default ${fmtKm(defaultKm)}.`;
 
 export type FlatParamKey = "sunHeightKm" | "sunDiameterKm" | "lightRadiusKm" | "starApexHeightKm" | "starSurface";
 
@@ -455,7 +448,6 @@ export function flatParametersSection(state: Store<SharedState>, core: SkyCoreAp
     defaultOpen: false,
     controls: [
       { type: "note", id: "params-note", label: "About", text: "The flat model needs stated assumptions. These are ours, they are adjustable, and none is hidden." },
-      discScaleControl(state),
       ...keys.map((k) => all[k]),
       {
         type: "button",

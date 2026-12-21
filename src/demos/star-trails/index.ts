@@ -20,7 +20,7 @@ import {
 import { el } from "../../ui/dom";
 import { icon } from "../../ui/icons";
 import { currentSettings, setLabelPref } from "../../app/settings";
-import { flatParametersSection } from "../../app/shared";
+import { discSection, flatParametersSection } from "../../app/shared";
 import { meta } from "./meta";
 
 /** The stars the viewer can ask to have named. The first key of a group carries the tag; the others get a ring. */
@@ -228,6 +228,7 @@ function create(ctx: DemoContext): DemoInstance {
           { type: "readout", id: "sigma", label: "Sigma Octantis altitude", value: "…" },
         ],
       },
+      discSection(state, ctx.panel, { observer: true }),
       flatParametersSection(state, core, ["starApexHeightKm", "starSurface"], "Flat model: star dome"),
     ];
   };

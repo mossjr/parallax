@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { DemoContext, DemoInstance, DemoModule, FrameInfo, PanelSection } from "../../contracts/app";
 import type { MoonFaceRule, MoonView, Place } from "../../contracts/core";
 import { currentSettings, setLabelPref } from "../../app/settings";
-import { discScaleControl, pickedPlace } from "../../app/shared";
+import { discSection, pickedPlace } from "../../app/shared";
 import { distanceUnit, fmtKm, fmtKmValue, kmSlider, kmToControl } from "../../app/units";
 import { MOON_PARAM_RANGES } from "../../core/ranges";
 import { OBSERVED_MOON_DIAMETER_DEG, MOON_TRUE_SCALE, farSideShare, flatMoonLockAxesAt, moonTrueScale, type MoonTrueScale } from "../../core";
@@ -684,6 +684,7 @@ function create(ctx: DemoContext): DemoInstance {
           },
         ],
       },
+      discSection(state, panel, { observer: true }),
       {
         id: "params",
         title: "Flat model: the Moon",
@@ -692,7 +693,6 @@ function create(ctx: DemoContext): DemoInstance {
         defaultOpen: false,
         controls: [
           { type: "note", id: "params-note", label: "About", text: "The flat model needs stated assumptions about the Moon. These are ours, they are adjustable, and none is hidden. Libration (the Moon's rocking, up to about 7°) is not modelled." },
-          discScaleControl(state),
           {
             type: "slider",
             id: "p-moon-h",

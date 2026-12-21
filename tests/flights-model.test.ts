@@ -162,7 +162,7 @@ describe("the demo is wired in", () => {
     expect(s.match(/stage\.setPinVisible\?\.\(true\)/g)?.length).toBeGreaterThanOrEqual(2);
     // no module calls setDiscScale: the stage follows state.flat.matchLatDeg
     expect(s).not.toMatch(/setDiscScale/);
-    expect(s).toMatch(/discScaleControl\(state\)/);
+    expect(s).toMatch(/discSection\(state, panel/);
     // Flights starts at the equator until the person chooses a scale, as it always has
     expect(src("src/demos/flights/meta.ts")).toMatch(/defaultMatchLatDeg: 0/);
   });

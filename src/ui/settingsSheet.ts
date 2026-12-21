@@ -4,7 +4,7 @@ import type { MapStyle, Settings, Units } from "../app/settings";
 import { allLabels, labelsState } from "../app/settings";
 import { LENS_DEFAULT_DEG, LENS_MARKS, LENS_MAX_DEG, LENS_MIN_DEG, focalMmFromHFov } from "../core/lens";
 import { activeDiscScale } from "../app/discScale";
-import { mountDiscScaleControl } from "./discScaleControl";
+import { buildDiscScaleRow } from "./discScaleControl";
 import { el, nextId } from "./dom";
 import { trackMap } from "./marks";
 
@@ -54,7 +54,7 @@ export function openSettingsSheet(d: SettingsSheetDeps): { close(): void } {
   const sheet = el("div", { class: "sheet st-sheet", role: "dialog", "aria-modal": "true", "aria-labelledby": "st-h" });
   backdrop.append(sheet);
 
-  let discScaleCtl: { dispose(): void } | null = null;
+  let discScaleCtl: { root: HTMLElement; dispose(): void } | null = null;
   const close = (): void => {
     discScaleCtl?.dispose();
     backdrop.remove();
@@ -226,15 +226,14 @@ export function openSettingsSheet(d: SettingsSheetDeps): { close(): void } {
     }
     const lensRow = row("Default lens", "The same lens every demo starts from, and the one its slider moves.", el("div", { class: "st-lens" }, lens, marksRow, lensVal), true);
 
-    // the flat model's disc scale: the same shared control the demo panels have
+    // the flat model's disc scale: the same shared setting the demo panels have (design: docs/design/disc-scale.html)
     discScaleCtl?.dispose();
     discScaleCtl = null;
     let discRow: HTMLElement | null = null;
     const binding = activeDiscScale();
     if (binding) {
-      const host = el("div", { class: "st-ctl" });
-      discScaleCtl = mountDiscScaleControl(host, { state: d.state, binding });
-      discRow = row("Flat model disc scale", "Used by every demo that draws the flat disc. An assumption, not a published figure.", host, true);
+      discScaleCtl = buildDiscScaleRow(d.state, binding);
+      discRow = discScaleCtl.root;
     }
     out.push(
       group("View", [

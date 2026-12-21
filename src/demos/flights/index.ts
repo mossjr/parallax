@@ -12,7 +12,7 @@ import { greatCircle } from "../../core/geo";
 import { SPEED_LABEL, displaySpeedSlider, formatNumber, kmToUnits, sliderValueToKm } from "../../core/units";
 import { currentUnits, fmtKm, fmtKmh } from "../../app/units";
 import { activeDiscScale } from "../../app/discScale";
-import { discScaleControl } from "../../app/shared";
+import { discSection } from "../../app/shared";
 import { el } from "../../ui/dom";
 import { isTyping } from "../../ui/muteButton";
 import { loadPrefs, savePrefs } from "./prefs";
@@ -304,14 +304,14 @@ function create(ctx: DemoContext): DemoInstance {
           },
         ],
       },
+      // the same section as every other demo and the Settings sheet: one shared value (Flights keeps it open)
+      discSection(state, panel, { defaultOpen: true }),
       {
         id: "fl-scale",
-        title: "Disc scale and matching circle",
+        title: "Matching circle",
         icon: "orbit",
         defaultOpen: true,
         controls: [
-          // the same control as every other demo's Model parameters and the Settings sheet: one shared value
-          discScaleControl(state),
           { type: "readout", id: "fl-ring-len", label: "Length of the ring", value: "", hint: "R = 6,371.0088 km, so the equator is 40,030 km here (40,075 km belongs to the ellipsoid)." },
         ],
       },

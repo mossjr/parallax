@@ -7,7 +7,7 @@ import type { SharedState } from "../src/contracts/app";
 import { DEFAULT_FLAT_PARAMS } from "../src/core";
 import { matchScale } from "../src/core/disc-scale";
 import { morphFrame } from "../src/engine/morph";
-import { discScaleLines, matchLatText, mountDiscScaleControl } from "../src/ui/discScaleControl";
+import { buildDiscScaleRow, discScaleFacts, discScaleSection, litOnThisDisc, matchLatLong, matchLatText, rowLat, rowPos } from "../src/ui/discScaleControl";
 import { readFileSync } from "node:fs";
 
 const mkState = () => createStore({ place: { name: "Hervey Bay", lat: -25.3, lon: 152.85, timezone: "Australia/Brisbane", region: "QLD" }, flat: { ...DEFAULT_FLAT_PARAMS } } as unknown as SharedState);
@@ -125,63 +125,141 @@ describe("disc scale: the shared binding (D56, D58)", () => {
   });
 });
 
-describe("disc scale: the shared control", () => {
-  it("shows the four presets, the figures from the one function, and writes through the binding; panel and sheet stay in step", async () => {
-    const { state, b, saved } = mk();
-    setActiveDiscScale(b);
-    const a = document.createElement("div");
-    const c = document.createElement("div");
-    document.body.append(a, c);
-    const panel = mountDiscScaleControl(a, { state, binding: b });
-    const sheet = mountDiscScaleControl(c, { state, binding: b });
-    expect([...a.querySelectorAll(".ds-preset")].map((x) => x.textContent)).toEqual(["North Pole", "45\u00b0 N", "Equator", "45\u00b0 S"]);
-    expect(a.textContent).toContain("No flat-model source gives the disc's scale, so it is an assumption you can change.");
-    expect(a.querySelector<HTMLButtonElement>(".ds-reset")!.disabled).toBe(true); // nothing chosen yet
-    expect(a.querySelector(".ds-val")!.textContent).toBe("North Pole");
-    // the Equator preset in the panel: the sheet's control follows
-    a.querySelectorAll<HTMLButtonElement>(".ds-preset")[2]!.click();
-    await tick();
-    expect(saved()).toBe(0);
-    expect(c.querySelector(".ds-val")!.textContent).toBe("Equator");
-    expect(c.querySelector<HTMLInputElement>(".ds-range")!.value).toBe("0");
-    expect(c.querySelectorAll(".ds-preset")[2]!.getAttribute("aria-pressed")).toBe("true");
-    expect(c.querySelectorAll(".ds-preset")[0]!.getAttribute("aria-pressed")).toBe("false");
-    expect(c.textContent).toContain("12,742");
-    expect(c.textContent).toContain("40,030");
-    // the sheet's slider: 45 S
-    const r = c.querySelector<HTMLInputElement>(".ds-range")!;
-    r.value = "-45";
-    r.dispatchEvent(new Event("input"));
-    await tick();
-    expect(state.get().flat.matchLatDeg).toBe(-45);
-    expect(a.querySelector(".ds-val")!.textContent).toBe("45\u00b0 S");
-    // reset: back to this screen's start (the pole), and the choice is forgotten
-    a.querySelector<HTMLButtonElement>(".ds-reset")!.click();
-    await tick();
-    expect(saved()).toBeNull();
-    expect(a.querySelector(".ds-val")!.textContent).toBe("North Pole");
-    panel.dispose();
-    sheet.dispose();
-    expect(a.querySelector(".ds")).toBeNull();
-    setActiveDiscScale(null);
-  });
+describe("disc scale: the panel section and the Settings row (Aditya's design)", () => {
+  const panelStub = () => {
+    const updates: Array<[string, Record<string, unknown>]> = [];
+    return { updates, panel: { update: (id: string, patch: Record<string, unknown>) => { updates.push([id, patch]); } } as never };
+  };
 
-  it("the lines: disc radius, equator ring against the globe's, east-west at the place, north-south, lit circle on this disc (km)", () => {
-    const ls = (lat: number) => Object.fromEntries(discScaleLines(lat, { lat: -25.3, lon: 152.85 }, 14153).map((l) => [l.label, l.value]));
-    expect(ls(90)["Disc radius"]).toBe("20,015 km");
-    expect(ls(90)["Equator ring"]).toBe("62,879 km (globe 40,030 km)");
-    expect(ls(90)["Lit circle on this disc"]).toBe("14,153 km");
-    expect(ls(0)["Disc radius"]).toBe("12,742 km");
-    expect(ls(0)["Equator ring"]).toBe("40,030 km (globe 40,030 km)");
-    expect(ls(0)["Lit circle on this disc"]).toBe("9,010 km");
-    expect(ls(0)["North\u2013south"]).toBe("\u00d70.64");
-    // East-west at 25.3 S on the equator-matched disc: k c / sin c
-    const c = ((90 + 25.3) * Math.PI) / 180;
-    expect(ls(0)["East\u2013west at your place"]).toBe(`\u00d7${(((2 / Math.PI) * c) / Math.sin(c)).toFixed(2)}`);
+  it("the facts: disc radius, equator ring against the globe's, north-south, east-west only with an observer, lit circle only in Sunrise (km)", () => {
+    const f = (lat: number, o = {}) => Object.fromEntries(discScaleFacts(lat, o).map((x) => [x.label, x]));
+    expect(f(90)["Disc radius"]!.value).toBe("20,015 km");
+    expect(f(90)["Equator ring"]!.value).toBe("62,879 km");
+    expect(f(90)["Equator ring"]!.small).toBe("globe 40,030");
+    expect(f(0)["Disc radius"]!.value).toBe("12,742 km");
+    expect(f(0)["Equator ring"]!.value).toBe("40,030 km");
+    expect(f(0)["North\u2013south"]!.value).toBe("\u00d7 0.64");
+    expect(f(-45)["Disc radius"]!.value).toBe("6,007 km");
+    expect(f(-45)["Equator ring"]!.value).toBe("18,870 km");
+    expect(f(0)["East\u2013west at your place"]).toBeUndefined();
+    expect(f(0)["Lit circle on this disc"]).toBeUndefined();
+    const brisbane = { lat: -27.47, lon: 153.03 };
+    expect(f(-45, { place: brisbane })["East\u2013west at your place"]!.value).toBe("\u00d7 0.69");
+    expect(f(0, { lightRadiusKm: 14153 })["Lit circle on this disc"]!.value).toBe("9,010 km");
+    expect(f(0, { lightRadiusKm: 14153 })["Lit circle on this disc"]!.small).toBe("14,153 km at the pole");
+    expect(litOnThisDisc(0, 14153)).toBe("At the North Pole scale. On this disc: 9,010 km.");
     expect(matchLatText(90)).toBe("North Pole");
     expect(matchLatText(0)).toBe("Equator");
     expect(matchLatText(-45)).toBe("45\u00b0 S");
-    expect(matchLatText(34)).toBe("34\u00b0 N");
+    expect(matchLatLong(90)).toBe("90\u00b0 N (North Pole)");
+    expect(matchLatLong(0)).toBe("0\u00b0 (Equator)");
+  });
+
+  it("the section: Disc scale (assumed), folded unless asked, the reused marked slider (left = the pole) with five ticks, and a reset that names this screen's start", async () => {
+    const { state, b } = mk();
+    const { panel } = panelStub();
+    const sec = discScaleSection(state, panel, b, {});
+    expect(sec.title).toBe("Disc scale (assumed)");
+    expect(sec.defaultOpen).toBe(false);
+    expect(discScaleSection(state, panel, b, { defaultOpen: true }).defaultOpen).toBe(true);
+    const slider = sec.controls.find((c) => c.id === "ds-lat") as Extract<(typeof sec.controls)[number], { type: "slider" }>;
+    expect([slider.min, slider.max, slider.step, slider.snapWithin]).toEqual([-90, 75, 1, 1.5]);
+    expect(slider.value).toBe(-90);
+    expect(slider.marks!.map((m) => m.label)).toEqual(["N Pole", "45\u00b0 N", "Equator", "45\u00b0 S", "75\u00b0 S"]);
+    expect(slider.marks!.map((m) => m.value)).toEqual([-90, -45, 0, 45, 75]);
+    expect(slider.marks![0]!.emphasis).toBe(true);
+    expect(slider.format!(0)).toBe("0\u00b0 (Equator)");
+    expect(slider.hint).toContain("no flat-model source states how big the disc is");
+    const only = sec.controls.find((c) => c.id === "ds-only") as { mount(h: HTMLElement): unknown };
+    const h = document.createElement("div");
+    only.mount(h);
+    expect(h.textContent).toBe("Used by the flat model only. The globe model does not depend on it.");
+    slider.onChange(0);
+    await tick();
+    expect(state.get().flat.matchLatDeg).toBe(0);
+    const reset = sec.controls.find((c) => c.id === "ds-reset") as { label: string; onClick(): void };
+    expect(reset.label).toBe("Back to the North Pole");
+    reset.onClick();
+    await tick();
+    expect(state.get().flat.matchLatDeg).toBe(90);
+    b.setScreenDefault(0);
+    expect(discScaleSection(state, panel, b).controls.find((c) => c.id === "ds-reset")).toMatchObject({ label: "Back to the Equator" });
+  });
+
+  it("the card keeps the slider, the reset button and the folded header's value in step; Clay (is-changed) when not the standard map; the lit line under Sunrise's slider", async () => {
+    const { state, b } = mk();
+    const { panel, updates } = panelStub();
+    const sec = discScaleSection(state, panel, b, { observer: true, lit: { controlId: "p-light-r", baseHint: "Base." } });
+    const root = document.createElement("section");
+    root.className = "section";
+    const head = document.createElement("button");
+    head.className = "section-head";
+    head.append(document.createElement("span"), document.createElementNS("http://www.w3.org/2000/svg", "svg"));
+    root.append(head);
+    const body = document.createElement("div");
+    root.append(body);
+    document.body.append(root);
+    const card = sec.controls.find((c) => c.id === "ds-card") as { mount(h: HTMLElement): { dispose(): void } };
+    const m = card.mount(body);
+    expect(body.querySelector(".ds-card")!.getAttribute("aria-label")).toBe("Disc at this scale");
+    expect(body.textContent).toContain("Lit circle on this disc");
+    expect(root.querySelector(".section-value")!.textContent).toBe("North Pole");
+    expect(root.querySelector(".section-value")!.classList.contains("is-changed")).toBe(false);
+    b.choose(0);
+    await tick();
+    expect(root.querySelector(".section-value")!.textContent).toBe("Equator");
+    expect(root.querySelector(".section-value")!.classList.contains("is-changed")).toBe(true);
+    expect(body.textContent).toContain("12,742 km");
+    const last = (id: string) => [...updates].reverse().find((u) => u[0] === id)![1];
+    expect(last("ds-lat")["value"]).toBeCloseTo(0, 12);
+    expect(last("ds-reset")).toEqual({ label: "Back to the North Pole", disabled: false });
+    expect(String(last("p-light-r")["hint"])).toBe("Base. At the North Pole scale. On this disc: 9,010 km.");
+    b.reset();
+    await tick();
+    expect(last("ds-reset")["disabled"]).toBe(true);
+    m.dispose();
+    root.remove();
+  });
+
+  it("the Settings row: five ticks, 'not set' (dimmed, the thumb at the pole, 'Back to each demo's start' disabled) until the first move, then the plan view; panel and row stay in step", async () => {
+    const { state, b, saved } = mk();
+    setActiveDiscScale(b);
+    const row = buildDiscScaleRow(state, b);
+    document.body.append(row.root);
+    expect(row.root.classList.contains("is-unset")).toBe(true);
+    expect(row.root.querySelector<HTMLInputElement>(".st-range")!.getAttribute("aria-valuetext")).toBe("Not set: each demo uses its own starting point");
+    expect(row.root.querySelector<HTMLButtonElement>(".ds-link")!.disabled).toBe(true);
+    expect(row.root.querySelector(".ds-unset")!.textContent).toContain("Flight paths, which starts at the Equator");
+    expect([...row.root.querySelectorAll(".st-mark")].map((x) => x.textContent)).toEqual(["N Pole", "45\u00b0 N", "Equator", "45\u00b0 S", "75\u00b0 S"]);
+    row.root.querySelectorAll<HTMLButtonElement>(".st-mark")[2]!.click();
+    await tick();
+    expect(saved()).toBe(0);
+    expect(row.root.classList.contains("is-unset")).toBe(false);
+    expect(row.root.querySelector(".st-lens-read")!.textContent).toBe("Match latitude 0\u00b0 (Equator)");
+    expect(row.root.querySelectorAll(".st-mark")[2]!.classList.contains("is-on")).toBe(true);
+    expect(row.root.querySelector(".ds-prev")!.getAttribute("aria-label")).toContain("Radius 12,742 km");
+    expect(row.root.textContent).toContain("40,030 km");
+    expect(row.root.querySelector(".ds-facts")!.textContent).not.toContain("East\u2013west at your place");
+    const r = row.root.querySelector<HTMLInputElement>(".st-range")!;
+    r.value = String(rowPos(-44));
+    r.dispatchEvent(new Event("input"));
+    await tick();
+    expect(state.get().flat.matchLatDeg).toBe(-45); // snaps within 1.5 degrees of a tick
+    expect(rowLat(rowPos(-30))).toBe(-30);
+    row.root.querySelector<HTMLButtonElement>(".ds-link")!.click();
+    await tick();
+    expect(saved()).toBeNull();
+    expect(row.root.classList.contains("is-unset")).toBe(true);
+    row.dispose();
+    setActiveDiscScale(null);
+  });
+});
+
+describe("disc scale: the model pill", () => {
+  it("says 'Disc scale: ...' only while the flat model is on and the disc is not the standard map (source check of the HUD)", () => {
+    const s = readFileSync("src/app/hud.ts", "utf8");
+    expect(s).toMatch(/flat && matchScale\(lat\) < 1 \? `Disc scale: \$\{matchLatText\(lat\)\}` : ""/);
+    expect(s).toMatch(/ds-pilltag/);
   });
 });
 
@@ -234,11 +312,13 @@ describe("disc scale: wiring (source checks: the stage needs WebGL)", () => {
     expect(src("src/engine/earth.ts")).toMatch(/vDiscXZ = c \* rh\.xz \* ds;/);
     expect(src("src/engine/starfield.ts")).toMatch(/uDiscK \* rho \* sin\(lon\)/);
   });
-  it("no module calls setDiscScale; every flat-capable Model parameters section carries the shared control", () => {
+  it("no module calls setDiscScale; every flat-capable demo has the shared Disc scale section", () => {
     for (const f of ["flights", "star-trails", "sunrise-sunset", "moon-face", "lunar-eclipse", "over-the-horizon", "scale"]) {
       expect(src(`src/demos/${f}/index.ts`), f).not.toMatch(/setDiscScale/);
     }
-    expect(src("src/app/shared.ts")).toMatch(/discScaleControl\(state\),\n\s+\.\.\.keys\.map/);
-    expect(src("src/ui/settingsSheet.ts")).toMatch(/mountDiscScaleControl/);
+    for (const f of ["flights", "star-trails", "sunrise-sunset", "moon-face"]) expect(src(`src/demos/${f}/index.ts`), f).toMatch(/discSection\(state, (ctx\.)?panel/);
+    expect(src("src/demos/lunar-eclipse/index.ts")).toMatch(/discSection: discSection\(state, ctx\.panel/);
+    expect(src("src/demos/lunar-eclipse/panel.ts")).toMatch(/d\.discSection/);
+    expect(src("src/ui/settingsSheet.ts")).toMatch(/buildDiscScaleRow/);
   });
 });

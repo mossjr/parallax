@@ -3,7 +3,7 @@ import type { DemoContext, DemoInstance, DemoModule, FrameInfo, LabelSpec, Panel
 import type { FlatParams, LatLon, StarCatalogue } from "../../contracts/core";
 import { formatClock, startOfLocalDay, sunDay, flatLightDay, dayLengthHours, subsolarPoint, sunAngularDiameterDeg, flatSunSizeRange, OBSERVED_SUN_DIAMETER, type SunDay, type FlatLightDay } from "../../core";
 import { currentSettings, setLabelPref } from "../../app/settings";
-import { flatParametersSection } from "../../app/shared";
+import { discSection, flatParametersSection, lightRadiusHint } from "../../app/shared";
 import { fmtKm } from "../../app/units";
 import { el } from "../../ui/dom";
 import { icon } from "../../ui/icons";
@@ -155,6 +155,7 @@ function create(ctx: DemoContext): DemoInstance {
         ],
       },
       labelsSection(),
+      discSection(state, ctx.panel, { observer: true, lit: { controlId: "p-light-r", baseHint: lightRadiusHint(core.DEFAULT_FLAT_PARAMS.lightRadiusKm) } }),
       flatParametersSection(state, core, ["sunHeightKm", "sunDiameterKm", "lightRadiusKm"], "Flat model: the sun"),
     ];
   };
