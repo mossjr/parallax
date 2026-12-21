@@ -142,7 +142,7 @@ export interface PanelHandle {
   /** Update a readout, slider value, segmented value, toggle, or button label. Cheap; the renderer batches to one rAF. */
   update(
     controlId: string,
-    patch: { value?: string | number | boolean; label?: string; disabled?: boolean; hidden?: boolean; hint?: string; busy?: boolean; action?: { label: string; onClick: () => void } | null },
+    patch: { value?: string | number | boolean; label?: string; disabled?: boolean; hidden?: boolean; none?: boolean; hint?: string; busy?: boolean; action?: { label: string; onClick: () => void } | null },
   ): void;
   /** Replace a whole section (e.g. when the observer moves from north to south and the hint text changes). */
   replaceSection(section: PanelSection): void;
@@ -185,6 +185,8 @@ export interface LabelSpec {
   /** Second line, smaller, e.g. "South Star (faint)". */
   detail?: string;
   kind: 'star' | 'pole' | 'compass' | 'sun' | 'moon' | 'place';
+  /** A body that is a What-if on this map (ARCHITECTURE 6.11.9): a dashed label and a dashed ring about it; its text names it "what if". */
+  whatIf?: (f: FrameInfo) => boolean;
   /**
    * Write the label's anchor in the SAME space the camera renders in (observer space when in observer view,
    * world space when outside). Return false to hide this frame. Called once per frame per visible label.

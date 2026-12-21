@@ -464,9 +464,9 @@ export class Shell {
     panel.update("map-style", { hidden: state.get().view === "observer" });
     if (stage.earth.mapStyle === "satellite") panel.update("map-style", { hint: "Imagery: NASA Blue Marble, public domain." });
     const lock = new LookLock();
-    const hud = buildHud({ title: entry.meta.title, stage, state, core, lock, onBack: () => this.go("menu") });
+    const hud = buildHud({ title: entry.meta.title, moduleId: entry.meta.id, stage, state, core, lock, onBack: () => this.go("menu") });
     let ghosted = 0;
-    const screen = el("section", { class: "screen demo-screen", "aria-label": entry.meta.title }, hud.top, hud.observer, overlayRoot, panel.root);
+    const screen = el("section", { class: "screen demo-screen", "aria-label": entry.meta.title }, hud.top, hud.note, hud.observer, overlayRoot, panel.root);
     panel.setBack(() => this.go("menu"));
     panel.onCollapseChange = (c) => screen.classList.toggle("rail", c);
     loading.remove();

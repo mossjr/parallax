@@ -4,7 +4,7 @@ import type { FlatParams, LatLon, StarCatalogue } from "../../contracts/core";
 import { formatClock, startOfLocalDay, sunDay, flatLightDay, dayLengthHours, subsolarPoint, sunAngularDiameterDeg, flatSunSizeRange, OBSERVED_SUN_DIAMETER, type SunDay, type FlatLightDay } from "../../core";
 import { currentSettings, setLabelPref } from "../../app/settings";
 import { discSection, flatMapSelectorSection, flatParametersSection, lightRadiusHint } from "../../app/shared";
-import { SAYS_NOTHING, flatNoteControl, gateNow, whyNot } from "../../app/flatGate";
+import { SAYS_NOTHING, flatNoteControl, gateNow, sunParamsRule, whatIfLabel, whyNot } from "../../app/flatGate";
 import { fmtKm } from "../../app/units";
 import { el } from "../../ui/dom";
 import { icon } from "../../ui/icons";
@@ -159,7 +159,7 @@ function create(ctx: DemoContext): DemoInstance {
       labelsSection(),
       discSection(state, ctx.panel, { observer: true, lit: { controlId: "p-light-r", baseHint: lightRadiusHint(core.DEFAULT_FLAT_PARAMS.lightRadiusKm) } }),
       flatMapSelectorSection(state),
-      flatParametersSection(state, core, ["sunHeightKm", "sunDiameterKm", "lightRadiusKm"], "Flat model: the sun"),
+      flatParametersSection(state, core, ["sunHeightKm", "sunDiameterKm", "lightRadiusKm"], "Flat model: the sun", { panel: ctx.panel, rule: sunParamsRule }),
     ];
   };
 
@@ -318,6 +318,7 @@ function create(ctx: DemoContext): DemoInstance {
         id: "sun-out-flat",
         text: sunFlatText,
         kind: "sun",
+        whatIf: whatIfLabel("sun"),
         anchor(out, f) {
           if (!outside(f) || f.morph < 0.5 || !currentSettings().labels.sun || !sunFlat || !gateNow(f.state, "sun").shows) return false;
           world(sunFlat.object, out);
@@ -424,6 +425,7 @@ function create(ctx: DemoContext): DemoInstance {
         id: "sun",
         text: "Sun",
         kind: "sun",
+        whatIf: whatIfLabel("sun"),
         detail: undefined,
         anchor(out, f) {
           if (f.mode !== "observer" || !currentSettings().labels.sun) return false;

@@ -10,6 +10,8 @@ import { photoControl } from "./photo";
 import { discScaleSection, type DiscScaleSectionOptions } from "../ui/discScaleControl";
 import { flatMapSection } from "../ui/flatMapControl";
 import { activeFlatModel } from "./flatModel";
+import { unusedLineControl, type UnusedRule } from "./flatGate";
+import type { FlatModelId } from "../contracts/core";
 import { activeDiscScale } from "./discScale";
 import { quickPlaceAt, quickPlaceGroups } from "./places";
 
@@ -422,7 +424,7 @@ export type FlatParamKey = "sunHeightKm" | "sunDiameterKm" | "lightRadiusKm" | "
  * The flat model's stated assumptions. Each demo asks only for the ones that matter to it (star trails: how high the star dome is;
  * sunrise and sunset: the sun's height and size and the radius of its light), so nothing irrelevant is on screen.
  */
-export function flatParametersSection(state: Store<SharedState>, core: SkyCoreApi, keys: readonly FlatParamKey[], title = "Flat model parameters"): PanelSection {
+export function flatParametersSection(state: Store<SharedState>, core: SkyCoreApi, keys: readonly FlatParamKey[], title = "Flat model parameters", unused?: { panel: { update(id: string, p: { hidden?: boolean }): void }; rule: (m: FlatModelId) => UnusedRule }): PanelSection {
   const f = state.get().flat;
   const def = core.DEFAULT_FLAT_PARAMS;
   const slider = (id: string, label: string, hint: string, key: "sunHeightKm" | "sunDiameterKm" | "lightRadiusKm" | "starApexHeightKm"): Control => ({
@@ -454,6 +456,7 @@ export function flatParametersSection(state: Store<SharedState>, core: SkyCoreAp
     collapsible: true,
     defaultOpen: false,
     controls: [
+      ...(unused ? [unusedLineControl(state, unused.panel, "params-unused", unused.rule, ["params-note", ...keys.map((k) => all[k].id), "p-reset"])] : []),
       { type: "note", id: "params-note", label: "About", text: "The flat model needs stated assumptions. These are ours, they are adjustable, and none is hidden." },
       ...keys.map((k) => all[k]),
       {

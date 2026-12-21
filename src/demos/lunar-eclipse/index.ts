@@ -258,6 +258,7 @@ function create(ctx: DemoContext): DemoInstance {
       selenelionNote: selNote,
       selenelionRoot: selCard.root,
       flatRoot: flat.root,
+      flatOpen: (state.get().flat.model ?? "monopole") !== "monopole",
       acrossHost,
       photosRoot: photos.root,
       mountObservers: (h) => {

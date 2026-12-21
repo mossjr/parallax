@@ -43,7 +43,7 @@ describe("the wiring", () => {
   });
   it("the shell tells it when the demo changes, and only a demo with compareModels offers Side by side", () => {
     expect(shell).toMatch(/get compareAvailable\(\): boolean \{\s+return this\.screen === "demo" && !!this\.demo\?\.entry\?\.meta\.compareModels;/);
-    expect(main).toMatch(/shell\.onScreenChange = \(\) => modelBead\.refresh\(\)/);
+    expect(main).toMatch(/shell\.onScreenChange = \(\) => \{\s*modelBead\.refresh\(\)/);
   });
   it("sits one slot right of the mute bead (inside the .player wrapper), same glass and size, and moves with it on a phone", () => {
     expect(css).toMatch(/\.model-bead \{ position: fixed; left: calc\(var\(--panel-margin\) \+ var\(--bead\) \+ 12px\); bottom: var\(--panel-margin\);/);

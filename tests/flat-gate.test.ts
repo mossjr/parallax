@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { createStore } from "../src/app/store";
-import { SAYS_NOTHING, bodiesOf, flatNote, flatNoteControl, gateOf } from "../src/app/flatGate";
+import { bodiesOf, flatNote, flatNoteControl, gateOf, moonLockRule, moonParamsRule, stageNotice, sunParamsRule, whatIfLabel } from "../src/app/flatGate";
 import type { SharedState } from "../src/contracts/app";
 import { DEFAULT_FLAT_PARAMS } from "../src/core";
 import { FLAT_MODULE_BODIES, flatSupport } from "../src/core/flat-model-support";
@@ -94,41 +94,87 @@ describe("the cards", () => {
     return { state, host, m };
   };
 
-  it("nothing on the monopole; on bi-polar Sunrise the 'This model doesn't say' card with the reasons, no numbers and no What-if card", () => {
+  const rowsOf = (h: HTMLElement): { chip: string; text: string }[] => [...h.querySelectorAll(".fm-state-row")].map((r) => ({ chip: r.querySelector(".fm-chip")!.textContent!, text: r.textContent! }));
+
+  it("nothing on the monopole; on bi-polar Sunrise one block with a 'Doesn't say' row per body (the Sun, the lit area), no numbers and no What-if row", () => {
     const a = mount("monopole", "sunrise-sunset");
-    expect(a.host.querySelector(".fm-pred")).toBeNull();
+    expect(a.host.querySelector(".fm-state")).toBeNull();
     a.m.dispose();
     const b = mount("bipolar", "sunrise-sunset");
-    const none = b.host.querySelector(".fm-pred.is-none")!;
-    expect(none.querySelector(".fm-none")!.textContent).toBe(`${SAYS_NOTHING}.`);
-    expect(none.querySelector(".fm-chip")!.textContent).toBe("Doesn\u2019t say");
-    expect(none.textContent).toContain("The Sun:");
-    expect(none.textContent).toContain("The lit area:");
-    expect(b.host.querySelector(".fm-pred.is-whatif")).toBeNull();
-    expect(/\d/.test(none.querySelector(".fm-none")!.textContent!)).toBe(false);
+    expect(b.host.querySelectorAll(".fm-state").length).toBe(1);
+    const rows = rowsOf(b.host);
+    expect(rows.map((r) => r.chip)).toEqual(["Doesn\u2019t say", "Doesn\u2019t say"]);
+    expect(rows[0]!.text).toContain("The Sun:");
+    expect(rows[1]!.text).toContain("Where the light reaches:");
+    expect(b.host.querySelector(".fm-chip.is-whatif")).toBeNull();
     b.m.dispose();
   });
 
-  it("the rectangle: a dashed What-if card that says whose construction it is, never the model's claim, and a 'doesn't say' card for the lit area; it follows the shared setting", async () => {
+  it("the rectangle: a What-if row that says whose construction it is, never the model's claim, and a 'Doesn't say' row for the lit area; it follows the shared setting", async () => {
     const x = mount("periodic", "sunrise-sunset");
-    const wi = x.host.querySelector(".fm-pred.is-whatif")!;
-    expect(wi.querySelector(".fm-chip")!.textContent).toBe("What if");
-    expect(wi.textContent).toContain("our construction, not the model\u2019s claim");
-    expect(x.host.querySelector(".fm-pred.is-none")).not.toBeNull();
-    // the setting changes: the cards follow
+    const rows = rowsOf(x.host);
+    expect(rows[0]!.chip).toBe("What if");
+    expect(rows[0]!.text).toContain("Our construction, not the model\u2019s claim");
+    expect(rows.some((r) => r.chip === "Doesn\u2019t say")).toBe(true);
     x.state.set({ flat: { ...x.state.get().flat, model: undefined } });
     await new Promise((r) => setTimeout(r, 0));
-    expect(x.host.querySelector(".fm-pred")).toBeNull();
+    expect(x.host.querySelector(".fm-state")).toBeNull();
     x.state.set({ flat: { ...x.state.get().flat, model: "bipolar" } });
     await new Promise((r) => setTimeout(r, 0));
-    expect(x.host.querySelector(".fm-pred.is-whatif")).toBeNull();
-    expect(x.host.querySelector(".fm-pred.is-none")).not.toBeNull();
+    expect(x.host.querySelector(".fm-chip.is-whatif")).toBeNull();
+    expect(x.host.querySelector(".fm-chip.is-none")).not.toBeNull();
     x.m.dispose();
+  });
+
+  it("bi-polar stars: the stated centres, then ours for the height (Stated + Ours rows)", () => {
+    const b = mount("bipolar", "star-trails");
+    expect(rowsOf(b.host).map((r) => r.chip)).toEqual(["Stated", "Ours"]);
+    b.m.dispose();
+  });
+
+  it("the stage's one notice names what is not drawn, in Aditya's words, and is null on the monopole", () => {
+    expect(stageNotice("monopole", bodiesOf("sunrise-sunset"))).toBeNull();
+    expect(stageNotice("bipolar", bodiesOf("sunrise-sunset"))).toBe("The Sun and where its light reaches: this model doesn\u2019t say, so neither is drawn.");
+    expect(stageNotice("periodic", bodiesOf("sunrise-sunset"))).toBe("Where the light reaches: this model doesn\u2019t say, so no lit area or terminator is drawn.");
+    expect(stageNotice("bipolar", bodiesOf("lunar-eclipse"))).toBe("The Sun, the Moon and the Earth\u2019s shadow: this model doesn\u2019t say, so none is drawn.");
+    expect(stageNotice("plane", bodiesOf("lunar-eclipse"))).toBe("The Earth\u2019s shadow on the Moon: this model doesn\u2019t say, so none is drawn.");
+    expect(stageNotice("bipolar", bodiesOf("star-trails"))).toBeNull();
   });
 
   it("no card says a map is right or wrong", () => {
     const all = MODELS.flatMap((m) => (Object.keys(FLAT_MODULE_BODIES) as (keyof typeof FLAT_MODULE_BODIES)[]).map((mod) => mount(m, mod).host.textContent ?? "")).join(" ").toLowerCase();
     for (const bad of ["impossible", "wrong", "hoax", "debunk", "proves", "lie"]) expect(all).not.toMatch(new RegExp(`\\b${bad}\\b`));
+  });
+});
+
+describe("parameters a map does not use become one line (no disabled sliders), and the settings are kept", () => {
+  it("the Sun's sliders: all unused on bi-polar; only the light radius on the plane and the rectangle; none on the monopole", () => {
+    expect(sunParamsRule("monopole")).toEqual({ hide: [], line: null });
+    const b = sunParamsRule("bipolar");
+    expect(b.hide).toEqual(expect.arrayContaining(["p-sun-h", "p-sun-d", "p-light-r"]));
+    expect(b.line).toMatch(/^Not used by the Bi-polar map: no source gives the Sun\u2019s hour-by-hour path or a lit area/);
+    for (const m of ["periodic", "plane"] as const) expect(sunParamsRule(m).hide).toEqual(["p-light-r"]);
+  });
+  it("the Moon's sliders and the lock: nothing to set on bi-polar; no face rule or lock off the monopole", () => {
+    expect(moonParamsRule("monopole").line).toBeNull();
+    expect(moonParamsRule("bipolar").hide).toEqual(expect.arrayContaining(["p-moon-h", "p-moon-d"]));
+    expect(moonParamsRule("periodic").hide).toEqual(["p-moon-face"]);
+    expect(moonLockRule("monopole").line).toBeNull();
+    for (const m of ["bipolar", "periodic", "plane"] as const) {
+      expect(moonLockRule(m).hide).toEqual(expect.arrayContaining(["face-lock", "lock-place"]));
+      expect(moonLockRule(m).line).toContain("Wilson mode still works.");
+    }
+  });
+});
+
+describe("the stage and the panel carry the state", () => {
+  it("a label is dashed only while the flat map shows and the body is a what-if on it", () => {
+    const at = (morph: number, model: string) => ({ morph, state: { flat: { model } } });
+    expect(whatIfLabel("sun")(at(1, "periodic"))).toBe(true);
+    expect(whatIfLabel("sun")(at(1, "plane"))).toBe(true);
+    expect(whatIfLabel("sun")(at(0, "periodic"))).toBe(false);
+    expect(whatIfLabel("sun")(at(1, "monopole"))).toBe(false);
+    expect(whatIfLabel("sun")(at(1, "bipolar"))).toBe(false);
   });
 });
 

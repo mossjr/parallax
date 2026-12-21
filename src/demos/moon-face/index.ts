@@ -3,7 +3,7 @@ import type { DemoContext, DemoInstance, DemoModule, FrameInfo, PanelSection } f
 import type { MoonFaceRule, MoonView, Place } from "../../contracts/core";
 import { currentSettings, setLabelPref } from "../../app/settings";
 import { discSection, flatMapSelectorSection, pickedPlace } from "../../app/shared";
-import { SAYS_NOTHING, flatNoteControl, gateNow, whyNot } from "../../app/flatGate";
+import { SAYS_NOTHING, flatNoteControl, gateNow, moonLockRule, moonParamsRule, unusedLineControl, whatIfLabel, whyNot } from "../../app/flatGate";
 import { parseFlatModel } from "../../core/flat-models";
 import { distanceUnit, fmtKm, fmtKmValue, kmSlider, kmToControl } from "../../app/units";
 import { MOON_PARAM_RANGES } from "../../core/ranges";
@@ -432,6 +432,7 @@ function create(ctx: DemoContext): DemoInstance {
       const flat = model === "flat";
       labels.set({
         id: "moon-out",
+        whatIf: whatIfLabel("moon"),
         text: "Moon",
         detail: flat ? flatMoonDetail() : tsLabelOn && tsInfo ? `True scale · ${fmtKm(tsInfo.diameterKm, 0)} across, ${fmtKm(tsInfo.distanceKm, 0)} away` : "Drawn nearer than it is · not to scale",
         kind: "moon",
@@ -476,6 +477,7 @@ function create(ctx: DemoContext): DemoInstance {
       id: "moon-obs",
       text: "Moon",
       kind: "moon",
+      whatIf: whatIfLabel("moon"),
       anchor(out, f) {
         if (!currentSettings().labels.moon || f.mode !== "observer") return false;
         const v = f.morph < 0.5 ? gView : fView;
@@ -635,6 +637,7 @@ function create(ctx: DemoContext): DemoInstance {
             hint: "Globe model. Eases the camera out while the Moon moves to its real distance and size, holds for two seconds, then returns to exactly where you were. Click or Esc cuts it short.",
             onClick: () => toggleTrueScale(),
           },
+          unusedLineControl(state, panel, "lock-unused", moonLockRule, ["lock-note", "face-lock", "lock-place", "lock-angle", "lock-far"]),
           {
             type: "note",
             id: "lock-note",
@@ -710,6 +713,7 @@ function create(ctx: DemoContext): DemoInstance {
         collapsible: true,
         defaultOpen: false,
         controls: [
+          unusedLineControl(state, panel, "params-unused", moonParamsRule, ["params-note", "p-moon-h", "p-moon-d", "p-moon-magnify", "p-moon-face", "globe-dist", "p-moon-reset"]),
           { type: "note", id: "params-note", label: "About", text: "The flat model needs stated assumptions about the Moon. These are ours, they are adjustable, and none is hidden. Libration (the Moon's rocking, up to about 7°) is not modelled." },
           {
             type: "slider",
