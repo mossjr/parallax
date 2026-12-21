@@ -67,6 +67,7 @@ describe("shared disc scale: invariants at k = 2/pi (equator) and other latitude
     expect(r.eastWestFactorAt!).toBeCloseTo(1, 12);
     expect(r.northSouthFactor).toBeCloseTo(matchScale(45), 12);
     expect(discScaleReadout(90, { lat: 90, lon: 0 }).eastWestFactorAt).toBe(1);
+    expect(discScaleReadout(0, { lat: 90, lon: 0 }).eastWestFactorAt).toBeCloseTo(2 / Math.PI, 12); // the pole: the limit is k
   });
   it("the lit circle rescales with k: 9,010 km at the equator scale gives a 12 hour day at the equator; the unscaled km would give no night", () => {
     const k = 2 / Math.PI;
