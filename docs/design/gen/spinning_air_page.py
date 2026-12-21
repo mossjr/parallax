@@ -101,12 +101,6 @@ def spin_row(ccw, text):
     return f'<span class="sa-spinrow">{spin_icon(ccw)}<span>{text}</span></span>'
 
 
-def storm_card(p):
-    north = p["lat"] > 0
-    return (f'<div class="sa-card" role="group" aria-label="{p["name"]}"><b>{p["name"]}</b><span class="sa-sub">{p["where"]} · {p["year"]}</span>'
-            + spin_row(north, ("Northern hemisphere · turns counter-clockwise" if north else "Southern hemisphere · turns clockwise")) + "</div>")
-
-
 def observed_card():
     return ('<div class="sa-observed"><span class="fm-chip is-stated">Observed</span><p>Every tropical cyclone on record turns counter-clockwise in the northern hemisphere and clockwise in the southern.</p>'
             '<p class="photo-credit">Source line: NOAA or Bureau of Meteorology page, title and link from Karan’s table.</p></div>')
@@ -126,54 +120,71 @@ def model_section(flat=False, open_=False):
 
 
 MODE_HINT = {
-    "snow": "Drag or flick the globe to spin it about any axis. The air on top lags behind, then the ground drags it along.",
-    "reality": "The globe turns once a day, sped up. Click the globe to drop a low-pressure centre.",
+    "snow": "Drag or flick the globe to spin it about any axis. Right-drag, Shift-drag or two fingers look around. The air lags, then the ground drags it along.",
+    "reality": "The globe turns once a day, sped up. Click or tap the globe to drop a low-pressure centre (up to 4).",
 }
 REF_HINT = {
-    "space": "You float beside the Earth. The globe turns, and the air keeps close to a straight path.",
+    "space": "You float beside the Earth. The globe turns, and moving air keeps its heading while the ground turns under it.",
     "earth": "You ride with the ground. The ground holds still, and the same air curves.",
 }
+EARTH_SPIN_HINT = "In the Earth view the ground holds still while you spin it, so only the air moves."
 LABEL_REALITY = "Spin at Earth’s rate"   # Arjun's brief says "Simulate reality"; see the note on wording
 
 
-def air_section(mode="snow", ref="space", sel=None, none=False, spin_on=True):
-    modeseg = seg("What the globe does", [("snow", "Snow globe"), ("reality", LABEL_REALITY)], 0 if mode == "snow" else 1, MODE_HINT[mode])
+def air_section(mode="snow", ref="space", sel=None, none=False, spin_on=True, seeds=0, picked=False):
+    hint = MODE_HINT[mode] + (" " + EARTH_SPIN_HINT if (mode == "snow" and ref == "earth") else "")
+    modeseg = seg("What the globe does", [("snow", "Snow globe"), ("reality", LABEL_REALITY)], 0 if mode == "snow" else 1, hint)
     refseg = seg("Reference", [("space", "Space"), ("earth", "Earth")], 0 if ref == "space" else 1, REF_HINT[ref])
     if mode == "snow":
         ctl = field("", btn("Stop the globe", "primary", disabled=not spin_on))
         ctl += push_pad()
-        ctl += seg("After you let go", [("keep", "Keeps spinning"), ("slow", "Slows down")], 1, "How the globe itself behaves.")
-        ctl += slider("How hard the ground drags the air", "Middle", 50, [(0.04, "Slippery"), (0.5, "Middle"), (0.96, "Sticky")], "More drag and the air catches up sooner.")
-        ctl += field("", btn("Calm the air", "quiet"))
     else:
         ctl = field("", btn("Pause time", "primary", ICON["pause"]))
-        ctl += slider("Time speed", "3 hours per second", 45, [(0.15, "1 h/s"), (0.45, "3 h/s"), (0.8, "6 h/s")], "How much Earth time passes each second.")
-        ctl += slider("Storm seed strength", "Medium", 50, [(0.04, "Weak"), (0.5, "Medium"), (0.96, "Strong")], "How deep the low-pressure centre is.")
-        ctl += field("", f'<div class="chips">{toggle("Show the band where nothing turns")}</div>', "About 5° either side of the equator.")
-        ctl += field("", btn("Remove storms", "quiet", disabled=none))
+        ctl += slider("One day lasts", "24 s", 25, [(0.03, "12 s"), (0.25, "24 s"), (0.97, "60 s")], "How fast the globe turns. A day is 24 hours of Earth time whichever you choose.")
+        ctl += slider("Storm strength", "Medium", 50, [(0.04, "Weak"), (0.5, "Medium"), (0.96, "Strong")], "How deep the low-pressure centre is. Drawn about 4 times larger than a real storm so it can be seen.")
+        ctl += field("", f'<div class="chips">{toggle("Show the band near the equator")}</div>', "About 5° either side of the equator.")
+        ctl += field("", f'<div class="sa-pair">{btn("Remove this storm", "quiet", disabled=not picked)}{btn("Clear all", "quiet", disabled=seeds == 0)}</div>')
     return sec("air", "Spinning air", modeseg + refseg + ctl, True, "wind")
 
 
+TRACK_SRC = "NOAA NHC HURDAT2"   # placeholder name: Karan's table decides the source id for each storm
+
+
+def storm_card(p):
+    north = p["lat"] > 0
+    word = "counter-clockwise" if north else "clockwise"
+    return (f'<div class="sa-card" role="group" aria-label="{p["name"]}"><b>{p["name"]}</b><span class="sa-sub">{p["where"]} · {p["year"]}</span>'
+            + spin_row(north, f'{"Northern" if north else "Southern"} hemisphere · recorded: {word}')
+            + f'<span class="sa-sub">Track from {TRACK_SRC}. The air is the model’s. The low follows the recorded path.</span>'
+            + '<span class="sa-compare"><span>Model turns</span><b>' + word.capitalize() + '</b><span>Recorded</span><b>' + word.capitalize() + '</b></span></div>')
+
+
 def storms_section(sel=None, open_=True):
-    body = presets(sel) + (storm_card(next(p for p in air.PRESETS if p["id"] == sel)) if sel else '<p class="hint">Choose a storm to drop its seed and see how it turned.</p>')
+    body = presets(sel) + (storm_card(next(p for p in air.PRESETS if p["id"] == sel)) if sel else '<p class="hint">Choose a storm to place its low on the recorded track and see how the air turns.</p>')
     return sec("storms", "Storms on record", body, open_, "cam")
 
 
-def predict_section(lat=26.0, lon=-89.0, flat_view=False, open_=True):
+def predict_section(lat=26.0, lon=-89.0, flat_view=False, open_=True, spin_val="+0.031", life="Holding · day 1.5"):
     ns = "N" if lat >= 0 else "S"
     ew = "W" if lon < 0 else "E"
     f = air.f_of(lat)
     t = air.inertial_h(lat)
     word = air.spin_word(lat)
+    sense = word.capitalize() if word != "none" else "No turning"
+    near_eq = word == "none"
     rows = fs.readout("Storm seed at", f"{abs(lat):.1f}° {ns}, {abs(lon):.1f}° {ew}", "default")
-    rows += fs.readout("Globe model predicts", word.capitalize() if word != "none" else "No turning", "model-globe")
+    rows += fs.readout("Globe model predicts", sense, "model-globe")
     rows += fs.readout("Flat model predicts", "", none=True)
-    rows += fs.readout("Observed", word.capitalize() if word != "none" else "No storms form here", "observed")
-    rows += fs.readout("Globe: Coriolis strength f", air.sci(abs(f)), "model-globe", "per s")
-    rows += fs.readout("Globe: inertial circle", f"{t:.1f}", "model-globe", "h")
-    blk = ""
+    rows += fs.readout("Observed", word.capitalize() if not near_eq else "No storms form here", "observed")
+    rows += fs.readout("Coriolis strength f at the seed", air.sci(abs(f)), "model-globe", "per s")
+    rows += fs.readout("Inertial circle, Earth time", f"{t:.1f}", "model-globe", "h")
+    rows += fs.readout("Inertial circle, on screen", f"{24.0 / (2 * abs(math.sin(math.radians(lat)))):.0f}", "model-globe", "s") if not near_eq else ""
+    rows += fs.readout("Simulated spin", ("None: the low fills" if near_eq else f"{sense} {spin_val} R² per s"), "default")
+    rows += fs.readout("Storm life", life, "default")
+    if near_eq:
+        rows += '<p class="note fm-unused">Too close to the equator: the Coriolis term is too weak to turn the inflow, so the low fills.</p>'
     if flat_view:
-        blk = fs.state_block([("D", "Why air turns:", "the flat model’s sources, as far as we have found, give no rule for why it turns."),
+        blk = fs.state_block([("D", "Why air turns:", "the sources state no cause for the spin of cyclones."),
                               ("D", "How air moves over the map:", "no source gives it, so no air is drawn.")])
         rows = blk + fs.readout("Flat model predicts", "", none=True) + fs.readout("Observed", "Counter-clockwise in the north, clockwise in the south", "observed")
     return sec("predict", "What each model predicts", rows, open_, "cam")
@@ -207,12 +218,23 @@ def tag(x, y, text, dashed=False, anchor="start", colour=IVORY):
             f'<text x="{x0 + 11:.1f}" y="{y + 4.5:.1f}" fill="{colour}" font-size="12" {FONT}>{text}</text>')
 
 
+def stars_svg(view, n=140, seed=3):
+    """about 300 fixed points in the app (inertial places); here a still sample, outside the globe, just so Space reads as space"""
+    rng = random.Random(seed)
+    out = []
+    while len(out) < n:
+        x, y = rng.uniform(0, W), rng.uniform(0, H)
+        if math.hypot(x - view.cx, y - view.cy) > view.R * 1.06 and x < W - 372:
+            out.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{rng.choice([.7, .9, 1.2])}" fill="#F6F1E6" fill-opacity="{rng.choice([.25, .4, .6])}"/>')
+    return "".join(out)
+
+
 def globe_svg(view, band=False):
     cx, cy, R = view.cx, view.cy, view.R
     gid = uid("gl")
     land = geo.land_paths_ortho(LAND, view, 2.5)
     grat = geo.graticule_ortho(view, 30, 30)
-    s = (f'<defs><radialGradient id="{gid}" cx="{cx - .3 * R:.0f}" cy="{cy - .35 * R:.0f}" r="{1.5 * R:.0f}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1D3355"/><stop offset="1" stop-color="#0A1526"/></radialGradient>'
+    s = stars_svg(view) + (f'<defs><radialGradient id="{gid}" cx="{cx - .3 * R:.0f}" cy="{cy - .35 * R:.0f}" r="{1.5 * R:.0f}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1D3355"/><stop offset="1" stop-color="#0A1526"/></radialGradient>'
          f'<pattern id="{gid}h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="{IVORY}" stroke-opacity=".38" stroke-width="1.4"/></pattern></defs>'
          f'<circle cx="{cx}" cy="{cy}" r="{R}" fill="url(#{gid})"/><path d="{land}" fill="#2B4163" fill-opacity=".9"/><path d="{grat}" fill="none" stroke="{IVORY}" stroke-opacity=".09"/>')
     if band:
@@ -334,9 +356,8 @@ def ghost_seed(view, lat, lon, text, plain=False):
     return s + tag(x + 32, y - 28, text)
 
 
-def storm_marks(view, p, ccw, ref):
+def storm_marks(view, p, ccw, ref, r=96, label=None, selected=False, combined=None):
     (x, y), _ = view.proj(air.vec(p["lon"], p["lat"]))
-    r = 96
     a0, a1 = (-60, -330) if ccw else (-120, 150)   # screen angles; decreasing = counter-clockwise on the screen
     pts = [(x + r * math.cos(math.radians(a)), y + r * math.sin(math.radians(a))) for a in np.linspace(a0, a1, 40)]
     d = "M" + "L".join(f"{px:.1f},{py:.1f}" for px, py in pts)
@@ -344,9 +365,14 @@ def storm_marks(view, p, ccw, ref):
     if ref == "earth":
         s += f'<path d="{d}" fill="none" stroke="{IVORY}" stroke-width="2" stroke-linecap="round" stroke-opacity=".9"/>'
         s += arrow_head(pts[-1], (pts[-1][0] - pts[-3][0], pts[-1][1] - pts[-3][1]), 10)
-        s += tag(x + 16, y - r - 24, "Counter-clockwise" if ccw else "Clockwise")
-    s += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="8" fill="#8DB6DD" fill-opacity=".3" stroke="{STEEL}" stroke-width="2"/><text x="{x:.1f}" y="{y + 4:.1f}" text-anchor="middle" fill="{IVORY}" font-size="11" font-weight="600" {FONT}>L</text>'
-    s += tag(x + 16, y + r + 30, f'{p["name"]} · seed')
+        if not combined:
+            s += tag(x + 16, y - r - 24, "Counter-clockwise" if ccw else "Clockwise")
+    ring = f'<circle cx="{x:.1f}" cy="{y:.1f}" r="15" fill="none" stroke="{IVORY}" stroke-width="2"/>' if selected else ""
+    s += ring + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="8" fill="#8DB6DD" fill-opacity=".3" stroke="{STEEL}" stroke-width="2"/><text x="{x:.1f}" y="{y + 4:.1f}" text-anchor="middle" fill="{IVORY}" font-size="11" font-weight="600" {FONT}>L</text>'
+    if combined:   # one tag, above a northern storm and below a southern one, so two storms never share a gap
+        s += tag(x - 20, (y - r - 24) if ccw else (y + r + 30), combined)
+    else:
+        s += tag(x + 16, y + r + 30, label or f'{p["name"]} · seed')
     if ref == "space":
         e, _n = air.enu(air.vec(p["lon"], p["lat"]))
         q = air.vec(p["lon"], p["lat"])
@@ -363,18 +389,19 @@ def screen(svg, top, panel_html, hint, legend="", extra="", w=W, h=H):
             f'<div class="sa-beads">{fs.CLUSTER}</div><p class="sa-hint">{hint}</p>{legend}{panel_html}</div>')
 
 
-def legend(ref):
+def legend(ref, storms=False):
     rel = "the ground" if ref == "earth" else "space"
+    more = '<span class="sa-legend-2">Storms are drawn about 4 times larger than real ones so they can be seen.</span>' if storms else ""
     return (f'<div class="sa-legend"><svg width="46" height="12" viewBox="0 0 46 12" aria-hidden="true"><path d="M2 6H40" stroke="{AIR}" stroke-width="1.6" stroke-linecap="round" stroke-opacity=".45"/><path d="M20 6H40" stroke="{AIR}" stroke-width="1.8" stroke-linecap="round"/>'
-            f'<circle cx="41" cy="6" r="2" fill="{AIR}"/></svg><span>Streaks are air. Longer and brighter means faster, as seen from {rel}.</span></div>')
+            f'<circle cx="41" cy="6" r="2" fill="{AIR}"/></svg><span>Streaks are air. Longer and brighter means faster, as seen from {rel}.{more}</span></div>')
 
 
 def pill_text(ref):
     return ds.pill("Globe model · outside view · " + ("Space frame" if ref == "space" else "Earth frame"))
 
 
-HINT_SNOW = "Drag or flick to spin · Scroll to zoom"
-HINT_REAL = "Click the globe to drop a storm seed · Drag to look around · Scroll to zoom"
+HINT_SNOW = "Drag or flick to spin · Right-drag to look around · Scroll to zoom"
+HINT_REAL = "Click to drop a storm · Drag to look around · Scroll to zoom"
 
 
 def snow_screen(stage, ref):
@@ -388,20 +415,20 @@ def snow_screen(stage, ref):
         svg += dots(view, seeds, 1.4, .5) + ghost_pointer(405, 312)
         pan = panel(model_section() + air_section("snow", ref, spin_on=False) + storms_section(None, False) + predict_section(open_=False) + gallery_section(open_=False))
         return screen(svg, pill_text(ref), pan, HINT_SNOW, legend(ref))
-    svg += axis_line(view, axis, 1.3) + spin_ring(view, axis, "Spin 0.8 turns a minute", r=0.26, h=1.1, labelpos=(470, 62))
+    svg += axis_line(view, axis, 1.3) + spin_ring(view, axis, "Spin: one turn every 5 s", r=0.26, h=1.1, labelpos=(470, 62))
     if ref == "space":
         svg += dots(view, seeds, 1.4, .5)
         # a few short tails: the air has barely moved while the globe has
         svg += streaks(view, seeds[:140], air.solid_field(axis, 0.12, 0.2), 4, 0.03, 2.0, .8)
-        extra = '<div class="sa-callout" style="left:16px;top:68px"><b>Just after a flick</b><span>The globe turns under the camera. The air has barely moved.</span></div>'
+        extra = '<div class="sa-callout" style="left:16px;top:68px"><b>Just after a flick</b><span>The globe turns under the camera. The air lags behind it.</span></div>'
     else:
         svg += streaks(view, seeds[:190], air.solid_field(axis, 0.5, 0.9, [0.7, -0.5, 0.3]), 14, 0.034, min_len=6.0, boost=0.8, width=1.3)
-        extra = '<div class="sa-callout" style="left:16px;top:68px"><b>A moment later</b><span>The ground holds still on screen. The air slides and swirls over it.</span></div>'
+        extra = '<div class="sa-callout" style="left:16px;top:68px"><b>A moment later</b><span>You ride with the ground, so it holds still while you spin it. Only the air moves, sliding and swirling over it.</span></div>'
     pan = panel(model_section() + air_section("snow", ref) + storms_section(None, False) + predict_section(open_=False) + gallery_section(open_=False))
     return screen(svg, pill_text(ref), pan, HINT_SNOW, legend(ref), extra)
 
 
-def storm_screen(pid, ref, band=False, ghost=None, empty=False):
+def storm_screen(pid, ref, band=False, ghost=None, empty=False, filling=None):
     p = next(q for q in air.PRESETS if q["id"] == pid) if pid else None
     rng = random.Random(21)
     if p:
@@ -409,23 +436,56 @@ def storm_screen(pid, ref, band=False, ghost=None, empty=False):
         ccw = p["lat"] > 0
     else:
         view = geo.Ortho(-70, 22, 300, 390, 340)
-    svg = globe_svg(view, band)
+    svg = globe_svg(view, band) + axis_line(view, [0, 0, 1], 1.22)
     extra = ""
     if p:
         sp = ref == "space"
         fn = air.storm_field(p["lat"], p["lon"], 1 if ccw else -1, 1.0, 0.12 if sp else 1.0)
         svg += dots(view, view_seeds(view, 160, rng), 1.2, .28)
         svg += streaks(view, storm_seeds(p["lat"], p["lon"], 105 if not sp else 90, rng), fn, 16, 0.02 if not sp else 0.016, min_len=4.0, boost=0.85, scale=60.0, width=1.2)
-        svg += storm_marks(view, p, ccw, ref)
+        svg += storm_marks(view, p, ccw, ref, selected=True)
         if sp:
-            extra = '<div class="sa-callout" style="left:16px;top:68px"><b>Seen from space</b><span>The air keeps close to straight paths. The curve you see on Earth is the ground turning beneath them.</span></div>'
+            extra = '<div class="sa-callout" style="left:16px;top:68px"><b>Seen from space</b><span>Moving air keeps its heading while the ground turns under it. The curve you see on Earth is that turn.</span></div>'
     else:
         svg += dots(view, view_seeds(view, 200, rng), 1.3, .4)
     if ghost:
         svg += ghost_seed(view, *ghost)
-    sel = pid
-    pan = panel(model_section() + air_section("reality", ref, sel, none=p is None) + storms_section(sel) + predict_section(p["lat"], p["lon"], open_=False) if p else model_section() + air_section("reality", ref, None, none=True) + storms_section(None))
-    return screen(svg, pill_text(ref), pan, HINT_REAL, legend(ref), extra)
+    if filling:
+        (x, y), _ = view.proj(air.vec(filling[1], filling[0]))
+        svg += (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="26" fill="none" stroke="{IVORY}" stroke-width="1.8" stroke-dasharray="3 4" stroke-opacity=".7"/>'
+                f'<circle cx="{x:.1f}" cy="{y:.1f}" r="8" fill="#8DB6DD" fill-opacity=".15" stroke="{STEEL}" stroke-width="1.6" stroke-dasharray="3 3"/><text x="{x:.1f}" y="{y + 4:.1f}" text-anchor="middle" fill="{IVORY}" fill-opacity=".7" font-size="11" font-weight="600" {FONT}>L</text>'
+                + tag(x + 34, y + 4, "Filling: too close to the equator to turn", dashed=True))
+    if p:
+        pan = panel(model_section() + air_section("reality", ref, pid, seeds=1, picked=True) + storms_section(pid) + predict_section(p["lat"], p["lon"], open_=True))
+    elif filling:
+        pan = panel(model_section() + air_section("reality", ref, None, seeds=1, picked=True) + predict_section(filling[0], filling[1], open_=True, life="Filling fast"))
+    else:
+        pan = panel(model_section() + air_section("reality", ref, None, none=True) + storms_section(None))
+    return screen(svg, pill_text(ref), pan, HINT_REAL, legend(ref, bool(p or filling)), extra)
+
+
+def pair_screen():
+    """two seeds dropped by hand, one each side of the equator: the two turn opposite ways"""
+    rng = random.Random(9)
+    view = geo.Ortho(-70, 0, 300, 390, 340)
+    seeds = [dict(name="Storm 1", lat=20.0, lon=-70.0), dict(name="Storm 2", lat=-20.0, lon=-70.0)]
+    svg = globe_svg(view) + axis_line(view, [0, 0, 1], 1.22) + dots(view, view_seeds(view, 120, rng), 1.2, .25)
+    for s in seeds:
+        ccw = s["lat"] > 0
+        fn = air.storm_field(s["lat"], s["lon"], 1 if ccw else -1, 1.0, 1.0, r0_km=700.0, reach_km=1900.0)
+        svg += streaks(view, storm_seeds(s["lat"], s["lon"], 80, rng, 1500), fn, 16, 0.02, min_len=4.0, boost=0.85, scale=60.0, width=1.2)
+    for s in seeds:
+        svg += storm_marks(view, s, s["lat"] > 0, "earth", r=70, selected=s is seeds[0], combined=f'{s["name"]} · {abs(s["lat"]):.0f}° {"N" if s["lat"] > 0 else "S"} · {"counter-clockwise" if s["lat"] > 0 else "clockwise"}')
+    pan = panel(model_section() + air_section("reality", "earth", None, seeds=2, picked=True) + predict_section(20.0, -70.0, open_=True, spin_val="+0.034", life="Forming · day 0.4"))
+    return screen(svg, pill_text("earth"), pan, HINT_REAL, legend("earth", True))
+
+
+TRACKS = {   # DRAWING positions only (lat, lon); Karan's cited tracks replace them
+    "katrina": [(23, -76), (25, -80), (26, -85), (27, -89), (29.5, -89.6), (33, -89)],
+    "haiyan": [(7, 150), (9, 140), (10, 131), (11, 125), (12, 118), (18, 108)],
+    "yasi": [(-12, 165), (-14, 158), (-17, 150), (-18, 146), (-19.5, 141)],
+    "catarina": [(-27, -52), (-28.5, -45), (-28.5, -48), (-28, -49.5)],
+}
 
 
 def flat_screen():
@@ -436,16 +496,20 @@ def flat_screen():
            f'<circle cx="{cx}" cy="{cy}" r="3" fill="{IVORY}"/>')
     lab = ""
     for p in air.PRESETS:
-        x, y = disc.proj(p["lon"], p["lat"])
+        pts = [disc.proj(lo, la) for la, lo in TRACKS[p["id"]]]
+        sel = p["id"] == "katrina"
+        svg += f'<path d="M{"L".join(f"{x:.1f},{y:.1f}" for x, y in pts)}" fill="none" stroke="{IVORY}" stroke-width="{3 if sel else 2}" stroke-opacity="{.95 if sel else .6}" stroke-linecap="round" stroke-linejoin="round"/>'
+        svg += arrow_head(pts[-1], (pts[-1][0] - pts[-2][0], pts[-1][1] - pts[-2][1]), 9, IVORY, .9) + f'<circle cx="{pts[0][0]:.1f}" cy="{pts[0][1]:.1f}" r="3.5" fill="{IVORY}"/>'
+        x, y = pts[len(pts) // 2]
         ccw = p["lat"] > 0
-        svg += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="17" fill="#07090D" fill-opacity=".7" stroke="{IVORY}" stroke-width="1.8" stroke-opacity=".9"/><g transform="translate({x - 11:.1f},{y - 11:.1f})" color="{IVORY}">{spin_icon(ccw, 22)}</g>'
-        lab += tag(x + 24, y + 2, p["name"].split(" ", 1)[1])
+        svg += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="15" fill="#07090D" fill-opacity=".75" stroke="{IVORY}" stroke-width="1.6" stroke-opacity=".9"/><g transform="translate({x - 10:.1f},{y - 10:.1f})" color="{IVORY}">{spin_icon(ccw, 20)}</g>'
+        lab += tag(x + 22, y + 2, p["name"].split(" ", 1)[1])
     svg += lab
-    note = ('<div class="fm-st-note"><span class="fm-chip is-none">Doesn’t say</span><span>Why air turns, or how it moves over this map: this model doesn’t say, so no air is drawn. The arrows are observed spins.</span></div>')
-    pan = panel(model_section(True, True) + fm.section("monopole", False) + sec("air", "Spinning air", fs.unused("Not used by the Monopole disc map: no flat-model source we have found states why storms turn or how air moves over it, so there is nothing to simulate. Your globe settings are kept."), True, "wind")
+    note = ('<div class="fm-st-note"><span class="fm-chip is-none">Doesn’t say</span><span>Why air turns, or how it moves over this map: this model doesn’t say, so no air is drawn. Tracks and spins shown are what was recorded.</span></div>')
+    pan = panel(model_section(True, True) + fm.section("monopole", False)
                 + storms_section("katrina", False) + predict_section(26.0, -89.0, flat_view=True) + gallery_section(air.PRESETS[0], 1, 3, open_=False))
     top = ds.pill("Flat model · Monopole disc")
-    return screen(svg, top, pan, "Choose a storm to see it on the map · Scroll to zoom", "", f'<div class="sa-obs">{spin_row(True, "Counter-clockwise in the north")}{spin_row(False, "Clockwise in the south")}<small>Observed</small></div>' + note)
+    return screen(svg, top, pan, "Choose a storm to see its recorded track · Scroll to zoom", "", f'<div class="sa-obs">{spin_row(True, "Counter-clockwise in the north")}{spin_row(False, "Clockwise in the south")}<small>Observed</small></div>' + note)
 
 
 def phone_screen():
@@ -458,7 +522,7 @@ def phone_screen():
     svg += dots(view, view_seeds(view, 90, rng), 1.1, .28) + streaks(view, storm_seeds(p["lat"], p["lon"], 90, rng, 1700), fn, 16, 0.024, min_len=3.0, boost=0.85, scale=40.0, width=1.2)
     (x, y), _ = view.proj(air.vec(p["lon"], p["lat"]))
     svg += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="7" fill="#8DB6DD" fill-opacity=".3" stroke="{STEEL}" stroke-width="2"/>' + tag(x - 46, y - 76, "Clockwise")
-    sheet = ds.panel("Spinning air", air_section("reality", "earth", "yasi") .replace('class="section"', 'class="section"', 1), 359, True)
+    sheet = ds.panel("Spinning air", air_section("reality", "earth", "yasi", seeds=1, picked=True), 359, True)
     return (f'<div class="sa-screen sa-ph" style="width:{w}px;height:{h}px"><svg class="sa-svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" aria-hidden="true">{svg}</svg>'
             f'<div class="sa-top"><span class="chip sa-menu">{ICON["back"]}<span>Menu</span></span></div><div class="sa-ph-pill">{ds.pill("Globe model · Earth frame")}</div>{sheet}</div>')
 
@@ -468,50 +532,54 @@ def build():
     c = []
     c.append("<h2>A · The stage</h2>")
     c.append('<div class="ds-row-f">')
-    c.append(ds.frame("1 · Snow globe, first visit (1100 × 640)", "An outside view only. The air is a scatter of dots at rest. A one-time cue shows how: a pointer follows a short arc and the label says “Drag or flick to spin it”. It plays twice and stops, and never returns once the user has dragged. With reduced motion it is the still picture. Drag spins the globe (there is no camera orbit in this mode); scroll still zooms.", snow_screen("first", "earth"), cls="ds-wide-fig"))
-    c.append(ds.frame("2 · Snow globe, Space frame, just after a flick", "The camera floats beside the Earth. The dashed axis, the curved arrow and the label show the spin the user gave it, whatever axis it is about. The air has barely moved (dots with tiny tails) while the globe turns underneath.", snow_screen("flick", "space"), cls="ds-wide-fig"))
-    c.append(ds.frame("3 · Snow globe, Earth frame, a moment later", "The same moment with the camera riding on the ground. The ground holds still on screen, and the air slides and swirls over it: it lags, then friction drags it along. Streaks are the air; length and brightness show speed relative to the ground.", snow_screen("flick", "earth"), cls="ds-wide-fig"))
-    c.append(ds.frame("4 · " + LABEL_REALITY + ", nothing placed yet", "Drag now looks around, as in every other demo. A click or tap drops a seed. The pointer shows where it would land, with its latitude. The panel’s “On record” chips are the other way in.", storm_screen(None, "earth", ghost=(22.0, -70.0, "Drop a storm seed here · 22° N")), cls="ds-wide-fig"))
-    c.append(ds.frame("5 · Katrina, Earth frame", "The seed is marked with an L and a ring with an arrow: counter-clockwise, in words too. The air flows in and the Coriolis effect turns it. The ground holds still. Positions are for drawing only.", storm_screen("katrina", "earth"), cls="ds-wide-fig"))
-    c.append(ds.frame("6 · The same storm, Space frame", "The camera floats beside the Earth. The ground turns east (the dashed arrow) and the air keeps to nearly straight paths, so the curve disappears: it was the ground turning beneath them. Only the frame changed; the air is the same.", storm_screen("katrina", "space"), cls="ds-wide-fig"))
+    c.append(ds.frame("1 · Snow globe, first visit (1100 × 640)", "An outside view only. The air is a scatter of dots at rest. A one-time cue shows how: a pointer follows a short arc and the label says “Drag or flick to spin it”. It plays twice and stops, and never returns once the user has dragged. With reduced motion it is the still picture. One finger or the primary button grabs the point under it and the globe follows; right-drag, Shift-drag, two fingers and the wheel still look around and zoom (D77).", snow_screen("first", "earth"), cls="ds-wide-fig"))
+    c.append(ds.frame("2 · Snow globe, Space frame (the default), just after a flick", "The camera floats beside the Earth. The dashed axis, the curved arrow and the label show the spin the user gave it, whatever axis it is about. The air lags behind (dots with short tails) while the globe turns underneath.", snow_screen("flick", "space"), cls="ds-wide-fig"))
+    c.append(ds.frame("3 · Snow globe, Earth frame, a moment later", "The same moment with the camera riding on the ground. In the Earth view the globe does not visibly move while you drag, so a one-line hint says so (in the callout and under the mode control) and only the air moves: it lags, then friction drags it along. Streaks are the air; length and brightness show speed relative to the ground.", snow_screen("flick", "earth"), cls="ds-wide-fig"))
+    c.append(ds.frame("4 · " + LABEL_REALITY + ", nothing placed yet", "Drag now looks around, as in every other demo. A click or tap drops a storm seed (up to 4). The pointer shows where it would land, with its latitude. The panel’s “Storms on record” chips are the other way in. A thin axis line and the fixed stars are drawn; in the Earth view the stars slide past.", storm_screen(None, "earth", ghost=(22.0, -70.0, "Drop a storm seed here · 22° N")), cls="ds-wide-fig"))
+    c.append(ds.frame("5 · Katrina, Earth frame (the default here)", "The low sits on the recorded track. It is marked with an L and a ring with an arrow: counter-clockwise, in words too. The air flows in and the Coriolis effect turns it. The ground holds still. The panel’s readout (section “What each model predicts”, below the fold here; frame 14 shows it open) gives f at the seed, the inertial circle in both clocks, the simulated spin and the storm’s life. Positions are for drawing only.", storm_screen("katrina", "earth"), cls="ds-wide-fig"))
+    c.append(ds.frame("6 · The same storm, Space frame", "The camera floats beside the Earth. The ground turns east (the dashed arrow) and moving air keeps its heading while the ground and the low turn under it, so the curve is the turn of the ground. Calm air is carried round with the planet (D76), so the picture says “moving air”, not “air goes in straight lines”. Only the frame changed; the physics is the same.", storm_screen("katrina", "space"), cls="ds-wide-fig"))
     c.append(ds.frame("7 · Cyclone Yasi, southern hemisphere", "The same drawing with the sign flipped: clockwise, in words and in the arrow.", storm_screen("yasi", "earth"), cls="ds-wide-fig"))
-    c.append(ds.frame("8 · A seed near the equator", "With the band option on (or the pointer within about 12° of it), the strip within 5° of the equator is hatched and the ghost says what happens there. A seed dropped here still draws in air but does not turn it, and the readout says “No turning”.", storm_screen(None, "earth", band=True, ghost=(3.0, -70.0, "3° N · air flows in but does not turn")), cls="ds-wide-fig"))
-    c.append(ds.frame("9 · Flat model", "The module is a globe demo. On the flat model the stage shows the chosen flat map with the storms on record marked and their observed spin, and one notice: “Doesn’t say”. No air is drawn. Picking a storm highlights it and shows its images.", flat_screen(), cls="ds-wide-fig"))
+    c.append(ds.frame("8 · Two storms, one each side of the equator", "Up to four seeds at once. Two seeds at 20° N and 20° S turn opposite ways, which is the point of the demo. The selected one has a ring; “Remove this storm” acts on it and “Clear all” on every one.", pair_screen(), cls="ds-wide-fig"))
+    c.append(ds.frame("9 · A seed near the equator", "A seed at 3° N still draws, but it fills within a fraction of a day (D79: a stated toy rule, not a source’s) and no vortex forms. The seed is dashed and says “Filling: too close to the equator to turn”; the panel says the same in words and shows f. The band within 5° of the equator is hatched when the option is on.", storm_screen(None, "earth", band=True, filling=(3.0, -70.0)), cls="ds-wide-fig"))
+    c.append(ds.frame("10 · Flat model", "The module is a globe demo. With any flat map the air, the drag, the seeds and the Reference control are hidden (D80): a flow with no stated cause would be our construction. The stage shows the chosen map with the four recorded tracks and their observed spin, and one notice: “Doesn’t say”. Picking a storm highlights its track and shows its images.", flat_screen(), cls="ds-wide-fig"))
     c.append("</div>")
 
     c.append("<h2>B · The panel (340 px)</h2>")
     c.append('<div class="ds-row-f">')
-    c.append(ds.frame("10 · Snow globe", "One primary button (Stop the globe). The push pad is the non-drag way to spin it. “After you let go” says what the globe itself does. The drag slider is the one physical parameter (ground-to-air friction).", panel(air_section("snow", "space"))))
-    c.append(ds.frame("11 · " + LABEL_REALITY, "One primary (Pause time). Strength and speed are sliders with named marks. The band toggle is off by default.", panel(air_section("reality", "earth", "katrina"))))
-    c.append(ds.frame("12 · Storms on record", "Four chips, the chosen one shown as a card with the hemisphere and the spin in words and an arrow. Choosing one from the snow-globe mode switches to " + LABEL_REALITY + " and drops its seed.", panel(storms_section("yasi"))))
-    c.append(ds.frame("13 · What each model predicts", "Same rows as the other demos: Globe, Flat, Observed. The numbers are computed in air.py from f = 2Ω sin φ and the inertial period 2π/|f|, and are SAMPLE until Karan’s core and Siddharth’s oracle confirm them. The Flat row says “This model doesn’t say”.", panel(predict_section(26.0, -89.0))))
+    c.append(ds.frame("11 · Snow globe", "One primary button (Stop the globe; the flick coasts for a few seconds by itself). The push pad is the non-drag way to spin it. There is no friction slider: the ground-to-air drag is fixed (D77).", panel(air_section("snow", "space"))))
+    c.append(ds.frame("12 · " + LABEL_REALITY, "One primary (Pause time: moving content needs a pause). “One day lasts” is the dayLen slider, 12 to 60 s, default 24 s; Earth time stays 24 hours. The storm-strength hint carries the toy-size label. “Remove this storm” and “Clear all” are quiet buttons, disabled until there is something to remove.", panel(air_section("reality", "earth", "katrina", seeds=2, picked=True))))
+    c.append(ds.frame("13 · Storms on record", "Four chips; the chosen one shows a card with the hemisphere and recorded spin (words and arrow), the track source and the model’s sense next to the recorded one, so a mismatch would show. Choosing one from the snow-globe mode switches to " + LABEL_REALITY + " and places its low on the track.", panel(storms_section("yasi"))))
+    c.append(ds.frame("14 · What each model predicts", "Same rows as the other demos, plus the readout Vikram asked for: f at the seed, the inertial circle in Earth time and on the screen’s clock, the simulated spin (stormSpin) and the storm’s life. SAMPLE values, computed in air.py; Karan’s core decides the real ones. The Flat row says “This model doesn’t say”.", panel(predict_section(26.0, -89.0))))
     c.append("</div>")
     c.append('<div class="ds-row-f">')
-    c.append(ds.frame("14 · Satellite images", "The existing photo card: an Observed badge, the pager, the caption, and under it the hemisphere and the spin direction in words with an arrow. The image slot is a slot: Karan’s licensed NASA or NOAA image goes in it.", panel(gallery_section(air.PRESETS[0], 1, 3))))
-    c.append(ds.frame("15 · A storm with no image", "If no openly licensed image is found for a storm, the section says so in the same words Demo 7 uses.", panel(gallery_section(empty=True))))
-    c.append(ds.frame("16 · The observed rule", "Stated as an observation with a source line. It is the same sentence in both models and appears in What each model predicts and in the gallery’s caption logic.", panel(sec("rule", "What has been observed", observed_card(), True, "cam"))))
-    c.append(ds.frame("17 · Flat model", "The controls are replaced by one line (no disabled sliders). A state block says what is observed and what the model doesn’t say. Storms on record and the images stay: they are observations. If Karan finds a flat source that states a cause, it replaces the “Doesn’t say” rows with a stated block and its citation.", panel(model_section(True, True) + fm.section("monopole", False) + sec("air", "Spinning air", fs.unused("Not used by the Monopole disc map: no flat-model source we have found states why storms turn or how air moves over it, so there is nothing to simulate. Your globe settings are kept."), True, "wind") + predict_section(26.0, -89.0, flat_view=True))))
+    c.append(ds.frame("15 · Satellite images", "The existing photo card: an Observed badge, the pager, the caption, and under it the hemisphere and the spin direction in words with an arrow. The image slot is a slot: Karan’s licensed NASA or NOAA image goes in it.", panel(gallery_section(air.PRESETS[0], 1, 3))))
+    c.append(ds.frame("16 · A storm with no image", "If no openly licensed image is found for a storm, the section says so in the same words Demo 7 uses.", panel(gallery_section(empty=True))))
+    c.append(ds.frame("17 · The observed rule", "Stated as an observation with a source line (NOAA/AOML or BoM, quoted under 25 words with its access date). The same sentence in both models.", panel(sec("rule", "What has been observed", observed_card(), True, "cam"))))
+    c.append(ds.frame("18 · Flat model", "The Spinning air section is gone, not greyed: the air, the drag, the seeds and Reference are hidden. A state block says what the model doesn’t say; the observed rule, the storms on record and the images stay because they are observations. If Karan finds a flat source that states a cause, it becomes a stated block with its citation.", panel(model_section(True, True) + fm.section("monopole", False) + storms_section("katrina", False) + predict_section(26.0, -89.0, flat_view=True))))
     c.append("</div>")
 
     c.append("<h2>C · A phone (375 px)</h2>")
     c.append('<div class="ds-row-f">')
-    c.append(ds.frame("18 · Phone, Yasi", "The sheet takes the lower half; the globe stays above it. A tap drops a seed (a drag, past the usual slop, looks around). The same sections as on the desktop panel.", phone_screen(), cls="ds-phone"))
+    c.append(ds.frame("19 · Phone, Yasi", "The sheet takes the lower half; the globe stays above it. A tap drops a seed (a drag, past the usual slop, looks around; in the snow globe one finger spins and two fingers look around). The same sections as on the desktop panel.", phone_screen(), cls="ds-phone"))
     c.append("</div>")
 
     c.append("<h2>Notes for Vikram, Karan and Rohan</h2>")
     c.append(ds.notes([
-        ("Two modes, what a drag means", "Snow globe: a drag or flick spins the globe about the axis perpendicular to the drag (through the centre), at the speed of the flick; the camera does not orbit, scroll still zooms. " + LABEL_REALITY + ": a drag looks around (the camera orbit every demo has); a click or tap that moves less than the usual slop drops a seed. So the hint line changes with the mode."),
-        ("Reference: Space or Earth", "Reuses Star trails’ stage reference-frame mechanism and its segmented control and wording pattern. Space = the camera floats; the globe turns and the air keeps nearly straight paths. Earth = the camera rides with the ground; the ground is still and the air curves. Defaults: Space in the snow globe (the user sees the thing they spun turn), Earth when a storm is dropped (the weather-map view). A choice the user makes sticks until they switch mode."),
-        ("Not only a drag", "Keyboard and touch routes: the “Give it a push” buttons and the arrow keys when the globe has focus (Space or Escape stops it); in reality mode a focusable crosshair moved with the arrow keys and dropped with Enter, plus the “On record” chips. Nothing needs a pointer."),
-        ("Equator rule", "Within about 5° (Arjun’s figure, air.NO_SPIN_DEG) a seed still draws air in but does not turn it: the readout says “No turning” and “Observed” says no storms form there. The band is hatched only when asked for, or when the pointer is within about 12° of it, so the globe is not cluttered."),
-        ("One primary button per mode", "Snow globe: Stop the globe. " + LABEL_REALITY + ": Pause time. The mode itself is a segmented control (one choice, always visible), not a second button."),
-        ("Wording to confirm", "The brief calls the second mode “Simulate reality”. I drew “" + LABEL_REALITY + "” because the app’s rule is to avoid “real”/“reality” as a label for one side, and “snow globe” has no such problem. It is one string (LABEL_REALITY). Say if you prefer the brief’s."),
-        ("Legend", "One line at the bottom left: “Streaks are air. Longer and brighter means faster, as seen from the ground / space.” It follows the reference frame, so it is never wrong about what the speed is relative to."),
-        ("Flat model", "The module stays a globe demo. On the flat model: the stage shows the chosen flat map with the storms on record marked and their observed spin; the controls are replaced by one line; the panel gives the observed rule stated, “This model doesn’t say” for why it turns, and no air is drawn. States use round 2’s components (fs.state_block, .readout.is-none, the stage notice) and the same words. No commentary."),
-        ("Gallery", "Reuses the live photo card (Observed badge, pager, caption, credit, expand). Adds one line under the caption: hemisphere and spin, with an arrow and in words. An image with no licence we can use is not shown: the section says “No openly licensed photo found yet”. Kabir checks every licence; the slot here is a slot, no picture is faked."),
-        ("Reduced motion", "Starts paused with a Play button in place of Pause time; the first-visit cue is the still picture; streaks are drawn as short static strokes; the frame change still works. No flashing."),
-        ("Performance", "A budget on the tracer count that adapts to the frame time (fewer streaks, never a lower frame rate), and a low-power setting is a Vikram call. The panel has no particle slider: it is not a thing the user should have to tune."),
-        ("Sample figures", "All numbers come from air.py: f = 2Ω sin φ with Ω = 7.2921159e-5 rad/s, and the inertial period 2π/|f| (12 sidereal hours / sin φ). They are SAMPLE until Karan’s core and Siddharth’s oracle confirm them. Storm names and years are from memory; hemisphere follows the sign of the latitude; the positions are drawing positions only. Karan’s cited table replaces all of it."),
+        ("Built to ARCHITECTURE 6.12 (D74 to D82)", "Redrawn after Vikram’s note: the controls, hints and readouts now follow 6.12.3 to 6.12.7. Where I added something it is listed below as an addition."),
+        ("Two modes, what a drag means", "Snow globe (6.12.4): one finger or the primary button grabs the point under it and the globe follows, about any axis; the flick coasts a few seconds. Right-drag, Shift-drag, two fingers and the wheel orbit and zoom as everywhere. " + LABEL_REALITY + ": a drag looks around; a click or tap under the usual slop drops a seed. The hint line changes with the mode."),
+        ("Reference: Space or Earth", "6.12.3. Defaults: Space in the snow globe, Earth in " + LABEL_REALITY + " (Vikram’s open point 3, for Kyle). The one-line hint when the reference is Earth and the globe is spun: “In the Earth view the ground holds still while you spin it, so only the air moves.” The stars (about 300 fixed points) and a thin spin axis are drawn in both; the page shows a still sample."),
+        ("Readout (6.12.5)", "“What each model predicts” gives f at the seed, the inertial circle in Earth time and on the screen’s clock (dayLen / (2 sin lat)), the simulated spin (stormSpin: the sense and the value, per second) and the storm’s life (forming, holding, filling). A preset card shows the model’s sense beside the recorded one, so a mismatch would be visible."),
+        ("Storm seeds (D78)", "Up to 4. Click or tap to drop; “Remove this storm” acts on the selected seed (a ring), “Clear all” on every one. Presets place the low on the recorded track; the card says “Track from <source>. The air is the model’s.” The toy size is labelled twice: in the strength slider’s hint and in the stage legend (“about 4 times larger than real ones so they can be seen”). Wording is Vikram’s open point 4, for Kyle."),
+        ("Equator (D79)", "A seed within about 5° still draws but fills quickly: it is shown dashed with “Filling: too close to the equator to turn”, and the panel says so in words and shows f. The hatched band is an option (off by default) so the globe is not cluttered."),
+        ("Not only a drag", "Addition, for keyboard and switch users: “Give it a push” (four buttons, an angular impulse about the screen’s axes; arrow keys when the globe has focus; Escape stops it) in the snow globe, and in " + LABEL_REALITY + " a focusable crosshair moved with the arrow keys and dropped with Enter, plus the storm chips. Rohan: the push size is yours to pick; one press should be a visible nudge, not a spin-up."),
+        ("Pause time", "Addition: moving content needs a pause (WCAG 2.2.2). Reduced motion starts paused, the first-visit cue is a still picture and streaks are short static strokes."),
+        ("Removed since the first draft", "The friction slider and “After you let go” (6.12.4 fixes gamma and beta), “Calm the air”, and the Flat-model “not used” line (6.12.7 hides the controls instead)."),
+        ("One primary button per mode", "Snow globe: Stop the globe. " + LABEL_REALITY + ": Pause time. The mode itself is a segmented control, not a second button."),
+        ("Wording to confirm", "Arjun’s brief calls the second mode “Simulate reality”. I drew “" + LABEL_REALITY + "” because the app avoids “real” as a label for one side. It is one string (LABEL_REALITY). The working title (6.12 open point 1) is Kyle’s call."),
+        ("Legend", "One box at the bottom left: “Streaks are air. Longer and brighter means faster, as seen from the ground / space.” It follows the reference frame so it is never wrong about what the speed is relative to. In " + LABEL_REALITY + " it adds the toy-size line."),
+        ("Flat model (D80)", "The Earth morphs to the chosen map as everywhere. No air, no drag, no seeds, no Reference. The stage shows the four recorded tracks (through the registry) and their observed spin; the panel shows the observed rule and the images, and for the cause “This model doesn’t say” (cell cyclone-spin, not-stated on all four maps, Karan to confirm). The standing “What if” layout line shows for a non-monopole map as everywhere. No commentary."),
+        ("Gallery", "The live photo card plus one line under the caption: hemisphere and spin, with an arrow and in words. An image with no usable licence is not shown: “No openly licensed photo found yet”. The slot is a slot; no picture is faked."),
+        ("Sample figures", "All numbers come from air.py (f = 2Ω sin φ; inertial period 2π/|f|, 11.97 h / sin φ) and match Vikram’s 6.12.5 (24 h at 30°). They are SAMPLE until Karan’s core and Siddharth’s oracle confirm them. The stormSpin values (+0.031, +0.034) are placeholders: 0.031 is Vikram’s own example wording, not computed. Storm names and years are from memory; the track points and positions are drawing positions only. Karan’s cited table replaces all of it."),
         ("The drawings are not the solver", "The streaks show the idea (an inflow plus a turn whose sign follows the hemisphere; a solid-body lag for the snow globe). Their lengths, speeds and curvature are layout only."),
         ("Not built, not tested", "Static mock-ups drawn from code. Nothing behaves. The Menu button is drawn as on main 770b7d0."),
     ]))
