@@ -1,6 +1,11 @@
 // Demo 9, shared formatting: the words and numbers the panel and the picture print (one place, so the canvas and the readouts cannot disagree: every number on the canvas is also in the DOM, 6.13.1).
 
 /** A number to n significant figures, no exponent for the ranges the demo shows. */
+import { fmtKm, fmtKmh } from "../../../app/units";
+
+/** A distance in km written in the chosen unit (km or miles): one decimal under 10, none above. */
+export const kmText = (km: number): string => fmtKm(km, Math.abs(km) < 10 && km !== Math.round(km) ? 1 : 0);
+
 export function sig(x: number, n = 3): string {
   if (!Number.isFinite(x)) return "\u2014";
   if (x === 0) return "0";
@@ -45,7 +50,7 @@ export function percentText(share: number): string {
 export function speedText(ms: number): string {
   const kmh = ms * 3.6;
   const d = Math.abs(ms) >= 100 ? 0 : 1;
-  return `${ms.toLocaleString("en-US", { maximumFractionDigits: d })} m/s (${Math.round(kmh).toLocaleString("en-US")} km/h)`;
+  return `${ms.toLocaleString("en-US", { maximumFractionDigits: d })} m/s (${fmtKmh(kmh, 0)})`;
 }
 
 /** An acceleration, m/s^2, three significant figures, as a plain number: "0.0339". */
@@ -67,7 +72,7 @@ export function lengthText(m: number): string {
   if (a < 1e-2) return `${sig(m * 1000, 3)} mm`;
   if (a < 1) return `${sig(m * 100, 3)} cm`;
   if (a < 1000) return `${sig(m, 3)} m`;
-  return `${sig(m / 1000, 3)} km`;
+  return kmText(m / 1000);
 }
 
 export const DEG = Math.PI / 180;

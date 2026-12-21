@@ -188,6 +188,7 @@ export class Panel implements PanelHandle {
     v.body.toggleAttribute("hidden", !open);
     v.root.classList.toggle("is-open", open);
     if (open) requestAnimationFrame(() => this.layoutAll());
+    v.data.onToggle?.(open);
   }
 
   // ---- PanelHandle

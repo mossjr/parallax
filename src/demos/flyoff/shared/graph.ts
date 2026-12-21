@@ -8,7 +8,7 @@ export interface AxisMap {
   ticks: { v: number; label: string }[];
 }
 
-/** A log axis from `hi` down to `lo` (percent of the sea-level value, 100 down to 0.00001), 0 at the right/hi end. Each tick is a factor of `step` apart. */
+/** A log axis from `lo` at the left to `hi` at the right (percent of the sea-level value, 0.00001 to 100: 100 percent, the sea-level value, is at the right). Each tick is a factor of `step` apart. */
 export function logAxis(lo: number, hi: number, step = 100): AxisMap {
   const l0 = Math.log10(lo), l1 = Math.log10(hi), span = l1 - l0;
   const ticks: { v: number; label: string }[] = [];
@@ -54,7 +54,7 @@ export function drawGraphFrame(c: CanvasRenderingContext2D, r: GraphRect, xAxis:
   c.textBaseline = "top";
   c.textAlign = "center";
   for (const t of xAxis.ticks) {
-    const x = r.x + r.w * (1 - xAxis.at(t.v));
+    const x = r.x + r.w * xAxis.at(t.v);
     c.beginPath();
     c.moveTo(x, r.y);
     c.lineTo(x, r.y + r.h);
@@ -76,7 +76,7 @@ export function drawGraphFrame(c: CanvasRenderingContext2D, r: GraphRect, xAxis:
   c.restore();
 }
 
-/** A polyline of (value, height) samples: x by the axis map (hi on the left, as the design draws it: 100 percent at the right), y by height / yMax. Skips samples outside 0..yMax. */
+/** A polyline of (value, height) samples: x by the axis map, y by height / yMax. Skips samples outside 0..yMax. */
 export function drawSeries(c: CanvasRenderingContext2D, r: GraphRect, xAxis: AxisMap, values: ArrayLike<number>, heights: ArrayLike<number>, yMax: number, style: { colour: string; width?: number; dashed?: boolean }): void {
   c.save();
   c.strokeStyle = style.colour;
@@ -87,7 +87,7 @@ export function drawSeries(c: CanvasRenderingContext2D, r: GraphRect, xAxis: Axi
   for (let i = 0; i < values.length; i++) {
     const h = heights[i]!;
     if (h < 0 || h > yMax) continue;
-    const x = r.x + r.w * (1 - Math.min(1, Math.max(0, xAxis.at(values[i]!))));
+    const x = r.x + r.w * Math.min(1, Math.max(0, xAxis.at(values[i]!)));
     const y = r.y + r.h * (1 - h / yMax);
     if (!started) { c.moveTo(x, y); started = true; } else c.lineTo(x, y);
   }
@@ -96,6 +96,6 @@ export function drawSeries(c: CanvasRenderingContext2D, r: GraphRect, xAxis: Axi
 }
 
 /** The pixel x of a value on a graph with the axis map (for a cursor dot). */
-export const graphX = (r: GraphRect, xAxis: AxisMap, v: number): number => r.x + r.w * (1 - Math.min(1, Math.max(0, xAxis.at(v))));
+export const graphX = (r: GraphRect, xAxis: AxisMap, v: number): number => r.x + r.w * Math.min(1, Math.max(0, xAxis.at(v)));
 /** The pixel y of a height on a graph. */
 export const graphY = (r: GraphRect, h: number, yMax: number): number => r.y + r.h * (1 - h / yMax);
