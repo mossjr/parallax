@@ -346,7 +346,7 @@ function create(ctx: DemoContext): DemoInstance {
     observedHost.replaceChildren(
       el("span", { class: "fm-chip is-stated", text: "Observed" }),
       el("p", { text: "Hurricanes turn counter-clockwise in the Northern Hemisphere and clockwise in the Southern. No storm forms within about 5\u00b0 of the equator." }),
-      el("p", { class: "sa-sub", text: "NOAA Hurricane Research Division FAQ; Australian Bureau of Meteorology, What is a tropical cyclone? (claims cyclone.rotation.noaa, cyclone.rotation.bom)." }),
+      el("p", { class: "sa-sub", text: "NOAA Hurricane Research Division FAQ; Australian Bureau of Meteorology, What is a tropical cyclone? (listed under Spinning air on the Methods and sources page)." }),
     );
   };
 
