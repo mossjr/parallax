@@ -63,9 +63,10 @@ def field(label, inner, hint=None):
     return f'<div class="field">{lab}{inner}{h}</div>'
 
 
-def seg(label, opts, i, hint=None):
+def seg(label, opts, i, hint=None, disabled=False):
     n = len(opts)
-    b = "".join(f'<button class="seg-opt" type="button" role="radio" data-value="{k}" aria-checked="{"true" if j == i else "false"}" tabindex="{0 if j == i else -1}"><span>{t}</span></button>' for j, (k, t) in enumerate(opts))
+    d = " disabled" if disabled else ""
+    b = "".join(f'<button class="seg-opt" type="button" role="radio" data-value="{k}" aria-checked="{"true" if j == i else "false"}" tabindex="{0 if j == i else -1}"{d}><span>{t}</span></button>' for j, (k, t) in enumerate(opts))
     return field(label, f'<div class="seg" role="radiogroup" aria-label="{label}" style="--n: {n}; --i: {i};"><span class="seg-pill" aria-hidden="true"></span>{b}</div>', hint)
 
 
@@ -165,7 +166,7 @@ def storms_section(sel=None, open_=True):
     return sec("storms", "Storms on record", body, open_, "cam")
 
 
-def predict_section(lat=26.0, lon=-89.0, flat_view=False, open_=True, spin_val="+0.031", life="Holding · day 1.5"):
+def predict_section(lat=26.0, lon=-89.0, flat_view=False, open_=True, spin_val="+0.031", life="Holding · day 1.5", block=True):
     ns = "N" if lat >= 0 else "S"
     ew = "W" if lon < 0 else "E"
     f = air.f_of(lat)
@@ -186,7 +187,7 @@ def predict_section(lat=26.0, lon=-89.0, flat_view=False, open_=True, spin_val="
         rows += '<p class="note fm-unused">Too close to the equator: the Coriolis term is too weak to turn the inflow, so the low fills.</p>'
     if flat_view:
         blk = fs.state_block([("D", "Why air turns:", "the sources state no cause for the spin of cyclones."),
-                              ("D", "How air moves over the map:", "no source gives it, so no air is drawn.")])
+                              ("D", "How air moves over the map:", "no source gives it, so no air is drawn.")]) if block else ""
         rows = blk + fs.readout("Flat model predicts", "", none=True) + fs.readout("Observed", "Counter-clockwise in the north, clockwise in the south", "observed")
     return sec("predict", "What each model predicts", rows, open_, "cam")
 
@@ -620,22 +621,43 @@ def flat_top(ref, spin):
     return ds.pill("Flat model · Monopole disc · " + ("Space frame" if ref == "space" else "Earth frame")) + chip
 
 
+def spin_cards(w=359):
+    """the same table on a phone: one card per storm, four labelled rows"""
+    dash = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"/></svg>'
+    out = ""
+    for p in air.PRESETS[:2]:
+        rec = p["lat"] > 0
+        word = "Counter-clockwise" if rec else "Clockwise"
+        rows = "".join(f'<span class="sa-cmp-l">{lab}</span><span class="sa-cmp-v">{ic}{t}</span>' for lab, ic, t in
+                       (("Observed", spin_icon(rec, 16), word), ("Globe model", spin_icon(rec, 16), word), ("Disc, stationary", dash, "No preferred spin"), ("Disc, spinning (what if)", spin_icon(True, 16), "Counter-clockwise")))
+        out += f'<div class="sa-card"><b>{p["name"].split(" ", 1)[1]}</b><span class="sa-sub">{"Northern" if rec else "Southern"} hemisphere</span><div class="sa-cmp">{rows}</div></div>'
+    return f'<div class="sa-sheet is-phone" role="dialog" aria-label="Compare the four storms" style="width:{w}px"><div class="sa-sheet-head"><b>The four storms, under each model</b></div>{out}<p class="sa-sheet-note">Two of four shown; the sheet scrolls. A fixed table that does not change with the sliders.</p></div>'
+
+
+def flat_none_screen(kind="bipolar"):
+    """bi-polar and Pac-Man: no air, the standard line; the stage is round 1/2's schematic with one notice"""
+    st = fs.stage(kind, "", fs.notice("Air: this model doesn’t say, so none is drawn. Recorded tracks and their spin still show."))
+    pan = panel(model_section(True, True) + fm.section(kind, False) + flat_none_air_section() + storms_section("katrina", False) + predict_section(26.0, -89.0, flat_view=True, block=False) + gallery_section(air.PRESETS[0], 1, 3, open_=False))
+    return f'<div class="sa-combo">{st}{pan}</div>'
+
+
 def flat_air_section(mode="reality", spin=False, ref="earth", seeds=0, picked=False, centr=False, kind="monopole"):
     hint = ("Drag or flick the disc left or right to turn it about its centre. The air lags, then the disc drags it along. Right-drag or two fingers look around."
             if mode == "snow" else "Click or tap the disc to drop a low-pressure centre (up to 4).")
     body = seg("What the disc does", [("snow", "Snow globe"), ("reality", LABEL_REALITY)], 0 if mode == "snow" else 1, hint)
     if mode == "reality":
-        if kind in ("monopole", "plane"):
-            dh = ("Spinning is our construction, not the model’s claim: the disc turns about its centre, once a day." if spin
-                  else "No rotation, so no Coriolis effect: the air flows straight into a low and no spin builds.")
-            body += seg("Disc", [("stat", "Stationary"), ("spin", "Spinning (what if)")], 1 if spin else 0, dh)
-        else:
-            body += '<p class="note fm-unused">Stationary only on this map: no source says how it would turn, so a spinning version isn’t offered.</p>'
-    body += seg("Reference", [("space", "Space"), ("earth", "Earth")], 0 if ref == "space" else 1,
-                ("You float above the disc, where nothing turns. The disc turns under moving air." if ref == "space" else "You ride with the disc. It holds still, and the same air curves."))
+        dh = ("Spinning is our construction, not the model’s claim: the disc turns about its centre, once a day." if spin
+              else "The disc is not turning: no Coriolis term, net circulation 0. The air flows straight into a low and no spin builds.")
+        body += seg("Disc", [("stat", "Stationary"), ("spin", "Spinning (what if)")], 1 if spin else 0, dh)
+    still = mode == "reality" and not spin
+    body += seg("Reference", [("space", "Space"), ("earth", "Earth")], 0 if (ref == "space" and not still) else 1,
+                ("When nothing turns, Space and Earth are the same view." if still
+                 else "You float above the disc, where nothing turns. The disc turns under moving air." if ref == "space" else "You ride with the disc. It holds still, and the same air curves."),
+                disabled=still)
     if mode == "snow":
         body += field("", btn("Stop the disc", "primary"))
         body += field("Give it a push", f'<div class="sa-push sa-push2" role="group" aria-label="Give the disc a push"><button class="btn btn-secondary sa-push-btn" type="button" aria-label="Turn the disc left">{ICON["left"]}</button><button class="btn btn-secondary sa-push-btn" type="button" aria-label="Turn the disc right">{ICON["right"]}</button></div>', "Same as dragging. Arrow keys do it too when the disc has focus.")
+        body += fs.readout("Outward push at this spin", "Not to scale", "model-flat") + '<p class="hint">A hand-spun disc turns far faster than the Earth does, so its outward push is not comparable with the figures for a day-long turn.</p>'
     else:
         body += field("", btn("Pause time", "primary", ICON["pause"]))
         if spin:
@@ -647,30 +669,46 @@ def flat_air_section(mode="reality", spin=False, ref="earth", seeds=0, picked=Fa
         if spin:
             blk = fs.state_block([("W", "Spinning disc:", "no flat-model source states that the disc turns. Our construction, not the model’s claim.")], "What each source covers")
         else:
-            blk = fs.state_block([("S", "Stationary disc:", "the flat model’s sources describe a disc that does not turn. Source line: " + SPIN_SRC + ".")], "What each source covers")
+            blk = fs.state_block([("S", "Stationary disc:", "the flat model’s sources describe a disc that does not turn. Source line: " + SPIN_SRC + "."),
+                                  ("W", "The air on it:", "no source gives one. The air flow is built around the stationary disc: our construction, not the model’s claim.")], "What each source covers")
         body = blk + body
     return sec("air", "Spinning air", body, True, "wind")
 
 
-def flat_compare(pid, spin):
-    """the same storm under each model: recorded, globe, flat stationary, flat spinning. Words and arrows, never colour alone."""
-    p = next(q for q in air.PRESETS if q["id"] == pid)
-    rec = p["lat"] > 0
-    dash = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"/></svg>'
+def flat_none_air_section():
+    """bi-polar and Pac-Man: no source gives a rotation centre or a flow, so no air, and the standard panel line"""
+    blk = fs.state_block([("D", "Air on this map:", "no source gives a rotation centre or a flow here, so no air is drawn."),
+                          ("D", "Why storms turn:", "the sources state no cause for the spin of cyclones.")], "What each source covers")
+    return sec("air", "Spinning air", blk + '<p class="note fm-unused">The observed rule, the storms on record and the images still show. They are observations.</p>', True, "wind")
 
-    def row(label, ccw, text, now=False):
-        ic = spin_icon(ccw, 16) if ccw is not None else dash
-        return f'<span class="sa-cmp-l">{label}{" · now" if now else ""}</span><span class="sa-cmp-v">{ic}{text}</span>'
-    w = "Counter-clockwise" if rec else "Clockwise"
-    rows = row("Recorded", rec, w) + row("Globe model", rec, w) + row("Flat, stationary", None, "No preferred spin", not spin) + row("Flat, spinning (what if)", True, "Counter-clockwise", spin)
-    return f'<div class="sa-cmp" role="group" aria-label="The same storm under each model">{rows}</div>'
+
+def table_cell(ccw, text):
+    dash = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"/></svg>'
+    return f'<td><span class="sa-tc">{spin_icon(ccw, 16) if ccw is not None else dash}<span>{text}</span></span></td>'
+
+
+def spin_table(w=640):
+    """the frozen comparison (D87): from presetSpinTable() and tests/fixtures/air-spin-table.json in the build; here the sign follows the physics, the sizes are not shown"""
+    rows = ""
+    for p in air.PRESETS:
+        rec = p["lat"] > 0
+        word = "Counter-clockwise" if rec else "Clockwise"
+        rows += (f'<tr><th scope="row">{p["name"].split(" ", 1)[1]}<small>{"North" if rec else "South"}</small></th>' + table_cell(rec, word) + table_cell(rec, word) + table_cell(None, "No preferred spin") + table_cell(True, "Counter-clockwise") + "</tr>")
+    head = ('<tr><th></th><th scope="col">Observed</th><th scope="col">Globe model</th><th scope="col">Disc, stationary</th><th scope="col">Disc, spinning<span class="sa-wi">What if</span></th></tr>')
+    return (f'<div class="sa-sheet" role="dialog" aria-label="Compare the four storms" style="width:{w}px"><div class="sa-sheet-head"><b>The four storms, under each model</b><span class="sa-sheet-x">{ICON["back"].replace("M15 6l-6 6 6 6", "M6 6l12 12M18 6L6 18")}</span></div>'
+            f'<table class="sa-table"><thead>{head}</thead><tbody>{rows}</tbody></table>'
+            '<p class="sa-sheet-note">On this what-if the model’s storms turn counter-clockwise on the whole disc. Recorded: counter-clockwise (Katrina, Haiyan), clockwise (Yasi, Catarina).</p>'
+            '<p class="sa-sheet-note">A fixed table, worked out from the model at its standard settings. It does not change with the sliders. The running storm’s own figures are in What each model predicts.</p></div>')
 
 
 def flat_storms_section(pid, spin, open_=True):
     p = next(q for q in air.PRESETS if q["id"] == pid)
     north = p["lat"] > 0
+    word = "counter-clockwise" if north else "clockwise"
     card = (f'<div class="sa-card" role="group" aria-label="{p["name"]}"><b>{p["name"]}</b><span class="sa-sub">{p["where"]} · {p["year"]} · {"Northern" if north else "Southern"} hemisphere</span>'
-            f'<span class="sa-sub">Track from {TRACK_SRC}. The low follows the recorded path; the air is the model’s.</span>' + flat_compare(pid, spin) + '</div>')
+            + spin_row(north, f"Recorded: {word}")
+            + f'<span class="sa-sub">Track from {TRACK_SRC}. The low follows the recorded path; the air is the model’s.</span>'
+            + field("", btn("Compare the four storms", "secondary")) + '</div>')
     return sec("storms", "Storms on record", presets(pid) + card, open_, "cam")
 
 
@@ -685,16 +723,20 @@ def flat_predict(pid, spin, open_=True, centr=True):
     rows += fs.readout("Flat model predicts", ("Counter-clockwise (what if)" if spin else "No preferred spin"), "model-flat")
     rows += fs.readout("Observed", "Counter-clockwise" if rec else "Clockwise", "observed")
     if spin:
+        rim = air.rim_km(K_UI)
         rows += fs.readout("Coriolis strength f, flat", air.sci(air.f_disc()), "model-flat", "per s")
         rows += fs.readout("Flat: same at every radius", "Yes", "model-flat")
-        rows += fs.readout("Inertial circle, flat", f"{air.SIDEREAL_S / 2 / 3600:.1f}", "model-flat", "h")
-        if centr:
-            rows += fs.readout("Outward push here", f"{air.centrifugal(r):.3f}", "model-flat", f"m/s² · {air.centrifugal_pct(r):.1f}% of g")
-            rows += fs.readout("Outward push at the rim", f"{air.centrifugal(air.rim_km(K_UI)):.3f}", "model-flat", f"m/s² · {air.centrifugal_pct(air.rim_km(K_UI)):.1f}% of g")
+        rows += fs.readout("Inertial circle, flat", f"{air.SIDEREAL_S / 2 / 3600:.2f}", "model-flat", "h, at every radius")
+        rows += fs.readout("Outward push here", f"{air.centrifugal(r):.3f}", "model-flat", f"m/s² · {air.centrifugal_pct(r):.1f}% of g")
+        rows += fs.readout("Outward push at the rim", f"{air.centrifugal(rim):.3f}", "model-flat", f"m/s² · {air.centrifugal_pct(rim):.1f}% of g")
+        rows += fs.readout("Rim speed", f"{air.rim_speed_ms(rim):,.0f}", "model-flat", "m/s")
+        rows += fs.readout("Globe equator, for comparison", f"{air.centrifugal(air.R):.3f}", "model-globe", f"m/s² · {air.centrifugal_pct(air.R):.2f}% of g")
+        rows += fs.readout("Globe equator speed", f"{air.rim_speed_ms(air.R):,.0f}", "model-globe", "m/s")
+        rows += '<p class="hint">At one turn per sidereal day, whatever “One day lasts” says: that slider scales time, not these figures.</p>'
         rows += fs.readout("Simulated spin, flat", "Counter-clockwise +0.034 R² per s", "default")
     else:
         rows += fs.readout("Coriolis strength f, flat", "0", "model-flat", "per s")
-        rows += fs.readout("Net circulation", "None: any swirl dies out", "model-flat")
+        rows += fs.readout("Net circulation", "0: the disc is not turning", "model-flat")
     rows += fs.readout("Coriolis strength f, globe", air.sci(abs(air.f_of(lat))), "model-globe", "per s")
     return sec("predict", "What each model predicts", rows, open_, "cam")
 
@@ -732,11 +774,11 @@ def flat_sim_screen(spin, mode="reality", ref="earth", pid="katrina", centr=Fals
             svg += circ_arrow(FC[0], FC[1], FR + 14, True, -80, -10) + tag(FC[0] + 106, FC[1] + FR + 40, "Disc: one turn a day")
         if centr:
             svg += outward_arrows((x0, y0))
-            extra += f'<div class="sa-callout" style="left:16px;top:68px"><b>Outward push</b><span>Grows with distance from the centre: {air.centrifugal(air.rim_km(K_UI)):.3f} m/s² at the rim, {air.centrifugal_pct(air.rim_km(K_UI)):.1f}% of g.</span></div>'
+            extra += f'<div class="sa-callout" style="left:16px;top:68px"><b>Outward push</b><span>The push the pressure field has to balance (assumed). It grows with distance from the centre: {air.centrifugal(air.rim_km(K_UI)):.3f} m/s² at the rim, {air.centrifugal_pct(air.rim_km(K_UI)):.1f}% of g.</span></div>'
         elif spin and ref == "space":
             extra += '<div class="sa-callout" style="left:16px;top:68px"><b>Seen from above</b><span>Nothing turns up here. Moving air keeps its heading while the disc turns under it.</span></div>'
         elif not spin:
-            extra += '<div class="sa-callout" style="left:16px;top:68px"><b>Stationary disc</b><span>No rotation, so no Coriolis effect. Any swirl dies out and the air flows straight into the low.</span></div>'
+            extra += '<div class="sa-callout" style="left:16px;top:68px"><b>Stationary disc</b><span>The disc is not turning: no Coriolis term, net circulation 0. The air flows straight into the low and any swirl dies out.</span></div>'
     if mode == "snow":
         pan = panel(model_section(True, True) + fm.section("monopole", False) + flat_air_section("snow", True, ref))
     else:
@@ -778,7 +820,7 @@ def build():
     c.append("<h2>A2 · The flat model, with the same physics (Kyle’s addition)</h2>")
     c.append('<p class="ds-lead">On the flat model the demo runs the same simulation, with one change: the surface and the rotation. Globe: the spin axis is the polar axis and f = 2Ω sin φ. Disc: the spin is vertical and f = 2Ω, the same everywhere and the same sign. A <b>Disc</b> choice, Stationary or Spinning (what if), decides which. Neither is presented as the model’s claim beyond what its sources state: Stationary is what the flat sources describe (Karan to verify and cite); Spinning is our construction and is labelled What if.</p>')
     c.append('<div class="ds-row-f">')
-    c.append(ds.frame("Flat model, Stationary disc (the default)", "No rotation, so no Coriolis effect: the air flows straight into the low and no spin builds; any swirl dies out. The stage says so in words, the panel shows f = 0 and “Net circulation: none” next to the observed spin, and the storm card puts the four answers side by side. The recorded track stays as a faint dotted line.", flat_sim_screen(False), cls="ds-wide-fig"))
+    c.append(ds.frame("Flat model, Stationary disc (the default)", "The disc is not turning: no Coriolis term, net circulation 0. The air flows straight into the low and no spin builds; any swirl dies out. The stage says so in words, the panel shows f = 0 and “Net circulation: 0”, next to the observed spin, and the storm card’s button opens the comparison table. The recorded track stays as a faint dotted line. Reference is disabled here: Space and Earth are the same view when nothing turns.", flat_sim_screen(False), cls="ds-wide-fig"))
     c.append(ds.frame("Flat model, Spinning (what if), Katrina", "The disc turns about its centre, once a day (a standing chip says “What if: disc spins”). Coriolis f = 2Ω, so the inflow turns counter-clockwise, as for Katrina on the globe. The turn is drawn, the disc’s own turn is drawn, and the state block says it is our construction.", flat_sim_screen(True), cls="ds-wide-fig"))
     c.append(ds.frame("Flat model, Spinning (what if), Yasi", "The same disc, a storm in the south: it also turns counter-clockwise, because f has the same sign over the whole disc. The recorded spin for Yasi is clockwise. The page shows both, in words and arrows, and says nothing about which is right.", flat_sim_screen(True, pid="yasi"), cls="ds-wide-fig"))
     c.append(ds.frame("Flat model, Spinning, Space frame", "Reference applies on the disc too. Space is the non-rotating frame above the disc: the disc is seen turning, and moving air keeps its heading. The Earth frame is the one in the frame above.", flat_sim_screen(True, ref="space"), cls="ds-wide-fig"))
@@ -801,15 +843,19 @@ def build():
     c.append("</div>")
     c.append("<h2>B2 · The flat model’s panel (340 px)</h2>")
     c.append('<div class="ds-row-f">')
-    c.append(ds.frame("Disc: Stationary", "A state block first (Stated: the sources describe a disc that does not turn; source line from Karan), then the controls. The Disc choice is a two-option control with the state in its words; no slider for the day, because nothing turns.", panel(model_section(True, True) + flat_air_section("reality", False, "earth", seeds=1, picked=True))))
+    c.append(ds.frame("Disc: Stationary", "A state block first (Stated: the sources describe a disc that does not turn, source line from Karan; and What if for the air we build on it), then the controls. Reference is disabled, with the sentence “When nothing turns, Space and Earth are the same view” (6.12.7). No day slider, because nothing turns.", panel(model_section(True, True) + flat_air_section("reality", False, "earth", seeds=1, picked=True))))
     c.append(ds.frame("Disc: Spinning (what if)", "The state block says What if and that it is our construction. “One day lasts” appears, and the outward-push toggle (off by default, with its one-line meaning).", panel(model_section(True, True) + flat_air_section("reality", True, "earth", seeds=1, picked=True, centr=True))))
-    c.append(ds.frame("Snow globe on the disc", "One primary (Stop the disc) and a left/right push pair in place of the globe’s four. No Disc choice here: in this mode the user is the one turning it.", panel(model_section(True, True) + flat_air_section("snow", True, "space"))))
-    c.append(ds.frame("Bi-polar and Pac-Man maps", "Stationary only: no source says how these maps would turn, and their centre isn’t one point, so the spinning version isn’t offered and the line says why (the same pattern as every “not used” line). Question for Vikram and Karan: is that right for the infinite plane too, or does it share the monopole’s centre?", panel(model_section(True, True) + flat_air_section("reality", False, "earth", seeds=1, picked=True, kind="bipolar"))))
+    c.append(ds.frame("Snow globe on the disc", "One primary (Stop the disc) and a left/right push pair in place of the globe’s four. No Disc choice here: in this mode the user is the one turning it. The outward push shows “Not to scale”, because a hand-spun disc turns far faster than the Earth.", panel(model_section(True, True) + flat_air_section("snow", True, "space"))))
     c.append("</div>")
     c.append('<div class="ds-row-f">')
-    c.append(ds.frame("Storm card, Yasi, Stationary", "Four answers side by side, in words and arrows: what was recorded, the globe model, the flat model stationary, the flat model spinning (what if). The one in use is marked “now”. The same presets run on both models.", panel(flat_storms_section("yasi", False))))
-    c.append(ds.frame("What each model predicts, Spinning", "Flat rows join the globe’s: f (2Ω, the same at every radius), the inertial circle, the outward push here and at the rim, and the simulated spin. Computed in air.py, SAMPLE until Karan’s core and Siddharth’s oracle confirm them.", panel(flat_predict("yasi", True))))
-    c.append(ds.frame("What each model predicts, Stationary", "f = 0 and “Net circulation: none: any swirl dies out”, next to the observed spin. No flat spin is predicted and nothing is said about why storms are seen to turn.", panel(flat_predict("yasi", False))))
+    c.append(ds.frame("Bi-polar (and Pac-Man): no air", "No source gives a rotation centre or a flow on these maps, so no air is drawn and the standard line says so (D85). The recorded tracks, the observed rule and the images still show. The standing “What if: two-disc layout” chip shows as on every non-monopole map. The stage is the round 2 schematic; tracks are drawn through toPlane in the build.", flat_none_screen("bipolar")))
+    c.append(ds.frame("Compare the four storms", "The comparison is a fixed table (D87), not a second picture: Observed, Globe model, Disc stationary, Disc spinning. It opens from a button on the storm card. Words are neutral and the table says what it is: worked out at the model’s standard settings, not changing with the sliders. On a phone it becomes one card per storm (next frame).", spin_table(), cls="ds-small"))
+    c.append(ds.frame("Compare the four storms, phone", "The same data, one card per storm with four labelled rows; the sheet scrolls.", spin_cards(), cls="ds-phone"))
+    c.append("</div>")
+    c.append('<div class="ds-row-f">')
+    c.append(ds.frame("Storm card, Yasi", "Recorded spin in words and an arrow, the track source and one button to the table. The running storm’s own sense is in What each model predicts.", panel(flat_storms_section("yasi", False))))
+    c.append(ds.frame("What each model predicts, Spinning", "Flat rows join the globe’s: f (2Ω, the same at every radius), the inertial circle, the outward push here and at the rim, the rim speed, and the globe’s equator for comparison. All computed, no comment. Sidereal-rate figures whatever “One day lasts” says. SAMPLE, computed in air.py; Karan’s figures decide.", panel(flat_predict("yasi", True))))
+    c.append(ds.frame("What each model predicts, Stationary", "f = 0 and “Net circulation: 0: the disc is not turning”, next to the observed spin. No flat spin is predicted.", panel(flat_predict("yasi", False))))
     c.append("</div>")
     c.append('<div class="ds-row-f">')
     c.append(ds.frame("Gallery on the flat model", "The images and the observed rule are the same on both models (they are observations). Nothing here changes with the Disc choice.", panel(gallery_section(air.PRESETS[2], 2, 3))))
@@ -828,10 +874,11 @@ def build():
         ("Readout (6.12.5)", "“What each model predicts” gives f at the seed, the inertial circle in Earth time and on the screen’s clock (dayLen / (2 sin lat)), the simulated spin (stormSpin: the sense and the value, per second) and the storm’s life (forming, holding, filling). A preset card shows the model’s sense beside the recorded one, so a mismatch would be visible."),
         ("Storm seeds (D78)", "Up to 4. Click or tap to drop; “Remove this storm” acts on the selected seed (a ring), “Clear all” on every one. Presets place the low on the recorded track; the card says “Track from <source>. The air is the model’s.” The toy size is labelled twice: in the strength slider’s hint and in the stage legend (“about 4 times larger than real ones so they can be seen”). Wording is Vikram’s open point 4, for Kyle."),
         ("Equator (D79)", "A seed within about 5° still draws but fills quickly: it is shown dashed with “Filling: too close to the equator to turn”, and the panel says so in words and shows f. The hatched band is an option (off by default) so the globe is not cluttered."),
-        ("Flat model: the same physics (Kyle’s addition; supersedes D80’s “no air on flat”)", "A Disc choice, Stationary | Spinning (what if), in the Earth-rate mode; the snow globe on the disc (drag or flick left or right, about the centre); Reference works too. Stationary is shown as Stated, with the source line to come from Karan (if the sources don’t state it, it becomes What if, one chip). Spinning is What if: the disc turns about its centre once a day (or the user’s “One day lasts”), f = 2Ω everywhere, so every storm turns counter-clockwise, including the south and the equator ring. The recorded spin sits next to it in words and arrows, and the page never says which is right. On bi-polar and Pac-Man only Stationary is offered (a question below)."),
-        ("The surface is the only difference", "Globe: Ω along the polar axis, f = 2Ω sin φ. Disc: Ω vertical, f = 2Ω. So the panel, the readouts, the reference control, the seeds and the preset cards are one set of components with different numbers, and Rohan builds them once."),
-        ("Outward push (centrifugal)", "Readout and optional arrows, off by default: ω²r outward, 0.106 m/s² (1.1% of g) at the rim of a North-Pole-scale disc and 0.068 m/s² (0.7% of g) at the rim of the Equator-default disc (rim 12,742 km), because the disc’s radius follows the shared Disc scale. Computed in air.py; Karan to confirm. Question for Vikram: on the globe the tangential centrifugal term is cancelled by a background pressure force (D76) so calm air stays calm. Is the same assumption made on the disc? I wrote the page assuming it is and said so nowhere on screen; if it is not, calm air would drift outward and the “nothing is happening” state needs a design."),
-        ("Questions", "(1) The infinite plane: shares the monopole’s centre, so I would offer Spinning there too; bi-polar and Pac-Man only Stationary. Vikram and Karan to say. (2) Side by side: today the user flips the Globe | Flat toggle and the storm card lists all four answers. A true split view (globe left, disc right) is possible but is a bigger build; Arjun, say if you want it. (3) Stationary’s “Stated” chip depends on Karan’s citation."),
+        ("Flat model: the same physics (Kyle’s addition; D80 revised, D83 to D87)", "Redrawn to Vikram’s 6.12.7. One component set for both surfaces; the surface and the rotation vector are the only difference. A Disc choice, Stationary | Spinning (what if), in the Earth-rate mode; the snow globe on the disc (drag or flick left or right, about the centre). Stationary is the default: the panel says “The disc is not turning: no Coriolis term, net circulation 0”, Stated pending Karan’s cite, and What if for the air we build on it; Reference is disabled with “When nothing turns, Space and Earth are the same view”. Spinning is What if: counter-clockwise seen from above, f = 2Ω everywhere, so every storm turns the same way, including the south. A hand drag the other way reverses the disc’s turn and every storm’s (the readouts follow; the chip and wording say “clockwise” then). Recorded spin sits beside it in words and arrows; the page never says which is right."),
+        ("Which maps (D85)", "Monopole disc and the infinite plane: the air and the Spinning choice. Bi-polar and Pac-Man: no air, the standard “This model doesn’t say” line, the observed rule, tracks and gallery still show. The equator fill rule does nothing on the disc (f does not fall), so no equator band is drawn there. The rim recycles parcels and claims no wall; the plane has none."),
+        ("Comparison table (D87)", "A fixed table from core presetSpinTable() and tests/fixtures/air-spin-table.json, opened from “Compare the four storms” on the storm card: Observed | Globe model | Disc, stationary | Disc, spinning (what if), with the neutral sentence from 6.12.7 under it. It says it does not change with the sliders. On a phone: one card per storm. Side by side viewports are a follow-up (half the parcels), not drawn."),
+        ("Outward push (centrifugal)", "Readout and optional arrows, no comment; the arrows are labelled “the push the pressure field has to balance (assumed)” (D84). Figures at one turn per sidereal day, whatever “One day lasts” says: rim 0.106 m/s² (1.09% of g, 1,460 m/s) at the North Pole scale, 0.068 (0.69%, 929 m/s) at the Equator scale, globe equator 0.034 (0.35%, 465 m/s) for comparison, from air.py. air.py gives 1,460 m/s at the 20,015 km rim where 6.12.7 says 1,459: a rounding of 1,459.5, Karan to settle. The rim speed is shown as a readout row; Vikram has asked Arjun whether Kyle wants it off. A hand-spun disc shows “Not to scale”."),
+        ("Open", "(1) Karan: Stationary’s Stated chip depends on your citation; if no source states it, one chip changes to What if. (2) The rim-speed row: Kyle’s call, one line to remove. (3) The page assumes the Disc choice resets to Stationary on load (the default)."),
         ("Not only a drag", "Addition, for keyboard and switch users: “Give it a push” (four buttons on the globe, left and right on the disc; arrow keys when the surface has focus; Escape stops it) in the snow globe, and in " + LABEL_REALITY + " a focusable crosshair moved with the arrow keys and dropped with Enter, plus the storm chips. Rohan: the push size is yours to pick; one press should be a visible nudge, not a spin-up."),
         ("Pause time", "Addition: moving content needs a pause (WCAG 2.2.2). Reduced motion starts paused, the first-visit cue is a still picture and streaks are short static strokes."),
         ("Removed since the first draft", "The friction slider and “After you let go” (6.12.4 fixes gamma and beta) and “Calm the air”."),

@@ -68,6 +68,15 @@ def centrifugal(r_km):
     return OMEGA ** 2 * r_km * 1000.0
 
 
+def rim_speed_ms(r_km):
+    """speed of a point on the disc at distance r from the centre, at one turn per sidereal day"""
+    return OMEGA * r_km * 1000.0
+
+
+def globe_equator_km():
+    return R
+
+
 def centrifugal_pct(r_km):
     return 100.0 * centrifugal(r_km) / G
 
@@ -154,8 +163,9 @@ if __name__ == "__main__":
         print(f"{lat:>5}°  f = {sci(f_of(lat))} per s   inertial period = {inertial_h(lat):.1f} h")
     print("sidereal day", round(SIDEREAL_S, 1), "s;  12 h / sin(30°) =", round(12 / 0.5, 1), "h (vs", round(inertial_h(30), 2), ")")
     print("disc: f = 2 Omega =", sci(f_disc()), "per s everywhere; inertial circle", round(SIDEREAL_S / 2 / 3600.0, 2), "h")
+    print("globe equator", round(centrifugal(R), 4), "m/s2", round(centrifugal_pct(R), 2), "% of g", round(rim_speed_ms(R)), "m/s")
     for k, name in ((1.0, "k = 1 (North Pole scale)"), (K_DEFAULT, "k = 2/pi (Equator, the default)")):
-        print(name, " rim", round(rim_km(k)), "km", round(centrifugal(rim_km(k)), 4), "m/s2", round(centrifugal_pct(rim_km(k)), 2), "% of g")
+        print(name, " rim", round(rim_km(k)), "km", round(centrifugal(rim_km(k)), 4), "m/s2", round(centrifugal_pct(rim_km(k)), 2), "% of g", round(rim_speed_ms(rim_km(k))), "m/s rim speed")
         for p in PRESETS:
             r = disc_r_km(p["lat"], k)
             print("   ", p["name"], round(r), "km from the centre", round(centrifugal(r), 4), "m/s2", round(centrifugal_pct(r), 2), "% of g")
