@@ -2,6 +2,7 @@ import type { ModelChoice } from "../ui/modelButton";
 import type { AudioApi, DemoContext, DemoInstance, DemoModule, DisposableScope, FrameInfo, SharedState, Store } from "../contracts/app";
 import type { PhotoRecord, SkyCoreApi } from "../contracts/core";
 import { CATALOGUE_CREDIT, OPEN_METEO_CREDIT } from "../core";
+import { TRACK_CREDITS } from "./credits";
 import type { Stage } from "../engine/stage";
 import { Panel } from "../ui/panel";
 import { el, safeLink } from "../ui/dom";
@@ -636,7 +637,7 @@ export class Shell {
       el("p", {}, "Contact: ", el("a", { class: "link-quiet", href: "mailto:info@seriousgoosemedia.com", text: "info@seriousgoosemedia.com" })),
       el("p", { class: "support-row" }, supportSlot()), // hidden until Kyle confirms where it should point
       el("h3", { text: "Sources" }),
-      list([CATALOGUE_CREDIT, OPEN_METEO_CREDIT, "Coastlines: Natural Earth (public domain), via the world-atlas package.", "Sky positions are computed in the page from standard formulas (sidereal time, precession, solar position)."]),
+      list([CATALOGUE_CREDIT, OPEN_METEO_CREDIT, "Coastlines: Natural Earth (public domain), via the world-atlas package.", "Sky positions are computed in the page from standard formulas (sidereal time, precession, solar position).", ...TRACK_CREDITS]),
       (() => {
         const ul = el("ul");
         const bm = el("li");

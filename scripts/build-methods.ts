@@ -8,13 +8,14 @@ import { methods as eclipse } from "../src/demos/lunar-eclipse/methods.ts";
 import { methods as scale } from "../src/demos/scale/methods.ts";
 import { methods as moon } from "../src/demos/moon-face/methods.ts";
 import { methods as stars } from "../src/demos/star-trails/methods.ts";
+import { methods as cyclones } from "../src/demos/cyclones/methods.ts";
 import { methods as sun } from "../src/demos/sunrise-sunset/methods.ts";
 import { SOURCE_ENTRIES } from "../src/core/sources.ts";
 import { renderMethodsPage } from "../src/app/methods-render.ts";
 
 const photos = JSON.parse(readFileSync(new URL("../public/photos/photos.json", import.meta.url), "utf8")) as { photos?: unknown[] } | unknown[];
 const html = renderMethodsPage({
-  blocks: [stars, sun, moon, flights, horizon, eclipse, scale],
+  blocks: [stars, sun, moon, flights, horizon, eclipse, scale, cyclones],
   sources: SOURCE_ENTRIES,
   photos: (Array.isArray(photos) ? photos : photos.photos ?? []) as never,
 });

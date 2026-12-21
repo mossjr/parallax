@@ -346,7 +346,7 @@ function create(ctx: DemoContext): DemoInstance {
     observedHost.replaceChildren(
       el("span", { class: "fm-chip is-stated", text: "Observed" }),
       el("p", { text: "Hurricanes turn counter-clockwise in the Northern Hemisphere and clockwise in the Southern. No storm forms within about 5\u00b0 of the equator." }),
-      el("p", { class: "sa-sub", text: "NOAA Hurricane Research Division FAQ; Australian Bureau of Meteorology, What is a tropical cyclone? (claims cyclone.rotation.noaa, cyclone.rotation.bom)." }),
+      el("p", { class: "sa-sub" }, "NOAA Hurricane Research Division FAQ; Australian Bureau of Meteorology, What is a tropical cyclone? Quotes and links: ", el("a", { class: "link-quiet", href: "/methods.html#src-cyc-rotation-noaa", target: "_blank", rel: "noopener noreferrer", text: "Methods and sources" }), "."),
     );
   };
 
@@ -449,8 +449,9 @@ function create(ctx: DemoContext): DemoInstance {
     show("sa-remove", can && reality);
     show("sa-clear", can && reality);
     for (const id of ["sa-at", "sa-globe", "sa-flat", "sa-f", "sa-ic-earth", "sa-ic-screen", "sa-spin", "sa-life"]) show(id, can && (reality || id === "sa-globe" || id === "sa-flat"));
-    show("sa-rim", can && d && reality && sim.cfg.discSpinning);
-    show("sa-rimspeed", can && d && reality && sim.cfg.discSpinning);
+    // the infinite plane has no rim: its figures are the monopole disc's
+    show("sa-rim", can && d && !a.plane && reality && sim.cfg.discSpinning);
+    show("sa-rimspeed", can && d && !a.plane && reality && sim.cfg.discSpinning);
     show("sa-eq", can && d && reality && sim.cfg.discSpinning);
     show("sa-eqspeed", can && d && reality && sim.cfg.discSpinning);
     // Reference is the same frame when nothing turns
@@ -528,9 +529,10 @@ function create(ctx: DemoContext): DemoInstance {
       set("sa-ic-earth", Number.isFinite(per) ? per.toFixed(1) : "none");
       const sinl = d ? 1 : Math.abs(Math.sin(s.latDeg * DEG));
       set("sa-ic-screen", d && !sim.cfg.discSpinning ? "none" : sinl < 1e-3 ? "none" : (dayLen / (2 * sinl)).toFixed(0));
+      const band = sim.inBand(s);
       const m = s.reading ? s.reading.meanL : 0;
-      set("sa-spin", `${senseWord(meas)} ${m >= 0 ? "+" : "\u2212"}${Math.abs(m) < 1e-3 ? Math.abs(m).toExponential(1) : Math.abs(m).toFixed(4)} R\u00b2 per s`);
-      const ph = sim.phaseOf(s);
+      set("sa-spin", band ? "No turning" : `${senseWord(meas)} ${m >= 0 ? "+" : "\u2212"}${Math.abs(m) < 1e-3 ? Math.abs(m).toExponential(1) : Math.abs(m).toFixed(4)} R\u00b2 per s`);
+      const ph = band ? "filling" : sim.phaseOf(s); // near the equator the low fills at once (D79), so the life reads Filling from the start
       set("sa-life", `${ph === "forming" ? "Forming" : ph === "holding" ? "Holding" : ph === "filling" ? "Filling" : "Gone"} \u00b7 day ${sim.daysOf(s).toFixed(1)}`);
     } else {
       for (const id of ["sa-at", "sa-flat", "sa-f", "sa-ic-earth", "sa-ic-screen", "sa-spin", "sa-life", "sa-globe", "sa-observed"]) set(id, "\u2014");

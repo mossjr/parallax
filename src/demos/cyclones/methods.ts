@@ -1,5 +1,5 @@
 // Methods & sources text for Demo 8, "Spinning air". First draft by Karan from the sources and the code; Vikram owns the wording (ARCHITECTURE 6.12). Numbers come from the constants the app uses. Pure data.
-// Not yet listed on the Methods page: add it to scripts/build-methods.ts and the demos list in src/app/methods-render.ts when the demo itself lands, so the page does not link to a demo that is not there.
+// Listed on the Methods page (scripts/build-methods.ts and METHODS_DEMOS in src/app/methods-render.ts); src/app/methods-render.test.ts keeps public/methods.html in step.
 import type { MethodsBlock } from "../../contracts/app";
 import { OMEGA_RAD_S, SIDEREAL_DAY_S, TC_MIN_LATITUDE_DEG, TC_MIN_LATITUDE_FROM_SOURCES_DEG, inertialPeriodHours } from "../../core/cyclone";
 import { SEED_LIFE } from "../../core/air";
