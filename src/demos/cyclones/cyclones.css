@@ -1,0 +1,47 @@
+/* Demo 8, Spinning air: Aditya's SHIP block (docs/design/spinning-air.css), unchanged, plus the few live positions at the end. */
+/* ------------------------------------------------------------------ SHIP */
+.sa-push { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-2); }
+.sa-push-btn { min-height: var(--control-h); padding: 0; justify-content: center; }
+
+.sa-spinrow { display: inline-flex; align-items: center; gap: 8px; font: 500 13px/1.35 var(--font-ui); color: var(--ivory-100); }
+.sa-spinrow svg { flex: none; color: var(--model-globe); }
+
+.sa-card { display: grid; gap: 4px; margin-top: var(--s-3); padding: var(--s-3); border-radius: var(--r-control); border: 1px solid var(--line-1); background: var(--card-fill); }
+.sa-card b { font: 600 15px/1.3 var(--font-ui); color: var(--ivory-100); }
+.sa-compare { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s-3); row-gap: 2px; margin-top: 4px; padding-top: var(--s-2); border-top: 1px solid var(--line-1); font: 400 13px/1.4 var(--font-ui); color: var(--ivory-300); }
+.sa-compare b { font: 600 13px/1.4 var(--font-ui); }
+.sa-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+.sa-legend-2 { display: block; margin-top: 2px; }
+.sa-push2 { grid-template-columns: repeat(2, 1fr); }
+.sa-cmp { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); column-gap: var(--s-3); row-gap: 8px; margin-top: 4px; padding-top: var(--s-2); border-top: 1px solid var(--line-1); font: 400 13px/1.4 var(--font-ui); color: var(--ivory-300); align-items: start; }
+.sa-cmp-v { display: inline-flex; align-items: flex-start; gap: 6px; color: var(--ivory-100); font-weight: 600; }
+.sa-cmp-v svg { flex: none; margin-top: 2px; color: var(--ivory-300); }
+.sa-combo { display: flex; gap: 16px; align-items: flex-start; }
+.sa-sheet { box-sizing: border-box; padding: var(--s-3); border-radius: var(--r-card); background: var(--glass-fill-solid); border: var(--glass-rim); display: grid; gap: var(--s-3); }
+.sa-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); font: 600 15px/1.3 var(--font-ui); color: var(--ivory-100); }
+.sa-sheet-x { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line-2); color: var(--ivory-100); }
+.sa-sheet-note { margin: 0; font: 400 13px/1.45 var(--font-ui); color: var(--ivory-300); }
+.sa-table { width: 100%; border-collapse: collapse; font: 400 13px/1.35 var(--font-ui); color: var(--ivory-100); }
+.sa-table th, .sa-table td { text-align: left; vertical-align: top; padding: 10px 8px; border-top: 1px solid var(--line-1); }
+.sa-table thead th { border-top: 0; color: var(--ivory-300); font-weight: 600; font-size: 12px; }
+.sa-table tbody th { font-weight: 600; white-space: nowrap; }
+.sa-table tbody th small { display: block; font-weight: 400; color: var(--ivory-300); }
+.sa-tc { display: inline-flex; gap: 6px; align-items: flex-start; }
+.sa-tc svg { flex: none; margin-top: 1px; color: var(--ivory-300); }
+.sa-wi { display: block; margin-top: 3px; font: 600 11px/1 var(--font-ui); color: var(--model-flat); }
+.sa-sheet.is-phone .sa-card { margin-top: 0; }
+.sa-sub { font: 400 13px/1.4 var(--font-ui); color: var(--ivory-300); }
+
+.sa-observed { display: grid; gap: var(--s-2); padding: var(--s-3); border-radius: var(--r-control); border: 1px solid var(--line-1); }
+.sa-observed p { margin: 0; font: 400 14px/1.5 var(--font-ui); color: var(--ivory-100); }
+.sa-observed .fm-chip { justify-self: start; }
+
+.sa-legend { position: absolute; left: 16px; bottom: 72px; display: flex; align-items: center; gap: 10px; max-width: 330px; padding: 8px 12px; border-radius: 12px; background: rgba(7, 9, 13, .72); border: 1px solid var(--line-1); font: 400 12px/1.4 var(--font-ui); color: var(--ivory-300); }
+.sa-legend svg { flex: none; }
+
+/* live: the legend and the first-visit cue sit where the stage puts the other overlays */
+.sa-legend { position: fixed; left: var(--panel-margin); bottom: calc(var(--panel-margin) + var(--bead) + 12px); z-index: 6; }
+.sa-legend.is-above-note { bottom: calc(var(--panel-margin) + var(--bead) + 12px + 64px); }
+.sa-photo-slot { display: grid; gap: 6px; }
+.sa-photo-slot img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--r-control); background: var(--card-fill); }
+.sa-seed-ring-label { pointer-events: none; }

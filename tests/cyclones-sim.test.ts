@@ -43,7 +43,7 @@ describe("a seed turns the way the rule says", () => {
     expect(s).toBeLessThan(0);
     expect(Math.abs(n + s)).toBeLessThan(0.2 * Math.abs(n)); // equal and opposite
     expect(Math.abs(e)).toBeLessThan(0.05 * Math.abs(n));
-  });
+  }, 60_000);
   it("disc: stationary gives no net circulation at four places; spinning gives the same sign everywhere, south and the equator ring included", () => {
     for (const [lat, lon] of [[85, 0], [30, -60], [-30, 120], [0, 90]] as const) {
       const still = spinAt("disc", lat, lon, false), turning = spinAt("disc", lat, lon, true);

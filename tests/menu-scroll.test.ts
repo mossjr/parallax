@@ -37,7 +37,7 @@ describe("the menu scrolls inside its list, not as a page", () => {
 describe("coming-soon demos", () => {
   const sorted = [...demos].sort((a, b) => a.meta.order - b.meta.order);
   it("lists the demos in order, all of them live now that Flight paths is built", () => {
-    expect(sorted.map((d) => `${d.meta.id}:${d.meta.status}`)).toEqual(["star-trails:ready", "sunrise-sunset:ready", "moon-face:ready", "flights:ready", "over-the-horizon:ready", `lunar-eclipse:${eclipseMeta.status}`, `scale:${scaleMeta.status}`]);
+    expect(sorted.map((d) => `${d.meta.id}:${d.meta.status}`)).toEqual(["star-trails:ready", "sunrise-sunset:ready", "moon-face:ready", "flights:ready", "over-the-horizon:ready", `lunar-eclipse:${eclipseMeta.status}`, `scale:${scaleMeta.status}`, "cyclones:ready"]);
   });
   it("Flight paths has a title, a one-line description and no photo set, and the shell still only opens demos that are ready", () => {
     const f = demos.find((d) => d.meta.id === "flights")!;
