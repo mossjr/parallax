@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { clamp01, damp, discLinePoint, easeInOutCubic, flightDistance, greatCirclePoint, lerp, normaliseLon, arcRadians, planFlight, routeProgress, shortestDelta, smoothstep, type LatLon } from "./flight";
-import { morphFrame, morphRadius, type MorphFrame } from "./morph";
+import { mapModelRadius, morphFrame, morphRadius, type MorphFrame } from "./morph";
 import { LENS_DEFAULT_DEG, RECTILINEAR_MAX_DEG, centrePxPerDeg, clampHFov, vFovFromHFov } from "../core/lens";
 
 // The camera (ARCHITECTURE 5.2 to 5.5). Outside: a place-centred orbit that works for every morph value. Observer: handled by the stage's
@@ -143,10 +143,21 @@ export class CameraController {
   /** Demo 4: the disc's scale, set by the stage every frame. A smaller disc lets the camera come in so the picture stays the size it was. */
   discScale = 1;
   private lastDiscScale = 1;
+  /** 6.11.5: the picture of the flat map showing when it is not one disc (centre and radius at the scale now), set by the stage; null is the disc. */
+  mapBox: { cx: number; cz: number; radius: number } | null = null;
+  private lastBox: { cx: number; cz: number; radius: number } | null = null;
+  /** Where the map moves a ground point at this morph, away from the umbrella's own position (the stage's CPU twin of the shader's offset); null for the disc. */
+  mapShift: ((lat: number, lon: number, t: number, out: { x: number; z: number }) => void) | null = null;
+  private shiftOut = { x: 0, z: 0 };
+
+  private modelRadius(morph: number, disc: number, box: { cx: number; cz: number; radius: number } | null): number {
+    const r = morphRadius(morph, 48, disc);
+    return box ? mapModelRadius(morph, r, box) : r;
+  }
 
   /** Largest sensible distance for a morph value: the whole model fits the lens. */
   farDistance(morph: number, fov = this.frameFov()): number {
-    return (morphRadius(morph, 48, this.discScale) / Math.tan((fov * DEG) / 2)) * 1.12;
+    return (this.modelRadius(morph, this.discScale, this.mapBox) / Math.tan((fov * DEG) / 2)) * 1.12;
   }
 
   /** The model is switching while the viewer looks at it from outside: ease to the framing that shows the whole of the new shape. */
@@ -335,14 +346,18 @@ export class CameraController {
       this.logDT += Math.log(k);
     }
     this.lastFrameFov = ff;
-    if (Math.abs(this.discScale - this.lastDiscScale) > 1e-6) {
-      // the disc was rescaled while viewed from outside: the camera follows so the model stays the same size on screen (the same way a change of lens does)
+    const b = this.mapBox;
+    const lb = this.lastBox;
+    const boxMoved = (b === null) !== (lb === null) || (b !== null && lb !== null && (Math.abs(b.radius - lb.radius) > 1e-6 || Math.abs(b.cx - lb.cx) > 1e-6 || Math.abs(b.cz - lb.cz) > 1e-6));
+    if (Math.abs(this.discScale - this.lastDiscScale) > 1e-6 || boxMoved) {
+      // the disc (or the map) was rescaled while viewed from outside: the camera follows so the model stays the same size on screen (the same way a change of lens does)
       if (this.mode === "outside" && !this.flight && !this.dive && morph > 0.5) {
-        const r = morphRadius(morph, 48, this.discScale) / morphRadius(morph, 48, this.lastDiscScale);
+        const r = this.modelRadius(morph, this.discScale, b) / this.modelRadius(morph, this.lastDiscScale, lb);
         this.D *= r;
         this.logDT += Math.log(r);
       }
       this.lastDiscScale = this.discScale;
+      this.lastBox = b ? { ...b } : null;
     }
 
     if (this.mode === "title") {
@@ -437,6 +452,16 @@ export class CameraController {
     // close: look at the pin. far: look at the middle of the model (ARCHITECTURE 5.2)
     const w = 1 - smoothstep(0.8, 2.5, this.D);
     const target = this.target.set(f.position.x * w, f.position.y * w, f.position.z * w);
+    if (this.mapShift && morph > 0) {
+      // another flat map: the focus place is where the map puts it, and the middle of the model is the middle of the map's picture
+      this.mapShift(this.focus.lat, this.focus.lon, morph, this.shiftOut);
+      target.x += this.shiftOut.x * w;
+      target.z += this.shiftOut.z * w;
+      if (this.mapBox) {
+        target.x += this.mapBox.cx * (1 - w) * morph;
+        target.z += this.mapBox.cz * (1 - w) * morph;
+      }
+    }
     // arriving at the pin: tilt the aim up to the observer's look altitude, so the dive ends exactly where observer view begins
     const lift = (1 - smoothstep(0.04, 0.35, this.D)) * Math.tan(Math.max(0, Math.min(80, this.look.alt)) * DEG) * this.D;
     if (lift > 0) target.addScaledVector(up, lift);

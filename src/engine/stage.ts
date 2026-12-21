@@ -9,6 +9,7 @@ import { LabelLayer } from "./labels";
 import { morphFrame } from "./morph";
 import { ObserverGround, observerFromFlatSky, observerFromGlobeSky } from "./observer";
 import { pickSurface } from "./picking";
+import { mapSurfacePoint, pickMapPlane, isUmbrellaMap, umbrellaScale, type FlatMapSurface } from "./flatMap";
 import { Backdrop } from "./backdrop";
 import { RECTILINEAR_MAX_DEG, clampHFov, fisheyeBlend, vFovFromHFov } from "../core/lens";
 import { FACE_FOV_DEG, FACE_PAD, FISHEYE_FRAG, FISHEYE_VERT, faceQuaternion, neededFaces, screenOf, usesFisheye } from "./fisheye";
@@ -29,7 +30,7 @@ const GLOBE_R = 1;
 const DISC_R = Math.PI;
 
 /** Does a ray from `o` along unit `d` meet the Earth at this morph (0 globe, 1 disc)? Sphere at the origin below 0.95, disc in the plane y = 0 above 0.05. */
-export function rayHitsEarth(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, morph: number, discScale = 1): boolean {
+export function rayHitsEarth(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, morph: number, discScale = 1, inside?: (x: number, z: number) => boolean): boolean {
   if (morph < 0.95) {
     const b = o.x * d.x + o.y * d.y + o.z * d.z;
     const c = o.x * o.x + o.y * o.y + o.z * o.z - GLOBE_R * GLOBE_R;
@@ -38,7 +39,7 @@ export function rayHitsEarth(o: { x: number; y: number; z: number }, d: { x: num
   }
   if (morph > 0.05 && Math.abs(d.y) > 1e-9) {
     const t = -o.y / d.y;
-    if (t > 0 && Math.hypot(o.x + t * d.x, o.z + t * d.z) <= DISC_R * discScale) return true;
+    if (t > 0 && (inside ? inside(o.x + t * d.x, o.z + t * d.z) : Math.hypot(o.x + t * d.x, o.z + t * d.z) <= DISC_R * discScale)) return true;
   }
   return false;
 }
@@ -243,9 +244,9 @@ export class Stage implements StageApi {
     this.resize();
 
     // the disc's scale follows state.flat.matchLatDeg (the one shared setting); the first value is taken at once, with no ease
-    this.discScaleT = this.discScaleNow = Stage.kOf(s.flat);
+    this.discScaleT = this.discScaleNow = this.kOf(s.flat);
     this.unsub = state.subscribe((next, prev) => {
-      if (next.flat.matchLatDeg !== prev.flat.matchLatDeg) this.setDiscScale(Stage.kOf(next.flat));
+      if (next.flat.matchLatDeg !== prev.flat.matchLatDeg) this.setDiscScale(this.kOf(next.flat));
       this.onState(next, prev);
     });
     addEventListener("resize", this.resize);
@@ -270,7 +271,7 @@ export class Stage implements StageApi {
     if (this.cam.mode !== "outside") return null;
     const cam = this.cam.camera;
     this.tmpV.set(ndcX, ndcY, 0.5).unproject(cam).sub(cam.position).normalize();
-    return pickSurface({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph, this.discScaleNow);
+    return pickSurface({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph, this.discScaleNow, this.flatMapNow);
   }
   /**
    * Is this scene point hidden behind the globe, seen from the outside camera? The segment from the camera to the point meets the sphere
@@ -290,7 +291,7 @@ export class Stage implements StageApi {
   hitsEarth(ndcX: number, ndcY: number): boolean {
     const cam = this.cam.camera;
     this.tmpV.set(ndcX, ndcY, 0.5).unproject(cam).sub(cam.position).normalize();
-    return rayHitsEarth({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph, this.discScaleNow);
+    return rayHitsEarth({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph, this.discScaleNow, this.insideMap());
   }
   requestRender(): void {
     /* the loop renders every frame while a scene is on screen */
@@ -335,8 +336,54 @@ export class Stage implements StageApi {
     this.requestRender();
   }
 
-  private static kOf(f: FlatParams): number {
-    return f.matchLatDeg === undefined ? 1 : matchScale(clampMatchLat(f.matchLatDeg));
+  private flatMapNow: FlatMapSurface | null = null;
+  /** The shared match latitude as this map's scale (the monopole's k, the periodic map's cos). A map with its own default match latitude supplies it when nothing is set. */
+  private kOf(f: FlatParams): number {
+    const m = this.flatMapNow;
+    if (m === null) return f.matchLatDeg === undefined ? 1 : matchScale(clampMatchLat(f.matchLatDeg));
+    return m.scaleOf(f.matchLatDeg === undefined ? this.mapDefaultMatchLat : clampMatchLat(f.matchLatDeg));
+  }
+  private mapDefaultMatchLat = 90;
+  /** Is this plane point on the map showing? (the rim for a disc, the rectangle for a strip) */
+  private insideMap(): ((x: number, z: number) => boolean) | undefined {
+    const m = this.flatMapNow;
+    if (m === null || isUmbrellaMap(m)) return undefined;
+    const s = this.discScaleNow;
+    return (x, z) => pickMapPlane(m, x, z, s) !== null;
+  }
+  /**
+   * The flat map the flat side is drawn on (ARCHITECTURE 6.11, D61): null is the monopole, today's disc. `matchLatDefault` is the map's own default match latitude
+   * (90 for the discs, 0 for the periodic rectangle: D62) for while nothing is set. Changing the map while the flat side shows slides the surface (about 0.6 s; none in
+   * reduced motion); the scale follows the new map's own `scaleOf`.
+   */
+  setFlatMap(map: FlatMapSurface | null, matchLatDefault = 90): void {
+    if (map === this.flatMapNow) return;
+    this.flatMapNow = map;
+    this.mapDefaultMatchLat = matchLatDefault;
+    const reduced = this.cam.motion === "reduced";
+    this.earth.setMap(map, reduced ? 0 : 600);
+    this.setDiscScale(this.kOf(this.state.get().flat));
+    if (reduced) this.discScaleNow = this.discScaleT;
+  }
+  private shiftTmp = { x: 0, y: 0, z: 0 };
+  private shiftOut2 = { x: 0, z: 0 };
+  private umbTmp = { x: 0, y: 0, z: 0 };
+  private mapShiftFn = (lat: number, lon: number, t: number, out: { x: number; z: number }): void => {
+    const m = this.shiftTmp;
+    mapSurfacePoint(lat, lon, t, this.flatMapNow, this.discScaleNow, m, null, 1);
+    mapSurfacePoint(lat, lon, t, null, umbrellaScale(this.flatMapNow, this.discScaleNow), this.umbTmp, null, 1);
+    out.x = m.x - this.umbTmp.x;
+    out.z = m.z - this.umbTmp.z;
+  };
+  get flatMap(): FlatMapSurface | null {
+    return this.flatMapNow;
+  }
+  /**
+   * Where a ground point is at this morph on the map showing, scene units: the CPU twin of the earth's vertex shader (the monopole's is core's `surfacePointK`).
+   * Modules draw pins, paths and labels through this, so one picture serves every map.
+   */
+  surfacePoint(lat: number, lon: number, t: number = this._morph, out?: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
+    return mapSurfacePoint(lat, lon, t, this.flatMapNow, this.discScaleNow, out, null, 1);
   }
   /** The disc's scale k (0.05 to 1), eased like the Earth opacity. The globe never changes. Set only from state.flat.matchLatDeg (ARCHITECTURE 6.10): no module calls it. */
   setDiscScale(k: number): void {
@@ -595,7 +642,12 @@ export class Stage implements StageApi {
     const mode = this.cam.mode;
     this.pin.visible = mode !== "observer" && mode !== "title" && !this.pinHidden;
     if (!this.pin.visible) return;
-    const f = morphFrame(s.place.lat, s.place.lon, this._morph, undefined, this.discScaleNow);
+    const f = morphFrame(s.place.lat, s.place.lon, this._morph, undefined, umbrellaScale(this.flatMapNow, this.discScaleNow));
+    if (this.flatMapNow !== null && this._morph > 0) {
+      this.mapShiftFn(s.place.lat, s.place.lon, this._morph, this.shiftOut2);
+      f.position.x += this.shiftOut2.x;
+      f.position.z += this.shiftOut2.z;
+    }
     // free orbit can take the camera round to the far side: the pin is not drawn through the model from there (it is only drawn over the surface)
     const cam = this.cam.camera.position;
     const toCam = this.tmpDir.set(cam.x - f.position.x, cam.y - f.position.y, cam.z - f.position.z);
@@ -669,7 +721,10 @@ export class Stage implements StageApi {
     this.lookT.alt = s.look.altDeg;
     this.lookT.fov = s.look.fovDeg;
     this.cam.pullback = this.cam.mode === "observer" || reduced ? 1 : 1 + 0.15 * Math.sin(Math.PI * this.morphRaw);
-    this.cam.discScale = this.discScaleNow;
+    this.cam.discScale = umbrellaScale(this.flatMapNow, this.discScaleNow);
+    const flatBox = this.flatMapNow !== null && this.flatMapNow.extent !== "disc" ? this.earth.mapBounds() : null;
+    this.cam.mapBox = flatBox;
+    this.cam.mapShift = flatBox ? this.mapShiftFn : null;
     this.cam.update(dt, m, this.lookT);
     const mode = this.cam.mode;
     let refTurn = 0;

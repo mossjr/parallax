@@ -82,5 +82,14 @@ export function morphRadius(t: number, samples = 48, discScale = 1): number {
   return r;
 }
 
+/**
+ * Radius of the whole model at morph t on another flat map, for framing (6.11.5): the umbrella's radius, or the way to the farthest point of the map's picture
+ * (its centre's distance plus its own radius), whichever is larger, blended with the morph.
+ */
+export function mapModelRadius(t: number, umbrella: number, box: { cx: number; cz: number; radius: number }): number {
+  const flat = Math.hypot(box.cx, box.cz) + box.radius;
+  return Math.max(umbrella, (1 - t) + t * flat);
+}
+
 /** Radius of the disc rim and of the whole model at t, for framing. */
 export const DISC_RADIUS = Math.PI;
