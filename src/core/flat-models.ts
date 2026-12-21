@@ -70,8 +70,8 @@ export interface FlatModel {
   readonly layoutIsWhatIf: boolean;
 }
 
-/** Smallest east-west scale the rectangle takes: cos 90 is 0, which is no map at all. */
-export const PERIODIC_MIN_SCALE = 0.05;
+/** The rectangle's match latitude is limited to 75 degrees either side (cos 90 is 0, which is no map at all); a stored value beyond it (say 90 N from the disc maps) is held at the limit. Aditya's slider stops there too. */
+export const PERIODIC_MATCH_LAT_LIMIT_DEG = 75;
 
 const clampLat = (deg: number): number => clamp(Number.isFinite(deg) ? deg : DISC_MATCH_LAT_DEFAULT_DEG, MATCH_LAT_MIN_DEG, MATCH_LAT_MAX_DEG);
 const P = (x: number, z: number, sheet: 0 | 1 = 0): Plane => ({ x, z, sheet });
@@ -200,7 +200,7 @@ const periodic: FlatModel = {
   label: "\"Pac-Man\" rectangle",
   shortLabel: "Pac-Man",
   defaultMatchLatDeg: DISC_MATCH_LAT_DEFAULT_DEG,
-  scaleOf: (lat) => Math.max(PERIODIC_MIN_SCALE, Math.cos(clampLat(lat) * DEG)),
+  scaleOf: (lat) => Math.cos(clamp(clampLat(lat), -PERIODIC_MATCH_LAT_LIMIT_DEG, PERIODIC_MATCH_LAT_LIMIT_DEG) * DEG),
   toPlane: (lat, lon, s) => periodicToPlane(lat, lon, s),
   fromPlane: periodicFromPlane,
   frame: periodicFrame,
