@@ -56,6 +56,14 @@ export interface FlatParams {
   moonHeightKm?: number;
   moonDiameterKm?: number;
   moonFace?: MoonFaceRule;
+  /**
+   * The disc scale (ARCHITECTURE 6.10): the latitude at which the disc's east-west distances equal the globe's; k = sin(c0) / c0, c0 = 90 deg - this.
+   * 90 (the North Pole, k = 1) is the default and the same as leaving it out. Optional so existing callers compile and keep today's numbers exactly.
+   * Range -75 to 90. Resolve with disc-scale.flatK(params).
+   */
+  matchLatDeg?: number;
+  /** The scale actually drawn this frame while the engine eases the disc to a new one (the sky and the ground move together). Wins over matchLatDeg. Callers other than the engine leave it out. */
+  discK?: number;
 }
 
 export interface AltAz {
