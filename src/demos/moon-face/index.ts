@@ -1224,9 +1224,9 @@ function create(ctx: DemoContext): DemoInstance {
     const gM = gateNow(s, "moon");
     const gF = gateNow(s, "moon-face");
     const NONE = SAYS_NOTHING;
-    panel.update("tilt-flat", { value: gF.shows ? `${fmtSigned(fView.rollDeg)}` : NONE, hint: gF.shows ? undefined : whyNot(gF) });
+    panel.update("tilt-flat", { value: gF.shows ? `${fmtSigned(fView.rollDeg)}` : NONE, hint: gF.shows ? null : whyNot(gF) });
     panel.update("alt-globe", { value: fmtAlt(gView.altDeg) });
-    panel.update("alt-flat", { value: gM.shows ? fmtAlt(fView.altDeg) : NONE, hint: gM.shows ? undefined : whyNot(gM) });
+    panel.update("alt-flat", { value: gM.shows ? fmtAlt(fView.altDeg) : NONE, hint: gM.shows ? null : whyNot(gM) });
     panel.update("size-globe", { value: `${gView.angularDiameterDeg.toFixed(2)}°` });
     panel.update("size-flat", { value: gM.shows ? `${fView.angularDiameterDeg.toFixed(2)}°` : NONE });
     panel.update("turn-flat", { value: gF.shows ? `${fView.faceOffsetDeg.toFixed(0)}°` : NONE });
