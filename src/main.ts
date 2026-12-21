@@ -12,6 +12,7 @@ import { el } from "./ui/dom";
 import { mountModelButton } from "./ui/modelButton";
 import { FLAT_MAP_WHAT_IF, METHODS_FLAT_MAPS_HREF } from "./ui/flatMapControl";
 import { parseFlatModel } from "./core/flat-models";
+import { mountFullscreenButton } from "./ui/fullscreenButton";
 import { mountPlayer } from "./ui/player";
 import { bindMediaSession } from "./app/mediaSession";
 import { mountSoundTip } from "./ui/soundTip";
@@ -129,6 +130,8 @@ function boot(): void {
   // the model switch as a bead beside the mute bead, on every screen; the panel's Model switch reads and writes the same state
   const modelBead = mountModelButton(document.body, { state, compareAvailable: () => shell.compareAvailable, choose: (c) => shell.chooseModel(c) });
   // the title shows which flat map is chosen, as a chip beside the model bead (Aditya, flat-states): only while the flat model shows and the map is a what-if
+  // full screen, beside the model bead (F); not shown where the browser cannot do it
+  mountFullscreenButton(document.body);
   const titleChip = el("a", { class: "fm-title-chip", hidden: "" }, el("span", { class: "fm-chip is-whatif" }));
   titleChip.setAttribute("href", METHODS_FLAT_MAPS_HREF);
   document.body.append(titleChip);

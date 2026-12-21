@@ -49,8 +49,8 @@ describe("the wiring", () => {
     expect(css).toMatch(/\.model-bead \{ position: fixed; left: calc\(var\(--panel-margin\) \+ var\(--bead\) \+ 12px\); bottom: var\(--panel-margin\);/);
     expect(css).toMatch(/body:has\(\.demo-screen\) \.player, body:has\(\.demo-screen\) \.model-bead \{ bottom: auto; top: var\(--panel-margin\); \}/);
   });
-  it("the Flights player bead is the third slot", () => {
-    expect(readFileSync("src/demos/flights/flights.css", "utf8")).toMatch(/\.fl-bead \{ position: absolute; left: calc\(var\(--panel-margin\) \+ \(var\(--bead\) \+ 12px\) \* 2\);/);
+  it("the Flights player bead is the fourth slot (full screen is the third)", () => {
+    expect(readFileSync("src/demos/flights/flights.css", "utf8")).toMatch(/\.fl-bead \{ position: absolute; left: calc\(var\(--panel-margin\) \+ \(var\(--bead\) \+ 12px\) \* 3\);/);
   });
   it("the flat icon is our own disc (a rim, a ring, meridians), not an emblem, and a split icon exists", () => {
     expect(icons).toMatch(/our own north-pole-centred azimuthal disc/);

@@ -120,11 +120,12 @@ h1, h2, h3, p { margin: 0; }
 .mute-bead.is-muted { background: rgba(243, 238, 226, 0.08); color: var(--ivory-300); }
 /* The model bead: same glass and size as the mute bead, one slot to its right, on every screen. Order along the bottom left: mute, model, then the Flights player bead. */
 .model-bead { position: fixed; left: calc(var(--panel-margin) + var(--bead) + 12px); bottom: var(--panel-margin); z-index: 70; cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.fullscreen-bead { position: fixed; left: calc(var(--panel-margin) + 2 * (var(--bead) + 12px)); bottom: var(--panel-margin); z-index: 70; cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .model-bead[data-model="globe"] { color: var(--model-globe); }
 .model-bead[data-model="flat"] { color: var(--model-flat); }
 .model-bead[data-model="both"] { color: var(--ivory-100); }
 /* On phones a demo has a bottom sheet over the bottom-left corner, so the bead moves to the top left (the back button and HUD are hidden there). */
-@media (max-width: 640px) { body:has(.demo-screen) .player, body:has(.demo-screen) .model-bead { bottom: auto; top: var(--panel-margin); } }
+@media (max-width: 640px) { body:has(.demo-screen) .player, body:has(.demo-screen) .model-bead { bottom: auto; top: var(--panel-margin); } body:has(.demo-screen) .fullscreen-bead { bottom: auto; top: var(--panel-margin); } }
 .mute-bubble { position: fixed; z-index: 71; left: var(--panel-margin); bottom: calc(var(--panel-margin) + var(--bead) + 12px); pointer-events: none; padding: 11px 16px; border-radius: 14px; background: rgba(12, 15, 22, 0.94); border: var(--bead-rim); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); font: 500 15px/1.2 var(--font-ui); color: var(--ivory-100); white-space: nowrap; max-width: calc(100vw - 2 * var(--panel-margin)); }
 .mute-bubble:empty { display: none; }
 .mute-bubble-line, .mute-bubble-hint { display: block; }
@@ -640,5 +641,5 @@ button.st-mark.is-on { color: var(--ivory-100); font-weight: 600; }
 .label.is-whatif { border: 1px dashed var(--model-flat); }
 .label.is-whatif > span::after { content: " \00b7  what if"; font-weight: 400; opacity: .85; }
 .label.is-whatif::after { content: ""; position: absolute; left: 50%; top: 100%; width: 26px; height: 26px; margin: 4px 0 0 -13px; border-radius: 50%; border: 1px dashed var(--model-flat); box-sizing: border-box; pointer-events: none; }
-.fm-title-chip { position: fixed; left: calc(var(--panel-margin) + var(--bead) * 2 + 24px); bottom: var(--panel-margin); height: var(--bead); display: flex; align-items: center; z-index: 70; text-decoration: none; }
+.fm-title-chip { position: fixed; left: calc(var(--panel-margin) + 3 * (var(--bead) + 12px)); bottom: var(--panel-margin); height: var(--bead); display: flex; align-items: center; z-index: 70; text-decoration: none; }
 .fm-title-chip .fm-chip { background: rgba(7, 9, 13, .72); }

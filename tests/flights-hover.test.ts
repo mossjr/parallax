@@ -99,8 +99,8 @@ describe("the wiring (source checks: the DOM and WebGL are not in this test run)
     expect(ui).toMatch(/aria-keyshortcuts/);
     expect(readFileSync("src/demos/flights/prefs.ts", "utf8")).toMatch(/parallax:flights:v1/);
   });
-  it("the player bead sits in the third slot, after the mute and model beads, and uses the panel's timing", () => {
-    expect(css).toMatch(/\.fl-bead \{[^}]*left: calc\(var\(--panel-margin\) \+ \(var\(--bead\) \+ 12px\) \* 2\)/);
+  it("the player bead sits in the fourth slot, after the mute, model and full screen beads, and uses the panel's timing", () => {
+    expect(css).toMatch(/\.fl-bead \{[^}]*left: calc\(var\(--panel-margin\) \+ \(var\(--bead\) \+ 12px\) \* 3\)/);
     expect(css).toMatch(/var\(--d-panel\)/);
   });
   it("a tap shows the card with a button, a click chooses the route, and a drag does neither", () => {
