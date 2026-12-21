@@ -6,7 +6,6 @@ import { parseFlatModel } from "./flat-models";
 
 export type FlatBody = "map" | "distances" | "sun" | "moon" | "moon-face" | "stars" | "lit-area" | "eclipse-shadow" | "cyclone-cause" | "air-stationary" | "air-spinning" | "fall-cause" | "air-stays" | "spin-push";
 export type FlatModuleId = "flights" | "star-trails" | "sunrise-sunset" | "moon-face" | "lunar-eclipse" | "title" | "cyclones" | "flyoff";
-
 /** The bodies each module reads from the flat side. */
 export const FLAT_MODULE_BODIES: Readonly<Record<FlatModuleId, readonly FlatBody[]>> = Object.freeze({
   flights: ["map", "distances"],
@@ -31,14 +30,6 @@ const stated = (claims: string[], notStated?: string): FlatSupport => ({ status:
 const whatIf = (label: string, rule: string, claims?: string[]): FlatSupport => ({ status: "what-if", label, rule, ...(claims ? { claims } : {}) });
 const doesntSay = (why: string): FlatSupport => ({ status: "not-stated", why });
 
-/** Demo 8 (ARCHITECTURE 6.12.7). The Flat Earth Society's wiki states a cause for the spin of cyclones, in words, and states that the Earth is not rotating (claims in cyclone-sources.ts). It gives no calculation. The air drawn on the disc is ours. */
-const CYCLONE_CAUSE = ["cyclone.flat.directions", "cyclone.flat.cause", "cyclone.flat.counter", "cyclone.flat.vortex"];
-const CYCLONE_CAUSE_NOT_STATED = "any calculation: the page gives no equation, speed or latitude rule";
-const STATIONARY = ["cyclone.flat.stationary", "cyclone.flat.notrotating"];
-const STATIONARY_NOT_STATED = "the flow of air on the disc: the wiki says nothing of how air moves round a low on a disc that is not turning, so the air drawn is ours";
-const SPINNING_LABEL = "the disc turning about its centre, once a sidereal day";
-const SPINNING_RULE = "rotating-frame physics on the disc (f = 2 Omega everywhere)";
-const NO_CYCLONES = (m: string): string => `No source gives a cause, a rotation centre or a flow for cyclones on the ${m}.`;
 /** Demo 9 (ARCHITECTURE 6.13.6). The wiki's accounts of falling (an upward acceleration of the Earth, or on the Davis model a finite pull) and of the air staying are about "the Earth" and "finite earth models"; they name no map, so they are stated once for every layout. The infinite plane has no edge to keep the air in. No source says a disc turns: the push of a turning disc is a what-if, on the monopole and the plane only (D85). */
 const FALL_CAUSE = ["flyoff.flat.ua", "flyoff.flat.ua.word", "flyoff.flat.ua.weight", "flyoff.flat.ua.moving", "flyoff.flat.terminal"];
 const FALL_CAUSE_NOT_STATED = "any calculation beyond the 9.8 m/s^2: the page gives no account of what the Earth pushes against or how the push reaches each object; the density and buoyancy it mentions concern scale readings, not falling";
@@ -49,6 +40,14 @@ const AIR_INFINITE_NOT_STATED = "how the air thins with height; the wiki says on
 const SPIN_PUSH_LABEL = "the disc turning about its centre, once a sidereal day: a push along the ground, away from the centre, of omega^2 r";
 const SPIN_PUSH_RULE = "rotating-frame arithmetic on the disc (no source says it turns)";
 const NO_SPIN_PUSH = (m: string): string => `No source gives a turn, a rotation centre or an outward push on the ${m}.`;
+/** Demo 8 (ARCHITECTURE 6.12.7). The Flat Earth Society's wiki states a cause for the spin of cyclones, in words, and states that the Earth is not rotating (claims in cyclone-sources.ts). It gives no calculation. The air drawn on the disc is ours. */
+const CYCLONE_CAUSE = ["cyclone.flat.directions", "cyclone.flat.cause", "cyclone.flat.counter", "cyclone.flat.vortex"];
+const CYCLONE_CAUSE_NOT_STATED = "any calculation: the page gives no equation, speed or latitude rule";
+const STATIONARY = ["cyclone.flat.stationary", "cyclone.flat.notrotating"];
+const STATIONARY_NOT_STATED = "the flow of air on the disc: the wiki says nothing of how air moves round a low on a disc that is not turning, so the air drawn is ours";
+const SPINNING_LABEL = "the disc turning about its centre, once a sidereal day";
+const SPINNING_RULE = "rotating-frame physics on the disc (f = 2 Omega everywhere)";
+const NO_CYCLONES = (m: string): string => `No source gives a cause, a rotation centre or a flow for cyclones on the ${m}.`;
 
 const SUBPOINT = "sub-point rule";
 const SUBPOINT_LABEL = "each body above the ground point that is under it on the globe";
