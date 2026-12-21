@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { FrameInfo, InsetHandle, InsetSpec, QualityTier, SharedState, SkyUniforms, StageApi, Store } from "../contracts/app";
+import type { DragHandler, FrameInfo, InsetHandle, InsetSpec, QualityTier, SharedState, SkyUniforms, StageApi, Store } from "../contracts/app";
 import type { FlatParams, LatLon, SkyCoreApi, Vec3 } from "../contracts/core";
 import { clampMatchLat, lightRadiusScene, matchScale } from "../core/disc-scale";
 import { CameraController } from "./camera";
@@ -153,6 +153,16 @@ export class Stage implements StageApi {
       if (this.pointers.size === 1) {
         this.downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
         this.moved = 0;
+        // Demo 8: a drag handler may take a plain primary-button press (the globe is grabbed instead of orbited); right-drag, Shift-drag, two fingers and the wheel stay with the camera
+        const dh = this.dragHandler;
+        this.dragPointer = null;
+        if (dh && e.button === 0 && !e.shiftKey && this.cam.mode === "outside") {
+          const r = c.getBoundingClientRect();
+          if (dh.down(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1))) this.dragPointer = e.pointerId;
+        }
+      } else if (this.dragPointer !== null) {
+        this.dragHandler?.up(); // a second finger: the grab is over, the camera takes the pinch
+        this.dragPointer = null;
       }
       if (this.pointers.size === 2) this.pinchStart = this.pinchDistance();
       c.classList.add("is-dragging");
@@ -164,6 +174,12 @@ export class Stage implements StageApi {
       const dy = e.clientY - p.y;
       p.x = e.clientX;
       p.y = e.clientY;
+      if (this.dragPointer === e.pointerId && this.dragHandler) {
+        const r = c.getBoundingClientRect();
+        this.moved += Math.abs(dx) + Math.abs(dy);
+        this.dragHandler.move(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1));
+        return;
+      }
       if (this.pointers.size >= 2) {
         const d = this.pinchDistance();
         if (this.pinchStart > 0 && d > 0) this.zoom((this.pinchStart / d - 1) * 400);
@@ -177,9 +193,17 @@ export class Stage implements StageApi {
     const up = (e: PointerEvent): void => {
       const had = this.pointers.delete(e.pointerId);
       if (this.pointers.size === 0) c.classList.remove("is-dragging");
+      if (this.dragPointer === e.pointerId) {
+        this.dragPointer = null;
+        this.dragHandler?.up();
+        return; // a grab is not a click
+      }
       if (had && e.type === "pointerup" && this.pointers.size === 0 && this.moved < 6 && performance.now() - this.downAt.t < 500) {
         const r = c.getBoundingClientRect();
-        this.onClick?.(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1));
+        const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+        const ny = -(((e.clientY - r.top) / r.height) * 2 - 1);
+        if (this.dragHandler?.click?.(nx, ny)) return; // the demo took the click (a storm seed)
+        this.onClick?.(nx, ny);
       }
     };
     c.addEventListener("pointerup", up);
@@ -195,6 +219,10 @@ export class Stage implements StageApi {
     );
     c.addEventListener("keydown", (e) => {
       const k = e.key;
+      if (this.dragHandler?.key?.(k, e.shiftKey)) {
+        e.preventDefault();
+        return;
+      }
       const step = e.shiftKey ? 40 : 14;
       if (k === "ArrowLeft") this.look(step, 0);
       else if (k === "ArrowRight") this.look(-step, 0);
@@ -205,6 +233,15 @@ export class Stage implements StageApi {
       else return;
       e.preventDefault();
     });
+  }
+
+  /** Demo 8. A hook ahead of the orbit (see StageApi.setDragHandler). */
+  private dragHandler: DragHandler | null = null;
+  private dragPointer: number | null = null;
+  setDragHandler(h: DragHandler | null): void {
+    if (this.dragPointer !== null) this.dragHandler?.up();
+    this.dragPointer = null;
+    this.dragHandler = h;
   }
 
   private pinchDistance(): number {
@@ -294,6 +331,36 @@ export class Stage implements StageApi {
     return pickSurface({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph, this.discScaleNow, this.flatMapNow);
   }
   /**
+   * Demo 8. Where the ray through this screen point meets the ground, in the ground's own frame (the one the Earth is drawn in, whatever the camera does): the unit sphere while the
+   * model is a globe, the plane y = 0 while it is a disc. false when it misses. Works while a Space frame is on (the camera is turned, the ground is not).
+   */
+  rayToSurface(ndcX: number, ndcY: number, out: { x: number; y: number; z: number }): boolean {
+    if (this.cam.mode !== "outside") return false;
+    const cam = this.cam.camera;
+    this.tmpV.set(ndcX, ndcY, 0.5).unproject(cam).sub(cam.position).normalize();
+    const ox = cam.position.x, oy = cam.position.y, oz = cam.position.z;
+    const dx = this.tmpV.x, dy = this.tmpV.y, dz = this.tmpV.z;
+    if (this._morph < 0.5) {
+      const b = ox * dx + oy * dy + oz * dz;
+      const c = ox * ox + oy * oy + oz * oz - GLOBE_R * GLOBE_R;
+      const disc = b * b - c;
+      if (disc < 0) return false;
+      const t = -b - Math.sqrt(disc);
+      if (t < 0) return false;
+      out.x = (ox + dx * t) / GLOBE_R;
+      out.y = (oy + dy * t) / GLOBE_R;
+      out.z = (oz + dz * t) / GLOBE_R;
+      return true;
+    }
+    if (Math.abs(dy) < 1e-9) return false;
+    const t = -oy / dy;
+    if (t < 0) return false;
+    out.x = ox + dx * t;
+    out.y = 0;
+    out.z = oz + dz * t;
+    return true;
+  }
+  /**
    * Is this scene point hidden behind the globe, seen from the outside camera? The segment from the camera to the point meets the sphere
    * well before the point (points on the near surface meet it at the point itself, so a small margin keeps them visible). Only while the
    * model is a globe, only from outside, and not while the Earth is faded out (the Moon demo ghosts it so the Moon shows through).
@@ -343,6 +410,15 @@ export class Stage implements StageApi {
   /** Moon face "Reference: Observer": the outside camera rides with the observer (observer-reference.ts). */
   private readonly obsRef = new ObserverReference();
   private readonly obsFrame: MorphFrame = { position: { x: 0, y: 0, z: 0 }, east: { x: 0, y: 0, z: 0 }, north: { x: 0, y: 0, z: 0 }, up: { x: 0, y: 0, z: 0 } };
+  /** Demo 8, "Reference: Space". The camera turns by the inverse of the ground's accumulated turn Q, so it is fixed in space and the ground is seen to turn (the stars mechanism for any axis). */
+  private spaceGet: ((out: THREE.Quaternion) => void) | null = null;
+  private spaceW = 0;
+  private readonly spaceLast = new THREE.Quaternion();
+  private readonly spaceTurn = new THREE.Quaternion();
+  private static readonly Q_IDENTITY = new THREE.Quaternion();
+  setSpaceFrame(getQ: ((out: THREE.Quaternion) => void) | null): void {
+    this.spaceGet = getQ;
+  }
   setReferenceFrame(frame: "earth" | "stars" | "observer"): void {
     this.obsRef.set(frame === "observer");
     const on = frame === "stars";
@@ -844,6 +920,18 @@ export class Stage implements StageApi {
       const c = this.cam.camera;
       c.position.applyQuaternion(this.skyRefQ);
       c.quaternion.premultiply(this.skyRefQ);
+      c.updateMatrixWorld();
+    }
+    // Reference: Space (Demo 8): the camera turns by Q^-1, eased in and out (instant in reduced motion)
+    if (this.spaceGet !== null && mode === "outside") this.spaceGet(this.spaceLast);
+    const spaceWant = this.spaceGet !== null && mode === "outside" ? 1 : 0;
+    this.spaceW = reduced ? spaceWant : this.spaceW + Math.sign(spaceWant - this.spaceW) * Math.min(Math.abs(spaceWant - this.spaceW), dt / 0.5);
+    if (this.spaceW > 0) {
+      this.spaceTurn.copy(this.spaceLast).invert();
+      this.spaceTurn.slerp(Stage.Q_IDENTITY, 1 - smoothstep(0, 1, this.spaceW)); // from the identity (w = 0) to the full Q^-1 (w = 1)
+      const c = this.cam.camera;
+      c.position.applyQuaternion(this.spaceTurn);
+      c.quaternion.premultiply(this.spaceTurn);
       c.updateMatrixWorld();
     }
     // Reference: Observer. After the camera and any sky turn: slide and turn it with the observer so the pin keeps its place on the screen and its up its way up (outside view only).
