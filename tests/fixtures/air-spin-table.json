@@ -1,0 +1,104 @@
+{
+ "note": "Frozen output of presetSpinTable(): sim units (Omega = 1, a day is 2 pi), seed at the first tropical-storm position of each track, a sim day and a half, mid-life of the seed. meanL is the mean angular momentum round the seed in R^2 per second, positive counter-clockwise seen from above. Regenerate with: npx vite-node scripts/build-air-spin-table.ts",
+ "sim": {
+  "omega": 1,
+  "r0": 0.1,
+  "windOmegaR": 0.1,
+  "sizedLatDeg": 20,
+  "gammaOmega": 0.25,
+  "rings": 31,
+  "perRing": 64,
+  "days": 1.5,
+  "dt": 0.02
+ },
+ "rows": [
+  {
+   "id": "katrina",
+   "name": "Hurricane Katrina",
+   "lat": 24.5,
+   "lon": -76.5,
+   "observed": "counter-clockwise",
+   "globe": {
+    "meanL": 0.00329391,
+    "sense": "counter-clockwise",
+    "count": 1022
+   },
+   "discStationary": {
+    "meanL": 1.08008e-19,
+    "sense": "none",
+    "count": 1088
+   },
+   "discSpinning": {
+    "meanL": 0.00366401,
+    "sense": "counter-clockwise",
+    "count": 960
+   }
+  },
+  {
+   "id": "haiyan",
+   "name": "Typhoon Haiyan",
+   "lat": 6.1,
+   "lon": 152,
+   "observed": "counter-clockwise",
+   "globe": {
+    "meanL": 0.000966194,
+    "sense": "counter-clockwise",
+    "count": 1066
+   },
+   "discStationary": {
+    "meanL": -3.45949e-19,
+    "sense": "none",
+    "count": 1088
+   },
+   "discSpinning": {
+    "meanL": 0.00366401,
+    "sense": "counter-clockwise",
+    "count": 960
+   }
+  },
+  {
+   "id": "yasi",
+   "name": "Severe Tropical Cyclone Yasi",
+   "lat": -13.2,
+   "lon": 170.2,
+   "observed": "clockwise",
+   "globe": {
+    "meanL": -0.00200412,
+    "sense": "clockwise",
+    "count": 1051
+   },
+   "discStationary": {
+    "meanL": -7.23576e-19,
+    "sense": "none",
+    "count": 1088
+   },
+   "discSpinning": {
+    "meanL": 0.00366401,
+    "sense": "counter-clockwise",
+    "count": 960
+   }
+  },
+  {
+   "id": "catarina",
+   "name": "Hurricane Catarina",
+   "lat": -28.6,
+   "lon": -41.8,
+   "observed": "clockwise",
+   "globe": {
+    "meanL": -0.00357064,
+    "sense": "clockwise",
+    "count": 1011
+   },
+   "discStationary": {
+    "meanL": -1.54132e-19,
+    "sense": "none",
+    "count": 1088
+   },
+   "discSpinning": {
+    "meanL": 0.00366401,
+    "sense": "counter-clockwise",
+    "count": 960
+   }
+  }
+ ]
+}

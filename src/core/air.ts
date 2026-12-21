@@ -58,6 +58,13 @@ export interface AirContext {
   seeds?: readonly StormSeed[];
   /** True (the app): the tangential centrifugal force is cancelled, so calm air stays calm. False (tests of frame consistency): it is included. Default true. */
   balanced?: boolean;
+  /**
+   * The surface the parcels live on (6.12.7, D83). "globe" (default): the unit sphere, parcels advance on great circles, the local vertical is p, f = 2 Omega . p.
+   * "disc": the plane y = 0 in R units (the map, scene units with the globe's R = 1), parcels advance in straight lines, the local vertical is +Y everywhere, f = 2 Omega_y, the same everywhere
+   * (omega's other components and alpha's are ignored); the Euler term is alpha_y x p (p measured from the centre, the pole); the storm seeds' c are plane points [x, 0, z] and r0 is in R units.
+   * Everything else, the Strang split, the exact Coriolis turn, the exact friction, the kicks, is the same lines.
+   */
+  surface?: "globe" | "disc";
 }
 
 /** f = 2 Omega . p, per second: twice the spin's component along the local vertical. */
@@ -130,19 +137,21 @@ const SEED_REACH = 5;
 /** One step of dt seconds for every parcel. Allocation-free. */
 export function stepAir(s: AirState, dt: number, ctx: AirContext): void {
   const { omega, gamma } = ctx;
+  const disc = ctx.surface === "disc";
   const alpha = ctx.alpha;
   const seeds = ctx.seeds ?? [];
   const balanced = ctx.balanced !== false;
-  const ox = omega[0], oy = omega[1], oz = omega[2];
+  const ox = disc ? 0 : omega[0], oy = omega[1], oz = disc ? 0 : omega[2];
   const o2 = ox * ox + oy * oy + oz * oz;
-  const hasAlpha = !!alpha && (alpha[0] !== 0 || alpha[1] !== 0 || alpha[2] !== 0);
-  const ax = alpha ? alpha[0] : 0, ay = alpha ? alpha[1] : 0, az = alpha ? alpha[2] : 0;
+  const ax = alpha && !disc ? alpha[0] : 0, ay = alpha ? alpha[1] : 0, az = alpha && !disc ? alpha[2] : 0;
+  const hasAlpha = ax !== 0 || ay !== 0 || az !== 0;
+  const fDisc = 2 * oy; // the disc's f, the same everywhere
   const decay = Math.exp(-gamma * dt * 0.5);
   const p = s.p, w = s.w;
   const half = dt * 0.5;
   const nSeeds = seeds.length;
-  const reach = new Float64Array(nSeeds); // cos of SEED_REACH bowl widths (or -1 where that is past the far side)
-  for (let j = 0; j < nSeeds; j++) reach[j] = SEED_REACH * seeds[j]!.r0 >= Math.PI ? -2 : Math.cos(SEED_REACH * seeds[j]!.r0);
+  const reach = new Float64Array(nSeeds); // globe: cos of SEED_REACH bowl widths (or -2 where that is past the far side); disc: the square of that distance
+  for (let j = 0; j < nSeeds; j++) reach[j] = disc ? (SEED_REACH * seeds[j]!.r0) ** 2 : SEED_REACH * seeds[j]!.r0 >= Math.PI ? -2 : Math.cos(SEED_REACH * seeds[j]!.r0);
 
   // the kick: the explicit accelerations at p, applied to w for `h` seconds, then w is made tangent again
   const kick = (i: number, h: number): void => {
@@ -153,6 +162,19 @@ export function stepAir(s: AirState, dt: number, ctx: AirContext): void {
     if (!balanced) { // the centrifugal acceleration: Omega^2 times the part of p that is off the axis
       const od = ox * px + oy * py + oz * pz;
       fx += o2 * px - od * ox; fy += o2 * py - od * oy; fz += o2 * pz - od * oz;
+    }
+    if (disc) { // the plane: the pull is toward the centre along the straight line, and w keeps no vertical part
+      for (let j = 0; j < nSeeds; j++) {
+        const sd = seeds[j]!;
+        if (sd.depth === 0) continue;
+        const dx = sd.c[0] - px, dz = sd.c[2] - pz, d2 = dx * dx + dz * dz;
+        if (d2 > reach[j]! || d2 < 1e-24) continue;
+        const d = Math.sqrt(d2), m = stormSeedForceMagnitude(d, sd.r0, sd.depth) / d;
+        fx += dx * m; fz += dz * m;
+      }
+      w[k] = w[k]! + fx * h;
+      w[k + 2] = w[k + 2]! + fz * h;
+      return;
     }
     for (let j = 0; j < nSeeds; j++) {
       const sd = seeds[j]!;
@@ -176,6 +198,14 @@ export function stepAir(s: AirState, dt: number, ctx: AirContext): void {
   // Coriolis: w rotates about p by -f h (exact)
   const coriolis = (i: number, h: number): void => {
     const k = 3 * i;
+    if (disc) { // about +Y: the same turn as the globe's with the vertical n = (0, 1, 0)
+      if (fDisc === 0) return;
+      cs(-fDisc * h);
+      const wx = w[k]!, wz = w[k + 2]!;
+      w[k] = wx * CS_C + wz * CS_S;
+      w[k + 2] = wz * CS_C - wx * CS_S;
+      return;
+    }
     const px = p[k]!, py = p[k + 1]!, pz = p[k + 2]!;
     const f = 2 * (ox * px + oy * py + oz * pz);
     if (f === 0) return;
@@ -192,10 +222,10 @@ export function stepAir(s: AirState, dt: number, ctx: AirContext): void {
     if (hasAlpha || !balanced || nSeeds) kick(i, half);
     coriolis(i, half);
     if (gamma !== 0) { w[k] = w[k]! * decay; w[k + 1] = w[k + 1]! * decay; w[k + 2] = w[k + 2]! * decay; }
-    // advance on the great circle the velocity points to
+    // advance on the great circle the velocity points to (a straight line on the disc)
     const wx = w[k]!, wy = w[k + 1]!, wz = w[k + 2]!;
     const sp = Math.hypot(wx, wy, wz);
-    if (sp > 0) {
+    if (disc) { p[k] = p[k]! + wx * dt; p[k + 2] = p[k + 2]! + wz * dt; } else if (sp > 0) {
       cs(sp * dt);
       const c = CS_C, sn = CS_S, inv = 1 / sp;
       const px = p[k]!, py = p[k + 1]!, pz = p[k + 2]!;
@@ -218,15 +248,22 @@ export interface SpinReading {
   sense: SpinSense;
 }
 /** The measured spin round a seed: the mean of c . (p x w) over the parcels within 3 r0 of c (positive counter-clockwise seen from above the surface). */
-export function stormSpinReading(s: AirState, seed: { c: V3; r0: number }, threshold = 1e-4): SpinReading {
+export function stormSpinReading(s: AirState, seed: { c: V3; r0: number }, threshold = 1e-4, surface: "globe" | "disc" = "globe"): SpinReading {
   const win = 3 * seed.r0, cw = Math.cos(win);
   const c = seed.c;
   let sum = 0, count = 0;
   for (let i = 0; i < s.n; i++) {
     const k = 3 * i;
     const px = s.p[k]!, py = s.p[k + 1]!, pz = s.p[k + 2]!;
-    if (c[0] * px + c[1] * py + c[2] * pz < cw) continue;
     const wx = s.w[k]!, wy = s.w[k + 1]!, wz = s.w[k + 2]!;
+    if (surface === "disc") { // the vertical part of (p - c) x w, positive counter-clockwise seen from above
+      const dx = px - c[0], dz = pz - c[2];
+      if (dx * dx + dz * dz > win * win) continue;
+      sum += dz * wx - dx * wz;
+      count++;
+      continue;
+    }
+    if (c[0] * px + c[1] * py + c[2] * pz < cw) continue;
     sum += c[0] * (py * wz - pz * wy) + c[1] * (pz * wx - px * wz) + c[2] * (px * wy - py * wx);
     count++;
   }
@@ -241,4 +278,28 @@ export const ruleSpinAt = (latDeg: number): SpinSense => cycloneSpin(latDeg);
 export function unitAt(latDeg: number, lonDeg: number): V3 {
   const q = globePoint(latDeg, lonDeg);
   return [q[0], q[1], q[2]];
+}
+
+/** Put parcel i on the disc at the plane point (x, z), in R units (the map's scene units), at rest relative to the ground. */
+export function placeParcelDisc(s: AirState, i: number, x: number, z: number): void {
+  s.p[3 * i] = x; s.p[3 * i + 1] = 0; s.p[3 * i + 2] = z;
+  s.w[3 * i] = s.w[3 * i + 1] = s.w[3 * i + 2] = 0;
+}
+/** The indices of the parcels farther than `radius` from the disc's centre, written into `out` (the module recycles them, D81, so the rim is no wall); returns how many. */
+export function parcelsPastRim(s: AirState, radius: number, out: Uint32Array): number {
+  const r2 = radius * radius;
+  let n = 0;
+  for (let i = 0; i < s.n && n < out.length; i++) {
+    const x = s.p[3 * i]!, z = s.p[3 * i + 2]!;
+    if (x * x + z * z > r2) out[n++] = i;
+  }
+  return n;
+}
+/**
+ * The disc's centrifugal acceleration, rim speed and share of g at radius rKm for a turn of omega rad/s: Omega^2 r (m/s^2), Omega r (m/s), and Omega^2 r / g_n.
+ * Standard gravity g_n = 9.80665 m/s^2 (the CGPM value). The figures the panel shows, computed with no comment (6.12.7).
+ */
+export function discCentrifugal(omegaRadS: number, rKm: number): { accelMs2: number; speedMs: number; shareOfG: number } {
+  const r = rKm * 1000;
+  return { accelMs2: omegaRadS * omegaRadS * r, speedMs: omegaRadS * r, shareOfG: (omegaRadS * omegaRadS * r) / 9.80665 };
 }

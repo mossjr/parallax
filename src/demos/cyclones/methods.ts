@@ -29,8 +29,12 @@ export const methods: MethodsBlock = {
   ],
   flat: [
     {
-      text: "On the flat model this demo draws no air. The Flat Earth Society's wiki accepts the observed directions (\"generally true\") and gives a different cause in words: Kelvin waves, a strong easterly current at the equator (the Equatorial Counter Current) between westerly currents to its north and south, and oppositely rotating vortexes made by friction. It gives no equation, speed or latitude rule, so the demo shows the account as stated and shows no flat simulation: one would be our construction, not the model's.",
-      sources: [c("cyclone.flat.directions"), c("cyclone.flat.cause"), c("cyclone.flat.counter"), c("cyclone.flat.vortex")],
+      text: "On the flat model the Earth is a disc that is not turning. The Flat Earth Society's wiki says the stars move relative to a fixed Earth and that the Earth is not rotating, so with no turn there is no Coriolis term: the demo's default on the disc is air that runs into a low and out again with no preferred spin. The wiki also accepts the observed directions (\"generally true\") and gives a different cause in words: Kelvin waves, a strong easterly current at the equator (the Equatorial Counter Current) between westerly currents to its north and south, and oppositely rotating vortexes made by friction. It gives no equation, speed or latitude rule, so the demo shows that account as stated and does not calculate it; the air it draws on the disc is ours.",
+      sources: [c("cyclone.flat.stationary"), c("cyclone.flat.notrotating"), c("cyclone.flat.directions"), c("cyclone.flat.cause"), c("cyclone.flat.counter"), c("cyclone.flat.vortex")],
+    },
+    {
+      text: "A second, labelled \"What if\" setting turns the disc about its centre once a sidereal day, counter-clockwise seen from above. No source says the disc turns; the setting shows what the same rotating-frame physics gives on a disc: the Coriolis term is the same everywhere, so every storm on it turns the same way, whatever its place. On the bi-polar and wrap-around maps no source gives a rotation centre or a flow, so no air is drawn there.",
+      sources: [c("cyclone.flat.stationary")],
     },
     {
       text: "The observed spin by hemisphere and the recorded storm tracks are observations, so they are shown on every map; they are not a prediction of any model.",
@@ -70,7 +74,7 @@ export const methods: MethodsBlock = {
     "The storm seed is a smooth Gaussian bowl drawn larger than a real storm's core, with a fixed life; it is placed on a recorded track for the presets, but the air is the model's, not the storm's own. Only the track and the winds are the agencies'.",
     "Two storms' winds are quoted as one-minute and ten-minute averages from different centres; they are different measurements, not a disagreement about the storm.",
     "Catarina is unnamed in the best-track record (IBTrACS lists it only by number); the name is the Brazilian state it struck, as NASA's own text says.",
-    "On the flat model no air is drawn. The Flat Earth Society's wiki states a cause in words but gives no way to calculate it; anything drawn would be ours.",
+    "On the flat model the disc's air is our construction on a stated starting point: the wiki says the Earth does not turn and gives a cause for the spin in words, but no way to calculate either, so the air flow drawn is ours and the turning disc is a labelled what-if.",
   ],
   disagreements: [
     {

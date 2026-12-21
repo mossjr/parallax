@@ -19,14 +19,14 @@ describe("the Demo 8 Methods block", () => {
   it("every sentence in quotation marks that is attributed in the text is a quote the sources file holds (checked word for word)", () => {
     const quotes = CYCLONE_CLAIMS.map((c) => (c.quote ?? "").toLowerCase());
     const text = [...methods.globe, ...methods.flat].map((c) => c.text).join(" ");
-    const marked = [...text.matchAll(/\\"([^"\\]+)\\"|"([^"]+)"/g)].map((m) => (m[1] ?? m[2] ?? "").toLowerCase());
+    const marked = [...text.matchAll(/\\"([^"\\]+)\\"|"([^"]+)"/g)].map((m) => (m[1] ?? m[2] ?? "").toLowerCase()).filter((q) => q !== "what if"); // "What if" is the app's label, not a quotation
     expect(marked.length).toBeGreaterThan(4);
     for (const q of marked) expect(quotes.some((x) => x.includes(q)), q).toBe(true);
   });
   it("the demo's constants are read from the code and the flat side says the wiki gives no calculation", () => {
     expect(methods.params.find((p) => p.label.startsWith("Spin rate"))!.default).toBe(OMEGA_RAD_S);
     expect(methods.flat[0]!.text).toMatch(/no equation, speed or latitude rule/);
-    expect(methods.flat[0]!.sources).toEqual(["cyc-flat-directions", "cyc-flat-cause", "cyc-flat-counter", "cyc-flat-vortex"]);
+    expect(methods.flat[0]!.sources).toEqual(["cyc-flat-stationary", "cyc-flat-notrotating", "cyc-flat-directions", "cyc-flat-cause", "cyc-flat-counter", "cyc-flat-vortex"]);
     expect(methods.disagreements!.map((d) => d.what)).toEqual(["How far from the equator a storm can form", "What causes the spin of a cyclone"]);
   });
   it("uses no judging or mocking words and no 'proves'", () => {

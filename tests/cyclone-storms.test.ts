@@ -172,7 +172,7 @@ describe("the sources and claims", () => {
     expect(text).not.toMatch(/\b(impossible|fake|hoax|debunk\w*|conspirac\w*|absurd|ridiculous|myth|wrong|proves?)\b/i);
   });
   it("the Flat Earth Society's statements are on the flat side and the rest are not; the two distances match the constants the app uses", () => {
-    expect(CYCLONE_CLAIMS.filter((c) => c.side === "flat").map((c) => c.id)).toEqual(["cyclone.flat.directions", "cyclone.flat.cause", "cyclone.flat.counter", "cyclone.flat.vortex"]);
+    expect(CYCLONE_CLAIMS.filter((c) => c.side === "flat").map((c) => c.id)).toEqual(["cyclone.flat.stationary", "cyclone.flat.notrotating", "cyclone.flat.directions", "cyclone.flat.cause", "cyclone.flat.counter", "cyclone.flat.vortex"]);
     expect(CYCLONE_CLAIMS.find((c) => c.id === "cyclone.equator.noaa")!.value).toBe(300);
     expect(CYCLONE_CLAIMS.find((c) => c.id === "cyclone.equator.bom")!.value).toBe(500);
     for (const id of ["cyclone.flat.directions", "cyclone.flat.cause"]) expect(CYCLONE_CLAIMS.find((c) => c.id === id)!.sourceIds).toEqual(["cy-tfes-coriolis-weather"]);

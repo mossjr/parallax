@@ -10,7 +10,7 @@ describe("the support matrix (D63)", () => {
   const BODIES = Object.keys(FLAT_SUPPORT.monopole) as FlatBody[];
   it("every model has every body", () => {
     for (const id of FLAT_MODEL_IDS) expect(Object.keys(FLAT_SUPPORT[id]).sort(), id).toEqual([...BODIES].sort());
-    expect(BODIES.sort()).toEqual(["cyclone-spin", "distances", "eclipse-shadow", "lit-area", "map", "moon", "moon-face", "stars", "sun"]);
+    expect(BODIES.sort()).toEqual(["air-spinning", "air-stationary", "cyclone-cause", "distances", "eclipse-shadow", "lit-area", "map", "moon", "moon-face", "stars", "sun"]);
   });
   it("a 'stated' cell names at least one claim, and every claim named anywhere exists, is on the flat side, has a source and a quote", () => {
     for (const id of FLAT_MODEL_IDS) {
@@ -58,16 +58,21 @@ describe("the support matrix (D63)", () => {
   });
 });
 
-describe("Demo 8's cell (cyclone-spin)", () => {
-  it("is stated on all four maps, by the Flat Earth Society's wiki, with no calculation (the cause in words only); the module reads the map and this cell", () => {
-    for (const id of FLAT_MODEL_IDS) {
-      const c = FLAT_SUPPORT[id]["cyclone-spin"];
-      expect(c.status, id).toBe("stated");
-      if (c.status === "stated") {
-        expect(c.claims).toEqual(["cyclone.flat.directions", "cyclone.flat.cause", "cyclone.flat.counter", "cyclone.flat.vortex"]);
-        expect(c.notStated).toMatch(/no equation/);
-      }
+describe("Demo 8's cells (ARCHITECTURE 6.12.7)", () => {
+  const cause = ["cyclone.flat.directions", "cyclone.flat.cause", "cyclone.flat.counter", "cyclone.flat.vortex"];
+  it("the module reads the map and the three air cells", () => {
+    expect(FLAT_MODULE_BODIES.cyclones).toEqual(["map", "cyclone-cause", "air-stationary", "air-spinning"]);
+  });
+  it("monopole and plane: the cause and the stationary Earth are stated by the wiki (claims named, no calculation, the air ours); the spinning disc is a what-if", () => {
+    for (const id of ["monopole", "plane"] as const) {
+      const c = FLAT_SUPPORT[id]["cyclone-cause"], a = FLAT_SUPPORT[id]["air-stationary"], s = FLAT_SUPPORT[id]["air-spinning"];
+      expect([c.status, a.status, s.status], id).toEqual(["stated", "stated", "what-if"]);
+      if (c.status === "stated") { expect(c.claims).toEqual(cause); expect(c.notStated).toMatch(/no equation/); }
+      if (a.status === "stated") { expect(a.claims).toEqual(expect.arrayContaining(["cyclone.flat.stationary", "cyclone.flat.notrotating"])); expect(a.notStated).toMatch(/air drawn is ours/); }
+      if (s.status === "what-if") expect(s.label).toMatch(/turning about its centre/);
     }
-    expect(FLAT_MODULE_BODIES.cyclones).toEqual(["map", "cyclone-spin"]);
+  });
+  it("bi-polar and Pac-Man: all three are 'doesn't say' (no source gives a rotation centre or a flow)", () => {
+    for (const id of ["bipolar", "periodic"] as const) for (const b of ["cyclone-cause", "air-stationary", "air-spinning"] as const) expect(FLAT_SUPPORT[id][b].status, `${id} ${b}`).toBe("not-stated");
   });
 });

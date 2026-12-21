@@ -18,16 +18,28 @@ Read on 2026-12-21. Code: `src/core/cyclone.ts` (physics), `cyclone-storms.ts` (
 
 **The band near the equator.** The brief says "about 5 degrees". The sources give distances: 300 miles = 483 km = **4.34 degrees** of latitude (NOAA) and 500 km = **4.50 degrees** (Bureau, "typically"). They agree within 0.2 degrees. The app uses **5 degrees** (`TC_MIN_LATITUDE_DEG`), the rounding up of both, so a seed placed closer than that is refused. The lowest latitude on any of the four preset tracks is 6.1 N (Haiyan). Listed on Methods as a rounding, not a disagreement.
 
-## 2. What the Flat Earth Society's wiki states about cyclones (for the flat panel)
+## 2. What the Flat Earth Society's wiki states (for the flat panel and the support cells, 6.12.7)
 
-Arjun asked: where a flat source states a cause, present it as stated. One does, so the flat panel should NOT say "This model doesn't say" for the cause. The wiki page "Coriolis Effect (Weather)" (rev 19551, section "Hurricanes and Tropical Cyclones") says, qualitatively:
+Read 2026-12-21, wiki.tfes.org (MediaWiki, each page's revision is on the source entry):
 
-- The directions are accepted: "these rotational directions are generally true for the hurricanes and tropical cyclones".
-- The cause is not the Coriolis effect: the spin is "entirely explainable with known and existing phenomena called Kelvin Waves which do not require the Coriolis Effect".
-- The picture: "at the equator there exists a strong wind current called the Equatorial Counter Current" (easterly, between westerly currents to its north and south), and "friction in water creates oppositely rotating vortexes".
-- It also says hurricanes are steered by the prevailing winds and rarely cross the equator, and that the average life is about 9 days. (Not quoted in the app; available in the page.)
+| Statement | Page (revision) | Quote |
+|---|---|---|
+| The Earth is fixed; the stars move | Airy's Failure (19525) | "The experiment showed that the stars move relative to a fixed Earth." |
+| The Earth is not rotating | Mechanical Gyroscope (19181) | "the mechanical gyroscope is used as evidence that the Earth is not rotating" |
+| The cyclone directions are accepted | Coriolis Effect (Weather) (19551) | "these rotational directions are generally true for the hurricanes and tropical cyclones" |
+| The cause is not Coriolis | same page | "entirely explainable with known and existing phenomena called Kelvin Waves which do not require the Coriolis Effect" |
+| An equatorial current | same page | "at the equator there exists a strong wind current called the Equatorial Counter Current" |
+| Friction vortexes | same page | "friction in water creates oppositely rotating vortexes" |
 
-**What it does NOT give:** any equation, speed, latitude dependence or sign rule a program could compute. So the flat panel can print the statement (with quotes and the source) as "stated, qualitative", show the observed directions as an observation both models share, and show no flat simulation. Anything we drew would be our construction, labelled "What if" if shown at all. Recommendation: no flat simulation; the panel carries the stated cause in words, with the line "The wiki gives no calculation for this" (true of the page). Not checked: the other flat sources (Rowbotham, Gleason, Ferguson) say nothing I found on cyclones; I searched only the wiki.
+**What it does NOT give:** any equation, speed or latitude rule for the cyclone account, and no statement of how air moves round a low on a stationary disc, or that the disc ever turns. The stationary Earth is stated; the cause is stated in words; everything computed is ours. That is how the three support cells are set (`FLAT_SUPPORT`, bodies `cyclone-cause`, `air-stationary`, `air-spinning`):
+
+| | Monopole | Plane | Bi-polar | Pac-Man |
+|---|---|---|---|---|
+| cause of the spin | stated (4 claims; no calculation) | stated | doesn't say | doesn't say |
+| air on a disc that is not turning | stated (2 claims; the air drawn is ours) | stated (adds the plane sentence) | doesn't say | doesn't say |
+| air on a disc that turns | What if | What if | doesn't say | doesn't say |
+
+I did not find a flat source that says the disc turns. I searched the wiki for "stationary Earth", "rotating" and "spin" and read the Airy, Gyroscope and Ring Laser Gyroscope pages; the Rowbotham, Gleason and Ferguson texts I read earlier say nothing on cyclones. The bi-polar and Pac-Man cells follow Vikram's 6.12.7 (no source gives a rotation centre or a flow there).
 
 ## 3. Physics core (what Vikram's solver can rely on)
 
@@ -70,9 +82,26 @@ Not yet added to the photo manifest: waiting for Vikram's note (ARCHITECTURE 6.1
 
 Pipeline when the type is agreed: the usual `build-photos` (author/licence from the file page, 640-720 px web copy under 200 KB, metadata stripped, credits test). Caption rule: "seen from above, the cloud bands turn counter-clockwise (Northern Hemisphere)" attributed to the rule in section 1, and the storm's date and instrument from the file page; no argument.
 
+## 5b. Surfaces, strength and the table (6.12.7, Karan's figures)
+
+- **One integrator, two surfaces** (`stepAir(..., { surface: "globe" | "disc" })`). The disc is the plane y = 0 in R units (the map's scene units, globe radius 1), parcels advance on straight lines, the vertical is +Y, f = 2 Omega_y the same everywhere, the Euler term is alpha_y x p (p from the centre), seeds are plane points. Tests run the same oracle on both (`tests/air.test.ts`, `tests/air-disc.test.ts`, 45 tests).
+- **Strength (D78 table).** Depth D from `seedDepthForWind(0.1 Omega R, Omega, 20 degrees, r0 = 0.1)` = 0.0278 (Omega = 1), friction gamma = 0.25 Omega, life 0.5 / 2 / 1 days: the azimuthal-mean tangential wind peaks at **0.12 Omega R at 20 degrees** (55 m/s on the real scale), 0.08 at 10 degrees, 0.11 at 40 degrees. That is at the target (0.1); no extra factor is needed. Measured by binning the parcels' tangential speed in quarter-r0 rings and taking the largest bin with at least 12 parcels (a test).
+- **The fill rule on the disc.** The rule (fill time shortens as |f| falls) exists to match the observed "no storms near the equator" on the globe. On the disc f is 2 Omega everywhere, or 0 when stationary, so applying it there would kill a stationary-disc seed at once. The sim uses the full life on both discs (f-ratio 1).
+- **Centrifugal figures** (`discCentrifugal`, sidereal rate, the app's radius 6,371.0088 km): unscaled disc (pi R = 20,015 km) 0.106 m/s^2 = 1.09 % of g, rim speed 1,459.5 m/s (6.12.7 says 1,459); Equator scale (12,742 km) 0.068 m/s^2 = 0.69 %, 929 m/s; the globe's equator 0.034 m/s^2 = 0.35 %, 465 m/s (g = 9.80665 m/s^2).
+- **The spin table** (`presetSpinTable()`, fixture `tests/fixtures/air-spin-table.json`, regenerate with `npx vite-node scripts/build-air-spin-table.ts`): a seed at each preset's first tropical-storm position, a sim day and a half. Mean angular momentum round the seed (R^2/s, counter-clockwise positive):
+
+| Preset | Recorded | Globe | Disc, stationary | Disc, spinning |
+|---|---|---|---|---|
+| Katrina (24.5 N) | counter-clockwise | +0.0033 counter-clockwise | none (1e-19) | +0.0037 counter-clockwise |
+| Haiyan (6.1 N) | counter-clockwise | +0.0010 counter-clockwise (weak: f is small) | none | +0.0037 counter-clockwise |
+| Yasi (13.2 S) | clockwise | -0.0020 clockwise | none | +0.0037 counter-clockwise |
+| Catarina (28.6 S) | clockwise | -0.0036 clockwise | none | +0.0037 counter-clockwise |
+
+  The spinning disc gives the same size at every place (to 1 %, tested) and the same sign for every storm, so on that what-if Yasi and Catarina turn the opposite way to the record. The table states that and nothing more.
+
 ## 6. Open points for Vikram / Arjun
 
-1. **Flat panel:** I recommend printing the wiki's stated cause (section 2) as "stated, qualitative" with no flat simulation; Arjun's wording ("This model doesn't say" unless a source states one) allows this because one does.
+1. **Flat panel:** the wiki states a cause (section 2) and states a stationary Earth; the cells are set as in the section 2 table (they differ from the first draft, which had one `cyclone-spin` cell on all four maps).
 2. **5 degrees:** a rounding of 4.34 and 4.50; say if you would rather use 4.5 exactly.
 3. **Frame choice** (section 3 note): Earth-frame Coriolis-only solve, Space view derived by transformation.
 4. **Types:** `Demo` in sources.ts gained `"cyclones"`. `PhotoRecord.demo` and the app's demo registry are Vikram's/Rohan's.
