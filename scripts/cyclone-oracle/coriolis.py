@@ -6,7 +6,7 @@ Facts the module must obey (each is asserted by selftest against an exact soluti
   * A free parcel in the rotating frame is deflected to the RIGHT of its motion in the northern hemisphere and to the LEFT in the southern; none at the equator.
     A free parcel's inertial circle therefore runs clockwise in the north and counter-clockwise in the south (anticyclonic), seen from above the local vertical.
   * A converging flow round a low (a storm seed) acquires CYCLONIC spin: counter-clockwise in the north, clockwise in the south; none within a few degrees of the equator
-    (f -> 0; the spin-up time 1/f exceeds any storm's life: at 5 degrees 1/f = 1.97 h x ... see spinup_hours).
+    (f -> 0; the spin-up time 1/f exceeds any storm's life: at 5 degrees 1/f is 21.9 h, see spinup_hours).
   * Frame consistency: a point fixed to the ground at (lat, lon) has inertial longitude lon + OMEGA t; a parcel at rest in space (inertial) moves WESTWARD over the ground at OMEGA cos(lat) R,
     so the Space and Earth views must show the same tracer, related by a rotation of -OMEGA t about the polar axis (assert to 1e-9 rad).
 usage: coriolis.py selftest | coriolis.py table | coriolis.py check DUMP.json
