@@ -3,6 +3,7 @@ import { AudioManager } from "./app/audio";
 import { applyMotion, Shell } from "./app/shell";
 import { HERVEY_BAY } from "./app/places";
 import { bindDiscScale, setActiveDiscScale } from "./app/discScale";
+import { bindFlatModel, setActiveFlatModel } from "./app/flatModel";
 import { currentSettings, lensFromLink, updateSettings, type Settings } from "./app/settings";
 import type { SharedState } from "./contracts/app";
 import * as core from "./core";
@@ -56,6 +57,14 @@ function boot(): void {
     },
   });
   setActiveDiscScale(discScale);
+  // the flat model (which flat map the flat side uses): one shared setting, saved in settings and mirrored into state.flat.model (ARCHITECTURE 6.11, D60)
+  const flatModel = bindFlatModel(state, {
+    get: () => currentSettings().flatModel,
+    save: (v) => {
+      settings = updateSettings({ flatModel: v });
+    },
+  });
+  setActiveFlatModel(flatModel);
   // the lens is remembered: whatever the slider or the wheel sets is saved (a moment after the last change)
   let lensSaveTimer = 0;
   state.subscribe((n, p) => {
@@ -113,6 +122,7 @@ function boot(): void {
       settings = updateSettings(patch);
     },
     discScale,
+    flatModel,
   });
   // the model switch as a bead beside the mute bead, on every screen; the panel's Model switch reads and writes the same state
   const modelBead = mountModelButton(document.body, { state, compareAvailable: () => shell.compareAvailable, choose: (c) => shell.chooseModel(c) });

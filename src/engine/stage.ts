@@ -9,6 +9,8 @@ import { LabelLayer } from "./labels";
 import { morphFrame } from "./morph";
 import { ObserverGround, observerFromFlatSky, observerFromGlobeSky } from "./observer";
 import { pickSurface } from "./picking";
+import { flatModelOf } from "../core/flat-models";
+import { extentKind, mapSurfacePoint, pickMapPlane, isUmbrellaMap, umbrellaScale, type FlatMapSurface } from "./flatMap";
 import { Backdrop } from "./backdrop";
 import { RECTILINEAR_MAX_DEG, clampHFov, fisheyeBlend, vFovFromHFov } from "../core/lens";
 import { FACE_FOV_DEG, FACE_PAD, FISHEYE_FRAG, FISHEYE_VERT, faceQuaternion, neededFaces, screenOf, usesFisheye } from "./fisheye";
@@ -28,8 +30,23 @@ export const PIXEL_RATIO_CAP: Record<QualityTier, number> = { high: 2, balanced:
 const GLOBE_R = 1;
 const DISC_R = Math.PI;
 
+/** The pin's frame turns toward the map's own as the surface flattens (the same blend the camera uses). */
+function blendPinFrame(f: { east: { x: number; y: number; z: number }; north: { x: number; y: number; z: number }; up: { x: number; y: number; z: number } }, m: { east: { x: number; y: number; z: number }; north: { x: number; y: number; z: number }; up: { x: number; y: number; z: number } }, t: number): void {
+  for (const k of ["east", "north", "up"] as const) {
+    const a = f[k];
+    const b = m[k];
+    const x = a.x + (b.x - a.x) * t;
+    const y = a.y + (b.y - a.y) * t;
+    const z = a.z + (b.z - a.z) * t;
+    const l = Math.hypot(x, y, z) || 1;
+    a.x = x / l;
+    a.y = y / l;
+    a.z = z / l;
+  }
+}
+
 /** Does a ray from `o` along unit `d` meet the Earth at this morph (0 globe, 1 disc)? Sphere at the origin below 0.95, disc in the plane y = 0 above 0.05. */
-export function rayHitsEarth(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, morph: number, discScale = 1): boolean {
+export function rayHitsEarth(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, morph: number, discScale = 1, inside?: (x: number, z: number) => boolean): boolean {
   if (morph < 0.95) {
     const b = o.x * d.x + o.y * d.y + o.z * d.z;
     const c = o.x * o.x + o.y * o.y + o.z * o.z - GLOBE_R * GLOBE_R;
@@ -38,7 +55,7 @@ export function rayHitsEarth(o: { x: number; y: number; z: number }, d: { x: num
   }
   if (morph > 0.05 && Math.abs(d.y) > 1e-9) {
     const t = -o.y / d.y;
-    if (t > 0 && Math.hypot(o.x + t * d.x, o.z + t * d.z) <= DISC_R * discScale) return true;
+    if (t > 0 && (inside ? inside(o.x + t * d.x, o.z + t * d.z) : Math.hypot(o.x + t * d.x, o.z + t * d.z) <= DISC_R * discScale)) return true;
   }
   return false;
 }
@@ -243,9 +260,10 @@ export class Stage implements StageApi {
     this.resize();
 
     // the disc's scale follows state.flat.matchLatDeg (the one shared setting); the first value is taken at once, with no ease
-    this.discScaleT = this.discScaleNow = Stage.kOf(s.flat);
+    this.discScaleT = this.discScaleNow = this.kOf(s.flat);
     this.unsub = state.subscribe((next, prev) => {
-      if (next.flat.matchLatDeg !== prev.flat.matchLatDeg) this.setDiscScale(Stage.kOf(next.flat));
+      if (next.flat.model !== prev.flat.model) this.applyFlatMap();
+      if (next.flat.matchLatDeg !== prev.flat.matchLatDeg) this.setDiscScale(this.kOf(next.flat));
       this.onState(next, prev);
     });
     addEventListener("resize", this.resize);
@@ -270,7 +288,7 @@ export class Stage implements StageApi {
     if (this.cam.mode !== "outside") return null;
     const cam = this.cam.camera;
     this.tmpV.set(ndcX, ndcY, 0.5).unproject(cam).sub(cam.position).normalize();
-    return pickSurface({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph, this.discScaleNow);
+    return pickSurface({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph, this.discScaleNow, this.flatMapNow);
   }
   /**
    * Is this scene point hidden behind the globe, seen from the outside camera? The segment from the camera to the point meets the sphere
@@ -290,7 +308,7 @@ export class Stage implements StageApi {
   hitsEarth(ndcX: number, ndcY: number): boolean {
     const cam = this.cam.camera;
     this.tmpV.set(ndcX, ndcY, 0.5).unproject(cam).sub(cam.position).normalize();
-    return rayHitsEarth({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph, this.discScaleNow);
+    return rayHitsEarth({ x: cam.position.x, y: cam.position.y, z: cam.position.z }, { x: this.tmpV.x, y: this.tmpV.y, z: this.tmpV.z }, this._morph, this.discScaleNow, this.insideMap());
   }
   requestRender(): void {
     /* the loop renders every frame while a scene is on screen */
@@ -335,8 +353,89 @@ export class Stage implements StageApi {
     this.requestRender();
   }
 
-  private static kOf(f: FlatParams): number {
-    return f.matchLatDeg === undefined ? 1 : matchScale(clampMatchLat(f.matchLatDeg));
+  private flatMapNow: FlatMapSurface | null = null;
+  /** The map the parameters ask for; null is the monopole disc (today's morph, bit for bit). */
+  private static mapOf(f: FlatParams): FlatMapSurface | null {
+    const m = flatModelOf(f);
+    return m.id === "monopole" ? null : m;
+  }
+  /** The shared match latitude as this map's scale (the monopole's k, the periodic map's cos). A map with its own default match latitude supplies it when nothing is set. */
+  private kOf(f: FlatParams): number {
+    const m = this.flatMapNow;
+    if (m === null) return f.matchLatDeg === undefined ? 1 : matchScale(clampMatchLat(f.matchLatDeg));
+    return m.scaleOf(f.matchLatDeg === undefined ? this.mapDefaultMatchLat : clampMatchLat(f.matchLatDeg));
+  }
+  private mapDefaultMatchLat = 90;
+  /** Is this plane point on the map showing? (the rim for a disc, the rectangle for a strip) */
+  private insideMap(): ((x: number, z: number) => boolean) | undefined {
+    const m = this.flatMapNow;
+    if (m === null || isUmbrellaMap(m)) return undefined;
+    const s = this.discScaleNow;
+    return (x, z) => pickMapPlane(m, x, z, s) !== null;
+  }
+  /**
+   * The flat map the flat side is drawn on (ARCHITECTURE 6.11, D61): null is the monopole, today's disc. The map's own `defaultMatchLatDeg` (D62) stands in while nothing is set. Changing the map while the flat side shows slides the surface (about 0.6 s; none in
+   * reduced motion); the scale follows the new map's own `scaleOf`.
+   */
+  setFlatMap(map: FlatMapSurface | null): void {
+    if (map === this.flatMapNow) return;
+    this.flatMapNow = map;
+    this.mapDefaultMatchLat = map?.defaultMatchLatDeg ?? 90;
+    const reduced = this.cam.motion === "reduced";
+    this.earth.setMap(map, reduced ? 0 : 600);
+    this.setDiscScale(this.kOf(this.state.get().flat));
+    if (reduced) this.discScaleNow = this.discScaleT;
+  }
+  /** The map's own axes at a place (its `frame` at the scale now), for the camera and the pin. */
+  private mapFrameFn = (lat: number, lon: number, out: { east: { x: number; y: number; z: number }; north: { x: number; y: number; z: number }; up: { x: number; y: number; z: number } }): void => {
+    const fr = this.flatMapNow!.frame(lat, lon, this.discScaleNow);
+    out.east.x = fr.east[0];
+    out.east.y = fr.east[1];
+    out.east.z = fr.east[2];
+    out.north.x = fr.north[0];
+    out.north.y = fr.north[1];
+    out.north.z = fr.north[2];
+    out.up.x = fr.up[0];
+    out.up.y = fr.up[1];
+    out.up.z = fr.up[2];
+  };
+  private shiftTmp = { x: 0, y: 0, z: 0 };
+  private shiftOut2 = { x: 0, z: 0 };
+  private pinFrame = { east: { x: 0, y: 0, z: 0 }, north: { x: 0, y: 0, z: 0 }, up: { x: 0, y: 0, z: 0 } };
+  private umbTmp = { x: 0, y: 0, z: 0 };
+  private mapShiftFn = (lat: number, lon: number, t: number, out: { x: number; z: number }): void => {
+    const m = this.shiftTmp;
+    mapSurfacePoint(lat, lon, t, this.flatMapNow, this.discScaleNow, m, null, 1);
+    mapSurfacePoint(lat, lon, t, null, umbrellaScale(this.flatMapNow, this.discScaleNow), this.umbTmp, null, 1);
+    out.x = m.x - this.umbTmp.x;
+    out.z = m.z - this.umbTmp.z;
+  };
+  private flatMapsOn = false;
+  /**
+   * Which screens draw on the chosen flat map: a screen whose meta says `flatMaps` (Flight paths in round 1). Every other screen, and the title, draw the monopole disc,
+   * whatever the setting is, because their sky and measurements are still the monopole's (round 2). The setting itself is untouched.
+   */
+  setFlatMapsEnabled(on: boolean): void {
+    if (on === this.flatMapsOn) return;
+    this.flatMapsOn = on;
+    this.applyFlatMap();
+  }
+  private applyFlatMap(): void {
+    this.setFlatMap(this.flatMapsOn ? Stage.mapOf(this.state.get().flat) : null);
+  }
+  /** The centre and radius of the flat picture at the scale it is easing to (for framing the camera on it), scene units. */
+  flatBox(): { cx: number; cz: number; radius: number } {
+    return this.earth.mapBounds(this.discScaleT);
+  }
+  get flatMap(): FlatMapSurface | null {
+    return this.flatMapNow;
+  }
+  /**
+   * Where a ground point is at this morph on the map showing, scene units: the CPU twin of the earth's vertex shader (the monopole's is core's `surfacePointK`).
+   * Modules draw pins, paths and labels through this, so one picture serves every map.
+   */
+  surfacePoint(lat: number, lon: number, t: number = this._morph, out?: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
+    return mapSurfacePoint(lat, lon, t, this.flatMapNow, this.discScaleNow, out, null, 1);
   }
   /** The disc's scale k (0.05 to 1), eased like the Earth opacity. The globe never changes. Set only from state.flat.matchLatDeg (ARCHITECTURE 6.10): no module calls it. */
   setDiscScale(k: number): void {
@@ -595,7 +694,16 @@ export class Stage implements StageApi {
     const mode = this.cam.mode;
     this.pin.visible = mode !== "observer" && mode !== "title" && !this.pinHidden;
     if (!this.pin.visible) return;
-    const f = morphFrame(s.place.lat, s.place.lon, this._morph, undefined, this.discScaleNow);
+    const f = morphFrame(s.place.lat, s.place.lon, this._morph, undefined, umbrellaScale(this.flatMapNow, this.discScaleNow));
+    if (this.flatMapNow !== null && this._morph > 0) {
+      this.mapShiftFn(s.place.lat, s.place.lon, this._morph, this.shiftOut2);
+      f.position.x += this.shiftOut2.x;
+      f.position.z += this.shiftOut2.z;
+      if (!isUmbrellaMap(this.flatMapNow)) {
+        this.mapFrameFn(s.place.lat, s.place.lon, this.pinFrame);
+        blendPinFrame(f, this.pinFrame, this._morph);
+      }
+    }
     // free orbit can take the camera round to the far side: the pin is not drawn through the model from there (it is only drawn over the surface)
     const cam = this.cam.camera.position;
     const toCam = this.tmpDir.set(cam.x - f.position.x, cam.y - f.position.y, cam.z - f.position.z);
@@ -669,7 +777,11 @@ export class Stage implements StageApi {
     this.lookT.alt = s.look.altDeg;
     this.lookT.fov = s.look.fovDeg;
     this.cam.pullback = this.cam.mode === "observer" || reduced ? 1 : 1 + 0.15 * Math.sin(Math.PI * this.morphRaw);
-    this.cam.discScale = this.discScaleNow;
+    this.cam.discScale = umbrellaScale(this.flatMapNow, this.discScaleNow);
+    const flatBox = this.flatMapNow !== null && extentKind(this.flatMapNow) !== "disc" ? this.earth.mapBounds() : null;
+    this.cam.mapBox = flatBox;
+    this.cam.mapShift = flatBox ? this.mapShiftFn : null;
+    this.cam.mapFrame = this.flatMapNow !== null && !isUmbrellaMap(this.flatMapNow) ? this.mapFrameFn : null;
     this.cam.update(dt, m, this.lookT);
     const mode = this.cam.mode;
     let refTurn = 0;

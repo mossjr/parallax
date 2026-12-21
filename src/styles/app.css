@@ -557,3 +557,54 @@ button.st-mark.is-on { color: var(--ivory-100); font-weight: 600; }
 .ds-row-st .st-marks { height: 32px; }
 
 @media (max-width: 640px) { .ds-wide { grid-template-columns: 1fr; } .ds-wide .ds-prev { display: none; } .ds-link { padding-left: 0; } }
+
+/* The flat-map selector (ARCHITECTURE 6.11), Aditya's design (docs/design/flat-map.css, SHIP block) */
+/* ------------------------------------------------------------------ SHIP */
+.fm-group { display: grid; gap: var(--s-2); }
+.fm-group.is-grid { grid-template-columns: 1fr; }
+@media (min-width: 480px) { .fm-group.is-grid { grid-template-columns: 1fr 1fr; } }
+.fm-opt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); min-height: 64px; padding: var(--s-2) var(--s-3); border-radius: var(--r-control); background: var(--card-fill); border: var(--card-rim); color: var(--ivory-100); text-align: left; font: inherit; cursor: pointer; }
+.fm-opt:hover { background: rgba(243, 238, 226, 0.09); }
+.fm-opt[aria-checked="true"] { background: rgba(243, 238, 226, 0.11); box-shadow: inset 0 0 0 1.5px var(--ivory-100); border-color: transparent; }
+.fm-opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fm-thumb { display: block; flex: none; }
+.fm-text { display: grid; gap: 1px; min-width: 0; }
+.fm-name { font-size: 15px; font-weight: 600; line-height: 1.25; }
+.fm-line { font-size: 13px; line-height: 1.35; color: var(--ivory-300); }
+.fm-radio { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line-3); box-sizing: border-box; }
+.fm-opt[aria-checked="true"] .fm-radio { border-color: var(--ivory-100); background: radial-gradient(circle, var(--ivory-100) 0 4px, transparent 4.5px); }
+
+.fm-chip { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: .01em; white-space: nowrap; }
+.fm-chip.is-whatif { border: 1px dashed var(--model-flat); color: var(--model-flat); }
+.fm-chip.is-none { border: 1px solid var(--line-3); color: var(--ivory-300); }
+.fm-chip.is-stated { border: 1px solid var(--line-2); color: var(--ivory-100); }
+
+.fm-pred { display: grid; gap: var(--s-2); padding: var(--s-3); border-radius: var(--r-control); background: var(--card-fill); border: var(--card-rim); }
+.fm-pred.is-whatif { border: 1px dashed var(--model-flat); }
+.fm-pred-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.fm-pred-title { font: var(--t-label); font-family: var(--font-ui); color: var(--ivory-100); font-weight: 600; }
+.fm-none { margin: 0; font-size: 16px; font-weight: 600; color: var(--ivory-100); }
+.fm-why { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ivory-300); }
+.fm-more { font-size: 13px; }
+
+/* the standing layout line (D67): under the cards while a map no source draws is selected */
+.fm-layout { display: flex; align-items: flex-start; gap: var(--s-2); margin: var(--s-2) 0 0; font-size: 13px; line-height: 1.45; color: var(--ivory-300); }
+.fm-layout .fm-chip { flex: none; }
+
+/* Flights comparison card: a "What if" note row, and a not-stated cell in the Flat column */
+.fm-card-note { display: flex; align-items: flex-start; gap: var(--s-2); font-size: 12px; line-height: 1.4; color: var(--ivory-300); }
+.fm-card-note .fm-chip { flex: none; }
+.fm-cell-none { display: grid; gap: 1px; }
+.fm-cell-none strong { font: 600 14px/1.25 var(--font-ui); color: var(--ivory-100); }
+.fm-cell-none small { font: 400 11px/1.3 var(--font-ui); color: var(--ivory-300); }
+.fl-card-eq .fm-cell-none { display: grid; }
+
+/* the stage: the model pill with the standing "What if" chip beside it */
+.fm-stage-chip { text-decoration: none; }
+.fm-stage-chip .fm-chip { background: rgba(7, 9, 13, .72); }
+.fm-stage-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 999px; }
+
+/* Methods matrix cells */
+.fm-cp { display: grid; gap: 4px; justify-items: start; }
+.fm-cp small, .fm-ct { font-size: 12px; line-height: 1.4; color: var(--ivory-300); }
+.fm-matrix td { min-width: 150px; }

@@ -29,7 +29,8 @@ describe("neutral tone", () => {
     for (const f of files) {
       const text = readFileSync(f, "utf8");
       text.split("\n").forEach((line, i) => {
-        for (const re of BANNED) if (re.test(line)) hits.push(`${f}:${i + 1}: ${line.trim().slice(0, 120)}`);
+        const words = line.replace(/\b(?:https?:\/\/|www\.)[^\s"'<>)]+/g, ""); // a web address is an identifier, not wording
+        for (const re of BANNED) if (re.test(words)) hits.push(`${f}:${i + 1}: ${line.trim().slice(0, 120)}`);
       });
     }
     expect(hits).toEqual([]);

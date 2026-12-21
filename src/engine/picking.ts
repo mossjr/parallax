@@ -2,6 +2,7 @@
 // analytic shape instead: the unit sphere at morph 0, the y = 0 plane inside radius PI at morph 1. Anything in between is not pickable.
 import type { LatLon } from "./flight";
 import type { V3 } from "./morph";
+import { isUmbrellaMap, pickMapPlane, type FlatMapSurface } from "./flatMap";
 
 const DEG = 180 / Math.PI;
 
@@ -30,9 +31,17 @@ export function pickDisc(origin: V3, dir: V3, k = 1): LatLon | null {
   return { lat: 90 - rho * DEG, lon: rho < 1e-9 ? 0 : Math.atan2(x, z) * DEG };
 }
 
-/** Which place is under the ray, or null while morphing or off the model. */
-export function pickSurface(origin: V3, dir: V3, morph: number, discScale = 1): LatLon | null {
+/** Another flat map (6.11.5): the ray meets the plane y = 0, and the map's own inverse says which place is there (null outside the map). `s` is the map's scale. */
+export function pickMap(origin: V3, dir: V3, map: FlatMapSurface, s: number): LatLon | null {
+  if (Math.abs(dir.y) < 1e-9) return null;
+  const t = -origin.y / dir.y;
+  if (t < 0) return null;
+  return pickMapPlane(map, origin.x + dir.x * t, origin.z + dir.z * t, s);
+}
+
+/** Which place is under the ray, or null while morphing or off the model. `map` is the flat map showing (null or an umbrella map is today's disc). */
+export function pickSurface(origin: V3, dir: V3, morph: number, discScale = 1, map: FlatMapSurface | null = null): LatLon | null {
   if (morph <= 0.001) return pickSphere(origin, dir);
-  if (morph >= 0.999) return pickDisc(origin, dir, discScale);
+  if (morph >= 0.999) return isUmbrellaMap(map) ? pickDisc(origin, dir, discScale) : pickMap(origin, dir, map!, discScale);
   return null;
 }

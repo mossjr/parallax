@@ -2,6 +2,8 @@ import type { Control, PanelHandle, PanelSection, SharedState, Store } from "../
 import { DISC_MATCH_LAT_DEFAULT_DEG, isDefaultMatchLat, MATCH_LAT_MAX_DEG, MATCH_LAT_MIN_DEG, clampMatchLat, discScaleReadout, matchScale } from "../core/disc-scale";
 import type { DiscScaleBinding } from "../app/discScale";
 import { fmtKm, fmtKmValue } from "../app/units";
+import { PERIODIC_MATCH_LAT_LIMIT_DEG, parseFlatModel } from "../core/flat-models";
+import { DEG, EARTH_RADIUS_KM, clamp } from "../core/geo";
 import { el, nextId } from "./dom";
 
 /**
@@ -13,6 +15,9 @@ import { el, nextId } from "./dom";
 
 export const DISC_SCALE_TITLE = "Disc scale (assumed)";
 const ASSUMPTION = "An assumption you set: no flat-model source states how big the disc is. Match latitude is where east\u2013west distances on the disc equal the globe's.";
+/** On the periodic rectangle (Aditya, F): the same control in the map\u2019s own words. The scale is cos(match latitude), so the pole is no match and the slider stops at 75\u00b0 either way. */
+const RECT_ASSUMPTION =
+  "An assumption you set: no flat-model source states how big the map is. This is the latitude where east\u2013west distances on the rectangle equal the globe's. On this map the poles are the top and bottom edges, so the slider stops at 75\u00b0 either way.";
 const ONLY_FLAT = "Used by the flat model only. The globe model does not depend on it.";
 const FOOT = "\u00d7 1 is the globe's distance. Heights and sizes stay in km as stated; only the map scales.";
 /** The slider runs left to right from the pole (the disc's centre) to the limit, towards the rim. */
@@ -52,6 +57,25 @@ export interface DiscFacts {
   small?: string;
 }
 
+/** The latitude the rectangle actually uses: held within 75 degrees (core/flat-models.ts), so a stored 90 N from the disc maps reads as 75 N here. */
+export const rectMatchLat = (matchLatDeg: number): number => clamp(matchLatDeg, -PERIODIC_MATCH_LAT_LIMIT_DEG, PERIODIC_MATCH_LAT_LIMIT_DEG);
+
+/** The card on the periodic rectangle: the map's width replaces the disc's radius and ring; north-south is true; east-west is cos(match latitude) against cos(your latitude). */
+export function rectScaleFacts(matchLatDeg: number, o: { place?: { lat: number; lon: number } | null } = {}): DiscFacts[] {
+  const lat = rectMatchLat(matchLatDeg);
+  const s = Math.cos(lat * DEG);
+  const globeWidth = 2 * Math.PI * EARTH_RADIUS_KM;
+  const out: DiscFacts[] = [
+    { label: "Map width", value: fmtKm(globeWidth * s, 0), small: `globe ${fmtKmValue(globeWidth, 0)}` },
+    { label: "North\u2013south", value: times(1) },
+  ];
+  if (o.place) {
+    const c = Math.cos(o.place.lat * DEG);
+    if (c > 1e-6) out.push({ label: "East\u2013west at your place", value: times(s / c) });
+  }
+  return out;
+}
+
 /** The facts the card prints, in the chosen units (pure: the tests read these). `place` only where the demo has an observer; `lightRadiusKm` only in Sunrise and sunset. */
 export function discScaleFacts(matchLatDeg: number, o: { place?: { lat: number; lon: number } | null; lightRadiusKm?: number | null } = {}): DiscFacts[] {
   const r = discScaleReadout(matchLatDeg, o.place ?? null, o.lightRadiusKm ?? 14153);
@@ -68,7 +92,7 @@ export function discScaleFacts(matchLatDeg: number, o: { place?: { lat: number; 
 /** "At the North Pole scale. On this disc: 9,010 km." (under Sunrise and sunset's Lit circle radius). */
 export const litOnThisDisc = (matchLatDeg: number, lightRadiusKm: number): string => `At the North Pole scale. On this disc: ${fmtKm(discScaleReadout(matchLatDeg, null, lightRadiusKm).litCircleKm, 0)}.`;
 
-function factsCard(facts: DiscFacts[], wide: SVGElement | null): HTMLElement {
+function factsCard(facts: DiscFacts[], wide: SVGElement | null, label = "Disc at this scale"): HTMLElement {
   const dl = el("dl", { class: "ds-facts" });
   for (const f of facts) {
     const dd = el("dd", { text: f.value });
@@ -76,7 +100,7 @@ function factsCard(facts: DiscFacts[], wide: SVGElement | null): HTMLElement {
     dl.append(el("div", { class: "ds-row" }, el("dt", { text: f.label }), dd));
   }
   const body: HTMLElement = wide ? el("div", { class: "ds-wide" }, wide as unknown as HTMLElement, dl) : dl;
-  return el("div", { class: "ds-card", role: "group", "aria-label": "Disc at this scale" }, body, el("p", { class: "ds-foot", text: FOOT }));
+  return el("div", { class: "ds-card", role: "group", "aria-label": label }, body, el("p", { class: "ds-foot", text: FOOT }));
 }
 
 /** The plan view (Settings only): the dotted disc is the North Pole size, the plain one is this scale, the dashed ring is the equator, the red ring the match latitude. */
@@ -122,7 +146,10 @@ export interface DiscScaleSectionOptions {
  * Without a binding (a test harness) the controls are inert.
  */
 export function discScaleSection(state: Store<SharedState>, panel: PanelHandle, binding: DiscScaleBinding | null, o: DiscScaleSectionOptions = {}): PanelSection {
-  const latNow = (): number => clampMatchLat(state.get().flat.matchLatDeg ?? binding?.resolved() ?? DISC_MATCH_LAT_DEFAULT_DEG);
+  const isRect = (): boolean => parseFlatModel(state.get().flat.model) === "periodic";
+  const rawLat = (): number => clampMatchLat(state.get().flat.matchLatDeg ?? binding?.resolved() ?? DISC_MATCH_LAT_DEFAULT_DEG);
+  // on the rectangle the value in use is held within 75 degrees (the slider keeps its range; its far end reads as 75 N)
+  const latNow = (): number => (isRect() ? rectMatchLat(rawLat()) : rawLat());
   const resetLabel = (): string => `Back to the ${matchLatText(binding?.screenDefault() ?? DISC_MATCH_LAT_DEFAULT_DEG)}`;
   const controls: Control[] = [
     {
@@ -148,7 +175,7 @@ export function discScaleSection(state: Store<SharedState>, panel: PanelHandle, 
       snapWithin: 1.5,
       format: (v) => matchLatLong(0 - v),
       shortFormat: (v) => matchLatLong(0 - v),
-      onChange: (v) => binding?.choose(0 - v),
+      onChange: (v) => binding?.choose(isRect() ? rectMatchLat(0 - v) : 0 - v),
     },
     {
       type: "custom",
@@ -160,7 +187,11 @@ export function discScaleSection(state: Store<SharedState>, panel: PanelHandle, 
         const paint = (): void => {
           const s = state.get();
           const lat = latNow();
-          holder.replaceChildren(factsCard(discScaleFacts(lat, { place: o.observer ? s.place : null, lightRadiusKm: o.lit ? s.flat.lightRadiusKm : null }), null));
+          const rect = isRect();
+          holder.replaceChildren(
+            factsCard(rect ? rectScaleFacts(lat, { place: o.observer ? s.place : null }) : discScaleFacts(lat, { place: o.observer ? s.place : null, lightRadiusKm: o.lit ? s.flat.lightRadiusKm : null }), null, rect ? "Map at this scale" : undefined),
+          );
+          panel.update("ds-lat", { hint: rect ? RECT_ASSUMPTION : ASSUMPTION });
           // the folded header carries the value, in Clay when it is not the standard map
           const head = host.closest(".section")?.querySelector<HTMLElement>(".section-head");
           if (head) {
@@ -177,7 +208,7 @@ export function discScaleSection(state: Store<SharedState>, panel: PanelHandle, 
           if (o.lit) panel.update(o.lit.controlId, { hint: `${o.lit.baseHint} ${litOnThisDisc(lat, s.flat.lightRadiusKm)}` });
         };
         const off = state.subscribe((n, p) => {
-          if (n.flat.matchLatDeg !== p.flat.matchLatDeg || n.flat.lightRadiusKm !== p.flat.lightRadiusKm || n.place !== p.place) paint();
+          if (n.flat.matchLatDeg !== p.flat.matchLatDeg || n.flat.lightRadiusKm !== p.flat.lightRadiusKm || n.place !== p.place || n.flat.model !== p.flat.model) paint();
         });
         requestAnimationFrame(paint);
         paint();

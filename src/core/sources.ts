@@ -10,9 +10,10 @@ import {
 } from "./flat-figures";
 import { HORIZON_CLAIMS, HORIZON_SOURCES } from "./horizon-sources";
 import { SCALE_CLAIMS, SCALE_SOURCES } from "./scale-sources";
+import { FLAT_MODEL_CLAIMS, FLAT_MODEL_SOURCES } from "./flat-model-sources";
 import { KM_PER_MILE } from "./units";
 
-export const SOURCES_REVIEWED = "2026-12-18";
+export const SOURCES_REVIEWED = "2026-12-21";
 export const ERROR_CONTACT = "info@seriousgoosemedia.com";
 
 export type SourceSide = "globe" | "flat" | "data";
@@ -84,6 +85,7 @@ export const SOURCES: readonly Source[] = Object.freeze([
   { id: "airmiles", side: "data", kind: "web-page", title: "Air Miles Calculator: distance between airports", author: "airmilescalculator.com", year: "2026", url: "https://www.airmilescalculator.com/distance/syd-to-scl/", retrieved: R, read: "page", note: "Nine published distances and airport coordinates used to check our distance maths." },
   ...HORIZON_SOURCES,
   ...SCALE_SOURCES,
+  ...FLAT_MODEL_SOURCES,
 ]);
 
 /* ------------------------------------------------------------------ claims */
@@ -147,6 +149,7 @@ export const CLAIMS: readonly Claim[] = Object.freeze([
   { id: "flat.map", side: "flat", demos: ["all"], text: "Gleason's 1892 map is a flat circular map of the world with the North Pole at the centre and the latitude circles running outward to 90 degrees south, as the patent describes.", sourceIds: ["gleason-patent", "gleason-map"], quote: "circular lines from the center or north pole to ninety degrees south representing the latitudes of the earth", locator: "US patent 497,917, description" },
   ...HORIZON_CLAIMS,
   ...SCALE_CLAIMS,
+  ...FLAT_MODEL_CLAIMS,
 ]);
 
 /* ------------------------------------------------------------------ where the flat sources disagree */
@@ -308,6 +311,8 @@ const entries: SourceEntry[] = [
   { id: "fes-wiki-eclipse-prediction", side: "flat", title: "The Lunar Eclipse", publisher: "The Flat Earth Wiki (Flat Earth Society)", author: "The Flat Earth Society", year: "page revision 18637", url: "https://wiki.tfes.org/The_Lunar_Eclipse", retrieved: R, locator: "section Prediction", quote: "Astronomers use cycles to predict the recurrence of the eclipses.", usedFor: "How the wiki says eclipses are predicted: by cycles of past eclipses, not by a geometric model." },
   { id: "rowbotham-1881-eclipses", side: "flat", title: "Zetetic Astronomy: Earth Not a Globe, third edition, Chapter XI, Cause of Solar and Lunar Eclipses", author: "Samuel Birley Rowbotham (\"Parallax\")", year: "1881", url: "https://sacred-texts.com/earth/za/za29.htm", retrieved: R, locator: "Chapter XI, p. 148", quote: "a lunar eclipse arises from a similar cause--a body semi-transparent and well-defined passing before the moon", usedFor: "Rowbotham's account: a lunar eclipse is caused by a semi-transparent, well-defined body passing before the Moon, as the Moon passes before the Sun in a solar eclipse." },
   { id: "rowbotham-1881-eclipses-distance", side: "flat", title: "Zetetic Astronomy: Earth Not a Globe, third edition, Chapter XI, Cause of Solar and Lunar Eclipses", author: "Samuel Birley Rowbotham (\"Parallax\")", year: "1881", url: "https://sacred-texts.com/earth/za/za29.htm", retrieved: R, locator: "Chapter XI, p. 149", quote: "eclipses the moon exists at no great distance above the earth's surface", usedFor: "The only statement of where that body is: 'no great distance above the earth's surface'. The chapter gives no size, height or orbit for it." },
+  // The flat-model selector (ARCHITECTURE 6.11): one entry per claim, named fm-<claim id>, so the Methods blocks can cite each statement.
+  ...FLAT_MODEL_CLAIMS.map((c) => view(`fm-${c.id.replace(/\./g, "-")}`, c.sourceIds[0]!, "flat", c.text, { quote: c.quote, locator: c.locator })),
 ];
 
 export const SOURCE_ENTRIES: Readonly<Record<SourceId, SourceEntry>> = Object.freeze(Object.fromEntries(entries.map((e) => [e.id, e])));
@@ -317,4 +322,5 @@ if (Object.keys(SOURCE_ENTRIES).length !== entries.length) throw new Error("sour
 export const SOURCE_ENTRY_NOT_SCRIPTABLE: ReadonlySet<SourceId> = new Set([
   "bsc5", "rowbotham-1881", "rowbotham-1881-eclipses", "rowbotham-1881-eclipses-distance", "umbra-moon-diameters", "radio-4-3-earth", "air-almanac-2026", "hirt-2010-refraction", "obj-container", "obj-turbine", "gleason-1892-projection", "scale-bus", "scale-burj", "scale-everest", "scale-airliner", "scale-us",
   "cruise-787", "cruise-a380", "cruise-a330", "cruise-a332-skybrary", "cruise-a343-skybrary", "flightradar24", // PDFs, and pages that answer scripts with a challenge or a 403
+  ...FLAT_MODEL_CLAIMS.filter((c) => c.scriptCheck === false).map((c) => `fm-${c.id.replace(/\./g, "-")}`), // the 1918 PDF and the news site that refuses scripts: read by hand
 ]);

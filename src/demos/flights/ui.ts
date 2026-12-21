@@ -8,7 +8,10 @@ import { SLIDER_MATCH_LAT_MIN_DEG } from "../../core/flights-ui";
 import { fmtKm, fmtKmh } from "../../app/units";
 import { clear, el, nextId, safeLink } from "../../ui/dom";
 import { icon } from "../../ui/icons";
+import { FLAT_MAP_WHAT_IF } from "../../ui/flatMapControl";
+import type { FlatModelId } from "../../contracts/core";
 import { routeMeasures, type RouteMeasures } from "../../core/flight-traced";
+import { DOESNT_SAY, DOESNT_SAY_WHY } from "./maps";
 import { measureTable, measureView, pctText, TRACED_NOTE, type MeasureModel } from "./measure";
 import { SPEED_STEPS, hm, latText, minutesText, placeOf, type Comparison, type RouteSel, type SpeedStep, type TableRow, type TimeBasis, type Timing } from "./model";
 
@@ -222,9 +225,14 @@ const swatch = (path: "globe" | "flat"): HTMLElement => el("i", { class: `fl-swa
  * The route's distance in the model being looked at, with the other model's path traced onto it, then all four numbers in a 2 x 2 so nothing is hidden.
  * The swatches are the colours of the drawn paths (steel for the globe route, clay for the flat route) whichever model measures them.
  */
-export function renderMeasure(host: HTMLElement, m: RouteMeasures, model: MeasureModel): void {
+export function renderMeasure(host: HTMLElement, m: RouteMeasures | null, model: MeasureModel, mapName?: string): void {
   clear(host);
-  const v = measureView(m, model);
+  if (m === null) {
+    // a map with no line between these two places: nothing is measured on it, and the page says so (Kyle's rule)
+    host.append(el("p", { class: "fl-measure-head", "aria-live": "polite", text: model === "flat" ? `Measured on the flat map${mapName ? ` (${mapName})` : ""}` : "Measured on the globe" }), el("p", { class: "fm-none", text: DOESNT_SAY }), el("p", { class: "fm-why", text: DOESNT_SAY_WHY }));
+    return;
+  }
+  const v = measureView(m, model, mapName);
   const line = (l: typeof v.own, cls: string): HTMLElement =>
     el("div", { class: `fl-measure-line ${cls}` }, swatch(l.path), el("span", { class: "fl-measure-label", text: l.label }), el("strong", { text: fmtKm(l.km) }), l.note ? el("small", { text: l.note }) : null);
   const head = el("p", { class: "fl-measure-head", "aria-live": "polite", text: v.heading });
@@ -236,7 +244,7 @@ export function renderMeasure(host: HTMLElement, m: RouteMeasures, model: Measur
   const table = el("table", { class: "fl-measure-table" });
   table.append(
     el("caption", { class: "fl-sr", text: "Each path measured on each model" }),
-    el("thead", {}, el("tr", {}, el("td"), el("th", { scope: "col", class: model === "globe" ? "is-current" : "", text: "On the globe" }), el("th", { scope: "col", class: model === "flat" ? "is-current" : "", text: "On the flat disc" }))),
+    el("thead", {}, el("tr", {}, el("td"), el("th", { scope: "col", class: model === "globe" ? "is-current" : "", text: "On the globe" }), el("th", { scope: "col", class: model === "flat" ? "is-current" : "", text: mapName ? "On the flat map" : "On the flat disc" }))),
     el(
       "tbody",
       {},
@@ -253,15 +261,36 @@ export function renderCard(host: HTMLElement, sel: RouteSel, c: Comparison, basi
   const head = el("div", { class: "fl-card-row fl-card-head" }, el("span"), el("span", { class: "fl-tone fl-tone-globe" }, el("i", { class: "tone-dot" }), "Globe model predicts"), el("span", { class: "fl-tone fl-tone-flat" }, el("i", { class: "tone-dot" }), "Flat model predicts"));
   const row = (label: string, g: HTMLElement | string, f: HTMLElement | string): HTMLElement => el("div", { class: "fl-card-row" }, el("span", { class: "fl-card-label", text: label }), el("span", { class: "fl-card-val" }, g), el("span", { class: "fl-card-val" }, f));
   const val = (main: string, sub?: string): HTMLElement => el("span", {}, el("strong", { text: main }), sub ? el("small", { text: sub }) : null);
+  // Aditya's card (flat-map.html, E): a cell the map does not give says so in its own words and names what it is waiting for
+  const none = (main: string, sub: string): HTMLElement => el("span", { class: "fm-cell-none" }, el("strong", { text: main }), el("small", { text: sub }));
   const kmh = c.rc.cruise.speedKmh;
+  const said = Number.isFinite(c.flatKm);
+  const NEEDS = "Needs a distance";
   const rows: HTMLElement[] = [
-    row("Distance", val(fmtKm(c.globeKm), "Great circle"), val(fmtKm(c.flatKm), "Straight line on the disc")),
-    row(`Time at ${fmtKmh(kmh)}`, val(hm(c.rc.cruise.globeHours)), val(hm(c.rc.cruise.flatHours))),
+    row("Distance", val(fmtKm(c.globeKm), "Great circle"), said ? val(fmtKm(c.flatKm), c.mapFlight ? "Straight line on the map" : "Straight line on the disc") : none(DOESNT_SAY, DOESNT_SAY_WHY)),
+    row(`Time at ${fmtKmh(kmh)}`, val(hm(c.rc.cruise.globeHours)), said ? val(hm(c.rc.cruise.flatHours)) : none("\u2014", NEEDS)),
   ];
-  if (c.time && c.needGlobeKmh !== null && c.needFlatKmh !== null) {
+  const whatIf = FLAT_MAP_WHAT_IF[c.model as FlatModelId] ?? null;
+  const note = whatIf
+    ? el("div", { class: "fl-card-row fm-card-note" }, el("span", { class: "fm-chip is-whatif", text: "What if" }), el("span", { text: cardNote(c.model as FlatModelId, sel, said) }))
+    : null;
+  if (c.time && c.needGlobeKmh !== null && !said) {
+    rows.push(row(`Speed needed to match the ${c.time.basis} time`, val(fmtKmh(c.needGlobeKmh), `${(c.needGlobeKmh / kmh).toFixed(2)}× cruise`), none("\u2014", NEEDS)));
+  } else if (c.time && c.needGlobeKmh !== null && c.needFlatKmh !== null) {
     rows.push(row(`Speed needed to match the ${c.time.basis} time`, val(fmtKmh(c.needGlobeKmh), `${(c.needGlobeKmh / kmh).toFixed(2)}× cruise`), val(fmtKmh(c.needFlatKmh), `${(c.needFlatKmh / kmh).toFixed(2)}× cruise`)));
   } else {
     rows.push(row("Speed needed to match an airline time", val("—", sel.record ? `No ${basis} time for this route` : "No published time"), val("—", sel.record ? `No ${basis} time for this route` : "No published time")));
+  }
+  if (c.mapFlight) {
+    // the matching latitude where flat equals globe is a statement about the monopole's scale; another map does not have it
+    host.append(head);
+    if (note) host.append(note);
+    host.append(...rows);
+    if (!said) host.append(el("div", { class: "fl-card-eq" }, el("span", { class: "fl-card-label", text: "Matching latitude where flat equals globe" }), none("\u2014", NEEDS)));
+    // when the map gives no line the cell already says why; a note is for what a drawn line does (the wrap-around)
+    if (said && c.mapFlight.note) host.append(el("p", { class: "fm-why", text: c.mapFlight.note }));
+    host.append(scheduleBlock(sel));
+    return;
   }
   const eq = el("div", { class: "fl-card-eq" });
   eq.append(el("span", { class: "fl-card-label", text: "Matching latitude where flat equals globe" }));
@@ -270,8 +299,20 @@ export function renderCard(host: HTMLElement, sel: RouteSel, c: Comparison, basi
     const beyond = c.equalAtLat < SLIDER_MATCH_LAT_MIN_DEG;
     eq.append(el("strong", { text: latText(c.equalAtLat) }), el("small", { text: beyond ? "Beyond the end of the slider." : `At that latitude the straight line on the disc is as long as the great circle: ${fmtKm(c.globeKm)}.` }));
   }
-  host.append(head, ...rows, eq);
+  host.append(head);
+  if (note) host.append(note);
+  host.append(...rows, eq);
   host.append(scheduleBlock(sel));
+}
+
+/** The card's "What if" line for a map nobody lays out; a bi-polar line also says which half it is on. */
+function cardNote(model: FlatModelId, sel: RouteSel, said: boolean): string {
+  if (model === "bipolar") {
+    const south = sel.from.lat < 0 && sel.to.lat < 0;
+    return `No source gives the two-disc layout.${said ? ` This line is on the ${south ? "southern" : "northern"} half.` : ""}`;
+  }
+  if (model === "periodic") return "No source gives the rectangle layout.";
+  return "No source gives this map\u2019s layout.";
 }
 
 function scheduleBlock(sel: RouteSel): HTMLElement {
@@ -317,14 +358,16 @@ const tracedCells = (m: RouteMeasures): HTMLElement[] => [
   el("td", {}, `${fmtKm(m.globeOnDiscKm)} `, el("small", { text: pctText(m.globeOnDiscExtraPct) })),
 ];
 
-export function renderTable(host: HTMLElement, rows: readonly TableRow[], selectedId: string | undefined, matchLatDeg: number, onPick: (r: TableRow) => void, traced = false, onTraced?: (on: boolean) => void): void {
+export function renderTable(host: HTMLElement, rows: readonly TableRow[], selectedId: string | undefined, matchLatDeg: number, onPick: (r: TableRow) => void, traced = false, onTraced?: (on: boolean) => void, onDisc = true): void {
   clear(host);
   host.append(el("p", { class: "hint", text: `At the matching circle set above (${latText(matchLatDeg)}).` }));
   const id = nextId("fl-traced");
   const box = el("input", { type: "checkbox", id, class: "fl-traced-box" }) as HTMLInputElement;
   box.checked = traced;
   box.addEventListener("change", () => onTraced?.(box.checked));
-  host.append(el("label", { class: "fl-traced-toggle", for: id }, box, " Show the traced figures"));
+  // the traced columns are the monopole disc's; on another map the route card carries that map's own four figures
+  if (onDisc) host.append(el("label", { class: "fl-traced-toggle", for: id }, box, " Show the traced figures"));
+  else traced = false;
   const table = el("table", { class: "fl-table" });
   const heads = [el("th", { scope: "col", text: "Route" }), el("th", { scope: "col", text: "Globe" }), el("th", { scope: "col", text: "Flat" }), el("th", { scope: "col", text: "Flat ÷ globe" })];
   if (traced) heads.push(el("th", { scope: "col", text: "Flat route on the globe" }), el("th", { scope: "col", text: "Globe route on the disc" }));
@@ -333,7 +376,7 @@ export function renderTable(host: HTMLElement, rows: readonly TableRow[], select
   for (const r of rows) {
     const btn = el("button", { class: "fl-table-pick", type: "button", "aria-pressed": String(r.record.id === selectedId) }, `${r.record.from} to ${r.record.to}`, el("small", { text: r.record.flightNumber }));
     btn.addEventListener("click", () => onPick(r));
-    body.append(el("tr", { class: r.record.id === selectedId ? "is-selected" : "" }, el("th", { scope: "row" }, btn), el("td", { text: fmtKm(r.globeKm) }), el("td", { text: fmtKm(r.flatKm) }), el("td", { text: `${(r.flatKm / r.globeKm).toFixed(2)}×` }), ...(traced ? tracedCells(measuresFor(r, matchLatDeg)) : [])));
+    body.append(el("tr", { class: r.record.id === selectedId ? "is-selected" : "" }, el("th", { scope: "row" }, btn), el("td", { text: fmtKm(r.globeKm) }), el("td", { text: Number.isFinite(r.flatKm) ? fmtKm(r.flatKm) : DOESNT_SAY }), el("td", { text: Number.isFinite(r.flatKm) ? `${(r.flatKm / r.globeKm).toFixed(2)}×` : "—" }), ...(traced ? tracedCells(measuresFor(r, matchLatDeg)) : [])));
   }
   table.append(body);
   host.append(table);
@@ -357,7 +400,7 @@ export interface ClockView {
   /** `focus`: move keyboard focus to whichever control is now showing (a person who folded it with the keyboard stays oriented). */
   setCollapsed(collapsed: boolean, focus?: boolean): void;
   toggle(focus?: boolean): void;
-  update(s: { clockH: number; playing: boolean; step: SpeedStep; timing: Timing; reduced: boolean; airline?: { label: string; minutes: number }; third: boolean }): void;
+  update(s: { clockH: number; playing: boolean; step: SpeedStep; timing: Timing; reduced: boolean; airline?: { label: string; minutes: number }; third: boolean; flatSaid?: boolean }): void;
 }
 
 export function clockBar(d: ClockDeps): ClockView {
@@ -447,7 +490,7 @@ export function clockBar(d: ClockDeps): ClockView {
       speedBtns.forEach((b, i) => b.setAttribute("aria-pressed", String(SPEED_STEPS[i] === s.step)));
       const state = (h: number): string => (clock >= h - 1e-9 ? `Arrived ${hm(h)}` : `${hm(h)} flight`);
       set("g", strong(gChip), state(s.timing.globeHours));
-      set("f", strong(fChip), state(s.timing.flatHours));
+      set("f", strong(fChip), s.flatSaid === false ? DOESNT_SAY : state(s.timing.flatHours));
       tChip.hidden = !s.third;
       set("t", strong(tChip), state(s.timing.thirdHours));
       bChip.hidden = !s.airline;

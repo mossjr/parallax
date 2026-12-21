@@ -223,6 +223,9 @@ export interface StageApi {
    * Instant with reduced motion. Never called every frame: only on enter, on a change of cities, and on a model change.
    */
   frameBounds(center: Vec3, radius: number): void;
+  /** ARCHITECTURE 6.11: the flat map the screen is drawn on (null: the monopole disc), and the centre and radius of the flat picture at the scale it is easing to. */
+  readonly flatMap: import("../engine/flatMap").FlatMapSurface | null;
+  flatBox(): { cx: number; cz: number; radius: number };
   /**
    * Demo 4. Optional until U4 lands, then required. Scales the DISC only, in X and Z, by (1 - t) + t * k at morph t (the globe is untouched;
    * k = 1 is today's disc). Applies to the Earth mesh, its picking and its labels. Default 1; the module resets it to 1 on dispose.
@@ -322,6 +325,11 @@ export interface DemoMeta {
   status: 'ready' | 'soon';
   /** ARCHITECTURE 6.10 (D58). Where the shared disc scale starts on this screen while the person has not chosen one: a match latitude, -75 to 90. Default 90 (the pole, k = 1). Flights: 0 (the equator). */
   defaultMatchLatDeg?: number;
+  /**
+   * ARCHITECTURE 6.11, round 1. true: this screen draws and measures on the flat map the person chose (state.flat.model) and shows the Flat map selector. Default false:
+   * the monopole disc, whatever the setting is (the screen's sky and numbers are still the monopole's until its round).
+   */
+  flatMaps?: boolean;
   /**
    * Demo 5 (round 3). Default true. false: the demo has no place on Earth (a controlled scene), so the shell hides the Place section
    * and the pin, and does not run the fly-to. The demo owns what is drawn (see StageApi.setMainPassEnabled).

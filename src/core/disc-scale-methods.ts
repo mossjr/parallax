@@ -22,3 +22,14 @@ export const DISC_SCALE_FORMULA = {
 
 export const DISC_SCALE_LIMIT =
   "The disc's scale is an assumption, because no flat source publishes one. The default is the Equator (k = 2/π); 90° N is the standard map centred on the North Pole (k = 1). Other settings change only the map, not the stated heights and sizes.";
+
+/** The shared Methods entry for the Flat map setting (ARCHITECTURE 6.11), in the Methods block of every demo that draws the flat side. */
+export const FLAT_MAP_PARAM: MethodsParam = {
+  label: "Flat map",
+  key: "flatModel",
+  default: "Monopole disc",
+  basis: "ours",
+  why: "The flat side can be drawn on four maps: the monopole disc (the default), a bi-polar pair of discs, a wrap-around rectangle (\"Pac-Man\") and an infinite plane. Where a source states how a map works, the demo uses it; where none does, the demo shows our own construction labelled \"What if\", or says \"This model doesn't say\". The Methods page's section on the flat maps lists what each source states.",
+};
+export const FLAT_MAP_LIMIT =
+  "Only the monopole disc's layout is stated by its sources. The other three maps are layouts we construct, and wherever a map's sources are silent about the Sun, the Moon, the stars or a distance, the demo says so and shows no number.";

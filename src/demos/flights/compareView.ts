@@ -10,6 +10,7 @@ import {
   type CompareMode, type CruiseRef, type ModelNumbers, type RouteCompare, type SortDir, type SortKey,
 } from "./compare";
 import { latText, minutesText, type TableRow, type TimeBasis } from "./model";
+import { kmOrSay } from "./maps";
 
 const MINUS = "\u2212";
 const signed = (v: number, text: string): string => (v > 0.0000001 ? `+${text}` : v < -0.0000001 ? `${MINUS}${text}` : text);
@@ -80,7 +81,7 @@ const COLS: readonly Col[] = [
   { key: "route", label: () => "Route", full: () => "Route", cell: (c) => `${c.row.record.from} to ${c.row.record.to}` },
   { key: "midLat", label: () => "Midpoint latitude", full: () => "Latitude of the route's midpoint", cell: (c) => latText(c.midLat), num: true },
   { key: "globeKm", label: () => "Globe model distance", full: () => "Globe model distance", cell: (c) => fmtKm(c.globe.km), num: true },
-  { key: "flatKm", label: () => "Flat model distance", full: () => "Flat model distance", cell: (c) => fmtKm(c.flat.km), num: true },
+  { key: "flatKm", label: () => "Flat model distance", full: () => "Flat model distance", cell: (c) => kmOrSay(c.flat.km, fmtKm), num: true },
   { key: "airline", label: (_m, b) => `Airline time (${b})`, full: (_m, b) => `Airline time (${b})`, cell: (c) => (c.airline ? minutesText(c.airline.minutes) : "\u2014"), num: true },
   { key: "cruise", label: () => "Typical cruise speed", full: () => "Typical cruise speed", cell: (c) => [speedText(c.cruise.kmh), cruiseCaption(c)], num: true },
   { key: "globeKey", label: (m) => keyLabel(m, "Globe"), full: (m) => keyLabel(m, "Globe"), cell: (c, m) => keyText(m, c.globe), num: true },

@@ -4,6 +4,7 @@
 // except labels. Every value from the data goes through esc(); URLs are used only if they are https.
 import type { MethodsBlock, MethodsClaim, SourceEntry, SourceId } from "../contracts/app";
 import type { PhotoRecord } from "../contracts/core";
+import { DESCRIBED_ONLY, FLAT_MAPS_DISAGREEMENTS, FLAT_MAPS_ID, FLAT_MAPS_INTRO, FLAT_MAPS_MATRIX, FLAT_MAPS_ORIGIN, FLAT_MAPS_TITLE, FLAT_MAP_BLOCKS, MATRIX_STATUS_LABEL, fmRef } from "./methods-flat-maps";
 import { APPROACH, BASIS_LABELS, METHODS_FEEDBACK_EMAIL, METHODS_INTRO, METHODS_LAST_REVIEWED, METHODS_SECTION_HEADINGS, METHODS_TITLE } from "./methods-approach";
 
 export interface MethodsDemoInfo {
@@ -95,6 +96,7 @@ export function renderMethodsPage(input: MethodsPageInput): string {
 
   const toc = [
     ["approach", "Our approach"],
+    [FLAT_MAPS_ID, FLAT_MAPS_TITLE],
     ...blocks.map((b) => [b.demoId, demoById.get(b.demoId)!.title] as const),
     ["sources", "Sources"],
     ["error", "Found an error?"],
@@ -140,6 +142,35 @@ export function renderMethodsPage(input: MethodsPageInput): string {
   };
   const demoSections = blocks.map(demoSection).join("\n");
 
+  // The flat maps (ARCHITECTURE 6.11): the four maps, the matrix of what each source states, the two disagreements and the two maps that are only described.
+  const claimRefs = (claimIds: readonly string[]): string => refs(claimIds.map(fmRef), FLAT_MAPS_ID);
+  const list = (items: readonly string[]): string => `<ul class="md-list">${items.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
+  const mapBlock = (m: (typeof FLAT_MAP_BLOCKS)[number]): string =>
+    `<div class="md-map" id="flat-map-${esc(m.id)}"><h3>${esc(m.title)}</h3><p>${esc(m.summary)}</p><h4>What the sources state</h4><ul class="md-list">${m.states.map((s) => `<li>${esc(s.text)}${claimRefs([s.claim])}</li>`).join("")}</ul><h4>What we assume (shown as "What if")</h4>${list(m.assumes)}<h4>What they don't say</h4>${list(m.silent)}</div>`;
+  const matrixHead = `<tr><th scope="col">Shown in the app</th>${FLAT_MAP_BLOCKS.map((m) => `<th scope="col">${esc(m.title)}</th>`).join("")}</tr>`;
+  const matrixRows = FLAT_MAPS_MATRIX.map(
+    (r) =>
+      `<tr><th scope="row">${esc(r.label)}</th>${FLAT_MAP_BLOCKS.map((m) => {
+        const c = r.cells[m.id];
+        return `<td><span class="md-chip is-${esc(c.status)}">${esc(MATRIX_STATUS_LABEL[c.status])}</span>${c.note ? `<small>${esc(c.note)}</small>` : ""}</td>`;
+      }).join("")}</tr>`,
+  ).join("");
+  const flatDisagreements = FLAT_MAPS_DISAGREEMENTS.map(
+    (x) =>
+      `<div class="md-differ"><h4>Where sources differ: ${esc(x.what)}</h4><table><tr><th>Source</th><th>Value</th></tr>${x.values.map((v) => `<tr><td>${refs([v.source], FLAT_MAPS_ID).trim()}</td><td>${esc(v.value)}</td></tr>`).join("")}</table><p class="why"><b>We use:</b> ${esc(x.chosen)} <b>Why.</b> ${esc(x.why)}</p></div>`,
+  ).join("");
+  const fg = DESCRIBED_ONLY.ferguson;
+  const fgUrl = safeUrl(fg.image.creditUrl);
+  const flatMaps = `<section class="md-sec" id="${FLAT_MAPS_ID}" aria-labelledby="${FLAT_MAPS_ID}-h"><div class="md-sec-head"><h2 id="${FLAT_MAPS_ID}-h">${esc(FLAT_MAPS_TITLE)}</h2></div>
+<p class="md-sum">${esc(FLAT_MAPS_INTRO)}</p>
+${FLAT_MAP_BLOCKS.map(mapBlock).join("\n")}
+<p>${esc(FLAT_MAPS_ORIGIN.text)}${claimRefs(FLAT_MAPS_ORIGIN.claims)}</p>
+<h3>What each source states, and where it is silent</h3><div class="md-scroll"><table class="md-table md-matrix"><caption class="sr">For each part of the app, whether each map's sources state the rule, we show a labelled construction, or the model does not say</caption><thead>${matrixHead}</thead><tbody>${matrixRows}</tbody></table></div>
+${flatDisagreements}
+<h3>Maps that are described, not drawn</h3>
+<div class="md-described"><figure class="md-fig"><img src="${esc(fg.image.src)}" width="${fg.image.width}" height="${fg.image.height}" alt="${esc(fg.image.alt)}" loading="lazy" /><figcaption><b>${esc(fg.title)}</b> ${esc(fg.text)}${claimRefs([fg.claim])}<small>${fgUrl ? `<a href="${esc(fgUrl)}" rel="noopener noreferrer">${esc(fg.image.credit)}</a>` : esc(fg.image.credit)} ${esc(fg.image.licence)} ${esc(fg.image.modifications)}</small></figcaption></figure>
+<div class="md-nomap"><h4>${esc(DESCRIBED_ONLY.noMap.title)}</h4><p>${esc(DESCRIBED_ONLY.noMap.text)}${claimRefs(DESCRIBED_ONLY.noMap.claims)}</p></div></div></section>`;
+
   // Sources come last so that every "used in" list is complete. Only sources something on the page cites are listed.
   const used = [...usedIn.keys()];
   const sourceCol = (side: (typeof SIDE_ORDER)[number]): string => {
@@ -149,7 +180,7 @@ export function renderMethodsPage(input: MethodsPageInput): string {
       .map((e) => {
         const url = safeUrl(e.url);
         const who = [e.author, e.publisher, e.year].filter(Boolean).join(", ");
-        const where = (usedIn.get(e.id) ?? []).map((id) => `<a href="#${esc(id)}">${esc(demoById.get(id)?.title ?? id)}</a>`).join(", ");
+        const where = (usedIn.get(e.id) ?? []).map((id) => `<a href="#${esc(id)}">${esc((id === FLAT_MAPS_ID ? FLAT_MAPS_TITLE : demoById.get(id)?.title) ?? id)}</a>`).join(", ");
         return `<li id="src-${esc(slug(e.id))}"><span class="id">${esc(labels.get(e.id))}</span><div><b>${esc(e.title)}</b>${who ? `<span>${esc(who)}</span>` : ""}${url ? `<a href="${esc(url)}" rel="noopener noreferrer">${esc(url.replace(/^https:\/\//, ""))}</a>` : ""}<small>Read on ${esc(longDate(e.retrieved))}${e.locator ? `; ${esc(e.locator)}` : ""}${e.licence ? `. ${esc(e.licence)}` : ""}</small>${e.quote ? `<blockquote>“${esc(e.quote)}”</blockquote>` : ""}<small>Used for: ${esc(e.usedFor)}</small>${where ? `<small>Cited in: ${where}</small>` : ""}</div></li>`;
       })
       .join("")}</ol></div>`;
@@ -182,6 +213,7 @@ export function renderMethodsPage(input: MethodsPageInput): string {
       <main class="md-main">
         <header class="md-head"><p class="eyebrow">Parallax</p><h1>${esc(METHODS_TITLE)}</h1><p class="md-lead">${esc(METHODS_INTRO)}</p><p class="md-meta">Last reviewed ${esc(longDate(METHODS_LAST_REVIEWED))}. Found an error? <a href="mailto:${esc(METHODS_FEEDBACK_EMAIL)}">${esc(METHODS_FEEDBACK_EMAIL)}</a></p><details class="md-toc-d"><summary>On this page</summary>${tocList}</details></header>
 ${approach}
+${flatMaps}
 ${demoSections}
 ${sources}
 ${error}

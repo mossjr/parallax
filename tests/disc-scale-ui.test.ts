@@ -309,7 +309,7 @@ describe("disc scale: wiring (source checks: the stage needs WebGL)", () => {
     expect(s).toMatch(/info\.state = this\.stateNow\(s\)/);
   });
   it("the earth shader scales the lit-circle coordinates and the star shader the dome by k", () => {
-    expect(src("src/engine/earth.ts")).toMatch(/vDiscXZ = c \* rh\.xz \* ds;/);
+    expect(src("src/engine/earth.ts")).toMatch(/vDiscXZ = c \* rh\.xz \* ds \+ mapOff;/);
     expect(src("src/engine/starfield.ts")).toMatch(/uDiscK \* rho \* sin\(lon\)/);
   });
   it("no module calls setDiscScale; every flat-capable demo has the shared Disc scale section", () => {

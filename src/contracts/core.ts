@@ -64,7 +64,14 @@ export interface FlatParams {
   matchLatDeg?: number;
   /** The scale actually drawn this frame while the engine eases the disc to a new one (the sky and the ground move together). Wins over matchLatDeg. Callers other than the engine leave it out. */
   discK?: number;
+  /**
+   * Which flat map the flat side uses (ARCHITECTURE 6.11, D60). Optional: undefined is the monopole disc, today's map. Resolve with flat-models.flatModelOf(params).
+   */
+  model?: FlatModelId;
 }
+
+/** The flat maps (6.11): "monopole" (azimuthal equidistant, the default), "bipolar" (two centres), "periodic" (east-west wraparound rectangle), "plane" (no rim). */
+export type FlatModelId = "monopole" | "bipolar" | "periodic" | "plane";
 
 export interface AltAz {
   /** Degrees above the horizon (negative = below). */

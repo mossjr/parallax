@@ -17,6 +17,7 @@ R = 6371.0088
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "disc-scale.html")
 LAT_MAX, LAT_MIN = 90.0, -75.0          # the range Arjun set
 PLACE = ("Brisbane", -27.5)               # an example observer; every demo with an observer uses its own
+DEFAULT_LAT = 90.0                        # the shared default match latitude; flat_map_page.py sets 0 (Kyle's D58, built on main 3cf3a69)
 
 
 def k_of(lat):
@@ -66,7 +67,7 @@ def pos(lat):
     return (LAT_MAX - lat) / (LAT_MAX - LAT_MIN)
 
 
-MARKS = [(90, "N Pole", "North Pole · scale 1 (default)"), (45, "45° N", "45° N"), (0, "Equator", "Equator · scale 0.637"), (-45, "45° S", "45° S"), (-75, "75° S", "75° S (the limit)")]
+MARKS = [(90, "N Pole", "North Pole · scale 1"), (45, "45° N", "45° N"), (0, "Equator", "Equator · scale 0.637 (default)"), (-45, "45° S", "45° S"), (-75, "75° S", "75° S (the limit)")]
 
 ICON_ORBIT = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 12.5a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4Z"></path><path d="M4.2 15.5C2.8 13 3.4 9.4 6.6 6.4c3.6-3.4 8.6-4 11-1.6s1.8 7.4-1.8 10.8c-3.4 3.2-7.4 4-9.8 2.4"></path></svg>'
 ICON_CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9.5l6 6 6-6"></path></svg>'
@@ -115,7 +116,9 @@ def slider(lat, label="Match latitude", focus=None):
     for i, (v, text, detail) in enumerate(MARKS):
         cls = "slider-tick"
         if v == 90:
-            cls += " is-emph is-first"
+            cls += " is-first"
+        if v == DEFAULT_LAT:
+            cls += " is-emph"
         if v == -75:
             cls += " is-last"
         if on == v:
@@ -161,7 +164,7 @@ def reset_btn(lat, start=90, chosen=None):
 
 def section(lat, open_=True, place=PLACE, flights=False, wide=False, start=90, chosen=None, lit=False, lit_slider=False):
     sid, bid = uid("ps-h"), uid("ps-b")
-    changed = abs(lat - 90) > 0.05      # "changed" means: not the standard k = 1 map, whoever set it
+    changed = abs(lat - DEFAULT_LAT) > 0.05      # "changed" means: not the shared default (D58 as decided: the Equator; this page was drawn when it was the North Pole)
     val = f'<span class="section-value is-changed">{name_text(lat)}</span>' if changed else ""
     head = (f'<button class="section-head" type="button" id="{sid}" aria-expanded="{"true" if open_ else "false"}" aria-controls="{bid}">{ICON_ORBIT}'
             f'<span class="section-title">Disc scale (assumed)</span>{val}{ICON_CHEV}</button>')
@@ -313,7 +316,7 @@ def build():
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=1600"><title>Disc scale · Parallax design</title>
 <link rel="stylesheet" href="../../src/styles/app.css"><link rel="stylesheet" href="disc-scale.css"></head>
 <body class="ds-body"><div class="ds-page"><h1>Disc scale (assumed)</h1>
-<p class="ds-lead">One shared setting for every demo that draws the flat disc. Mock-ups built on the live app's own CSS (panel, marked slider, readouts, Settings rows), so only the new parts are new. Figures are computed by gen/disc_scale_page.py; nothing here is a measurement.</p>
+<p class="ds-lead"><b>Built and live (main 3cf3a69). Kept as the design record.</b> After this was drawn Kyle decided D58: the default is the Equator everywhere, and “changed” means not the Equator, so frames that show the North Pole as the default are out of date; the live app is the reference. One shared setting for every demo that draws the flat disc. Mock-ups built on the live app's own CSS (panel, marked slider, readouts, Settings rows), so only the new parts are new. Figures are computed by gen/disc_scale_page.py; nothing here is a measurement.</p>
 {body}
 </div></body></html>
 """

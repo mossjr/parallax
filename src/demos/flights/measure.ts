@@ -33,7 +33,7 @@ export interface MeasureView {
 export const pctText = (p: number | null): string => (p === null || !Number.isFinite(p) ? "" : `${p >= 0 ? "+" : "\u2212"}${Math.abs(p).toFixed(1)}%`);
 
 /** The two numbers for the model being looked at: the route's own line in that model, and the other model's line traced onto it. */
-export function measureView(m: RouteMeasures, model: MeasureModel): MeasureView {
+export function measureView(m: RouteMeasures, model: MeasureModel, mapName?: string): MeasureView {
   if (model === "globe") {
     return {
       model,
@@ -44,9 +44,9 @@ export function measureView(m: RouteMeasures, model: MeasureModel): MeasureView 
   }
   return {
     model,
-    heading: "Measured on the flat disc",
-    own: { path: "flat", label: "Flat route", km: m.flatOnDiscKm, note: "shortest on the disc", extraPct: null },
-    traced: { path: "globe", label: "Globe route, traced on the disc", km: m.globeOnDiscKm, note: pctText(m.globeOnDiscExtraPct), extraPct: m.globeOnDiscExtraPct },
+    heading: mapName ? `Measured on the flat map (${mapName})` : "Measured on the flat disc",
+    own: { path: "flat", label: "Flat route", km: m.flatOnDiscKm, note: mapName ? "straight line on the map" : "shortest on the disc", extraPct: null },
+    traced: { path: "globe", label: mapName ? "Globe route, traced on the map" : "Globe route, traced on the disc", km: m.globeOnDiscKm, note: pctText(m.globeOnDiscExtraPct), extraPct: m.globeOnDiscExtraPct },
   };
 }
 
