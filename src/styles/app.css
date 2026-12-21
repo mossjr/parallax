@@ -419,11 +419,10 @@ html.reduced-motion .title-block { transform: none; }
 .lightbox-pager { display: inline-flex; align-items: center; gap: var(--s-2); flex: none; }
 @media (max-width: 640px) { .lightbox-backdrop { padding: var(--s-2); } .lightbox-foot { flex-direction: column; align-items: flex-start; } .lightbox-img { max-height: calc(100vh - 300px); } }
 
-/* back arrow in the panel header; the Menu button at top left only appears when the panel is folded to its rail (desktop) */
+/* back arrow in the panel header, and the Menu button at top left on every demo screen (desktop and tablet; on a phone the panel's back arrow is the one) */
 .panel-title { flex: 1; min-width: 0; font-family: var(--font-display, "Instrument Serif", Georgia, serif); font-size: 26px; font-weight: 400; line-height: 1.1; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; }
 .panel-back svg { transform: none !important; }
 .panel.is-collapsed .panel-back { display: none; }
-.demo-screen:not(.rail) .hud-back { display: none; }
 @media (max-width: 760px) { .hud-back { display: none !important; } }
 
 /* star tags: a ring on the star, the tag to its right (Aditya's frame) */
