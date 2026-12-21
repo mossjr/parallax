@@ -190,6 +190,7 @@ export function flatCard(claims: readonly { text: string; sources: readonly Sour
         if (t === null) continue;
         for (const o of observers) {
           const f = flatPositions(o, t, flat);
+          if (!f) continue;
           rows.push([`${c.key === "Greatest" ? "Max" : c.key}, ${o.name}`, `${localClock(t, o.timezone)}`, `${deg(f.sunAltDeg, 0)} / ${deg(f.sunAzDeg, 0)}`, `${deg(f.moonAltDeg, 0)} / ${deg(f.moonAzDeg, 0)}`, deg(f.sunMoonDeg, 0)]);
         }
       }

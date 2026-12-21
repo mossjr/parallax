@@ -180,9 +180,10 @@ function create(ctx: DemoContext): DemoInstance {
   let sightPos: Float32Array | null = null;
   let upArrow: THREE.LineSegments | null = null;
   let upPos: Float32Array | null = null;
-  let path: THREE.Line | null = null;
+  let path: THREE.LineSegments | null = null;
   let pathPos: Float32Array | null = null;
   let pathMorph = -1;
+  const pathPts = new Float32Array(200 * 3);
   let pathKey = "";
 
   const frame: MorphFrame = { position: { x: 0, y: 0, z: 0 }, east: { x: 0, y: 0, z: 0 }, north: { x: 0, y: 0, z: 0 }, up: { x: 0, y: 0, z: 0 } };
@@ -285,7 +286,16 @@ function create(ctx: DemoContext): DemoInstance {
       l.renderOrder = 41;
       return [l, pos];
     };
-    [path, pathPos] = line(200, 0xf3eee2, 0.55, false);
+    // the A to B path as segments, so a line that would run between the bi-polar map's two discs, or across the rectangle's seam, is cut there and not drawn across the gap
+    {
+      pathPos = new Float32Array(199 * 2 * 3);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(pathPos, 3));
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 100);
+      path = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xf3eee2, transparent: true, opacity: 0.55 }));
+      path.frustumCulled = false;
+      path.renderOrder = 41;
+    }
     [sight, sightPos] = line(2, 0xf3eee2, 0.9, true);
     scope.add(stage.layers.overlay, path);
     scope.add(stage.layers.overlay, sight);
@@ -405,6 +415,7 @@ function create(ctx: DemoContext): DemoInstance {
       kind: "moon",
       anchor(out, f) {
         if (!currentSettings().labels.moon || !(f.mode === "outside" || f.mode === "transition")) return false;
+        if (f.morph >= 0.5 && !gateNow(f.state, "moon").shows) return false; // no Moon to name where none is stated (D71)
         out.copy(moonPos);
         out.y += Math.max(0.2, ball ? ball.group.scale.x * 1.6 : 0.2);
         return true;
@@ -426,6 +437,7 @@ function create(ctx: DemoContext): DemoInstance {
         kind: "moon",
         anchor(out, f) {
           if (!currentSettings().labels.moon || !(f.mode === "outside" || f.mode === "transition")) return false;
+        if (f.morph >= 0.5 && !gateNow(f.state, "moon").shows) return false; // no Moon to name where none is stated (D71)
           out.copy(moonPos);
           out.y += Math.max(0.2, ball ? ball.group.scale.x * 1.6 : 0.2);
           return true;
@@ -938,13 +950,27 @@ function create(ctx: DemoContext): DemoInstance {
     pathKey = key;
     pathMorph = m;
     const f: MorphFrame = frame;
+    const pts = pathPts;
     for (let i = 0; i < 200; i++) {
       const g = core.greatCircle(placeA, placeB, i / 199);
       if (stage.surfaceFrame) stage.surfaceFrame(g.lat, g.lon, m, f);
       else morphFrame(g.lat, g.lon, m, f, stage.discScale ?? 1);
-      pathPos[i * 3] = f.position.x + f.up.x * 0.006;
-      pathPos[i * 3 + 1] = f.position.y + f.up.y * 0.006;
-      pathPos[i * 3 + 2] = f.position.z + f.up.z * 0.006;
+      pts[i * 3] = f.position.x + f.up.x * 0.006;
+      pts[i * 3 + 1] = f.position.y + f.up.y * 0.006;
+      pts[i * 3 + 2] = f.position.z + f.up.z * 0.006;
+    }
+    // one segment between neighbours; a step far longer than the sampling (the line leaving one disc for the other, or the rectangle's seam) is cut, not drawn across
+    for (let i = 0; i < 199; i++) {
+      const a = i * 3;
+      const b = a + 3;
+      const jump = Math.hypot(pts[b]! - pts[a]!, pts[b + 1]! - pts[a + 1]!, pts[b + 2]! - pts[a + 2]!) > 0.5;
+      const o = i * 6;
+      pathPos[o] = pts[a]!;
+      pathPos[o + 1] = pts[a + 1]!;
+      pathPos[o + 2] = pts[a + 2]!;
+      pathPos[o + 3] = jump ? pts[a]! : pts[b]!;
+      pathPos[o + 4] = jump ? pts[a + 1]! : pts[b + 1]!;
+      pathPos[o + 5] = jump ? pts[a + 2]! : pts[b + 2]!;
     }
     (path.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
   }

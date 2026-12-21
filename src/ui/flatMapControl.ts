@@ -8,7 +8,7 @@ import { flatMapSvg } from "./flatMapIcons";
 
 /**
  * The flat-map selector (ARCHITECTURE 6.11, design docs/design/flat-map.html): one shared setting, four radio cards.
- *   - `flatMapSection`: the panel section "Flat map" for the screens that draw on the chosen map (meta.flatMaps).
+ *   - `flatMapSection`: the panel section "Flat map" in every demo (round 2).
  *   - `buildFlatMapRow`: the Settings sheet's row (View group, after Default lens).
  * Both read and write the same value through the binding (app/flatModel.ts), so they stay in step. Text only through textContent; the drawings are parsed static SVG.
  */

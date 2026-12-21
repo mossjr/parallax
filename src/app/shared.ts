@@ -403,7 +403,7 @@ export function lensControl(d: SharedDeps): Control {
   };
 }
 
-/** The flat-map selector (ARCHITECTURE 6.11, Aditya's design): the section for the screens that draw on the chosen map (meta.flatMaps). */
+/** The flat-map selector (ARCHITECTURE 6.11, Aditya's design): the section every demo carries (round 2: every screen draws on the chosen map). */
 export function flatMapSelectorSection(state: Store<SharedState>, o: { defaultOpen?: boolean } = {}): PanelSection {
   return flatMapSection(state, activeFlatModel(), o);
 }

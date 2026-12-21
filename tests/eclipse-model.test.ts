@@ -91,7 +91,7 @@ describe("what each observer sees at one instant (the globe model)", () => {
 
 describe("the flat model: only its own Sun and Moon", () => {
   it("gives finite positions and a Sun-Moon angle between 0 and 180 degrees", () => {
-    const f = flatPositions(defaultObservers()[1]!, greatestMs(E), DEFAULT_FLAT_PARAMS);
+    const f = flatPositions(defaultObservers()[1]!, greatestMs(E), DEFAULT_FLAT_PARAMS)!;
     for (const v of [f.sunAltDeg, f.sunAzDeg, f.moonAltDeg, f.moonAzDeg, f.sunMoonDeg]) expect(Number.isFinite(v)).toBe(true);
     expect(f.sunMoonDeg).toBeGreaterThanOrEqual(0);
     expect(f.sunMoonDeg).toBeLessThanOrEqual(180);
@@ -127,5 +127,10 @@ describe("photographs", () => {
     const p = photoPrediction(mk("z", "2025-09-07", 21.8, 105.2), 0.01)!;
     expect(p.stage).toBe("total");
     expect(typeof p.moonAltDeg).toBe("number");
+  });
+  it("gives the Sun and Moon on the maps that place them (the what-if ones too) and nothing on the bi-polar map (D71)", () => {
+    const at = defaultObservers()[1]!;
+    for (const model of ["monopole", "plane", "periodic"] as const) expect(flatPositions(at, greatestMs(E), { ...DEFAULT_FLAT_PARAMS, model }), model).not.toBeNull();
+    expect(flatPositions(at, greatestMs(E), { ...DEFAULT_FLAT_PARAMS, model: "bipolar" })).toBeNull();
   });
 });

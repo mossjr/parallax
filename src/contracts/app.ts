@@ -342,11 +342,6 @@ export interface DemoMeta {
   /** ARCHITECTURE 6.10 (D58). Where the shared disc scale starts on this screen while the person has not chosen one: a match latitude, -75 to 90. Default 90 (the pole, k = 1). Flights: 0 (the equator). */
   defaultMatchLatDeg?: number;
   /**
-   * ARCHITECTURE 6.11, round 1. true: this screen draws and measures on the flat map the person chose (state.flat.model) and shows the Flat map selector. Default false:
-   * the monopole disc, whatever the setting is (the screen's sky and numbers are still the monopole's until its round).
-   */
-  flatMaps?: boolean;
-  /**
    * Demo 5 (round 3). Default true. false: the demo has no place on Earth (a controlled scene), so the shell hides the Place section
    * and the pin, and does not run the fly-to. The demo owns what is drawn (see StageApi.setMainPassEnabled).
    */
