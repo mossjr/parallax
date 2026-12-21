@@ -23,3 +23,4 @@ export * from "./horizon";
 export * from "./horizon-sources";
 export * from "./horizon-objects";
 export * from "./lens-tele";
+export * from "./analemma";
