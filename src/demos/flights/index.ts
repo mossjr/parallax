@@ -268,13 +268,39 @@ function create(ctx: DemoContext): DemoInstance {
       // the globe's tag goes above and the flat line's below, TAG_H apart, plus a little more so neither sits on the airport names at the line's ends
       return Math.max(0, (TAG_H - (fy - gy)) / 2) + 22;
     };
+    // On a phone the panel is a sheet across the lower part of the screen, and a tag that falls behind it cannot be read (and the rectangle's ends can fall off the side).
+    // So the two tags are also kept inside the free strip: above the sheet's top edge, below the corner buttons, clear of the screen's sides; the globe's tag in the upper
+    // half of that strip and the flat line's in the lower half, so keeping clear never puts one on the other.
+    const free = (): { top: number; bottom: number; left: number; right: number } => {
+      const w = window.innerWidth;
+      const sheet = document.querySelector<HTMLElement>(".panel")?.getBoundingClientRect();
+      const phone = !!sheet && sheet.width >= w * 0.8 && sheet.top > 120;
+      const edge = sheet && !phone && sheet.left > w / 2 ? sheet.left : w; // a side panel on a wide screen
+      return { top: 60, bottom: phone ? sheet!.top - 24 : window.innerHeight, left: TAG_W / 2 + 6, right: edge - TAG_W / 2 - 6 };
+    };
     const nudged = (a: (out: import("three").Vector3) => boolean, sign: 1 | -1) => (out: import("three").Vector3): boolean => {
       if (!a(out)) return false;
-      const px = spread() * sign;
-      if (px === 0) return true;
       const cam = stage.camera;
-      const unit = (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(out)) / Math.max(1, window.innerHeight);
-      out.addScaledVector(tmpUp.set(0, 1, 0).applyQuaternion(cam.quaternion), px * unit);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const unit = (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(out)) / Math.max(1, h);
+      const px = spread() * sign;
+      if (px !== 0) out.addScaledVector(tmpUp.set(0, 1, 0).applyQuaternion(cam.quaternion), px * unit);
+      // where it is now, and where the free strip allows it
+      tmpV.copy(out).project(cam);
+      const x = ((tmpV.x + 1) / 2) * w;
+      const y = ((1 - tmpV.y) / 2) * h;
+      const f = free();
+      const band = f.bottom - f.top;
+      const two = band >= TAG_H * 2 + 8;
+      const lo = sign === 1 || !two ? f.top : f.top + TAG_H;
+      const hi = sign === 1 && two ? f.bottom - TAG_H : f.bottom;
+      const cy = Math.min(Math.max(y, lo), Math.max(lo, hi));
+      const cx = Math.min(Math.max(x, f.left), f.right);
+      if (cx !== x || cy !== y) {
+        out.addScaledVector(tmpUp.set(0, 1, 0).applyQuaternion(cam.quaternion), (y - cy) * unit);
+        out.addScaledVector(tmpRight.set(1, 0, 0).applyQuaternion(cam.quaternion), (cx - x) * unit);
+      }
       return true;
     };
     const gN = nudged(gA, 1);
@@ -430,6 +456,7 @@ function create(ctx: DemoContext): DemoInstance {
   // ---- hovering and tapping a flight path
   const tmpV = new THREE.Vector3();
   const tmpUp = new THREE.Vector3();
+  const tmpRight = new THREE.Vector3();
   const tagG = new THREE.Vector3();
   const tagF = new THREE.Vector3();
   const project = (p: THREE.Vector3, out: { x: number; y: number }): boolean => {
