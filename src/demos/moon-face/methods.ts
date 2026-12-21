@@ -4,6 +4,7 @@ import type { MethodsBlock } from "../../contracts/app";
 import { DEFAULT_FLAT_PARAMS } from "../../core/flat";
 import { DEFAULT_MOON_PARAMS, MOON_RADIUS_KM, OBSERVED_MOON_DIAMETER } from "../../core/moon";
 import { MAGNIFY_RANGES, MOON_PARAM_RANGES } from "../../core/ranges";
+import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM } from "../../core/disc-scale-methods";
 
 const fmt = (n: number, digits = 2): string => n.toFixed(digits);
 
@@ -101,11 +102,13 @@ export const methods: MethodsBlock = {
       basis: "ours",
       why: "Draws the Moon larger in the outside view so it is visible. It never changes the inset, a number or a calculation.",
     },
+    DISC_SCALE_PARAM,
   ],
   maths: {
     plain:
       "In both models we work out the direction from you to the Moon and the direction of the Moon's north pole, then measure the angle of lunar north from your \"up\" in the picture you would see. A tilt of 0° means north is at the top and 180° means it is upside down. The models differ in where the Moon is, which way its north points, and which way its face points. The small picture shows the Moon from your position, scaled to its apparent size in that model.",
     formulas: [
+      DISC_SCALE_FORMULA,
       { label: "The picture's axes", text: "m = unit vector from you to the Moon;  U′ = U − (U·m) m, normalised;  R = m × U′", where: "U is your zenith (straight up). x = R is right, y = U′ is up in the picture" },
       { label: "Tilt of the Moon's face", text: "tilt = atan2( n·R , n·U′ )", where: "n is the unit vector of lunar north. Clockwise from your up" },
       { label: "Same thing, in textbook form", text: "tilt = q − P", where: "q is the parallactic angle, P the position angle of the Moon's axis. Meeus, ch. 53" },
@@ -119,6 +122,7 @@ export const methods: MethodsBlock = {
     photoDemo: "moon-face",
   },
   limits: [
+    DISC_SCALE_LIMIT,
     "The face lock turns the whole Moon sphere; libration is still not modelled. \"Far side visible\" is the share of the Moon's disc, as the observer sees it, that is far side: 0% looking straight at the face, 50% edge-on, 100% looking at the back. It is our arithmetic on the angle between the face and the line of sight. That angle is measured at the Moon between the locked place and the observer, so the far-side share rises with it, not with the distance on the ground: with the lock on London, Quito (10,083 km away) sees 20.8° and Calgary (7,220 km away) 30.5°, because the Moon is not over the lock place.",
     "Libration, the Moon's slow rocking of up to about 7°, is not modelled. We treat the middle of the Moon's face as the point directly facing you.",
     "No atmospheric refraction, so a low Moon is drawn where geometry puts it, not where it is seen.",

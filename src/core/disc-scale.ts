@@ -121,7 +121,7 @@ export function discScaleReadout(matchLatDeg: number, place?: LatLon | null, lig
   let ew: number | null = null;
   if (place) {
     const c = (90 - clamp(place.lat, -90, 90)) * DEG;
-    ew = c < 1e-9 ? 1 : (k * c) / Math.sin(c);
+    ew = c < 1e-9 ? k : (k * c) / Math.sin(c); // the limit of k c / sin c as c -> 0 is k
   }
   return {
     matchLatDeg: lat,

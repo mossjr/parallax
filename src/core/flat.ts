@@ -9,10 +9,14 @@
 import type { FlatParams, FlatSunView, FlatView, LatLon, Vec3 } from "../contracts/core";
 import { sunFull, precessFromJ2000 } from "./astro";
 import { FLAT_BODY_DIAMETER_KM, FLAT_BODY_HEIGHT_KM } from "./flat-figures";
-import { DEG, EARTH_RADIUS_KM, RAD, discPoint, norm180, norm360, surfaceFrame } from "./geo";
+import { discPointK, domeHeightScene, flatK, surfaceFrameK } from "./disc-scale";
+import { DEG, EARTH_RADIUS_KM, RAD, norm180, norm360 } from "./geo";
 import { gmstDeg, MS_PER_HOUR } from "./time";
 
 const R = EARTH_RADIUS_KM;
+
+/** The lit circle's radius on the disc, km: the stated figure (14,153 km, derived on the k = 1 map) times k (D57), so the same 12-hour equator day holds at every scale. */
+const litRadiusKm = (p: FlatParams): number => p.lightRadiusKm * flatK(p);
 
 export const DEFAULT_FLAT_PARAMS: Readonly<FlatParams> = Object.freeze({
   // The Flat Earth Wiki's figures: 32 miles across, 3,000 miles up (straight-line estimate). See flat-figures.ts and sources.ts. Was 5,000 km and 52 km until round 3.
@@ -40,19 +44,21 @@ export function describeFlatParams(p: FlatParams): { key: keyof FlatParams; labe
   ];
 }
 
-/** Height (scene units) of the star surface above the disc at radial distance rho (scene units): half-ellipsoid dome, or a flat ceiling. */
+/**
+ * Height (scene units) of the star surface above the disc at radial distance rho (scene units): half-ellipsoid dome, or a flat ceiling. The dome's rim is the disc's rim, k * pi
+ * (the disc scale, disc-scale.ts); the apex height stays in km as the model states it.
+ */
 export function flatDomeHeight(rho: number, params: FlatParams): number {
-  const apex = params.starApexHeightKm / R;
-  if (params.starSurface === "plane") return apex;
-  return apex * Math.sqrt(Math.max(0, 1 - (rho / Math.PI) ** 2));
+  return domeHeightScene(rho, params);
 }
 
 /** Direction and distance (scene units) from an observer on the disc to a point in disc space. */
-function lookAt(obs: LatLon, target: Vec3): { altDeg: number; azDeg: number; distance: number; ground: number } {
-  const f = surfaceFrame(obs.lat, obs.lon, 1);
-  const dx = target[0] - f.origin[0];
-  const dy = target[1] - f.origin[1];
-  const dz = target[2] - f.origin[2];
+function lookAt(obs: LatLon, target: Vec3, k: number): { altDeg: number; azDeg: number; distance: number; ground: number } {
+  const f = surfaceFrameK(obs.lat, obs.lon, k); // the origin scales with k; east, north (toward the centre) and up do not (the scaling is radial)
+  const origin = f.origin;
+  const dx = target[0] - origin[0];
+  const dy = target[1] - origin[1];
+  const dz = target[2] - origin[2];
   const e = dx * f.east[0] + dy * f.east[1] + dz * f.east[2];
   const n = dx * f.north[0] + dy * f.north[1] + dz * f.north[2];
   const u = dx * f.up[0] + dy * f.up[1] + dz * f.up[2];
@@ -64,14 +70,15 @@ function lookAt(obs: LatLon, target: Vec3): { altDeg: number; azDeg: number; dis
 /** 3D position of the sun in scene units: above discPoint(subsolarPoint), `sunHeightKm` up. */
 export function flatSunPosition(epochMs: number, params: FlatParams): Vec3 {
   const s = sunFull(epochMs);
-  const g = discPoint(s.decDeg, norm180(s.raDeg - s.gastDeg));
+  const g = discPointK(s.decDeg, norm180(s.raDeg - s.gastDeg), flatK(params));
   return [g[0], params.sunHeightKm / R, g[2]];
 }
 
 /** The same view for a sun whose ground point is given explicitly (the golden tables use the equinox sun under 0N 0E). */
 export function flatSunViewFor(obs: LatLon, sunGround: LatLon, params: FlatParams): FlatSunView {
-  const g = discPoint(sunGround.lat, sunGround.lon);
-  const v = lookAt(obs, [g[0], params.sunHeightKm / R, g[2]]);
+  const k = flatK(params);
+  const g = discPointK(sunGround.lat, sunGround.lon, k);
+  const v = lookAt(obs, [g[0], params.sunHeightKm / R, g[2]], k);
   const distanceKm = v.distance * R;
   const groundDistanceKm = v.ground * R;
   return {
@@ -80,7 +87,7 @@ export function flatSunViewFor(obs: LatLon, sunGround: LatLon, params: FlatParam
     distanceKm,
     angularDiameterDeg: 2 * Math.atan(params.sunDiameterKm / 2 / distanceKm) * RAD,
     groundDistanceKm,
-    inLight: groundDistanceKm <= params.lightRadiusKm,
+    inLight: groundDistanceKm <= litRadiusKm(params),
   };
 }
 
@@ -101,7 +108,8 @@ export function flatLightDay(obs: LatLon, windowStartMs: number, params: FlatPar
   const t0 = windowStartMs;
   const t1 = t0 + hours * MS_PER_HOUR;
   const step = 5 * 60_000;
-  const margin = (t: number): number => params.lightRadiusKm - flatSunView(obs, t, params).groundDistanceKm; // >= 0 means lit
+  const lit = litRadiusKm(params);
+  const margin = (t: number): number => lit - flatSunView(obs, t, params).groundDistanceKm; // >= 0 means lit
   let sunrise: number | null = null;
   let sunset: number | null = null;
   let prevT = t0;
@@ -134,16 +142,19 @@ export function flatLightDay(obs: LatLon, windowStartMs: number, params: FlatPar
 
 // ---------------------------------------------------------------- stars
 
+/** Distance from the centre of the disc (the north pole) to the point under something at declination decDeg, scene units: k * colatitude. */
+const discDistance = (decDeg: number, params: FlatParams): number => flatK(params) * (90 - decDeg) * DEG;
+
 /** Where a J2000 catalogue star sits above the disc at an instant (precession applied inside). */
 export function flatStarPosition(raDeg: number, decDeg: number, epochMs: number, params: FlatParams): Vec3 {
   const p = precessFromJ2000(raDeg, decDeg, epochMs);
-  const rho = (90 - p.decDeg) * DEG;
+  const rho = discDistance(p.decDeg, params);
   const lon = (p.raDeg - gmstDeg(epochMs)) * DEG;
   return [rho * Math.sin(lon), flatDomeHeight(rho, params), rho * Math.cos(lon)];
 }
 
 export function flatStarView(raDeg: number, decDeg: number, obs: LatLon, epochMs: number, params: FlatParams): FlatView {
-  const v = lookAt(obs, flatStarPosition(raDeg, decDeg, epochMs, params));
+  const v = lookAt(obs, flatStarPosition(raDeg, decDeg, epochMs, params), flatK(params));
   return { altDeg: v.altDeg, azDeg: v.azDeg, distanceKm: v.distance * R };
 }
 
@@ -152,7 +163,7 @@ export function flatStarView(raDeg: number, decDeg: number, obs: LatLon, epochMs
  * In this model every star circles that point, so its elevation and direction are what the trails pivot around.
  */
 export function flatAxisView(obs: LatLon, params: FlatParams): FlatView {
-  const v = lookAt(obs, [0, params.starApexHeightKm / R, 0]);
+  const v = lookAt(obs, [0, params.starApexHeightKm / R, 0], flatK(params));
   return { altDeg: v.altDeg, azDeg: v.azDeg, distanceKm: v.distance * R };
 }
 
