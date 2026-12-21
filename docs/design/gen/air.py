@@ -44,6 +44,34 @@ def spin_word(lat_deg):
     return "counter-clockwise" if lat_deg > 0 else "clockwise"
 
 
+# ---------------------------------------------------------------- the flat disc (what if: the disc turns about its centre)
+G = 9.80665                      # m/s^2, standard gravity
+K_DEFAULT = 2 / math.pi          # the shared Disc scale default (D58, Equator): the disc's radius is k * pi * R
+
+
+def f_disc():
+    """Coriolis parameter on a disc turning at Omega about the vertical through its centre: 2 * Omega, the same everywhere and the same sign"""
+    return 2 * OMEGA
+
+
+def disc_r_km(lat_deg, k=K_DEFAULT):
+    """distance from the disc's centre (the north pole) to a place, on the disc at scale k: k * R * colatitude"""
+    return k * R * math.radians(90.0 - lat_deg)
+
+
+def rim_km(k=K_DEFAULT):
+    return k * math.pi * R
+
+
+def centrifugal(r_km):
+    """outward acceleration omega^2 * r, in m/s^2"""
+    return OMEGA ** 2 * r_km * 1000.0
+
+
+def centrifugal_pct(r_km):
+    return 100.0 * centrifugal(r_km) / G
+
+
 # the four presets. NAMES and years are from memory, hemisphere is fixed by the sign of the latitude; the latitude/longitude are
 # DRAWING positions only (roughly where the sheet shows the seed). Karan's cited table (tracks, dates, spin) replaces every value here.
 PRESETS = [
@@ -125,3 +153,9 @@ if __name__ == "__main__":
     for lat in (5, 10, 17, 26, 28.5, 45, 60, 90):
         print(f"{lat:>5}°  f = {sci(f_of(lat))} per s   inertial period = {inertial_h(lat):.1f} h")
     print("sidereal day", round(SIDEREAL_S, 1), "s;  12 h / sin(30°) =", round(12 / 0.5, 1), "h (vs", round(inertial_h(30), 2), ")")
+    print("disc: f = 2 Omega =", sci(f_disc()), "per s everywhere; inertial circle", round(SIDEREAL_S / 2 / 3600.0, 2), "h")
+    for k, name in ((1.0, "k = 1 (North Pole scale)"), (K_DEFAULT, "k = 2/pi (Equator, the default)")):
+        print(name, " rim", round(rim_km(k)), "km", round(centrifugal(rim_km(k)), 4), "m/s2", round(centrifugal_pct(rim_km(k)), 2), "% of g")
+        for p in PRESETS:
+            r = disc_r_km(p["lat"], k)
+            print("   ", p["name"], round(r), "km from the centre", round(centrifugal(r), 4), "m/s2", round(centrifugal_pct(r), 2), "% of g")

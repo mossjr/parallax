@@ -28,6 +28,10 @@
 .sa-compare b { font: 600 13px/1.4 var(--font-ui); }
 .sa-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
 .sa-legend-2 { display: block; margin-top: 2px; }
+.sa-push2 { grid-template-columns: repeat(2, 1fr); }
+.sa-cmp { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); column-gap: var(--s-3); row-gap: 8px; margin-top: 4px; padding-top: var(--s-2); border-top: 1px solid var(--line-1); font: 400 13px/1.4 var(--font-ui); color: var(--ivory-300); align-items: start; }
+.sa-cmp-v { display: inline-flex; align-items: flex-start; gap: 6px; color: var(--ivory-100); font-weight: 600; }
+.sa-cmp-v svg { flex: none; margin-top: 2px; color: var(--ivory-300); }
 .sa-sub { font: 400 13px/1.4 var(--font-ui); color: var(--ivory-300); }
 
 .sa-observed { display: grid; gap: var(--s-2); padding: var(--s-3); border-radius: var(--r-control); border: 1px solid var(--line-1); }
