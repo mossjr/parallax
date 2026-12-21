@@ -532,7 +532,7 @@ function create(ctx: DemoContext): DemoInstance {
   const sections = (): PanelSection[] => {
     const s = state.get();
     const params = core.resolveMoonParams(s.flat);
-    const presets = ["london", "calgary", "quito", "hervey-bay", "paranal", "siding-spring"].map(placeOf);
+    const presets = ["north-pole", "london", "calgary", "quito", "hervey-bay", "paranal", "siding-spring", "south-pole"].map(placeOf);
     const setFlat = (patch: Partial<{ moonHeightKm: number; moonDiameterKm: number; moonFace: MoonFaceRule }>): void => state.set({ flat: { ...state.get().flat, ...patch } });
     return [
       {
