@@ -45,3 +45,4 @@
 .sa-photo-slot { display: grid; gap: 6px; }
 .sa-photo-slot img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--r-control); background: var(--card-fill); }
 .sa-seed-ring-label { pointer-events: none; }
+@media (max-width: 760px) { .sa-legend { bottom: auto; top: calc(var(--panel-margin) + var(--bead) + 12px); max-width: calc(100vw - 2 * var(--panel-margin)); } }

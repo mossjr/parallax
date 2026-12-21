@@ -132,7 +132,7 @@ export class SeedRings {
   /** The scene point to hang a label from, for seed index i (the ring's centre, lifted). */
   anchor(s: SimSeed, surface: SimSurface, scale: number, out: THREE.Vector3, r0 = 0.1): THREE.Vector3 {
     // just above the ring (north of it), so the label does not cover the swirl
-    const d = r0 * 1.55;
+    const d = r0 * 2.3;
     if (surface === "globe") {
       this.c.set(s.c[0], s.c[1], s.c[2]);
       this.e.set(this.c.z, 0, -this.c.x);
@@ -141,7 +141,7 @@ export class SeedRings {
       this.n.crossVectors(this.c, this.e);
       return out.copy(this.c).multiplyScalar(Math.cos(d)).addScaledVector(this.n, Math.sin(d)).multiplyScalar(1.02);
     }
-    return out.set(s.c[0] * scale, 0.05, (s.c[2] - d) * scale);
+    return out.set(s.c[0] * scale, 0.05, (s.c[2] + d) * scale);
   }
   dispose(): void {
     for (const r of this.rings) r.dispose();

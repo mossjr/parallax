@@ -26,7 +26,9 @@ import "./cyclones.css";
 
 const SAMPLE_DT = 0.12;
 const AIR_R = 1.006;
-const DISC_LIFT = 0.012;
+const DISC_LIFT = 0.04;
+/** The disc draws the same parcels over a smaller picture (the storm is about 0.06 across, not 0.1), so the air is dimmer or the low saturates to a white patch. */
+const DISC_AIR_ALPHA = 0.3;
 const MEASURE_EVERY_S = 0.25;
 const PUSH_RATE = 1.4; // rad/s, one push
 
@@ -423,6 +425,10 @@ function create(ctx: DemoContext): DemoInstance {
     const d = a.surface === "disc";
     const reality = mode === "reality";
     const show = (id: string, on: boolean): void => panel.update(id, { hidden: !on });
+    const thing = d ? "disc" : "globe";
+    panel.update("sa-mode", { label: `What the ${thing} does` });
+    panel.update("sa-stop", { label: `Stop the ${thing}` });
+    panel.update("sa-day", { hint: `How fast the ${thing} turns. A day is 24 hours of Earth time whichever you choose.` });
     show("sa-mode", can);
     show("sa-mode-hint", can);
     show("sa-disc", can && d && reality);
@@ -590,7 +596,7 @@ function create(ctx: DemoContext): DemoInstance {
       const m = f.morph;
       const alpha = !a ? 0 : a === "globe" ? 1 - smooth(0.02, 0.35, m) : smooth(0.65, 0.98, m);
       layer.group.visible = alpha > 0.01;
-      layer.setAlpha(alpha);
+      layer.setAlpha(a === "disc" ? alpha * DISC_AIR_ALPHA : alpha);
       rings.group.visible = alpha > 0.01;
       backdrop.group.visible = true;
       if (a) {
