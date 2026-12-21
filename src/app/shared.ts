@@ -7,6 +7,8 @@ import type { Settings } from "./settings";
 import { fmtKm, kmSlider } from "./units";
 import { FLAT_PARAM_RANGES } from "../core/ranges";
 import { photoControl } from "./photo";
+import { mountDiscScaleControl } from "../ui/discScaleControl";
+import { activeDiscScale } from "./discScale";
 import { quickPlaceAt, quickPlaceGroups } from "./places";
 
 /** The panel sections every demo gets. Demos supply only their own. Order on screen: place, model, view, (demo), photos, parameters, sound. */
@@ -399,6 +401,21 @@ export function lensControl(d: SharedDeps): Control {
   };
 }
 
+/** The shared disc scale (ARCHITECTURE 6.10): the first control in every flat-capable demo's Model parameters; the Settings sheet has the same one. */
+export function discScaleControl(state: Store<SharedState>): Control {
+  return {
+    type: "custom",
+    id: "p-disc-scale",
+    label: "Disc scale",
+    mount(host) {
+      const binding = activeDiscScale();
+      if (!binding) return { dispose() {} };
+      const m = mountDiscScaleControl(host, { state, binding });
+      return { dispose: () => m.dispose() };
+    },
+  };
+}
+
 export type FlatParamKey = "sunHeightKm" | "sunDiameterKm" | "lightRadiusKm" | "starApexHeightKm" | "starSurface";
 
 /**
@@ -438,6 +455,7 @@ export function flatParametersSection(state: Store<SharedState>, core: SkyCoreAp
     defaultOpen: false,
     controls: [
       { type: "note", id: "params-note", label: "About", text: "The flat model needs stated assumptions. These are ours, they are adjustable, and none is hidden." },
+      discScaleControl(state),
       ...keys.map((k) => all[k]),
       {
         type: "button",

@@ -425,7 +425,7 @@ export class CameraController {
   }
 
   private applyOutside(morph: number): void {
-    const f = morphFrame(this.focus.lat, this.focus.lon, morph, this.frame);
+    const f = morphFrame(this.focus.lat, this.focus.lon, morph, this.frame, this.discScale);
     const up = this.up.set(f.up.x, f.up.y, f.up.z);
     const north = this.north.set(f.north.x, f.north.y, f.north.z);
     const east = this.east.set(f.east.x, f.east.y, f.east.z);

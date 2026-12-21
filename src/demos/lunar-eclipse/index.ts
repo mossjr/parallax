@@ -12,6 +12,7 @@ import { selenelionAt } from "../../core/selenelion";
 import { selenelionFor } from "../../core/selenelion-presets";
 import { gmstDeg } from "../../core/time";
 import { formatDistance } from "../../core/units";
+import { discScaleControl } from "../../app/shared";
 import { currentUnits } from "../../app/units";
 import { el, clear } from "../../ui/dom";
 import { flatMoonRadius, loadMoonTexture } from "../moon-face/body";
@@ -248,6 +249,7 @@ function create(ctx: DemoContext): DemoInstance {
       enlargement,
       danjon,
       edgeLine,
+      discScaleControl: discScaleControl(state),
       pickerHost,
       readoutRoot: readout.root,
       contactHost,
@@ -329,7 +331,7 @@ function create(ctx: DemoContext): DemoInstance {
       tsFit = null;
     }
     const e = ts.e;
-    const key = `${epoch}|${flatModel}|${m.toFixed(3)}|${enlargement}|${danjon}|${edgeLine}|${e.toFixed(4)}|${ts.veil.toFixed(2)}|${observers.length}|${s.flat.sunHeightKm}`;
+    const key = `${epoch}|${flatModel}|${m.toFixed(3)}|${enlargement}|${danjon}|${edgeLine}|${e.toFixed(4)}|${ts.veil.toFixed(2)}|${observers.length}|${s.flat.sunHeightKm}|${(stage.discScale ?? 1).toFixed(4)}`;
     const changed = key !== dirtyKey || tsMoving;
     if (changed) {
       dirtyKey = key;

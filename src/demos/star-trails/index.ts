@@ -356,7 +356,7 @@ function create(ctx: DemoContext): DemoInstance {
     if (!cat) return;
     const outside = f.mode === "outside" || f.mode === "transition";
     const p = f.state.place;
-    const pinF = morphFrame(p.lat, p.lon, f.morph, rayFrame).position;
+    const pinF = morphFrame(p.lat, p.lon, f.morph, rayFrame, stage.discScale ?? 1).position;
     const m = f.morph;
     lastMorph = m;
     const gm = core.gmstDeg(f.epochMs);
@@ -440,7 +440,7 @@ function create(ctx: DemoContext): DemoInstance {
         sky.setPrecession(core.precessionMatrix(f.epochMs));
       }
       const p = f.state.place;
-      observerFromFlatSky(p.lat, p.lon, 0, flatM);
+      observerFromFlatSky(p.lat, p.lon, 0, flatM, stage.discScale ?? 1);
       updateRays(f);
 
       const now = performance.now();
