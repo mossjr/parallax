@@ -12,6 +12,7 @@ export const fmSourceId = (claimId: string): string => `fm-${claimId.replace(/\.
 export const FLAT_MAP_NAMES: Readonly<Record<FlatModelId, string>> = Object.freeze({ monopole: "Monopole disc", bipolar: "Bi-polar", periodic: "Wrap-around rectangle (\"Pac-Man\")", plane: "Infinite plane" });
 const BODY_NAMES: Readonly<Record<FlatBody, string>> = Object.freeze({
   map: "the map", distances: "distances", sun: "the Sun", moon: "the Moon", "moon-face": "the Moon's face", stars: "the stars", "lit-area": "the lit area", "eclipse-shadow": "the eclipse shadow",
+  "cyclone-cause": "the cause of a cyclone's spin", "air-stationary": "a stationary Earth", "air-spinning": "a spinning disc",
 });
 const OTHER_MAPS: readonly FlatModelId[] = Object.freeze(["bipolar", "periodic", "plane"]);
 
