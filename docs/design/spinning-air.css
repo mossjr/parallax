@@ -1,0 +1,77 @@
+/* Spinning air (Demo 8): layout and controls. Loaded after app.css, disc-scale.css, flat-map.css and flat-states.css.
+   SHIP block: merge into app.css (or the demo's own css). MOCK-UP block: page layout only.
+
+   Markup contract
+   - Stage: the existing outside-view canvas. Overlays, all in the existing top and bottom-left slots:
+       top-left  .chip Menu + the model pill "Globe model · outside view · Space frame | Earth frame"
+       bottom-left  the two beads, then .hud-hint (the text changes with the mode)
+       bottom-left above the beads  .sa-legend (one line; "as seen from the ground | space" follows the reference frame)
+   - First-visit cue: the ghost pointer is drawn on the canvas or an SVG overlay, plays twice then stops, never after a first drag; reduced motion = still.
+   - Panel "Spinning air": seg "What the globe does" (Snow globe | Spin at Earth's rate), seg "Reference" (Space | Earth), then the mode's controls.
+       .sa-push   a role=group of four .btn.btn-secondary.sa-push-btn with aria-labels "Push the surface left | right | up | down"
+   - "Storms on record": .chips of .chip-btn.place-chip (aria-pressed), then .sa-card (name, .sa-sub, .sa-spinrow = arrow icon + words).
+   - Gallery: the live .photo-card; add .sa-spinrow under .photo-cap. The slot here (.sa-slot) is where the img goes.
+   - Observed rule: .sa-observed with a .fm-chip.is-stated "Observed".
+   - Flat model: round 2's .fm-state block, .readout.is-none, .fm-unused and the stage .fm-st-note. No new component.
+   Focus: the existing white 2 px ring. The spin direction is always in words next to the arrow. */
+
+/* ------------------------------------------------------------------ SHIP */
+.sa-push { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-2); }
+.sa-push-btn { min-height: var(--control-h); padding: 0; justify-content: center; }
+
+.sa-spinrow { display: inline-flex; align-items: center; gap: 8px; font: 500 13px/1.35 var(--font-ui); color: var(--ivory-100); }
+.sa-spinrow svg { flex: none; color: var(--model-globe); }
+
+.sa-card { display: grid; gap: 4px; margin-top: var(--s-3); padding: var(--s-3); border-radius: var(--r-control); border: 1px solid var(--line-1); background: var(--card-fill); }
+.sa-card b { font: 600 15px/1.3 var(--font-ui); color: var(--ivory-100); }
+.sa-compare { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s-3); row-gap: 2px; margin-top: 4px; padding-top: var(--s-2); border-top: 1px solid var(--line-1); font: 400 13px/1.4 var(--font-ui); color: var(--ivory-300); }
+.sa-compare b { font: 600 13px/1.4 var(--font-ui); }
+.sa-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+.sa-legend-2 { display: block; margin-top: 2px; }
+.sa-push2 { grid-template-columns: repeat(2, 1fr); }
+.sa-cmp { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); column-gap: var(--s-3); row-gap: 8px; margin-top: 4px; padding-top: var(--s-2); border-top: 1px solid var(--line-1); font: 400 13px/1.4 var(--font-ui); color: var(--ivory-300); align-items: start; }
+.sa-cmp-v { display: inline-flex; align-items: flex-start; gap: 6px; color: var(--ivory-100); font-weight: 600; }
+.sa-cmp-v svg { flex: none; margin-top: 2px; color: var(--ivory-300); }
+.sa-combo { display: flex; gap: 16px; align-items: flex-start; }
+.sa-sheet { box-sizing: border-box; padding: var(--s-3); border-radius: var(--r-card); background: var(--glass-fill-solid); border: var(--glass-rim); display: grid; gap: var(--s-3); }
+.sa-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); font: 600 15px/1.3 var(--font-ui); color: var(--ivory-100); }
+.sa-sheet-x { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line-2); color: var(--ivory-100); }
+.sa-sheet-note { margin: 0; font: 400 13px/1.45 var(--font-ui); color: var(--ivory-300); }
+.sa-table { width: 100%; border-collapse: collapse; font: 400 13px/1.35 var(--font-ui); color: var(--ivory-100); }
+.sa-table th, .sa-table td { text-align: left; vertical-align: top; padding: 10px 8px; border-top: 1px solid var(--line-1); }
+.sa-table thead th { border-top: 0; color: var(--ivory-300); font-weight: 600; font-size: 12px; }
+.sa-table tbody th { font-weight: 600; white-space: nowrap; }
+.sa-table tbody th small { display: block; font-weight: 400; color: var(--ivory-300); }
+.sa-tc { display: inline-flex; gap: 6px; align-items: flex-start; }
+.sa-tc svg { flex: none; margin-top: 1px; color: var(--ivory-300); }
+.sa-wi { display: block; margin-top: 3px; font: 600 11px/1 var(--font-ui); color: var(--model-flat); }
+.sa-sheet.is-phone .sa-card { margin-top: 0; }
+.sa-sub { font: 400 13px/1.4 var(--font-ui); color: var(--ivory-300); }
+
+.sa-observed { display: grid; gap: var(--s-2); padding: var(--s-3); border-radius: var(--r-control); border: 1px solid var(--line-1); }
+.sa-observed p { margin: 0; font: 400 14px/1.5 var(--font-ui); color: var(--ivory-100); }
+.sa-observed .fm-chip { justify-self: start; }
+
+.sa-legend { position: absolute; left: 16px; bottom: 72px; display: flex; align-items: center; gap: 10px; max-width: 330px; padding: 8px 12px; border-radius: 12px; background: rgba(7, 9, 13, .72); border: 1px solid var(--line-1); font: 400 12px/1.4 var(--font-ui); color: var(--ivory-300); }
+.sa-legend svg { flex: none; }
+
+/* ------------------------------------------------------------------ MOCK-UP */
+.sa-screen { position: relative; overflow: hidden; border-radius: 18px; border: 1px solid var(--line-1); background: radial-gradient(ellipse at 40% 50%, #0B1424, #05070B 75%); }
+.sa-svg { position: absolute; inset: 0; }
+.sa-top { position: absolute; left: 16px; top: 16px; display: flex; align-items: center; gap: 8px; }
+.sa-menu { gap: 6px; }
+.sa-beads { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 12px; }
+.sa-hint { position: absolute; left: 128px; bottom: 28px; margin: 0; font: 400 13px/1.45 var(--font-ui); color: var(--ivory-300); }
+.sa-screen > .ds-panel { position: absolute !important; right: 16px !important; top: 16px !important; bottom: 16px !important; left: auto !important; height: auto !important; overflow: hidden; }
+.sa-callout { position: absolute; display: grid; gap: 2px; width: 250px; padding: 10px 14px; border-radius: 12px; background: rgba(7, 9, 13, .8); border: 1px solid var(--line-2); font: 400 13px/1.4 var(--font-ui); color: var(--ivory-300); }
+.sa-callout b { color: var(--ivory-100); font-weight: 600; }
+.sa-obs { position: absolute; left: 16px; top: 64px; display: grid; gap: 6px; padding: 10px 14px; border-radius: 12px; background: rgba(7, 9, 13, .8); border: 1px solid var(--line-1); }
+.sa-obs small { font: 600 11px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ivory-300); }
+.sa-screen .fm-st-note { left: 16px; right: 372px; bottom: 76px; }
+.sa-slot { aspect-ratio: 3 / 2; display: grid; place-content: center; gap: 4px; text-align: center; padding: 16px; box-sizing: border-box; background: repeating-linear-gradient(45deg, rgba(243, 238, 226, .04) 0 8px, transparent 8px 16px), var(--ink-800); color: var(--ivory-300); font: 600 13px/1.3 var(--font-ui); border-bottom: 1px dashed var(--line-2); }
+.sa-slot small { font: 400 12px/1.4 var(--font-ui); }
+.photo-step { display: inline-grid; place-items: center; width: 28px; height: 28px; color: var(--ivory-100); }
+.ds-wide-fig .ds-stage { padding: 12px; }
+.sa-ph .sa-top { left: 12px; top: 12px; }
+.sa-ph-pill { position: absolute; left: 12px; top: 64px; }
+.sa-ph > .ds-panel { left: 8px !important; right: 8px !important; top: auto !important; bottom: 8px !important; width: auto !important; height: 330px !important; }

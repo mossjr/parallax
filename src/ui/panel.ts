@@ -388,9 +388,11 @@ export class Panel implements PanelHandle {
       }
     });
     paint();
-    const { root } = this.field(c, group, el("div", { class: "field-label", text: c.label }));
+    const segLabel = el("div", { class: "field-label", text: c.label });
+    const { root } = this.field(c, group, segLabel);
     const apply = (p: Patch) => {
       if (typeof p.value === "string") select(p.value, false);
+      if (p.label !== undefined) { segLabel.textContent = p.label; group.setAttribute("aria-label", p.label); }
       if (p.disabled !== undefined) buttons.forEach((b) => (b.disabled = !!p.disabled));
     };
     if (c.disabled) apply({ disabled: true });
