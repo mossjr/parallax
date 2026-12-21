@@ -164,7 +164,7 @@ describe("the demo is wired in", () => {
     expect(s).not.toMatch(/setDiscScale/);
     expect(s).toMatch(/discSection\(state, panel/);
     // Flights starts at the equator until the person chooses a scale, as it always has
-    expect(src("src/demos/flights/meta.ts")).toMatch(/defaultMatchLatDeg: 0/);
+    expect(src("src/demos/flights/meta.ts")).not.toMatch(/defaultMatchLatDeg:/); // D58 option B: no screen default
   });
   it("uses the fixed, neutral wording", () => {
     const all = src("src/demos/flights/index.ts") + src("src/demos/flights/ui.ts");
