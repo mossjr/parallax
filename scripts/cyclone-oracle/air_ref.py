@@ -200,6 +200,12 @@ def gen(path):
             pts = np.array(pts)
             runs.append(dict(name=f"disc|{tag}|{cx}|{cz}", surface="disc", p=list(pts.ravel()), w=[0.0] * 1800, omega=[0.0, om_y, 0.0], gamma=0.25, balanced=True,
                              seeds=[dict(c=list(c), r0=r0, D=D, fRatio=1.0)], steps=int(round(2 * math.pi / 0.01)), dt=0.01, recordEvery=25))
+    # 7 snow globe on the disc (D85): sudden spin about the centre, air at rest in the old frame: w = -(Omega x x) for x from the centre; one Euler impulse too
+    for rr in (0.3, 1.0, 1.7):
+        x = np.array([rr * math.cos(0.7), 0.0, rr * math.sin(0.7)])
+        w0 = -np.cross(np.array([0, 2.0, 0]), x)
+        runs.append(dict(name=f"discspin|{rr}", surface="disc", p=list(x), w=list(w0), omega=[0.0, 2.0, 0.0], gamma=0.9, balanced=True, steps=600, dt=1 / 120, recordEvery=60))
+        runs.append(dict(name=f"discEuler|{rr}", surface="disc", p=list(x), w=[0, 0, 0], omega=[0.0, 2.0, 0.0], alpha=[0.0, 2.0 / 1e-5, 0.0], gamma=0, balanced=True, steps=1, dt=1e-5, recordEvery=1))
     sc = dict(discCen=[[7.2921159e-5, 20015.1], [7.2921159e-5, 12742.0], [7.2921159e-5, 6371.0088]], runs=runs,
               lifeGrid=[[a, f] for a in (-0.1, 0, 0.1, 0.25, 0.5, 0.75, 2.5, 2.6, 3.0, 3.4, 3.5, 4) for f in (1.0, 0.5, 0.17365, 0.087, 0.0, -0.5)],
               coriolisCases=[dict(omega=list(OM * 1.7), p=list(unit(l, 33))) for l in (10, 30, 60, -30, 0, 90, -90)] + [dict(omega=[0.4, -0.3, 0.8], p=list(unit(17, 50)))],
@@ -408,6 +414,26 @@ def check(scen_path, out_path):
     for (om, km), d in zip(sc["discCen"], out["discCen"]):
         a = om * om * km * 1000
         ok(abs(d["accelMs2"] - a) < 1e-9 and abs(d["speedMs"] - om * km * 1000) < 1e-6 and abs(d["shareOfG"] - a / 9.80665) < 1e-12, f"disc centrifugal at {km} km: {d['accelMs2']:.4f} m/s^2, {d['speedMs']:.1f} m/s, {d['shareOfG'] * 100:.2f} % of g")
+
+    print("\n-- snow globe on the disc: Euler term alpha x x, x from the centre --")
+    for r in sc["runs"]:
+        if r["name"].startswith("discEuler|"):
+            x = np.array(r["p"]); want = -np.cross(np.array([0, 2.0, 0]), x)
+            got = np.array(res[r["name"]]["rec"][-1]["w"])
+            ok(np.abs(got - want).max() < 1e-4, f"{r['name']}: one impulse gives w = -(Omega x x) = {np.round(want, 4)}, build {np.round(got, 4)}; grows with the radius")
+        if r["name"].startswith("discspin|"):
+            x = np.array(r["p"]); w = np.array(r["w"]); f = 2 * 2.0; g = r["gamma"]; dt = 1 / 480; worst = 0
+            p = x.copy(); wv = w.copy()
+            def A(wv):
+                return np.array([-f * wv[2], 0, f * wv[0]]) - g * wv
+            recs = []
+            for k in range(r["steps"] * 4):
+                k1 = A(wv); k2 = A(wv + .5 * dt * k1); k3 = A(wv + .5 * dt * k2); k4 = A(wv + dt * k3)
+                p = p + dt * (wv + .5 * dt * k1 / 1 * 0) ; wv = wv + dt / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+            # speed decays as exp(-gamma t) whatever the Coriolis turn does
+            mine = res[r["name"]]["rec"][-1]
+            sp = np.linalg.norm(mine["w"]); want = np.linalg.norm(w) * math.exp(-g * mine["t"])
+            ok(abs(sp - want) / want < 5e-3, f"{r['name']}: |w| after {mine['t']:.0f} s = {sp:.5f}, exp(-gamma t) gives {want:.5f}")
 
     print("\nFAILURES:", fails)
     return fails
