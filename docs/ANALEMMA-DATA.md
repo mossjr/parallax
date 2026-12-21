@@ -1,21 +1,24 @@
 # Analemma in Sunrise & sunset: the core (Karan)
 
-Code: `src/core/analemma.ts` (pure, globe Sun of `astro.ts`), sources `src/core/analemma-sources.ts`, tests `tests/analemma.test.ts`. Read 2026-12-21.
+Code: `src/core/analemma.ts`, `analemma-sky.ts` (pure, globe Sun of `astro.ts`), sources `analemma-sources.ts`, tests `tests/analemma.test.ts` (the figure) and `tests/analemma-sky.test.ts` (physics checks, readouts, sources). Read 2026-12-21.
 
-## API
+## API (two files: the figure, and the rest the panel needs)
+
+`src/core/analemma.ts` (the figure; first on `origin/analemma`, 47f0985): `analemmaEpochs(year, utcOffsetH, clockH, stepDays = 4)` (instants, 0-based `doy`), `analemmaPoints(lat, lon, utcOffsetH, year, stepDays = 4, clockH = 12)` (92 points; `altDeg`, `azDeg`, `declDeg`, `eotMin`), `analemmaKeyDates(year, utcOffsetH, clockH)` (equinoxes and solstices with `name` and `month`), `analemmaSummary(points)`, `eotSentence(eotMin)`, `standardOffsetHours(zone, year)`, `clockHours`, `pointAt`.
+
+`src/core/analemma-sky.ts` (mine, added on top):
 
 | Function | Gives |
 |---|---|
-| `analemmaPoints(lat, lon, utcOffsetH, year, stepDays = 4, clockHour = 12)` | the figure: 92 points a year (day 1, 5, ... 365), each `{ epochMs, dayOfYear, month, altDeg, azDeg, below, eotMin, decDeg }`. `clockHour` is the observer's time of day on the fixed-offset clock |
-| `analemmaToday(lat, lon, utcOffsetH, epochMs)` | today's dot: the Sun at that instant, plus its `clockHour`, `dayOfYear`, `year` (use them to draw the figure it sits on) |
-| `analemmaMarks(lat, lon, utcOffsetH, year, clockHour)` | the two equinoxes and two solstices as dots on the figure, with `label` ("June solstice") and `monthName` ("June") |
-| `analemmaReadouts(lat, lon, utcOffsetH, epochMs)` | `eotText` ("Sun 14 min behind the clock"), `decDeg`, the figure's height range (`altMinDeg`, `altMaxDeg`, `altRangeDeg`) and the year's EoT and declination extremes |
-| `subsolarAnalemma(year, stepDays = 4, utcHour = 12)` | the outside view: where the Sun is overhead at one UTC time on each day (latitude = declination, longitude east-positive) |
-| `localMeanOffsetH(lon)`, `clockHourOf`, `clockDate`, `instantAt`, `eotText` | clock helpers |
+| `analemmaToday(lat, lon, utcOffsetH, epochMs)` | today's dot: the Sun at that instant, with `clockH`, `doy` and `year` taken from it (draw the figure for these and the dot sits on it) |
+| `analemmaReadouts(lat, lon, utcOffsetH, epochMs)` | `eotNowText` ("Sun 14 min behind the clock"), `eotNowMin`, `declNowDeg`, the figure's height range (`minAltDeg`, `maxAltDeg`, `spanDeg`) and the year's extremes (`eotMax`, `eotMin`, `minDeclDeg`, `maxDeclDeg`), by daily samples |
+| `subsolarAnalemma(year, stepDays = 4, utcHour = 12)` | the outside view: where the Sun is overhead at one UTC time on each day (`lat` = declination, `lon` east-positive) |
+| `isBelowHorizon(altDeg)` | the faint/dashed rule: below -0.833 degrees (the sunrise line) |
+| `localMeanOffsetH(lon)`, `clockYearDoy(epochMs, off)`, `sunEotDecl(epochMs)` | helpers |
 
-**The clock** is a fixed-offset clock (pass `localMeanOffsetH(lon)` for local mean time, or a whole zone offset): the spacing between points is exactly `stepDays` days, so no daylight-saving jump can enter. The default for the panel is local mean time.
+**The clock** is a fixed-offset clock (`localMeanOffsetH(lon)` for local mean time, or `standardOffsetHours` for a zone's standard time): the spacing between points is exactly `stepDays` days, so no daylight-saving jump can enter.
 
-**Flat model.** This file knows only the globe's Sun. Every point carries `epochMs`: hand each one to the flat map's own Sun (R1/R2 `flat-model-paths.ts`, Disc scale) through the same observer-sky path Sunrise uses, and gate on `flatSupport(map, "sun")` as R2 does (not-stated: "This model doesn't say", no dots). The flat Sun's position at a clock time comes from the same sub-solar point the globe gives it (`subsolarPoint`), so on the monopole the figure is the same 8 on the ground, seen at the flat model's own height and distance.
+**Flat model.** These files know only the globe's Sun. Every point carries `epochMs` (and `analemmaEpochs` gives the instants alone): hand each to the flat map's own Sun (R1/R2 `flat-model-paths.ts`, Disc scale) through the same observer-sky path Sunrise uses, gating on `flatSupport(map, "sun")` as R2 does (not stated: "This model doesn't say", no dots).
 
 ## What was checked (tests)
 
