@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, parseSettings } from "../src/app/settings";
 import { discPointK, matchScale } from "../src/core/disc-scale";
 import { DEG, EARTH_RADIUS_KM } from "../src/core/geo";
-import { FLAT_MODEL_IDS, FLAT_MODELS, PERIODIC_MIN_SCALE, flatModelOf, flatScale, parseFlatModel, planePoint } from "../src/core/flat-models";
+import { FLAT_MODEL_IDS, FLAT_MODELS, PERIODIC_MATCH_LAT_LIMIT_DEG, flatModelOf, flatScale, parseFlatModel, planePoint } from "../src/core/flat-models";
 import type { FlatModelId } from "../src/contracts/core";
 
 const R = EARTH_RADIUS_KM;
@@ -179,7 +179,9 @@ describe("flat models: the Pac-Man rectangle (east-west periodic, hard top and b
       const d = m.toPlane(ml + 10, 0, s);
       expect(Math.abs(d.z - c.z) * R).toBeCloseTo(10 * DEG * R, 9);
     }
-    expect(m.scaleOf(90)).toBe(PERIODIC_MIN_SCALE);
+    // beyond 75 degrees the rectangle holds at the limit (a value stored from a disc map, say 90 N, is not a dead map)
+    expect(m.scaleOf(90)).toBeCloseTo(Math.cos(PERIODIC_MATCH_LAT_LIMIT_DEG * DEG), 15);
+    expect(m.scaleOf(-75)).toBeCloseTo(m.scaleOf(75), 15);
   });
   it("the seam: +180 and -180 are the two east and west edges", () => {
     const s = 1;
