@@ -27,6 +27,10 @@ export interface Tile {
   /** For tests and the dev hook: what was drawn last. */
   drawn(): { centre: { x: number; y: number } | null; umbraRadius: number | null; penumbraRadius: number | null; rollDeg: number; altDeg: number; fovDeg: number } | null;
   setActive(on: boolean): void;
+  /** Shows the Moon's face (its colour map) or a plain grey ball: the flat model on a map that does not say what the face does (D71). */
+  setFace(on: boolean): void;
+  /** Hides the picture of the Moon altogether (the flat model on a map that does not say where the Moon is). */
+  setHidden(on: boolean): void;
   dispose(): void;
 }
 
@@ -118,6 +122,13 @@ export function createTile(stage: StageApi, host: HTMLElement, texture: THREE.Te
     drawn: () => last,
     setActive(on) {
       root.classList.toggle("is-active", on);
+    },
+    setFace(on) {
+      ball.setTexture(on ? texture : null);
+      handle.invalidate();
+    },
+    setHidden(on) {
+      window_.hidden = on;
     },
     dispose() {
       handle.dispose();

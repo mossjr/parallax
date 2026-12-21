@@ -4,6 +4,7 @@ import type { MethodsBlock } from "../../contracts/app";
 import { SUN_RISE_SET_ALT_DEG } from "../../core/astro";
 import { DEFAULT_FLAT_PARAMS } from "../../core/flat";
 import { FLAT_PARAM_RANGES, MAGNIFY_RANGES } from "../../core/ranges";
+import { flatMapLimits, flatMapRelatedClaims, flatMapStatedClaims } from "../../core/flat-map-demo-methods";
 import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM, FLAT_MAP_LIMIT, FLAT_MAP_PARAM } from "../../core/disc-scale-methods";
 
 export const methods: MethodsBlock = {
@@ -37,6 +38,8 @@ export const methods: MethodsBlock = {
       text: "Daylight is where the Sun's light reaches: a lit area around the point beneath the Sun, like a spotlight.",
       sources: ["fes-wiki-daynight"],
     },
+    ...flatMapStatedClaims("sunrise-sunset"),
+    ...flatMapRelatedClaims("sunrise-sunset"),
   ],
   params: [
     {
@@ -107,6 +110,7 @@ export const methods: MethodsBlock = {
   },
   limits: [
     FLAT_MAP_LIMIT,
+    ...flatMapLimits("sunrise-sunset"),
     DISC_SCALE_LIMIT,
     "Straight-line geometry in the flat model. Atmospheric refraction and perspective convergence are not modelled there.",
     "Globe: sunrise and sunset include standard refraction, but the height and direction readouts are geometric, so near the horizon they differ from what you see by up to about 0.6°.",

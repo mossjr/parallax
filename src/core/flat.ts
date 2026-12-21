@@ -9,8 +9,9 @@
 import type { FlatParams, FlatSunView, FlatView, LatLon, Vec3 } from "../contracts/core";
 import { sunFull, precessFromJ2000 } from "./astro";
 import { FLAT_BODY_DIAMETER_KM, FLAT_BODY_HEIGHT_KM } from "./flat-figures";
-import { discPointK, domeHeightScene, flatK, surfaceFrameK } from "./disc-scale";
-import { DEG, EARTH_RADIUS_KM, RAD, norm180, norm360 } from "./geo";
+import { domeHeightScene, flatK } from "./disc-scale";
+import { flatGround, type FlatGround } from "./flat-ground";
+import { EARTH_RADIUS_KM, RAD, norm180, norm360 } from "./geo";
 import { gmstDeg, MS_PER_HOUR } from "./time";
 
 const R = EARTH_RADIUS_KM;
@@ -53,10 +54,10 @@ export function flatDomeHeight(rho: number, params: FlatParams): number {
 }
 
 /** Direction and distance (scene units) from an observer on the disc to a point in disc space. */
-function lookAt(obs: LatLon, target: Vec3, k: number): { altDeg: number; azDeg: number; distance: number; ground: number } {
-  const f = surfaceFrameK(obs.lat, obs.lon, k); // the origin scales with k; east, north (toward the centre) and up do not (the scaling is radial)
+function lookAt(obs: LatLon, target: Vec3, g: FlatGround): { altDeg: number; azDeg: number; distance: number; ground: number } {
+  const f = g.frame(obs.lat, obs.lon); // the chosen map's frame (6.11.9); on the monopole this is surfaceFrameK, the origin scaling with k and the directions not
   const origin = f.origin;
-  const dx = target[0] - origin[0];
+  const dx = g.wrapDx(target[0] - origin[0]); // the rectangle repeats east-west: the nearest copy is the one in view
   const dy = target[1] - origin[1];
   const dz = target[2] - origin[2];
   const e = dx * f.east[0] + dy * f.east[1] + dz * f.east[2];
@@ -70,15 +71,15 @@ function lookAt(obs: LatLon, target: Vec3, k: number): { altDeg: number; azDeg: 
 /** 3D position of the sun in scene units: above discPoint(subsolarPoint), `sunHeightKm` up. */
 export function flatSunPosition(epochMs: number, params: FlatParams): Vec3 {
   const s = sunFull(epochMs);
-  const g = discPointK(s.decDeg, norm180(s.raDeg - s.gastDeg), flatK(params));
+  const g = flatGround(params).point(s.decDeg, norm180(s.raDeg - s.gastDeg));
   return [g[0], params.sunHeightKm / R, g[2]];
 }
 
 /** The same view for a sun whose ground point is given explicitly (the golden tables use the equinox sun under 0N 0E). */
 export function flatSunViewFor(obs: LatLon, sunGround: LatLon, params: FlatParams): FlatSunView {
-  const k = flatK(params);
-  const g = discPointK(sunGround.lat, sunGround.lon, k);
-  const v = lookAt(obs, [g[0], params.sunHeightKm / R, g[2]], k);
+  const gr = flatGround(params);
+  const g = gr.point(sunGround.lat, sunGround.lon);
+  const v = lookAt(obs, [g[0], params.sunHeightKm / R, g[2]], gr);
   const distanceKm = v.distance * R;
   const groundDistanceKm = v.ground * R;
   return {
@@ -142,19 +143,14 @@ export function flatLightDay(obs: LatLon, windowStartMs: number, params: FlatPar
 
 // ---------------------------------------------------------------- stars
 
-/** Distance from the centre of the disc (the north pole) to the point under something at declination decDeg, scene units: k * colatitude. */
-const discDistance = (decDeg: number, params: FlatParams): number => flatK(params) * (90 - decDeg) * DEG;
-
 /** Where a J2000 catalogue star sits above the disc at an instant (precession applied inside). */
 export function flatStarPosition(raDeg: number, decDeg: number, epochMs: number, params: FlatParams): Vec3 {
   const p = precessFromJ2000(raDeg, decDeg, epochMs);
-  const rho = discDistance(p.decDeg, params);
-  const lon = (p.raDeg - gmstDeg(epochMs)) * DEG;
-  return [rho * Math.sin(lon), flatDomeHeight(rho, params), rho * Math.cos(lon)];
+  return flatGround(params).star(p.decDeg, p.raDeg - gmstDeg(epochMs), params); // the sub-point rule on the chosen map (flat-ground.ts)
 }
 
 export function flatStarView(raDeg: number, decDeg: number, obs: LatLon, epochMs: number, params: FlatParams): FlatView {
-  const v = lookAt(obs, flatStarPosition(raDeg, decDeg, epochMs, params), flatK(params));
+  const v = lookAt(obs, flatStarPosition(raDeg, decDeg, epochMs, params), flatGround(params));
   return { altDeg: v.altDeg, azDeg: v.azDeg, distanceKm: v.distance * R };
 }
 
@@ -163,8 +159,21 @@ export function flatStarView(raDeg: number, decDeg: number, obs: LatLon, epochMs
  * In this model every star circles that point, so its elevation and direction are what the trails pivot around.
  */
 export function flatAxisView(obs: LatLon, params: FlatParams): FlatView {
-  const v = lookAt(obs, [0, params.starApexHeightKm / R, 0], flatK(params));
+  const gr = flatGround(params);
+  // monopole and plane: the one centre. Bi-polar: the centre of the observer's own hemisphere (use flatAxes for both). Rectangle: it has no pivot; this is the point over the middle of its north edge, and a caller
+  // that draws a pivot asks flatAxes, which is empty there.
+  const pivot = gr.ownPivot(obs.lat, params)?.point ?? ([0, params.starApexHeightKm / R, -Math.PI / 2] as Vec3);
+  const v = lookAt(obs, pivot, gr);
   return { altDeg: v.altDeg, azDeg: v.azDeg, distanceKm: v.distance * R };
+}
+
+/** Every point the stars turn round, as the observer sees it: one on the monopole and the plane, two on the bi-polar map (north first), none on the rectangle (the stars drift along parallels, nothing to pivot on). */
+export function flatAxes(obs: LatLon, params: FlatParams): { pole: "north" | "south"; view: FlatView }[] {
+  const gr = flatGround(params);
+  return gr.pivots(params).map(({ pole, point }) => {
+    const v = lookAt(obs, point, gr);
+    return { pole, view: { altDeg: v.altDeg, azDeg: v.azDeg, distanceKm: v.distance * R } };
+  });
 }
 
 /**

@@ -12,10 +12,11 @@
 // the spheroid). Lunar north is the Cassini pole: the ecliptic pole tilted by I = 1.5424 deg toward ecliptic longitude (node + 90 deg),
 // as ARCHITECTURE 6.3.2 states. Libration (the Moon's rocking, up to about 7 degrees) is NOT modelled: the face centre is the sub-observer
 // point, and the code says so wherever it matters.
-import type { FlatParams, LatLon, MoonFaceRule, MoonParams, MoonView, Vec3 } from "../contracts/core";
+import type { FlatModelId, FlatParams, LatLon, MoonFaceRule, MoonParams, MoonView, Vec3 } from "../contracts/core";
 import { sunEquatorial, subsolarPoint } from "./astro";
 import { FLAT_BODY_DIAMETER_KM, FLAT_BODY_HEIGHT_KM } from "./flat-figures";
-import { discPointK, flatK } from "./disc-scale";
+import { flatGround } from "./flat-ground";
+import { FLAT_MODELS } from "./flat-models";
 import { DEG, RAD, globePoint, greatCircle, norm180, norm360 } from "./geo";
 import { TABLE_47A, TABLE_47B } from "./moon-terms";
 import { MS_PER_HOUR, centuriesSinceJ2000, gmstDeg } from "./time";
@@ -303,7 +304,7 @@ export function moonGroundPoint(epochMs: number): LatLon {
 export function flatMoonPosition(epochMs: number, params: FlatParams): Vec3 {
   const p = resolveMoonParams(params);
   const g = moonGroundPoint(epochMs);
-  const d = discPointK(g.lat, g.lon, flatK(params));
+  const d = flatGround(params).point(g.lat, g.lon); // the sub-point rule on the chosen map (flat-ground.ts)
   return [d[0], p.moonHeightKm / R_KM, d[2]];
 }
 
@@ -316,25 +317,25 @@ export function flatMoonPosition(epochMs: number, params: FlatParams): Vec3 {
  */
 export function flatMoonViewFor(obs: LatLon, moonGround: LatLon, sunGround: LatLon, params: FlatParams, lock?: LatLon | null): MoonView {
   const p = resolveMoonParams(params);
-  const k = flatK(params); // the disc scale (disc-scale.ts): only the map scales, the heights stay in km
-  const O = discPointK(obs.lat, obs.lon, k) as V; // y = 0
-  const g = discPointK(moonGround.lat, moonGround.lon, k);
+  const gr = flatGround(params); // the chosen map and its scale (flat-ground.ts): only the map scales, the heights stay in km
+  const O = gr.point(obs.lat, obs.lon) as V; // y = 0
+  const g = gr.point(moonGround.lat, moonGround.lon);
   const M: V = [g[0], p.moonHeightKm / R_KM, g[2]];
-  const sg = discPointK(sunGround.lat, sunGround.lon, k);
+  const sg = gr.point(sunGround.lat, sunGround.lon);
   const sunH = (params.sunHeightKm ?? FLAT_BODY_HEIGHT_KM) / R_KM;
   const S: V = [sg[0], sunH, sg[2]];
 
-  const rel = sub(M, O);
+  const relRaw = sub(M, O);
+  const rel: V = [gr.wrapDx(relRaw[0]), relRaw[1], relRaw[2]]; // the rectangle repeats east-west: the nearest copy of the Moon is the one in view
   const distKm = len(rel) * R_KM;
   const m = unit(rel);
   // The observer's frame on the disc: up = +Y, north = toward the disc centre.
   const up: V = [0, 1, 0];
-  const toCentre = unit([-O[0], 0, -O[2]]);
-  const northH: V = len([O[0], 0, O[2]]) < 1e-9 ? [0, 0, -1] : toCentre; // at the pole itself, any horizontal direction is "toward the centre"; pick one
+  const northH: V = gr.northAt(obs.lat, obs.lon) as V; // toward the centre on the disc maps (at the pole itself any horizontal direction will do; -Z), the map's own north elsewhere
   const eastH: V = cross(northH, up);
   const f = sightFrame(m, up, northH);
 
-  const inwardH: V = len([g[0], 0, g[2]]) < 1e-9 ? [0, 0, -1] : unit([-g[0], 0, -g[2]]); // horizontal, from the Moon toward the disc centre
+  const inwardH: V = gr.northAt(moonGround.lat, moonGround.lon) as V; // horizontal, from the Moon toward the disc centre (the face rules are defined on the monopole)
   let northBody: V = p.moonFace === "down" ? inwardH : [0, 1, 0];
   let faceBody: V = p.moonFace === "down" ? [0, -1, 0] : inwardH;
   if (lock) {
@@ -373,11 +374,11 @@ export function flatMoonView(obs: LatLon, epochMs: number, params: FlatParams, l
  * stand: the face is turned away or foreshortened, and the limb and far side show. Axes are in the disc's scene frame (y up), like flatMoonPosition.
  */
 function lockedBodyAxes(lock: LatLon, M: V, moonGround: LatLon, sunGround: LatLon, params: FlatParams): { north: V; face: V } {
-  const L = discPointK(lock.lat, lock.lon, flatK(params)) as V; // y = 0
+  const gr = flatGround(params);
+  const L = gr.point(lock.lat, lock.lon) as V; // y = 0
   const face = unit(sub(L, M));
   const m = scale(face, -1); // from the lock place to the Moon
-  const toCentre = unit([-L[0], 0, -L[2]]);
-  const northH: V = len([L[0], 0, L[2]]) < 1e-9 ? [0, 0, -1] : toCentre;
+  const northH: V = gr.northAt(lock.lat, lock.lon) as V;
   const f = sightFrame(m, [0, 1, 0], northH);
   const own = flatMoonViewFor(lock, moonGround, sunGround, params); // the unlocked flat view from the lock place: its roll is kept
   const rho = own.rollDeg * DEG;
@@ -389,7 +390,7 @@ function lockedBodyAxes(lock: LatLon, M: V, moonGround: LatLon, sunGround: LatLo
 export function flatMoonLockAxesAt(lock: LatLon, epochMs: number, params: FlatParams): { north: Vec3; face: Vec3 } {
   const g = moonGroundPoint(epochMs);
   const p = resolveMoonParams(params);
-  const d = discPointK(g.lat, g.lon, flatK(params));
+  const d = flatGround(params).point(g.lat, g.lon);
   const M: V = [d[0], p.moonHeightKm / R_KM, d[2]];
   return lockedBodyAxes(lock, M, g, subsolarPoint(epochMs), params);
 }
@@ -419,7 +420,27 @@ function distanceFromOriginToSegment(a: V, b: V): number {
  * Globe: the unit sphere (a smooth ramp over 4% of the radius at the limb, so a Moon crossing the edge does not flicker).
  * Disc: the plane y = 0 inside radius PI (the same ramp at the rim).
  */
-export function earthOcclusion(a: Vec3, b: Vec3, morph: number, discK = 1): number {
+const rampOut = (v: number, edge: number): number => 1 - smoothstep(edge - 0.05, edge + 0.05, v);
+
+/**
+ * How much of the plane y = 0 is there at (x, z) on this map, 0..1: 1 inside the map's edge, 0 outside, the same 0.05 ramp at the edge. The edge is the registry's (flat-models.extent):
+ * a disc of radius pi k (the monopole), two discs (bi-polar), a rectangle (Pac-Man), or none at all (the infinite plane: always 1).
+ */
+export function mapCoverage(x: number, z: number, model: FlatModelId, s: number): number {
+  const e = FLAT_MODELS[model].extent(s);
+  switch (e.kind) {
+    case "open":
+      return 1;
+    case "disc":
+      return rampOut(Math.hypot(x, z), e.radius);
+    case "two-discs":
+      return Math.max(rampOut(Math.hypot(x - e.centres[0], z), e.radius), rampOut(Math.hypot(x - e.centres[1], z), e.radius));
+    case "strip":
+      return Math.min(rampOut(Math.abs(x), e.halfWidth), rampOut(Math.abs(z), e.halfDepth));
+  }
+}
+
+export function earthOcclusion(a: Vec3, b: Vec3, morph: number, discK = 1, model: FlatModelId = "monopole"): number {
   const globe = 1 - smoothstep(0.98, 1.02, distanceFromOriginToSegment(a, b));
   let disc = 0;
   const ya = a[1];
@@ -428,8 +449,7 @@ export function earthOcclusion(a: Vec3, b: Vec3, morph: number, discK = 1): numb
     const t = ya / (ya - yb);
     const x = a[0] + (b[0] - a[0]) * t;
     const z = a[2] + (b[2] - a[2]) * t;
-    const rim = Math.PI * discK; // the disc's rim is k * pi (the disc scale)
-    disc = 1 - smoothstep(rim - 0.05, rim + 0.05, Math.hypot(x, z));
+    disc = mapCoverage(x, z, model, discK); // the map's edge: the rim k * pi on the monopole (the disc scale), the other maps' own (6.11.9)
   }
   const k = Math.max(0, Math.min(1, morph));
   return (1 - k) * globe + k * disc;

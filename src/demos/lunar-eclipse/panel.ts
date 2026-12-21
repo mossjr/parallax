@@ -14,6 +14,8 @@ export interface EclipsePanelDeps {
   edgeLine: boolean;
   /** The shared disc scale control (ARCHITECTURE 6.10): the flat model's map scale, an assumption, the same in every demo that draws the disc. */
   discSection: PanelSection;
+  /** The flat-map selector (ARCHITECTURE 6.11): the map the flat Sun and Moon are put on. */
+  flatMapSection: PanelSection;
   /** Elements the module keeps up to date; mount them where the design puts them. */
   pickerHost: HTMLElement;
   readoutRoot: HTMLElement;
@@ -21,6 +23,8 @@ export interface EclipsePanelDeps {
   selenelionNote: HTMLElement;
   selenelionRoot: HTMLElement;
   flatRoot: HTMLElement;
+  /** The flat model's section opens on any map but the monopole: it carries the state block (Aditya, flat-states). */
+  flatOpen: boolean;
   acrossHost: HTMLElement;
   photosRoot: HTMLElement;
   /** Fills the host with the observer chips (preset places, on or off) and the "four at most" note. Call it each time the section mounts. */
@@ -110,10 +114,11 @@ export function buildSections(d: EclipsePanelDeps): PanelSection[] {
       title: "The flat model",
       icon: "flat",
       collapsible: true,
-      defaultOpen: false,
+      defaultOpen: d.flatOpen,
       controls: [{ type: "custom", id: "ec-flat-card", label: "What the flat model states", mount(h) { h.append(d.flatRoot); return { dispose() {} }; } }],
     },
     d.discSection,
+    d.flatMapSection,
     {
       id: "ec-across",
       title: "Shadow edge across eclipses",

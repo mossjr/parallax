@@ -49,6 +49,7 @@ export class LabelLayer implements LabelApi {
   update(project: (p: THREE.Vector3, out: THREE.Vector3) => boolean, f: FrameInfo, width: number, height: number, hidden?: (p: THREE.Vector3) => boolean): void {
     for (const e of this.entries.values()) {
       const ok = e.spec.anchor(this.v, f);
+      if (e.spec.whatIf) e.node.classList.toggle("is-whatif", ok && e.spec.whatIf(f));
       let show = ok;
       let x = 0;
       let y = 0;

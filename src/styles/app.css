@@ -609,3 +609,37 @@ button.st-mark.is-on { color: var(--ivory-100); font-weight: 600; }
 .fm-cp { display: grid; gap: 4px; justify-items: start; }
 .fm-cp small, .fm-ct { font-size: 12px; line-height: 1.4; color: var(--ivory-300); }
 .fm-matrix td { min-width: 150px; }
+
+/* ------------------------------------------------------------------ SHIP */
+.fm-chip.is-ours { border: 1px dotted var(--line-3); color: var(--ivory-300); }
+
+.readout.is-none .readout-val { color: var(--ivory-300); font-weight: 500; font-size: 14px; line-height: 1.3; }
+.readout.is-none .tone-dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ivory-500); }
+.readout.is-none.tone-model-flat .tone-dot { box-shadow: inset 0 0 0 1.5px var(--model-flat); }
+
+.fm-state { display: grid; gap: var(--s-2); padding: var(--s-3); margin-bottom: var(--s-2); border-radius: var(--r-control); border: 1px solid var(--line-1); }
+.fm-state ul { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.fm-state-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); column-gap: var(--s-2); align-items: start; font-size: 13px; line-height: 1.45; color: var(--ivory-300); }
+.fm-state-row .fm-chip { justify-content: center; }
+.fm-state-row b { color: var(--ivory-100); font-weight: 600; }
+
+.fm-unused { margin: 0; }
+
+.fm-inset-none { position: absolute; left: 16px; bottom: 16px; width: 220px; display: grid; gap: 4px; padding: 14px; box-sizing: border-box; border-radius: 12px; background: rgba(7, 9, 13, .82); border: 1px solid var(--line-2); }
+.fm-inset-title { font-size: 12px; color: var(--ivory-300); }
+.fm-st-note ~ .fm-inset-none, .demo-screen:has(.fm-st-note:not([hidden])) .fm-inset-none { bottom: calc(var(--panel-margin) + var(--bead) + 12px + 56px); }
+.fm-inset-none[hidden] { display: none; }
+.fm-inset-none strong { font: 600 15px/1.25 var(--font-ui); color: var(--ivory-100); }
+.fm-inset-none small { font: 400 12px/1.35 var(--font-ui); color: var(--ivory-300); }
+
+/* the stage's one notice for what a screen does not draw on this map (Aditya, flat-states.html FIG 3; the live position is Rohan's) */
+.fm-st-note { position: fixed; left: var(--panel-margin); bottom: calc(var(--panel-margin) + var(--bead) + 12px); z-index: 6; max-width: min(560px, calc(100vw - var(--panel-margin) * 2 - var(--panel-w-expanded, 340px) - 24px)); display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(7, 9, 13, .78); border: 1px solid var(--line-1); font-size: 13px; line-height: 1.4; color: var(--ivory-300); }
+.fm-st-note.is-observer { bottom: calc(var(--panel-margin) + var(--bead) + 12px + 176px); max-width: 300px; }
+.fm-st-note .fm-chip { flex: none; }
+@media (max-width: 760px) { .fm-st-note, .fm-st-note.is-observer { bottom: auto; top: 64px; left: 12px; right: 12px; max-width: none; } }
+/* a What-if body on the stage: a dashed label and a dashed ring about the body */
+.label.is-whatif { border: 1px dashed var(--model-flat); }
+.label.is-whatif > span::after { content: " \00b7  what if"; font-weight: 400; opacity: .85; }
+.label.is-whatif::after { content: ""; position: absolute; left: 50%; top: 100%; width: 26px; height: 26px; margin: 4px 0 0 -13px; border-radius: 50%; border: 1px dashed var(--model-flat); box-sizing: border-box; pointer-events: none; }
+.fm-title-chip { position: fixed; left: calc(var(--panel-margin) + 3 * (var(--bead) + 12px)); bottom: var(--panel-margin); height: var(--bead); display: flex; align-items: center; z-index: 70; text-decoration: none; }
+.fm-title-chip .fm-chip { background: rgba(7, 9, 13, .72); }

@@ -9,8 +9,11 @@ type Patch = {
   disabled?: boolean;
   /** Take the whole control out of the panel (and out of the tab order) without rebuilding it. */
   hidden?: boolean;
+  /** A readout row whose flat body is not stated (Aditya, flat-states): the row keeps its label, the value says "This model doesn't say" in quieter type with a hollow dot. */
+  none?: boolean;
   /** Replace the small print under the control. */
-  hint?: string;
+  /** null takes the small print away (a reason that no longer applies must not stay under the control). */
+  hint?: string | null;
   /** A hairline sweeps along the top of the control while something it asked for is loading. */
   busy?: boolean;
   /** A small "Try again" style button under the hint; null removes it. */
@@ -172,6 +175,10 @@ export class Panel implements PanelHandle {
     return view;
   }
 
+  setSectionOpen(id: string, open: boolean): void {
+    this.toggleSection(id, open);
+  }
+
   private toggleSection(id: string, open: boolean): void {
     const v = this.sections.get(id);
     if (!v) return;
@@ -208,7 +215,11 @@ export class Panel implements PanelHandle {
       requestAnimationFrame(() => this.layoutAll());
     }
     if (p.busy !== undefined) root.classList.toggle("is-busy", p.busy);
-    if (p.hint !== undefined) {
+    if (p.none !== undefined) root.classList.toggle("is-none", p.none);
+    // a readout whose value is the plain "This model doesn't say" takes the quiet row (Aditya, flat-states): no screen has to remember to ask
+    else if (typeof p.value === "string" && root.classList.contains("readout")) root.classList.toggle("is-none", p.value === "This model doesn\u2019t say");
+    if (p.hint === null) root.querySelector<HTMLElement>(":scope > .hint")?.remove();
+    else if (p.hint !== undefined) {
       let h = root.querySelector<HTMLElement>(":scope > .hint");
       if (!h) {
         h = el("p", { class: "hint" });
