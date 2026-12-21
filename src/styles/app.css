@@ -399,6 +399,7 @@ html.reduced-motion .title-block { transform: none; }
 .photo-frame img { cursor: zoom-in; }
 .photo-badge { position: absolute; top: var(--s-2); left: var(--s-2); padding: 4px 10px; border-radius: var(--r-full); background: rgba(7, 9, 13, 0.72); border: var(--card-rim); font: 600 12px/1.2 var(--font-ui); letter-spacing: 0.04em; color: var(--ivory-100); pointer-events: none; }
 .photo-expand { position: absolute; top: var(--s-2); right: var(--s-2); width: 36px; height: 36px; border-radius: var(--r-full); display: grid; place-items: center; background: rgba(7, 9, 13, 0.72); border: var(--card-rim); color: var(--ivory-100); }
+.ho-zoomable img { cursor: zoom-in; }
 .photo-expand:hover, .photo-step:hover:not(:disabled) { background: rgba(7, 9, 13, 0.9); }
 .photo-pager { position: absolute; right: var(--s-2); bottom: var(--s-2); display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: var(--r-full); background: rgba(7, 9, 13, 0.72); border: var(--card-rim); }
 .photo-step { width: 32px; height: 32px; border-radius: var(--r-full); display: grid; place-items: center; background: transparent; border: 0; color: var(--ivory-100); }
