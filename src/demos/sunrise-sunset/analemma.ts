@@ -4,6 +4,7 @@ import type { FlatParams, LatLon } from "../../contracts/core";
 import { analemmaEpochs, analemmaKeyDates, clockHours, eotSentence, standardOffsetHours, type AnalemmaKeyDate } from "../../core/analemma";
 import { sunAltAz, sunFull, subsolarPoint } from "../../core/astro";
 import { flatSunView } from "../../core/flat";
+import { isBelowHorizon } from "../../core/analemma-sky";
 import { currentSettings } from "../../app/settings";
 import { SAYS_NOTHING, gateNow, whyNot } from "../../app/flatGate";
 import { morphFrame } from "../../engine/morph";
@@ -256,8 +257,8 @@ export function createAnalemma(ctx: DemoContext): AnalemmaLayer {
       dirOf(tmp, 0, a.altDeg, a.azDeg);
       obsFig.pos.set(tmp, i * 3);
       obsFig.kind[i] = 0;
-      obsFig.alpha[i] = a.altDeg >= 0 ? 0.95 : 0.3;
-      ups.push(a.altDeg >= 0);
+      obsFig.alpha[i] = !isBelowHorizon(a.altDeg) ? 0.95 : 0.3;
+      ups.push(!isBelowHorizon(a.altDeg));
       i++;
     }
     obsKeyLabels.length = 0;
@@ -267,19 +268,19 @@ export function createAnalemma(ctx: DemoContext): AnalemmaLayer {
       dirOf(tmp, 0, a.altDeg, a.azDeg);
       obsFig.pos.set(tmp, i * 3);
       obsFig.kind[i] = 1;
-      obsFig.alpha[i] = a.altDeg >= 0 ? 1 : 0.35;
+      obsFig.alpha[i] = !isBelowHorizon(a.altDeg) ? 1 : 0.35;
       obsKeyLabels.push({ id: `an-key-${obsKeyLabels.length}`, name: k.name, alt: a.altDeg, az: a.azDeg });
       i++;
     }
     const t = aa(f.epochMs);
     todayObs.alt = t.altDeg;
     todayObs.az = t.azDeg;
-    todayObs.up = t.altDeg >= 0;
+    todayObs.up = !isBelowHorizon(t.altDeg);
     for (const kd of [2, 3] as Kind[]) {
       dirOf(tmp, 0, t.altDeg, t.azDeg);
       obsFig.pos.set(tmp, i * 3);
       obsFig.kind[i] = kd;
-      obsFig.alpha[i] = t.altDeg >= 0 ? 1 : 0.45;
+      obsFig.alpha[i] = todayObs.up ? 1 : 0.45;
       i++;
     }
     obsFig.count = i;
@@ -355,7 +356,7 @@ export function createAnalemma(ctx: DemoContext): AnalemmaLayer {
     if (!on || !currentSettings().labels.sun) return false;
     if (f.mode === "observer") {
       const l = obsKeyLabels[k];
-      if (!obsFig.group.visible || !l || l.alt < 0) return false;
+      if (!obsFig.group.visible || !l || isBelowHorizon(l.alt)) return false;
       dirOf(tmp, 0, l.alt, l.az);
       out.set(tmp[0]!, tmp[1]!, tmp[2]!);
       return true;
