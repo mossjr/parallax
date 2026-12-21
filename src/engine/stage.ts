@@ -7,6 +7,7 @@ import { EarthMesh } from "./earth";
 import { easeInOutCubic, smoothstep } from "./flight";
 import { LabelLayer } from "./labels";
 import { morphFrame, type MorphFrame } from "./morph";
+import { ObserverReference } from "./observer-reference";
 import { ObserverGround, observerFromFlatSky, observerFromGlobeSky } from "./observer";
 import { pickSurface } from "./picking";
 import { flatModelOf } from "../core/flat-models";
@@ -339,7 +340,11 @@ export class Stage implements StageApi {
   private skyRefAngle = 0;
   private readonly skyRefQ = new THREE.Quaternion();
   private static readonly Y_AXIS = new THREE.Vector3(0, 1, 0);
-  setReferenceFrame(frame: "earth" | "stars"): void {
+  /** Moon face "Reference: Observer": the outside camera rides with the observer (observer-reference.ts). */
+  private readonly obsRef = new ObserverReference();
+  private readonly obsFrame: MorphFrame = { position: { x: 0, y: 0, z: 0 }, east: { x: 0, y: 0, z: 0 }, north: { x: 0, y: 0, z: 0 }, up: { x: 0, y: 0, z: 0 } };
+  setReferenceFrame(frame: "earth" | "stars" | "observer"): void {
+    this.obsRef.set(frame === "observer");
     const on = frame === "stars";
     if (this.skyRef && !on && this.skyRefG0 !== null) {
       const a = Math.atan2(Math.sin(this.skyRefAngle), Math.cos(this.skyRefAngle)); // the short way round
@@ -642,7 +647,7 @@ export class Stage implements StageApi {
     const placeChanged = !this.lastPlace || next.place.lat !== this.lastPlace.lat || next.place.lon !== this.lastPlace.lon;
     if (placeChanged) {
       this.lastPlace = { lat: next.place.lat, lon: next.place.lon };
-      if (next.placeMotion === "follow") {
+      if (next.placeMotion === "follow" || (this.obsRef.isOn && this.cam.mode === "outside")) {
         // the observer is moving along a path (Demo 3): the pin and frame move with it, with no fly-to. From outside the camera stays
         // where it is, so the viewer watches the pin travel; standing on the ground the camera is the observer, so it goes along.
         if (this.cam.mode !== "outside") this.cam.focus = { lat: next.place.lat, lon: next.place.lon };
@@ -839,6 +844,14 @@ export class Stage implements StageApi {
       const c = this.cam.camera;
       c.position.applyQuaternion(this.skyRefQ);
       c.quaternion.premultiply(this.skyRefQ);
+      c.updateMatrixWorld();
+    }
+    // Reference: Observer. After the camera and any sky turn: slide and turn it with the observer so the pin keeps its place on the screen and its up its way up (outside view only).
+    const ride = this.obsRef.active ? this.obsRef.step(mode === "outside" ? this.surfaceFrame(s.place.lat, s.place.lon, this._morph, this.obsFrame) : null, dt, reduced) : null;
+    if (ride !== null) {
+      const c = this.cam.camera;
+      c.position.applyQuaternion(ride.quat).add(ride.pos);
+      c.quaternion.premultiply(ride.quat);
       c.updateMatrixWorld();
     }
     const observer = mode === "observer";
