@@ -206,6 +206,9 @@ def gen(path):
         w0 = -np.cross(np.array([0, 2.0, 0]), x)
         runs.append(dict(name=f"discspin|{rr}", surface="disc", p=list(x), w=list(w0), omega=[0.0, 2.0, 0.0], gamma=0.9, balanced=True, steps=600, dt=1 / 120, recordEvery=60))
         runs.append(dict(name=f"discEuler|{rr}", surface="disc", p=list(x), w=[0, 0, 0], omega=[0.0, 2.0, 0.0], alpha=[0.0, 2.0 / 1e-5, 0.0], gamma=0, balanced=True, steps=1, dt=1e-5, recordEvery=1))
+    # 8 disc inertial circle: period pi/Omega at every radius (11.97 h on the real clock)
+    for rr in (0.0, 0.5, 1.0, 1.6):
+        runs.append(dict(name=f"disccircle|{rr}", surface="disc", p=[rr, 0.0, 0.3], w=[0.002, 0.0, 0.0], omega=[0.0, 1.0, 0.0], gamma=0, balanced=True, steps=int(round(1.5 * math.pi / 0.01)), dt=0.01, recordEvery=1))
     sc = dict(discCen=[[7.2921159e-5, 20015.1], [7.2921159e-5, 12742.0], [7.2921159e-5, 6371.0088]], runs=runs,
               lifeGrid=[[a, f] for a in (-0.1, 0, 0.1, 0.25, 0.5, 0.75, 2.5, 2.6, 3.0, 3.4, 3.5, 4) for f in (1.0, 0.5, 0.17365, 0.087, 0.0, -0.5)],
               coriolisCases=[dict(omega=list(OM * 1.7), p=list(unit(l, 33))) for l in (10, 30, 60, -30, 0, 90, -90)] + [dict(omega=[0.4, -0.3, 0.8], p=list(unit(17, 50)))],
@@ -434,6 +437,22 @@ def check(scen_path, out_path):
             mine = res[r["name"]]["rec"][-1]
             sp = np.linalg.norm(mine["w"]); want = np.linalg.norm(w) * math.exp(-g * mine["t"])
             ok(abs(sp - want) / want < 5e-3, f"{r['name']}: |w| after {mine['t']:.0f} s = {sp:.5f}, exp(-gamma t) gives {want:.5f}")
+
+    print("\n-- disc inertial circle: period pi/Omega at every radius --")
+    for r in sc["runs"]:
+        if r["name"].startswith("disccircle|"):
+            rec = res[r["name"]]["rec"]
+            ang = [math.atan2(m["w"][2], m["w"][0]) for m in rec]
+            un = [ang[0]]
+            for v in ang[1:]:
+                un.append(un[-1] + ((v - un[-1] + math.pi) % (2 * math.pi) - math.pi))
+            T = None
+            for i in range(1, len(un)):
+                if abs(un[i] - un[0]) >= 2 * math.pi:
+                    f = (2 * math.pi - abs(un[i - 1] - un[0])) / (abs(un[i] - un[0]) - abs(un[i - 1] - un[0])); T = rec[i - 1]["t"] + f * (rec[i]["t"] - rec[i - 1]["t"]); break
+            sp = [math.hypot(m["w"][0], m["w"][2]) for m in rec]
+            real_h = T / math.pi * 11.9672 if T else None
+            ok(T is not None and abs(T / math.pi - 1) < 1e-4 and max(sp) - min(sp) < 1e-12, f"{r['name']}: full heading turn after {T:.5f} (pi = {math.pi:.5f}), = {real_h:.3f} h on the real clock, speed constant to {max(sp) - min(sp):.0e}; sense {'counter-clockwise' if un[-1] > un[0] else 'clockwise'} in (x, z)")
 
     print("\nFAILURES:", fails)
     return fails
