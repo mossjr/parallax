@@ -79,6 +79,9 @@ export function flatNote(model: FlatModelId | unknown, bodies: readonly FlatBody
 /** The bodies a module reads from the flat side. */
 export const bodiesOf = (m: FlatModuleId): readonly FlatBody[] => FLAT_MODULE_BODIES[m];
 
+/** The note cards for a model and the bodies a screen reads (null on the monopole and where every cell is stated). */
+export const flatNoteCard = (model: FlatModelId | unknown, bodies: readonly FlatBody[]): HTMLElement | null => card(flatNote(model, bodies));
+
 function card(n: FlatNote): HTMLElement | null {
   if (!n.whatIf && n.notStated.length === 0) return null;
   const root = el("div", { class: "fm-notes" });

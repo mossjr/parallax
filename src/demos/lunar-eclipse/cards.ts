@@ -6,6 +6,7 @@ import { moonView } from "../../core/moon";
 import { LUNAR_ECLIPSES, contactMs, greatestMs } from "../../core/eclipses";
 import { formatDistance } from "../../core/units";
 import { currentUnits } from "../../app/units";
+import { flatNoteCard, gateOf } from "../../app/flatGate";
 import { clear, el, safeLink } from "../../ui/dom";
 import { icon } from "../../ui/icons";
 import {
@@ -177,6 +178,12 @@ export function flatCard(claims: readonly { text: string; sources: readonly Sour
     positions,
     setPositions(e, chips, observers, flat) {
       clear(positions);
+      // D71: the Sun and the Moon are shown only where the map's sources (or our labelled what-if) place them; the eclipse shadow nowhere
+      const gSun = gateOf(flat.model, "sun");
+      const gMoon = gateOf(flat.model, "moon");
+      const notes = flatNoteCard(flat.model, ["sun", "moon", "eclipse-shadow"]);
+      if (notes) positions.append(notes);
+      if (!gSun.shows || !gMoon.shows) return; // the card above says why: no Sun and Moon positions, so no table
       const rows: string[][] = [];
       for (const c of chips) {
         const t = c.nasaMs;

@@ -1,5 +1,6 @@
 import type { Control, SharedState, Store } from "../contracts/app";
 import type { PhotoRecord, SkyCoreApi } from "../contracts/core";
+import { SAYS_NOTHING, gateNow } from "./flatGate";
 import { clear, el } from "../ui/dom";
 import { icon } from "../ui/icons";
 
@@ -151,10 +152,12 @@ export function photoControl(photos: readonly PhotoRecord[], core: SkyCoreApi, s
         if (p.demo === "moon-face" && Number.isFinite(t) && p.lat !== undefined && p.lon !== undefined) {
           const at = { lat: p.lat, lon: p.lon };
           const g = core.moonView(at, t).rollDeg;
-          const fl = core.flatMoonView(at, t, state.get().flat).rollDeg;
+          // the Moon's tilt needs a stated face rule (D71): on a flat map that has none the card says so and shows no number
+          const flatSays = gateNow(state.get(), "moon-face").shows;
+          const fl = flatSays ? core.flatMoonView(at, t, state.get().flat).rollDeg : 0;
           const sg = (v: number): string => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(0)}°`;
           pred.textContent =
-            `At the time and place of this photo: Globe model predicts ${sg(g)}, Flat model predicts ${sg(fl)}` +
+            `At the time and place of this photo: Globe model predicts ${sg(g)}, Flat model predicts ${flatSays ? sg(fl) : SAYS_NOTHING.toLowerCase()}` +
             (p.moonRollDeg !== undefined ? `, photo shows about ${sg(p.moonRollDeg)} (our estimate from the image, ±10°).` : ".");
           pred.hidden = false;
         } else pred.hidden = true;

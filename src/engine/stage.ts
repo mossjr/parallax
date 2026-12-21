@@ -6,7 +6,7 @@ import { CameraController } from "./camera";
 import { EarthMesh } from "./earth";
 import { easeInOutCubic, smoothstep } from "./flight";
 import { LabelLayer } from "./labels";
-import { morphFrame } from "./morph";
+import { morphFrame, type MorphFrame } from "./morph";
 import { ObserverGround, observerFromFlatSky, observerFromGlobeSky } from "./observer";
 import { pickSurface } from "./picking";
 import { flatModelOf } from "../core/flat-models";
@@ -712,20 +712,29 @@ export class Stage implements StageApi {
     this.pin.frustumCulled = false;
   }
 
+  /**
+   * A ground point's position and east / north / up at this morph on the map showing (the globe at 0, the chosen flat map at 1): what the pin, a ring on the ground, a label above a place
+   * and a sightline all stand on. The monopole's is `morphFrame` as ever; another map adds its own offset and frame (D61).
+   */
+  surfaceFrame(lat: number, lon: number, t: number = this._morph, out?: MorphFrame): MorphFrame {
+    const f = morphFrame(lat, lon, t, out, umbrellaScale(this.flatMapNow, this.discScaleNow));
+    if (this.flatMapNow !== null && t > 0) {
+      this.mapShiftFn(lat, lon, t, this.shiftOut2);
+      f.position.x += this.shiftOut2.x;
+      f.position.z += this.shiftOut2.z;
+      if (!isUmbrellaMap(this.flatMapNow)) {
+        this.mapFrameFn(lat, lon, this.pinFrame);
+        blendPinFrame(f, this.pinFrame, t);
+      }
+    }
+    return f;
+  }
+
   private placePin(s: Readonly<SharedState>): void {
     const mode = this.cam.mode;
     this.pin.visible = mode !== "observer" && mode !== "title" && !this.pinHidden;
     if (!this.pin.visible) return;
-    const f = morphFrame(s.place.lat, s.place.lon, this._morph, undefined, umbrellaScale(this.flatMapNow, this.discScaleNow));
-    if (this.flatMapNow !== null && this._morph > 0) {
-      this.mapShiftFn(s.place.lat, s.place.lon, this._morph, this.shiftOut2);
-      f.position.x += this.shiftOut2.x;
-      f.position.z += this.shiftOut2.z;
-      if (!isUmbrellaMap(this.flatMapNow)) {
-        this.mapFrameFn(s.place.lat, s.place.lon, this.pinFrame);
-        blendPinFrame(f, this.pinFrame, this._morph);
-      }
-    }
+    const f = this.surfaceFrame(s.place.lat, s.place.lon, this._morph);
     // free orbit can take the camera round to the far side: the pin is not drawn through the model from there (it is only drawn over the surface)
     const cam = this.cam.camera.position;
     const toCam = this.tmpDir.set(cam.x - f.position.x, cam.y - f.position.y, cam.z - f.position.z);

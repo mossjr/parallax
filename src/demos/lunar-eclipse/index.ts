@@ -12,7 +12,8 @@ import { selenelionAt } from "../../core/selenelion";
 import { selenelionFor } from "../../core/selenelion-presets";
 import { gmstDeg } from "../../core/time";
 import { formatDistance } from "../../core/units";
-import { discSection } from "../../app/shared";
+import { discSection, flatMapSelectorSection } from "../../app/shared";
+import { SAYS_NOTHING, gateNow } from "../../app/flatGate";
 import { currentUnits } from "../../app/units";
 import { el, clear } from "../../ui/dom";
 import { flatMoonRadius, loadMoonTexture } from "../moon-face/body";
@@ -250,6 +251,7 @@ function create(ctx: DemoContext): DemoInstance {
       danjon,
       edgeLine,
       discSection: discSection(state, ctx.panel, { observer: true }),
+      flatMapSection: flatMapSelectorSection(state),
       pickerHost,
       readoutRoot: readout.root,
       contactHost,
@@ -331,7 +333,7 @@ function create(ctx: DemoContext): DemoInstance {
       tsFit = null;
     }
     const e = ts.e;
-    const key = `${epoch}|${flatModel}|${m.toFixed(3)}|${enlargement}|${danjon}|${edgeLine}|${e.toFixed(4)}|${ts.veil.toFixed(2)}|${observers.length}|${s.flat.sunHeightKm}|${(stage.discScale ?? 1).toFixed(4)}`;
+    const key = `${epoch}|${flatModel}|${m.toFixed(3)}|${enlargement}|${danjon}|${edgeLine}|${e.toFixed(4)}|${ts.veil.toFixed(2)}|${observers.length}|${s.flat.sunHeightKm}|${s.flat.model ?? "monopole"}|${(stage.discScale ?? 1).toFixed(4)}`;
     const changed = key !== dirtyKey || tsMoving;
     if (changed) {
       dirtyKey = key;
@@ -342,7 +344,7 @@ function create(ctx: DemoContext): DemoInstance {
       const mp = moonScenePole(epoch);
       const fp = flatMoonPosition(epoch, s.flat);
       const fr = flatMoonRadius(resolveMoonParams(s.flat).moonDiameterKm);
-      outside?.update({ geometry: geo, morph: m, moonDirScene: md, moonPoleScene: mp, flatMoon: { position: fp, radius: fr }, observers, discScale: stage.discScale ?? 1 });
+      outside?.update({ geometry: geo, morph: m, moonDirScene: md, moonPoleScene: mp, flatMoon: gateNow(s, "moon").shows ? { position: fp, radius: fr } : null, observers, discScale: stage.discScale ?? 1, surfacePoint: (la, lo, t) => stage.surfacePoint?.(la, lo, t) ?? { x: 0, y: 0, z: 0 } });
       // who can see it: the tint where the Moon is above the horizon (globe only; it fades out with the morph)
       stage.uniforms.uMoonDir.value.set(md[0], md[1], md[2]);
       stage.uniforms.uMoonRegion.value = 1;
@@ -366,13 +368,20 @@ function create(ctx: DemoContext): DemoInstance {
         const t = tiles.get(o.id);
         if (!t) continue;
         const n = tileAt(o, epoch, model, s.flat, enlargement, ec.deltaTSeconds);
+        // D71: on the flat model the Moon's place needs a stated (or what-if) Moon, its face a stated face rule; the shadow is never drawn
+        const noMoon = flatModel && !gateNow(s, "moon").shows;
+        const noFace = flatModel && !gateNow(s, "moon-face").shows;
+        t.setHidden(noMoon);
+        t.setFace(!noFace);
         t.show(n, { danjon, edgeLine });
         t.els.name.textContent = o.name;
         t.els.time.textContent = `${localTime(epoch, o.timezone)}${o.timezone === "UTC" ? " UT" : ""}`;
         const v = n.view;
         // with the centre just under the horizon but the top of the disc lifted into view by refraction (a selenelion), say both
         const lifted = n.moonUp && v.altDeg < 0;
-        t.els.alt.textContent = lifted
+        t.els.alt.textContent = noMoon
+          ? SAYS_NOTHING
+          : lifted
           ? `Moon's centre ${Math.abs(v.altDeg).toFixed(1)}\u00b0 below the horizon; the top of the disc is seen ${Math.max(0, n.topApparentAltDeg ?? 0).toFixed(2)}\u00b0 above it after refraction`
           : n.moonUp
             ? `Moon ${Math.round(v.altDeg)}\u00b0 above the horizon, azimuth ${Math.round(v.azDeg)}\u00b0`

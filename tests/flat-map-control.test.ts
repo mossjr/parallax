@@ -211,7 +211,7 @@ describe("neutral words and the pill", () => {
     expect(src("src/app/shell.ts")).not.toMatch(/setFlatMapsEnabled\(false\)/);
     expect(src("src/app/shell.ts")).toMatch(/setFlatMapsEnabled\(true\)/);
     // every demo carries the selector, so the map can be changed where it is seen
-    for (const d of ["flights", "star-trails", "sunrise-sunset", "moon-face", "lunar-eclipse"]) expect(src(`src/demos/${d}/${d === "lunar-eclipse" ? "panel" : "index"}.ts`), d).toMatch(/flatMapSelectorSection\(state\)/);
+    for (const d of ["flights", "star-trails", "sunrise-sunset", "moon-face", "lunar-eclipse"]) expect(src(`src/demos/${d}/index.ts`), d).toMatch(/flatMapSelectorSection\(state\)/);
     expect(src("src/engine/stage.ts")).toMatch(/next\.flat\.model !== prev\.flat\.model\) this\.applyFlatMap\(\)/);
     expect(src("src/ui/settingsSheet.ts")).toMatch(/buildFlatMapRow/);
     // the shared Flat map is saved nowhere but through the binding

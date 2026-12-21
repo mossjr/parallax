@@ -2,7 +2,9 @@ import * as THREE from "three";
 import type { DemoContext, DemoInstance, DemoModule, FrameInfo, PanelSection } from "../../contracts/app";
 import type { MoonFaceRule, MoonView, Place } from "../../contracts/core";
 import { currentSettings, setLabelPref } from "../../app/settings";
-import { discSection, pickedPlace } from "../../app/shared";
+import { discSection, flatMapSelectorSection, pickedPlace } from "../../app/shared";
+import { SAYS_NOTHING, flatNoteControl, gateNow, whyNot } from "../../app/flatGate";
+import { parseFlatModel } from "../../core/flat-models";
 import { distanceUnit, fmtKm, fmtKmValue, kmSlider, kmToControl } from "../../app/units";
 import { MOON_PARAM_RANGES } from "../../core/ranges";
 import { OBSERVED_MOON_DIAMETER_DEG, MOON_TRUE_SCALE, farSideShare, flatMoonLockAxesAt, moonTrueScale, type MoonTrueScale } from "../../core";
@@ -148,6 +150,7 @@ function create(ctx: DemoContext): DemoInstance {
     ball?.setTexture(t);
     inset?.setTexture(t);
   };
+  const gFaceNow = (s: { flat: { model?: unknown } }): boolean => gateNow(s, "moon-face").shows;
   const setWilson = (on: boolean): void => {
     wilsonOn = on;
     saveWilson(on);
@@ -449,7 +452,7 @@ function create(ctx: DemoContext): DemoInstance {
         kind: "place",
         anchor(out, f) {
           if (!lockOn || f.state.model !== "flat" || f.morph < 0.9 || !(f.mode === "outside" || f.mode === "transition")) return false;
-          const fr = morphFrame(lockPlace.lat, lockPlace.lon, f.morph, frame, stage.discScale ?? 1);
+          const fr = stage.surfaceFrame?.(lockPlace.lat, lockPlace.lon, f.morph, frame) ?? morphFrame(lockPlace.lat, lockPlace.lon, f.morph, frame, stage.discScale ?? 1);
           out.set(fr.position.x + fr.up.x * 0.3, fr.position.y + fr.up.y * 0.3, fr.position.z + fr.up.z * 0.3);
           return true;
         },
@@ -465,6 +468,7 @@ function create(ctx: DemoContext): DemoInstance {
         if (!currentSettings().labels.moon || f.mode !== "observer") return false;
         const v = f.morph < 0.5 ? gView : fView;
         if (!v || v.altDeg < 1) return false;
+        if (f.morph >= 0.5 && !gateNow(f.state, "moon").shows) return false;
         dirFromAltAz(out, v.altDeg, v.azDeg);
         out.multiplyScalar(OBS_R * 0.98);
         return true;
@@ -487,7 +491,7 @@ function create(ctx: DemoContext): DemoInstance {
           kind: "place",
           anchor(out, f) {
             if (!currentSettings().labels.cities || !(f.mode === "outside" || f.mode === "transition")) return false;
-            const fr = morphFrame(p.lat, p.lon, f.morph, frame, stage.discScale ?? 1);
+            const fr = stage.surfaceFrame?.(p.lat, p.lon, f.morph, frame) ?? morphFrame(p.lat, p.lon, f.morph, frame, stage.discScale ?? 1);
             // on the globe, a city on the far side is not named through the Earth
             if (f.morph < 0.5) {
               const c = stage.camera.position;
@@ -653,6 +657,7 @@ function create(ctx: DemoContext): DemoInstance {
           { type: "readout", id: "size-flat", label: "Flat: size now", value: "…", tone: "model-flat" },
           { type: "readout", id: "size-obs", label: "Observed", value: `about ${OBSERVED_MOON_DIAMETER_DEG.toFixed(2)}°`, tone: "observed", hint: "Apparent diameter of the Moon, mean (NASA Moon Fact Sheet)." },
           { type: "readout", id: "turn-flat", label: "Flat: face turned away by", value: "…", tone: "model-flat", hint: "Angle between the middle of the face and the line of sight. Over 90° the face is turned away." },
+          flatNoteControl(state, "moon-face"),
         ],
       },
       {
@@ -685,6 +690,7 @@ function create(ctx: DemoContext): DemoInstance {
         ],
       },
       discSection(state, panel, { observer: true }),
+      flatMapSelectorSection(state),
       {
         id: "params",
         title: "Flat model: the Moon",
@@ -894,16 +900,18 @@ function create(ctx: DemoContext): DemoInstance {
   }
   /** Which controls show: the true-scale button on the globe model, the face lock on the flat model (its place and readouts only while it is on). */
   function syncVisibility(model: "globe" | "flat"): void {
-    const key = `${model}|${lockOn}`;
+    const face = gFaceNow(state.get());
+    const key = `${model}|${lockOn}|${face}`;
     if (key === visKey && visFrames > 4) return;
     if (key !== visKey) visFrames = 0;
     visKey = key;
     visFrames++;
     const flat = model === "flat";
     panel.update("true-scale", { hidden: flat });
-    panel.update("lock-note", { hidden: !flat });
-    panel.update("face-lock", { hidden: !flat });
-    for (const id of ["lock-place", "lock-angle", "lock-far"]) panel.update(id, { hidden: !(flat && lockOn) });
+    // the face lock needs a stated face rule (the monopole's what-if): on another map there is no face to lock (D71)
+    panel.update("lock-note", { hidden: !flat || !face });
+    panel.update("face-lock", { hidden: !flat || !face });
+    for (const id of ["lock-place", "lock-angle", "lock-far"]) panel.update(id, { hidden: !(flat && lockOn && face) });
   }
 
   function findGoodTime(): void {
@@ -924,7 +932,7 @@ function create(ctx: DemoContext): DemoInstance {
   let lastText = 0;
 
   function updatePath(m: number): void {
-    const key = `${placeA.lat},${placeA.lon},${placeB.lat},${placeB.lon}`;
+    const key = `${placeA.lat},${placeA.lon},${placeB.lat},${placeB.lon},${state.get().flat.model ?? "monopole"},${stage.discScale ?? 1}`;
     if (!pathPos || !path) return;
     if (key === pathKey && Math.abs(m - pathMorph) < 1e-3) return;
     pathKey = key;
@@ -932,7 +940,8 @@ function create(ctx: DemoContext): DemoInstance {
     const f: MorphFrame = frame;
     for (let i = 0; i < 200; i++) {
       const g = core.greatCircle(placeA, placeB, i / 199);
-      morphFrame(g.lat, g.lon, m, f, stage.discScale ?? 1);
+      if (stage.surfaceFrame) stage.surfaceFrame(g.lat, g.lon, m, f);
+      else morphFrame(g.lat, g.lon, m, f, stage.discScale ?? 1);
       pathPos[i * 3] = f.position.x + f.up.x * 0.006;
       pathPos[i * 3 + 1] = f.position.y + f.up.y * 0.006;
       pathPos[i * 3 + 2] = f.position.z + f.up.z * 0.006;
@@ -955,11 +964,17 @@ function create(ctx: DemoContext): DemoInstance {
 
     const place = state.get().place;
     gView = core.moonView(place, f.epochMs);
-    fView = core.flatMoonView(place, f.epochMs, s.flat, lockOn ? lockPlace : null);
+    fView = core.flatMoonView(place, f.epochMs, s.flat, lockOn && gFaceNow(s) ? lockPlace : null);
     const m = f.morph;
     const view = m < 0.5 ? gView : fView;
+    // D71: the flat Moon is drawn only where a source (or our labelled what-if) places it; its face and tilt only where the face rule is stated (the monopole)
+    const gMoon = gateNow(s, "moon");
+    const gFace = gateNow(s, "moon-face");
+    const flatSide = m >= 0.5;
     inset?.setObserverDock(f.mode === "observer");
-    inset?.show(view, OBSERVED_MOON_DIAMETER_DEG);
+    inset?.setHidden(flatSide && !gFace.shows);
+    if (!(flatSide && !gFace.shows)) inset?.show(view, OBSERVED_MOON_DIAMETER_DEG);
+    ball?.setTexture(flatSide && !gFace.shows ? null : (wilsonOn && wilsonTex ? wilsonTex : texture));
 
     // ---- the drawn Moon, outside
     moonPositionFor(m, f.epochMs, moonPos);
@@ -972,7 +987,7 @@ function create(ctx: DemoContext): DemoInstance {
     const radius = Math.exp((1 - m) * Math.log(rGlobe) + m * Math.log(rFlat));
     const outside = f.mode === "outside" || f.mode === "transition";
     if (locator && heightLine && heightPos) {
-      const show = outside && m > 0.9;
+      const show = outside && m > 0.9 && gMoon.shows;
       const ringOn = (show && magnify <= 1) || (ts.running && ts.e > 0.8);
       locator.visible = ringOn;
       heightLine.visible = show;
@@ -991,7 +1006,7 @@ function create(ctx: DemoContext): DemoInstance {
       }
     }
     if (ball) {
-      ball.group.visible = f.mode === "outside" || f.mode === "transition";
+      ball.group.visible = (f.mode === "outside" || f.mode === "transition") && (!flatSide || gMoon.shows);
       ball.group.position.copy(moonPos);
       ball.setRadius(radius);
       const dG = core.moonSceneDirection(f.epochMs);
@@ -1051,7 +1066,7 @@ function create(ctx: DemoContext): DemoInstance {
       lockMarker.visible = on;
       lockLine.visible = on;
       if (on) {
-        const fr = morphFrame(lockPlace.lat, lockPlace.lon, m, frame, stage.discScale ?? 1);
+        const fr = stage.surfaceFrame?.(lockPlace.lat, lockPlace.lon, m, frame) ?? morphFrame(lockPlace.lat, lockPlace.lon, m, frame, stage.discScale ?? 1);
         const px = fr.position.x + fr.up.x * 0.012;
         const py = fr.position.y + fr.up.y * 0.012;
         const pz = fr.position.z + fr.up.z * 0.012;
@@ -1079,14 +1094,19 @@ function create(ctx: DemoContext): DemoInstance {
         const d = core.moonSceneDirection(f.epochMs);
         sprG.object.position.set(c * d[0] + sn * d[2], d[1], -sn * d[0] + c * d[2]);
         sprG.setAngularDiameterRad(gView.angularDiameterDeg * DEG);
-        sprF.object.position.set(c * moonFlat(f)[0] + sn * moonFlat(f)[2], moonFlat(f)[1], -sn * moonFlat(f)[0] + c * moonFlat(f)[2]);
+        // the flat layer is turned by stage.flatSkyTurn (none on the bi-polar map and the rectangle), so the Moon, fixed to the Earth's frame, is put in with the opposite of that
+        const gf = stage.flatSkyTurn ?? g;
+        const cf = Math.cos(gf);
+        const sf = Math.sin(gf);
+        sprF.object.position.set(cf * moonFlat(f)[0] + sf * moonFlat(f)[2], moonFlat(f)[1], -sf * moonFlat(f)[0] + cf * moonFlat(f)[2]);
+        sprF.object.visible = gateNow(s, "moon").shows;
         sprF.setPhysicalDiameter(core.resolveMoonParams(s.flat).moonDiameterKm / R_KM);
       }
     }
 
     // ---- path, sightline, the observer's up
     updatePath(m);
-    const pf = morphFrame(place.lat, place.lon, m, pinFrame, stage.discScale ?? 1);
+    const pf = stage.surfaceFrame?.(place.lat, place.lon, m, pinFrame) ?? morphFrame(place.lat, place.lon, m, pinFrame, stage.discScale ?? 1);
     if (sight && sightPos) {
       sightPos[0] = pf.position.x;
       sightPos[1] = pf.position.y;
@@ -1095,7 +1115,7 @@ function create(ctx: DemoContext): DemoInstance {
       sightPos[4] = moonPos.y;
       sightPos[5] = moonPos.z;
       (sight.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
-      sight.visible = f.mode === "outside" || f.mode === "transition";
+      sight.visible = (f.mode === "outside" || f.mode === "transition") && (m < 0.5 || gMoon.shows);
     }
     if (upArrow && upPos) {
       const L = 0.42;
@@ -1130,7 +1150,7 @@ function create(ctx: DemoContext): DemoInstance {
     let occ = occSight;
     if (f.mode === "outside" || f.mode === "transition") {
       const cp = stage.camera.position;
-      occ = Math.max(occ, core.earthOcclusion([cp.x, cp.y, cp.z], [moonPos.x, moonPos.y, moonPos.z], m));
+      occ = Math.max(occ, core.earthOcclusion([cp.x, cp.y, cp.z], [moonPos.x, moonPos.y, moonPos.z], m, stage.discScale ?? 1, parseFlatModel(s.flat.model)));
     }
     occNow = occ;
     stage.setEarthOpacity(1 - 0.78 * occ);
@@ -1170,15 +1190,19 @@ function create(ctx: DemoContext): DemoInstance {
     lastText = now;
     const p = core.resolveMoonParams(s.flat);
     panel.update("tilt-globe", { value: `${fmtSigned(gView.rollDeg)}` });
-    panel.update("tilt-flat", { value: `${fmtSigned(fView.rollDeg)}` });
+    // every flat number goes through the matrix (D71): the Moon's place and size where the Moon is stated or a what-if, its face and tilt only where the face is
+    const gM = gateNow(s, "moon");
+    const gF = gateNow(s, "moon-face");
+    const NONE = SAYS_NOTHING;
+    panel.update("tilt-flat", { value: gF.shows ? `${fmtSigned(fView.rollDeg)}` : NONE, hint: gF.shows ? undefined : whyNot(gF) });
     panel.update("alt-globe", { value: fmtAlt(gView.altDeg) });
-    panel.update("alt-flat", { value: fmtAlt(fView.altDeg) });
+    panel.update("alt-flat", { value: gM.shows ? fmtAlt(fView.altDeg) : NONE, hint: gM.shows ? undefined : whyNot(gM) });
     panel.update("size-globe", { value: `${gView.angularDiameterDeg.toFixed(2)}°` });
-    panel.update("size-flat", { value: `${fView.angularDiameterDeg.toFixed(2)}°` });
-    panel.update("turn-flat", { value: `${fView.faceOffsetDeg.toFixed(0)}°` });
+    panel.update("size-flat", { value: gM.shows ? `${fView.angularDiameterDeg.toFixed(2)}°` : NONE });
+    panel.update("turn-flat", { value: gF.shows ? `${fView.faceOffsetDeg.toFixed(0)}°` : NONE });
     if (lockOn) {
-      panel.update("lock-angle", { value: `${fView.faceOffsetDeg.toFixed(0)}°` });
-      panel.update("lock-far", { value: `${Math.round(farSideShare(fView.faceOffsetDeg) * 100)}%` });
+      panel.update("lock-angle", { value: gF.shows ? `${fView.faceOffsetDeg.toFixed(0)}°` : NONE });
+      panel.update("lock-far", { value: gF.shows ? `${Math.round(farSideShare(fView.faceOffsetDeg) * 100)}%` : NONE });
     }
     panel.update("globe-dist", { value: fmtKm(gView.distanceKm, 0) });
     panel.update("find-note", { value: findNote || `${new Date(f.epochMs).toISOString().slice(0, 16).replace("T", " ")} UT` });

@@ -245,6 +245,8 @@ export interface StageApi {
    * (the map's frame at the place, not always the monopole's), and `foldToObserver`, which moves an x on the periodic rectangle to the east-west copy nearest the observer (D70; other maps unchanged).
    */
   /** Where a ground point is at this morph on the map showing, scene units (the CPU twin of the Earth's vertex shader). */
+  /** A ground point's position and east / north / up at this morph on the map showing: what a pin, a ring, a label or a sightline stands on. */
+  surfaceFrame?(lat: number, lon: number, t?: number, out?: { position: { x: number; y: number; z: number }; east: { x: number; y: number; z: number }; north: { x: number; y: number; z: number }; up: { x: number; y: number; z: number } }): { position: { x: number; y: number; z: number }; east: { x: number; y: number; z: number }; north: { x: number; y: number; z: number }; up: { x: number; y: number; z: number } };
   surfacePoint?(lat: number, lon: number, t?: number, out?: { x: number; y: number; z: number }): { x: number; y: number; z: number };
   observerFlatMatrix?(lat: number, lon: number, out: import("three").Matrix4): import("three").Matrix4;
   foldToObserver?(x: number, lat: number, lon: number): number;
