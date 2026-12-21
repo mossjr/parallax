@@ -24,7 +24,7 @@ describe("the registry is well formed", () => {
       expect(s.author.length, s.id).toBeGreaterThan(2);
       expect(["globe", "flat", "data"], s.id).toContain(s.side);
     }
-    expect(SOURCES_REVIEWED).toBe("2026-12-18");
+    expect(SOURCES_REVIEWED).toBe("2026-12-21");
     expect(ERROR_CONTACT).toBe("info@seriousgoosemedia.com");
   });
   it("both models are represented, with primary sources for the flat one (Rowbotham 1865 and 1881, the Gleason map and patent) and the Flat Earth Wiki pages", () => {
@@ -64,7 +64,8 @@ describe("the registry is well formed", () => {
       if (c.quote) expect(words(c.quote), c.id).toBeLessThan(25);
       if (c.side === "flat") expect(c.quote, c.id).toBeTruthy();
     }
-    const all = JSON.stringify({ SOURCES, CLAIMS, FLAT_HEIGHT_CHOICE });
+    // a URL is an identifier, not our wording (a news article's own address may contain a word the tone rule bans), so addresses are left out of this check
+    const all = JSON.stringify({ SOURCES, CLAIMS, FLAT_HEIGHT_CHOICE }, (k, v) => (k === "url" ? undefined : v));
     for (const bad of ["impossible", "debunk", "hoax", "ridiculous", "absurd", "stupid", "conspiracy", "crank"]) expect(all.toLowerCase(), bad).not.toContain(bad);
   });
   it("demos see the claims for them (and the shared ones); the Moon demo has both models' diameters and heights", () => {

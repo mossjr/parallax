@@ -62,6 +62,8 @@ export interface FlatParams {
    * Range -75 to 90. Resolve with disc-scale.flatK(params).
    */
   matchLatDeg?: number;
+  /** The flat model (ARCHITECTURE 6.11, D60): which flat map the flat side uses. Optional; undefined = "monopole". Resolve with core/flat-models.flatModelOf(params). */
+  model?: "monopole" | "bipolar" | "periodic" | "plane";
   /** The scale actually drawn this frame while the engine eases the disc to a new one (the sky and the ground move together). Wins over matchLatDeg. Callers other than the engine leave it out. */
   discK?: number;
 }
