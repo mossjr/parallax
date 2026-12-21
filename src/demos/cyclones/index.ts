@@ -73,6 +73,7 @@ function create(ctx: DemoContext): DemoInstance {
   let surface: SimSurface | null = "globe";
   let lastKey = "";
   let hasGrabbed = false;
+  let placeBefore: ReturnType<typeof state.get>["place"] | null = null;
   if (import.meta.env?.DEV) (window as unknown as Record<string, unknown>)["__cyclones"] = { sim, rings, layer };
 
   // ---- what the chosen model gives (the module draws air on the globe and on the monopole disc and the plane; the other maps say nothing)
@@ -387,6 +388,9 @@ function create(ctx: DemoContext): DemoInstance {
     if (mode !== "reality") { mode = "reality"; reference = "earth"; sim.cfg.mode = "reality"; rebuild(); syncPanelControls(); }
     preset = st;
     const p = stormSeed(st);
+    // turn the view to the storm (the demo has no pin, so the shared place only steers the camera); the viewer's own place is put back on exit
+    if (!placeBefore) placeBefore = state.get().place;
+    state.set({ place: { name: st.name, region: "", lat: p.lat, lon: p.lon, timezone: "UTC" } });
     const s = addSeedAt(p.lat, p.lon, st);
     if (s) s.ageS = 0;
     presetPaint();
@@ -653,6 +657,7 @@ function create(ctx: DemoContext): DemoInstance {
       stage.setDragHandler?.(null);
     },
     dispose() {
+      if (placeBefore) state.set({ place: placeBefore });
       stage.layers.earth.userData["noBackdrop"] = false;
       stage.setPinVisible?.(true);
       layer.dispose();
