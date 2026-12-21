@@ -303,6 +303,17 @@ export class Stage implements StageApi {
     this.requestRender();
   }
 
+  /** Star trails "Reference": 'stars' turns the OUTSIDE camera with the sky, so the stars hold still and the model turns under them. */
+  private skyRef = false;
+  private skyRefG0: number | null = null;
+  private readonly skyRefQ = new THREE.Quaternion();
+  private static readonly Y_AXIS = new THREE.Vector3(0, 1, 0);
+  setReferenceFrame(frame: "earth" | "stars"): void {
+    this.skyRef = frame === "stars";
+    this.skyRefG0 = null;
+    this.requestRender();
+  }
+
   /** Demo 4: the disc's scale k (0.05 to 1), eased like the Earth opacity. The globe never changes. */
   setDiscScale(k: number): void {
     this.discScaleT = Math.max(0.05, Math.min(1, Number.isFinite(k) ? k : 1));
@@ -600,6 +611,16 @@ export class Stage implements StageApi {
     this.cam.discScale = this.discScaleNow;
     this.cam.update(dt, m, this.lookT);
     const mode = this.cam.mode;
+    if (this.skyRef && mode === "outside") {
+      // the sky layers turn by -gmst about the polar axis (layout); turning the camera by the same amount since the toggle holds the stars still
+      const g = this.uniforms.uGmst.value;
+      if (this.skyRefG0 === null) this.skyRefG0 = g;
+      this.skyRefQ.setFromAxisAngle(Stage.Y_AXIS, -(g - this.skyRefG0));
+      const c = this.cam.camera;
+      c.position.applyQuaternion(this.skyRefQ);
+      c.quaternion.premultiply(this.skyRefQ);
+      c.updateMatrixWorld();
+    } else this.skyRefG0 = null;
     const observer = mode === "observer";
     this.earth.setMorph(m);
     // the Earth ghost (Demo 3): eased, so a Moon crossing the limb does not flicker

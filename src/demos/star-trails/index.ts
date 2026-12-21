@@ -83,6 +83,8 @@ function create(ctx: DemoContext): DemoInstance {
 
   const runLabel = (playing: boolean): string => (playing ? "Stop" : "Start");
 
+  let reference: "earth" | "stars" = "earth";
+  scope.onDispose(() => stage.setReferenceFrame?.("earth"));
   const sections = (): PanelSection[] => {
     const s = state.get();
     return [
@@ -101,6 +103,22 @@ function create(ctx: DemoContext): DemoInstance {
               const t = state.get().time;
               ctx.audio.sfx("toggle");
               state.set({ time: { ...t, playing: !t.playing } });
+            },
+          },
+          {
+            type: "segmented",
+            id: "reference",
+            label: "Reference",
+            hint: "Outside view only.",
+            options: [
+              { value: "earth", label: "Earth" },
+              { value: "stars", label: "Stars" },
+            ],
+            value: reference,
+            onChange: (v: string) => {
+              reference = v === "stars" ? "stars" : "earth";
+              ctx.audio.sfx("toggle");
+              stage.setReferenceFrame?.(reference);
             },
           },
           {
@@ -407,7 +425,8 @@ function create(ctx: DemoContext): DemoInstance {
       const arc = arcRadiansForExposure(exposureSec);
       if (f.simDt > 0) grown = Math.min(2 * Math.PI, grown + f.simDt * SIDEREAL_RAD_PER_S);
       exposure = Math.min(grown, arc);
-      sky.setTrailAngle(exposure);
+      const starRef = reference === "stars" && f.mode === "outside";
+      sky.setTrailAngle(starRef ? 0 : exposure); // held against the stars, a star does not trail
       sky.setTrailDetail(stage.fisheyeActive); // five cube faces a frame: draw the trails coarser while the fisheye is on
       if (Number.isNaN(precessAt) || Math.abs(f.epochMs - precessAt) > 20 * 86_400_000) {
         precessAt = f.epochMs;
@@ -422,6 +441,7 @@ function create(ctx: DemoContext): DemoInstance {
       lastText = now;
       const playing = f.state.time.playing;
       ctx.panel.update("run", { label: runLabel(playing) });
+      ctx.panel.update("reference", { disabled: f.mode === "observer" });
       ctx.panel.update("turned", { value: (exposure / DEG).toFixed(1) });
       const lat = p.lat;
       const pole = Math.abs(lat);
