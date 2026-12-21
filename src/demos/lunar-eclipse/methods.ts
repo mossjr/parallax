@@ -3,6 +3,7 @@
 import type { MethodsBlock } from "../../contracts/app";
 import { ENLARGEMENT_RANGE, EARTH_RADIUS_KM, MOON_RADIUS_KM, SUN_RADIUS_KM } from "../../core/eclipse";
 import { LUNAR_ECLIPSES } from "../../core/eclipses";
+import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM } from "../../core/disc-scale-methods";
 
 const FIRST = LUNAR_ECLIPSES[0]!.id;
 const LAST = LUNAR_ECLIPSES[LUNAR_ECLIPSES.length - 1]!.id;
@@ -144,11 +145,13 @@ export const methods: MethodsBlock = {
       why: "None of the flat model's sources we found gives a size, height or path for the body that eclipses the Moon, so we draw none and add no figure of our own.",
       sources: ["fes-wiki-shadow-object", "fes-wiki-lunar-eclipse-ea", "rowbotham-1881-eclipses-distance"],
     },
+    DISC_SCALE_PARAM,
   ],
   maths: {
     plain:
       "We place the shadow axis on the line from the Sun through the Earth, find how far the Moon is from that axis and how far behind the Earth it is, and compare its distance from the axis with the sizes of the two cones at that distance. The contacts are the moments those two are equal. We then project the shadow onto the Moon's disc as each observer sees it.",
     formulas: [
+      DISC_SCALE_FORMULA,
       { label: "Where the Moon is in the shadow", text: "a = M · s;  ρ = | M − a s |", where: "M is the vector from the Earth's centre to the Moon, s the unit vector from the Sun through the Earth; a is how far behind the Earth the Moon is and ρ how far from the axis" },
       { label: "Size of the two cones", text: "r_u = k Re − a tan α_u;  r_p = k Re + a tan α_p", where: "sin α_u = (Rs − Re) / D, sin α_p = (Rs + Re) / D; Re the Earth's radius, Rs the Sun's, D the Earth-Sun distance; k = 1 + enlargement, 1.01 by default (Danjon)" },
       { label: "The contacts", text: "P1, P4: ρ = r_p + Rm;  U1, U4: ρ = r_u + Rm;  U2, U3: ρ = r_u − Rm", where: "Rm is the Moon's radius. Greatest eclipse is where ρ is smallest" },
@@ -163,6 +166,7 @@ export const methods: MethodsBlock = {
     sources: ["nasa-le-decade"],
   },
   limits: [
+    DISC_SCALE_LIMIT,
     "Our contact times, computed with our shorter ephemeris, differ from NASA's published ones by up to a minute. We show NASA's times as the published ones and ours beside them.",
     "The colour and brightness of totality are not predicted: the demo draws an illustration of the Danjon scale at a value you choose.",
     "Penumbral shading on the Moon is an approximation of the fraction of the Sun's disc still visible.",

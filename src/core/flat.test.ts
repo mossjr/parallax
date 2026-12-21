@@ -64,7 +64,7 @@ describe("golden tables (ARCHITECTURE 4.6), apex and sun 5000 km", () => {
     expect(D.sunHeightKm).toBeCloseTo(4828.032, 6); // 3,000 mi x 1.609344
     expect(D.sunDiameterKm / 1.609344).toBeCloseTo(32, 12);
     expect(D.sunHeightKm / 1.609344).toBeCloseTo(3000, 9);
-    expect({ ...D, sunHeightKm: 0, sunDiameterKm: 0 }).toEqual({ sunHeightKm: 0, sunDiameterKm: 0, lightRadiusKm: 14153, starApexHeightKm: 5000, starSurface: "dome" });
+    expect({ ...D, sunHeightKm: 0, sunDiameterKm: 0 }).toEqual({ sunHeightKm: 0, sunDiameterKm: 0, lightRadiusKm: 14153, starApexHeightKm: 5000, starSurface: "dome", matchLatDeg: 90 });
     expect(Object.isFrozen(DEFAULT_FLAT_PARAMS)).toBe(true);
     expect(Math.SQRT2 * (Math.PI / 2) * R).toBeCloseTo(14153, 0);
     // overhead at the defaults: 2 atan(25.7495 / 4828.032) = 0.6111 degrees
