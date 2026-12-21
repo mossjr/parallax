@@ -76,3 +76,15 @@ The main figures are geometric (k = 0). An optional note gives the horizon with 
 - The flat model draws no Earth or Moon sphere, so the last two frames show the globe sources' sizes; Methods says so. Whether the flat model should show its own Moon figure there is Vikram's and Aditya's call (the figures are in `flat-figures.ts`).
 - Methods block: written, tested, not wired to the page. Add the section to `scripts/build-methods.ts` and the demos list in `src/app/methods-render.ts` when the demo is routable.
 - `SOURCES_REVIEWED` is now 2026-12-18 (these sources were read today).
+
+## The Mariana Trench cut (scale-2; design and data by Aditya, built by Rohan)
+
+The trench step draws a sideways cut from one bathymetric profile. The numbers are in `src/demos/scale/trench.ts` (112 [latitude, elevation m] pairs, copied unedited from `docs/design/gen/trench_gebco2020.json` on `design-scale`, 9475e40).
+
+- Source: GEBCO_2020 Grid (GEBCO Compilation Group, 2020), 15 arc-second, public domain with acknowledgement. Documentation and terms of use: https://dap.ceda.ac.uk/bodc/gebco/global/gebco_2020/ (both PDFs, URLs in the header of `trench.ts`). Read through the Open Topo Data public API on 2026-12-18. The DOI of the 2020 grid has NOT been checked, so none is quoted.
+- Line: north-south along 142.592 E; 0.01 degree steps (about 1.1 km) from 10.97 to 11.77 N, 0.05 degree (about 5.6 km) outside, 10.20 to 12.50 N. Nothing smoothed or edited. Lowest sample 10,927 m, 8 m above the cited 10,935 m (NOAA, `scale.trench`), which the label and the mark use.
+- Drawing: x px = (lat - 11.37) x 111,195 m x s / 8 from the Deep (south on the left); y = sea surface at that compressed distance + depth x s. Depth is to scale; the ground is compressed x8, said in a tag, on the scale bar and by a second strip with nothing compressed. The sea surface follows the globe curve over the same compressed distance (about 1.3 km down at the south edge).
+- Computed, not cited: wall slopes 5.8 degrees (south) and 8.4 degrees (north) over 44.5 km each side.
+- For Karan: these are constants in `trench.ts` and one limits line in `methods.ts`, not registry claims. Add a source entry (GEBCO_2020 Grid, its terms of use, the NOAA 10,935 m record) in `scale-sources.ts` if you want the quote check to cover them.
+- Not built: Aditya's "real length and how many pixels it is here" second line under the symbol captions (for example "66 m is 2.5 px"). No cited length for the drawn airliner, Concorde, balloon and station exists in core; needs Karan, then one line each in `markerNote`.
+- Not built: the car and the bus "zoomed out a little" (269 and 261 px tall) and standing right of centre. That changes `frameFor` in core (the frame width the card's drop figures refer to), so it is Karan's change.

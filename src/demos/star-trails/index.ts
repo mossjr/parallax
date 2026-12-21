@@ -83,6 +83,9 @@ function create(ctx: DemoContext): DemoInstance {
 
   const runLabel = (playing: boolean): string => (playing ? "Stop" : "Start");
 
+  let reference: "earth" | "stars" = "earth";
+  let trailK = 1; // 0..1, how much of the trail is drawn (eased in and out when the Reference changes)
+  scope.onDispose(() => stage.setReferenceFrame?.("earth"));
   const sections = (): PanelSection[] => {
     const s = state.get();
     return [
@@ -101,6 +104,22 @@ function create(ctx: DemoContext): DemoInstance {
               const t = state.get().time;
               ctx.audio.sfx("toggle");
               state.set({ time: { ...t, playing: !t.playing } });
+            },
+          },
+          {
+            type: "segmented",
+            id: "reference",
+            label: "Reference",
+            hint: "Outside view only.",
+            options: [
+              { value: "earth", label: "Earth" },
+              { value: "stars", label: "Stars" },
+            ],
+            value: reference,
+            onChange: (v: string) => {
+              reference = v === "stars" ? "stars" : "earth";
+              ctx.audio.sfx("toggle");
+              stage.setReferenceFrame?.(reference);
             },
           },
           {
@@ -407,7 +426,14 @@ function create(ctx: DemoContext): DemoInstance {
       const arc = arcRadiansForExposure(exposureSec);
       if (f.simDt > 0) grown = Math.min(2 * Math.PI, grown + f.simDt * SIDEREAL_RAD_PER_S);
       exposure = Math.min(grown, arc);
-      sky.setTrailAngle(exposure);
+      // held against the stars, a star does not trail: the trails draw back into the stars over half a second, and grow back out
+      // behind each star's current place when the Earth is the reference again (the trail is drawn back from where the star is now)
+      const starRef = reference === "stars" && f.mode === "outside";
+      const kT = starRef ? 0 : 1;
+      if (f.state.reducedMotion) trailK = kT;
+      else trailK = kT > trailK ? Math.min(kT, trailK + f.dt / 0.5) : Math.max(kT, trailK - f.dt / 0.5);
+      const ease = trailK * trailK * (3 - 2 * trailK);
+      sky.setTrailAngle(exposure * ease);
       sky.setTrailDetail(stage.fisheyeActive); // five cube faces a frame: draw the trails coarser while the fisheye is on
       if (Number.isNaN(precessAt) || Math.abs(f.epochMs - precessAt) > 20 * 86_400_000) {
         precessAt = f.epochMs;
@@ -422,6 +448,7 @@ function create(ctx: DemoContext): DemoInstance {
       lastText = now;
       const playing = f.state.time.playing;
       ctx.panel.update("run", { label: runLabel(playing) });
+      ctx.panel.update("reference", { disabled: f.mode === "observer" });
       ctx.panel.update("turned", { value: (exposure / DEG).toFixed(1) });
       const lat = p.lat;
       const pole = Math.abs(lat);

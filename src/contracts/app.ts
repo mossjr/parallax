@@ -239,6 +239,8 @@ export interface StageApi {
    * (the split view uses two). Default true; the module sets it back to true on dispose.
    */
   setMainPassEnabled?(on: boolean): void;
+  /** Star trails "Reference". 'earth' (default): the model holds still and the sky turns. 'stars': outside view only, the camera turns with the sky so the stars hold still and the model turns. The demo sets it back to 'earth' on dispose. */
+  setReferenceFrame?(frame: "earth" | "stars"): void;
   /**
    * Demo 3, "Show true scale". Optional. Moves the OUTSIDE camera toward `target` (scene units) and `distance`, along the viewer's own viewing direction
    * (yaw, pitch and roll are the viewer's, untouched). `blend` 0 is the camera exactly as the viewer has it, 1 is fully at target and distance (the distance

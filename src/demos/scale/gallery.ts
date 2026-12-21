@@ -24,8 +24,8 @@ export interface Gallery {
   /** The closed state's bead (a count badge) when the card is hidden on the stage; null when the card is in the panel. */
   bead: HTMLElement;
   setStep(stepId: string): void;
-  /** "stage": a corner card with a Hide button. "panel": a row in the sheet, no corner. */
-  setPlace(place: "stage" | "panel"): void;
+  /** "stage": a corner card with a Hide button. "panel": a row in the sheet, no corner. "none": a phone-sized window on a page that was opened wider (the sheet has no slot for it), so nothing floats over the picture. */
+  setPlace(place: "stage" | "panel" | "none"): void;
   setReducedMotion(on: boolean): void;
   tick(dt: number): void;
   open: boolean;
@@ -38,7 +38,7 @@ export interface Gallery {
 }
 
 export function createGallery(photos: readonly PhotoRecord[], opts: { startOpen: boolean }): Gallery {
-  let place: "stage" | "panel" = "stage";
+  let place: "stage" | "panel" | "none" = "stage";
   let stepId = "";
   let list: ScalePhoto[] = [];
   let index = 0;
@@ -190,8 +190,8 @@ export function createGallery(photos: readonly PhotoRecord[], opts: { startOpen:
     const inPanel = place === "panel";
     root.classList.toggle("in-panel", inPanel);
     hide.hidden = inPanel;
-    root.hidden = !inPanel && !open;
-    bead.hidden = inPanel || open;
+    root.hidden = place === "none" || (!inPanel && !open);
+    bead.hidden = place === "none" || inPanel || open;
     bead.setAttribute("aria-expanded", String(open));
     hide.setAttribute("aria-expanded", String(open));
   }
@@ -235,7 +235,7 @@ export function createGallery(photos: readonly PhotoRecord[], opts: { startOpen:
       if (remember) (on ? hide : bead).focus?.();
     },
     tick(dt) {
-      if (list.length < 2 || paused || reduced || hovering || (place === "stage" && !open)) return;
+      if (list.length < 2 || paused || reduced || hovering || place === "none" || (place === "stage" && !open)) return;
       if (root.matches(":focus-within") || lightbox) return;
       elapsed += dt;
       const prog = root.querySelector<HTMLElement>(".sc-gal-prog");

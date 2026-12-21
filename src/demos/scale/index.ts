@@ -132,6 +132,9 @@ function create(ctx: DemoContext): DemoInstance {
     if (phoneScreen && galSlot.isConnected) {
       galSlot.append(gallery.root);
       gallery.setPlace("panel");
+    } else if (phoneScreen) {
+      // the window shrank to a phone's after the page loaded wide: the sheet has no row for it, so it is not shown rather than floating over the picture (a reload gives the row)
+      gallery.setPlace("none");
     } else {
       if (gallery.root.parentElement !== root) root.append(gallery.root, gallery.bead);
       gallery.setPlace("stage");
@@ -263,7 +266,11 @@ function create(ctx: DemoContext): DemoInstance {
       const r = gallery.root.getBoundingClientRect();
       if (r.width > 0) avoid = { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom };
     }
-    drawScene(ctx2d, { w: size.w, h: size.h, box, frame: frameAt(mover.p, box, steps), steps, facts: factsFor, mode: mode(), units, font, palette, fade, avoid });
+    // the title card is on the page too, and the earlier objects' labels keep out of it
+    const keepClear: { x0: number; y0: number; x1: number; y1: number }[] = [];
+    const tr = root.querySelector(".sc-title")?.getBoundingClientRect();
+    if (tr && tr.width > 0) keepClear.push({ x0: tr.left, y0: tr.top, x1: tr.right, y1: tr.bottom });
+    drawScene(ctx2d, { w: size.w, h: size.h, box, frame: frameAt(mover.p, box, steps), steps, facts: factsFor, mode: mode(), units, font, palette, fade, avoid, keepClear });
   }
 
   function update(f: FrameInfo): void {

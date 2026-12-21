@@ -303,6 +303,31 @@ export class Stage implements StageApi {
     this.requestRender();
   }
 
+  /** Star trails "Reference": 'stars' turns the OUTSIDE camera with the sky, so the stars hold still and the model turns under them. */
+  private skyRef = false;
+  private skyRefG0: number | null = null;
+  /** Leaving 'stars': the camera's remaining turn (radians, shortest way), eased back to 0 over half a second instead of jumping. */
+  private skyRefRelease = 0;
+  private skyRefReleaseRate = 0;
+  private skyRefAngle = 0;
+  private readonly skyRefQ = new THREE.Quaternion();
+  private static readonly Y_AXIS = new THREE.Vector3(0, 1, 0);
+  setReferenceFrame(frame: "earth" | "stars"): void {
+    const on = frame === "stars";
+    if (this.skyRef && !on && this.skyRefG0 !== null) {
+      const a = Math.atan2(Math.sin(this.skyRefAngle), Math.cos(this.skyRefAngle)); // the short way round
+      this.skyRefRelease = a;
+      this.skyRefReleaseRate = Math.abs(a) / 0.5;
+    }
+    if (on) {
+      // starting from mid-release: carry on from the current angle, so the camera does not jump
+      this.skyRefG0 = this.skyRefRelease !== 0 ? this.uniforms.uGmst.value - this.skyRefRelease : null;
+      this.skyRefRelease = 0;
+    } else this.skyRefG0 = null;
+    this.skyRef = on;
+    this.requestRender();
+  }
+
   /** Demo 4: the disc's scale k (0.05 to 1), eased like the Earth opacity. The globe never changes. */
   setDiscScale(k: number): void {
     this.discScaleT = Math.max(0.05, Math.min(1, Number.isFinite(k) ? k : 1));
@@ -600,6 +625,28 @@ export class Stage implements StageApi {
     this.cam.discScale = this.discScaleNow;
     this.cam.update(dt, m, this.lookT);
     const mode = this.cam.mode;
+    let refTurn = 0;
+    if (this.skyRef && mode === "outside") {
+      // the sky layers turn by -gmst about the polar axis (layout); turning the camera by the same amount since the toggle holds the stars still
+      const g = this.uniforms.uGmst.value;
+      if (this.skyRefG0 === null) this.skyRefG0 = g;
+      refTurn = this.skyRefAngle = g - this.skyRefG0;
+    } else {
+      if (this.skyRef) this.skyRefG0 = null;
+      if (this.skyRefRelease !== 0) {
+        const step = reduced || mode !== "outside" ? Infinity : this.skyRefReleaseRate * dt;
+        const r = this.skyRefRelease;
+        this.skyRefRelease = Math.abs(r) <= step ? 0 : r - Math.sign(r) * step;
+        refTurn = this.skyRefRelease;
+      }
+    }
+    if (refTurn !== 0) {
+      this.skyRefQ.setFromAxisAngle(Stage.Y_AXIS, -refTurn);
+      const c = this.cam.camera;
+      c.position.applyQuaternion(this.skyRefQ);
+      c.quaternion.premultiply(this.skyRefQ);
+      c.updateMatrixWorld();
+    }
     const observer = mode === "observer";
     this.earth.setMorph(m);
     // the Earth ghost (Demo 3): eased, so a Moon crossing the limb does not flicker
