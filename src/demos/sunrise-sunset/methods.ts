@@ -4,7 +4,7 @@ import type { MethodsBlock } from "../../contracts/app";
 import { SUN_RISE_SET_ALT_DEG } from "../../core/astro";
 import { DEFAULT_FLAT_PARAMS } from "../../core/flat";
 import { FLAT_PARAM_RANGES, MAGNIFY_RANGES } from "../../core/ranges";
-import { flatMapLimits, flatMapStatedClaims } from "../../core/flat-map-demo-methods";
+import { flatMapLimits, flatMapRelatedClaims, flatMapStatedClaims } from "../../core/flat-map-demo-methods";
 import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM, FLAT_MAP_LIMIT, FLAT_MAP_PARAM } from "../../core/disc-scale-methods";
 
 export const methods: MethodsBlock = {
@@ -39,6 +39,7 @@ export const methods: MethodsBlock = {
       sources: ["fes-wiki-daynight"],
     },
     ...flatMapStatedClaims("sunrise-sunset"),
+    ...flatMapRelatedClaims("sunrise-sunset"),
   ],
   params: [
     {

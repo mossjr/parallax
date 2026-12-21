@@ -4,7 +4,7 @@ import type { MethodsBlock } from "../../contracts/app";
 import { DEFAULT_FLAT_PARAMS } from "../../core/flat";
 import { DEFAULT_MOON_PARAMS, MOON_RADIUS_KM, OBSERVED_MOON_DIAMETER } from "../../core/moon";
 import { MAGNIFY_RANGES, MOON_PARAM_RANGES } from "../../core/ranges";
-import { flatMapLimits, flatMapStatedClaims } from "../../core/flat-map-demo-methods";
+import { flatMapLimits, flatMapRelatedClaims, flatMapStatedClaims } from "../../core/flat-map-demo-methods";
 import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM, FLAT_MAP_LIMIT, FLAT_MAP_PARAM } from "../../core/disc-scale-methods";
 
 const fmt = (n: number, digits = 2): string => n.toFixed(digits);
@@ -41,6 +41,7 @@ export const methods: MethodsBlock = {
       sources: ["shenton-moon"],
     },
     ...flatMapStatedClaims("moon-face"),
+    ...flatMapRelatedClaims("moon-face"),
   ],
   params: [
     {

@@ -3,7 +3,7 @@
 import type { MethodsBlock } from "../../contracts/app";
 import { ENLARGEMENT_RANGE, EARTH_RADIUS_KM, MOON_RADIUS_KM, SUN_RADIUS_KM } from "../../core/eclipse";
 import { LUNAR_ECLIPSES } from "../../core/eclipses";
-import { flatMapLimits, flatMapStatedClaims } from "../../core/flat-map-demo-methods";
+import { flatMapLimits, flatMapRelatedClaims, flatMapStatedClaims } from "../../core/flat-map-demo-methods";
 import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM, FLAT_MAP_LIMIT, FLAT_MAP_PARAM } from "../../core/disc-scale-methods";
 
 const FIRST = LUNAR_ECLIPSES[0]!.id;
@@ -81,6 +81,7 @@ export const methods: MethodsBlock = {
       sources: ["rowbotham-1881-eclipses-distance"],
     },
     ...flatMapStatedClaims("lunar-eclipse"),
+    ...flatMapRelatedClaims("lunar-eclipse"),
   ],
   params: [
     {

@@ -41,6 +41,22 @@ export function flatMapStatedClaims(demo: FlatMapDemoId): MethodsClaim[] {
   return out;
 }
 
+/**
+ * The nearest thing a source says for each "What if" cell that has one (the sub-point rule on the rectangle and the plane rests on "celestial bodies teleport at the horizon" and "the sun moving
+ * overhead"), so the reader can see what is borrowed and that the rest is ours. A claim, with the sources it rests on, never a prediction.
+ */
+export function flatMapRelatedClaims(demo: FlatMapDemoId): MethodsClaim[] {
+  const out: MethodsClaim[] = [];
+  for (const id of OTHER_MAPS) {
+    for (const body of bodiesOf(demo)) {
+      const s = flatSupport(id, body);
+      if (s.status !== "what-if" || !s.claims?.length) continue;
+      out.push({ text: `${FLAT_MAP_NAMES[id]}, ${BODY_NAMES[body]}, the nearest statement: ${s.claims.map(claimText).join(" ")} How the demo places it (${s.label}) is ours, not the source's.`, sources: s.claims.map(fmSourceId) });
+    }
+  }
+  return out;
+}
+
 /** One sentence per (map, body) that is a "What if" or "doesn't say" for this demo: what the demo shows instead. */
 export function flatMapLimits(demo: FlatMapDemoId): string[] {
   const out: string[] = [];
