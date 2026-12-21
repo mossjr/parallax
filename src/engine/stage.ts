@@ -9,7 +9,8 @@ import { LabelLayer } from "./labels";
 import { morphFrame } from "./morph";
 import { ObserverGround, observerFromFlatSky, observerFromGlobeSky } from "./observer";
 import { pickSurface } from "./picking";
-import { mapSurfacePoint, pickMapPlane, isUmbrellaMap, umbrellaScale, type FlatMapSurface } from "./flatMap";
+import { flatModelOf } from "../core/flat-models";
+import { extentKind, mapSurfacePoint, pickMapPlane, isUmbrellaMap, umbrellaScale, type FlatMapSurface } from "./flatMap";
 import { Backdrop } from "./backdrop";
 import { RECTILINEAR_MAX_DEG, clampHFov, fisheyeBlend, vFovFromHFov } from "../core/lens";
 import { FACE_FOV_DEG, FACE_PAD, FISHEYE_FRAG, FISHEYE_VERT, faceQuaternion, neededFaces, screenOf, usesFisheye } from "./fisheye";
@@ -246,6 +247,7 @@ export class Stage implements StageApi {
     // the disc's scale follows state.flat.matchLatDeg (the one shared setting); the first value is taken at once, with no ease
     this.discScaleT = this.discScaleNow = this.kOf(s.flat);
     this.unsub = state.subscribe((next, prev) => {
+      if (next.flat.model !== prev.flat.model) this.applyFlatMap();
       if (next.flat.matchLatDeg !== prev.flat.matchLatDeg) this.setDiscScale(this.kOf(next.flat));
       this.onState(next, prev);
     });
@@ -337,6 +339,11 @@ export class Stage implements StageApi {
   }
 
   private flatMapNow: FlatMapSurface | null = null;
+  /** The map the parameters ask for; null is the monopole disc (today's morph, bit for bit). */
+  private static mapOf(f: FlatParams): FlatMapSurface | null {
+    const m = flatModelOf(f);
+    return m.id === "monopole" ? null : m;
+  }
   /** The shared match latitude as this map's scale (the monopole's k, the periodic map's cos). A map with its own default match latitude supplies it when nothing is set. */
   private kOf(f: FlatParams): number {
     const m = this.flatMapNow;
@@ -352,14 +359,13 @@ export class Stage implements StageApi {
     return (x, z) => pickMapPlane(m, x, z, s) !== null;
   }
   /**
-   * The flat map the flat side is drawn on (ARCHITECTURE 6.11, D61): null is the monopole, today's disc. `matchLatDefault` is the map's own default match latitude
-   * (90 for the discs, 0 for the periodic rectangle: D62) for while nothing is set. Changing the map while the flat side shows slides the surface (about 0.6 s; none in
+   * The flat map the flat side is drawn on (ARCHITECTURE 6.11, D61): null is the monopole, today's disc. The map's own `defaultMatchLatDeg` (D62) stands in while nothing is set. Changing the map while the flat side shows slides the surface (about 0.6 s; none in
    * reduced motion); the scale follows the new map's own `scaleOf`.
    */
-  setFlatMap(map: FlatMapSurface | null, matchLatDefault = 90): void {
+  setFlatMap(map: FlatMapSurface | null): void {
     if (map === this.flatMapNow) return;
     this.flatMapNow = map;
-    this.mapDefaultMatchLat = matchLatDefault;
+    this.mapDefaultMatchLat = map?.defaultMatchLatDeg ?? 90;
     const reduced = this.cam.motion === "reduced";
     this.earth.setMap(map, reduced ? 0 : 600);
     this.setDiscScale(this.kOf(this.state.get().flat));
@@ -375,6 +381,19 @@ export class Stage implements StageApi {
     out.x = m.x - this.umbTmp.x;
     out.z = m.z - this.umbTmp.z;
   };
+  private flatMapsOn = false;
+  /**
+   * Which screens draw on the chosen flat map: a screen whose meta says `flatMaps` (Flight paths in round 1). Every other screen, and the title, draw the monopole disc,
+   * whatever the setting is, because their sky and measurements are still the monopole's (round 2). The setting itself is untouched.
+   */
+  setFlatMapsEnabled(on: boolean): void {
+    if (on === this.flatMapsOn) return;
+    this.flatMapsOn = on;
+    this.applyFlatMap();
+  }
+  private applyFlatMap(): void {
+    this.setFlatMap(this.flatMapsOn ? Stage.mapOf(this.state.get().flat) : null);
+  }
   get flatMap(): FlatMapSurface | null {
     return this.flatMapNow;
   }
@@ -722,7 +741,7 @@ export class Stage implements StageApi {
     this.lookT.fov = s.look.fovDeg;
     this.cam.pullback = this.cam.mode === "observer" || reduced ? 1 : 1 + 0.15 * Math.sin(Math.PI * this.morphRaw);
     this.cam.discScale = umbrellaScale(this.flatMapNow, this.discScaleNow);
-    const flatBox = this.flatMapNow !== null && this.flatMapNow.extent !== "disc" ? this.earth.mapBounds() : null;
+    const flatBox = this.flatMapNow !== null && extentKind(this.flatMapNow) !== "disc" ? this.earth.mapBounds() : null;
     this.cam.mapBox = flatBox;
     this.cam.mapShift = flatBox ? this.mapShiftFn : null;
     this.cam.update(dt, m, this.lookT);

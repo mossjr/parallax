@@ -12,7 +12,7 @@ import { greatCircle } from "../../core/geo";
 import { SPEED_LABEL, displaySpeedSlider, formatNumber, kmToUnits, sliderValueToKm } from "../../core/units";
 import { currentUnits, fmtKm, fmtKmh } from "../../app/units";
 import { activeDiscScale } from "../../app/discScale";
-import { discSection } from "../../app/shared";
+import { discSection, flatMapSelectorSection } from "../../app/shared";
 import { el } from "../../ui/dom";
 import { isTyping } from "../../ui/muteButton";
 import { loadPrefs, savePrefs } from "./prefs";
@@ -305,6 +305,7 @@ function create(ctx: DemoContext): DemoInstance {
         ],
       },
       // the same section as every other demo and the Settings sheet: one shared value (Flights keeps it open)
+      flatMapSelectorSection(state),
       discSection(state, panel, { defaultOpen: true }),
       {
         id: "fl-scale",

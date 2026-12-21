@@ -5,6 +5,8 @@ import { allLabels, labelsState } from "../app/settings";
 import { LENS_DEFAULT_DEG, LENS_MARKS, LENS_MAX_DEG, LENS_MIN_DEG, focalMmFromHFov } from "../core/lens";
 import { activeDiscScale } from "../app/discScale";
 import { buildDiscScaleRow } from "./discScaleControl";
+import { buildFlatMapRow } from "./flatMapControl";
+import { activeFlatModel } from "../app/flatModel";
 import { el, nextId } from "./dom";
 import { trackMap } from "./marks";
 
@@ -55,8 +57,10 @@ export function openSettingsSheet(d: SettingsSheetDeps): { close(): void } {
   backdrop.append(sheet);
 
   let discScaleCtl: { root: HTMLElement; dispose(): void } | null = null;
+  let flatMapCtl: { root: HTMLElement; dispose(): void } | null = null;
   const close = (): void => {
     discScaleCtl?.dispose();
+    flatMapCtl?.dispose();
     backdrop.remove();
     document.removeEventListener("keydown", onKey, true);
     opener?.focus?.({ preventScroll: true });
@@ -227,6 +231,14 @@ export function openSettingsSheet(d: SettingsSheetDeps): { close(): void } {
     const lensRow = row("Default lens", "The same lens every demo starts from, and the one its slider moves.", el("div", { class: "st-lens" }, lens, marksRow, lensVal), true);
 
     // the flat model's disc scale: the same shared setting the demo panels have (design: docs/design/disc-scale.html)
+    flatMapCtl?.dispose();
+    flatMapCtl = null;
+    let mapRow: HTMLElement | null = null;
+    const modelBinding = activeFlatModel();
+    if (modelBinding) {
+      flatMapCtl = buildFlatMapRow(d.state, modelBinding);
+      mapRow = flatMapCtl.root;
+    }
     discScaleCtl?.dispose();
     discScaleCtl = null;
     let discRow: HTMLElement | null = null;
@@ -241,6 +253,7 @@ export function openSettingsSheet(d: SettingsSheetDeps): { close(): void } {
         row("Labels", "Names for stars, the Sun, the Moon and the poles. Each demo's own switches still work.", el("div", { class: "st-ctl" }, labels, labelsNote)),
         UNITS_ROW ? row("Units", "Distances and speeds in every demo, and the flat-model parameters.", units) : null,
         lensRow,
+        mapRow,
         discRow,
       ]),
     );

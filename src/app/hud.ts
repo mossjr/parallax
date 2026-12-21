@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { FrameInfo, SharedState, Store } from "../contracts/app";
+import type { FlatModelId } from "../contracts/core";
 import type { SkyCoreApi } from "../contracts/core";
 import type { Stage } from "../engine/stage";
 import { el } from "../ui/dom";
@@ -7,6 +8,7 @@ import { icon } from "../ui/icons";
 import { centrePxPerDeg } from "../core/lens";
 import { fmtLocal } from "./shared";
 import { matchLatText } from "../ui/discScaleControl";
+import { FLAT_MAP_WHAT_IF, flatMapName } from "../ui/flatMapControl";
 import { DISC_MATCH_LAT_DEFAULT_DEG, isDefaultMatchLat, clampMatchLat } from "../core/disc-scale";
 import type { LookLock } from "./lookLock";
 
@@ -33,7 +35,9 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
   const back = el("button", { class: "btn btn-secondary hud-back", type: "button" }, icon("back", 18), "Menu");
   back.addEventListener("click", opts.onBack);
   const place = el("span", { class: "chip" }, el("span", { class: "tone-dot", "aria-hidden": "true" }), el("span", { class: "chip-text" }), el("span", { class: "ds-pilltag", hidden: "" }));
-  const top = el("div", { class: "hud-top" }, back, place);
+  // D67: a flat map that no source lays out is a what-if as a whole, so the stage says so for as long as it is shown (the monopole shows none)
+  const whatIf = el("span", { class: "fm-chip is-whatif", hidden: "" });
+  const top = el("div", { class: "hud-top" }, back, place, whatIf);
   top.setAttribute("aria-label", `${opts.title} status`);
   const dotEl = place.querySelector(".tone-dot") as HTMLElement;
   const placeText = place.querySelector(".chip-text") as HTMLElement;
@@ -170,12 +174,17 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
         const flat = f.morph >= 0.5;
         const lat = clampMatchLat(s.flat.matchLatDeg ?? DISC_MATCH_LAT_DEFAULT_DEG);
         const tag = flat && !isDefaultMatchLat(lat) ? `Disc scale: ${matchLatText(lat)}` : "";
-        const key = `${isObs ? cardinalWord(s.look.azDeg) : "outside"}|${flat}|${tag}`;
+        const mapId = flat && stage.flatMap !== null ? (stage.flatMap.id as FlatModelId) : "monopole";
+        const key = `${isObs ? cardinalWord(s.look.azDeg) : "outside"}|${flat}|${tag}|${mapId}`;
         if (key !== lastKey) {
           lastKey = key;
           discTag.textContent = tag;
           discTag.hidden = tag === "";
-          placeText.textContent = `${flat ? "Flat model" : "Globe model"} · ${isObs ? `looking ${cardinalWord(s.look.azDeg)}` : "outside view"}`;
+          placeText.textContent = `${flat ? (mapId === "monopole" ? "Flat model" : `Flat model · ${flatMapName(mapId)}`) : "Globe model"} · ${isObs ? `looking ${cardinalWord(s.look.azDeg)}` : "outside view"}`;
+          const wi = FLAT_MAP_WHAT_IF[mapId];
+          whatIf.hidden = wi === null;
+          whatIf.textContent = wi?.chip ?? "";
+          whatIf.title = wi?.detail ?? "";
           dotEl.className = `tone-dot ${flat ? "tone-model-flat" : "tone-model-globe"}`;
         }
         if (isObs) {

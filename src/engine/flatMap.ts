@@ -8,34 +8,22 @@
 // monopole T equals U(1), the offset is zero and nothing about the existing morph, its golden tests or the disc-scale tests changes. This file is the CPU twin of the
 // shader's offset: tests/flat-map.test.ts pins both ends (t = 0 is the globe, t = 1 is exactly the map's own point).
 
+import type { FlatModel } from "../core/flat-models";
 import { morphPosition, type V3 } from "./morph";
 
 export type MapExtent = "disc" | "two-discs" | "strip" | "open";
 
-export interface PlanePoint {
-  x: number;
-  z: number;
-  /** 0 except on the bi-polar map's second (southern) centre. */
-  sheet: 0 | 1;
-}
+/** What the engine takes of a registry map: `FlatModel` (core/flat-models.ts, 6.11.1) satisfies it as it is. */
+export type FlatMapSurface = Pick<FlatModel, "id" | "defaultMatchLatDeg" | "scaleOf" | "toPlane" | "fromPlane" | "extent" | "layoutIsWhatIf">;
 
-export interface FlatMapSurface {
-  id: string;
-  /** What the edge of the map is: one rim, two rims, a strip with free east and west edges, or no edge (the plane goes on). */
-  extent: MapExtent;
-  /** Scene units (1 = one Earth radius) for the scale s. The scale is linear in each axis (see axisScale). */
-  toPlane(lat: number, lon: number, s: number): PlanePoint;
-  /** The place under a plane point, or null outside the map. */
-  fromPlane(p: PlanePoint, s: number): { lat: number; lon: number } | null;
-  /** The map's own scale for the shared match latitude (the monopole: sin(c0)/c0; the periodic map: cos(phi0)). */
-  scaleOf(matchLatDeg: number): number;
-}
+/** What the map's edge is: one rim, two rims, a strip with free east and west edges, or no edge (the plane goes on). */
+export const extentKind = (m: FlatMapSurface): MapExtent => m.extent(1).kind;
 
 /** Whether this map is exactly the umbrella's end (monopole, and the infinite plane which differs only in its edge): the shader then adds no offset at all. */
 export const isUmbrellaMap = (m: FlatMapSurface | null): boolean => m === null || m.id === "monopole" || m.id === "plane";
 
 /** The umbrella's own scale (the disc's k) belongs to the maps that are made of discs; the periodic rectangle unrolls at 1. */
-export const umbrellaScale = (m: FlatMapSurface | null, s: number): number => (m === null || m.extent !== "strip" ? s : 1);
+export const umbrellaScale = (m: FlatMapSurface | null, s: number): number => (m === null || extentKind(m) !== "strip" ? s : 1);
 
 /**
  * The map's scale is linear in each axis, so one baking at s = 1 serves every s: x(s) = sx * x(1) and z(s) = sz * z(1). Read sx and sz off one probe place with
@@ -55,9 +43,11 @@ export function bakeTargets(m: FlatMapSurface, colat: ArrayLike<number>, lon: Ar
   const r = out && out.length >= n * 2 ? out : new Float32Array(n * 2);
   const DEG = 180 / Math.PI;
   for (let i = 0; i < n; i++) {
-    let lat = 90 - colat[i]! * DEG;
-    if (southCopy?.(i)) lat -= 1e-7; // the duplicate vertices on the cut belong to the other side of it
-    const p = m.toPlane(lat, lon[i]! * DEG, 1);
+    // the duplicate vertices on the cut belong to the other side of it: `sheet` 1 puts them on the bi-polar map's southern disc
+    // the mesh stores float32 angles: -PI comes back as -180.0000043 degrees, which a map that wraps at +-180 (the rectangle) would put on its far side, (and PI/2 comes back as 90.0000025, which the bi-polar map would put on its southern disc), so round to a ten-thousandth of a degree (the mesh steps are about 2 degrees) and clamp
+    const la = Math.max(-90, Math.min(90, Math.round((90 - colat[i]! * DEG) * 1e4) / 1e4));
+    const lo = Math.max(-180, Math.min(180, Math.round(lon[i]! * DEG * 1e4) / 1e4));
+    const p = m.toPlane(la, lo, 1, southCopy?.(i) ? 1 : undefined);
     r[i * 2] = p.x;
     r[i * 2 + 1] = p.z;
   }
@@ -128,10 +118,4 @@ export function mapSurfacePoint(lat: number, lon: number, t: number, m: FlatMapS
 }
 
 /** The place under a point of the plane (null outside the map), for picking: the map's own inverse at its scale. */
-export function pickMapPlane(m: FlatMapSurface, x: number, z: number, s: number): { lat: number; lon: number } | null {
-  const [sx, sz] = axisScale(m, s);
-  const px = sx === 0 ? x : x / sx;
-  const pz = sz === 0 ? z : z / sz;
-  // the sheet: the map reports it from the point itself where it matters; try both (the first inside the map wins)
-  return m.fromPlane({ x: px, z: pz, sheet: 0 }, 1) ?? m.fromPlane({ x: px, z: pz, sheet: 1 }, 1);
-}
+export const pickMapPlane = (m: FlatMapSurface, x: number, z: number, s: number): { lat: number; lon: number } | null => m.fromPlane({ x, z }, s);

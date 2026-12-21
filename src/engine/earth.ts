@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { QualityTier, SkyUniforms } from "../contracts/app";
 import { DEFAULT_PALETTE, drawEarth, drawGraticule, loadLand, type EarthPalette } from "./earthTexture";
 import type { MapStyle } from "../app/settings";
-import { axisScale, bakeTargets, boundsOf, isUmbrellaMap, umbrellaScale, type FlatMapSurface, type MapBounds } from "./flatMap";
+import { axisScale, bakeTargets, boundsOf, extentKind, isUmbrellaMap, umbrellaScale, type FlatMapSurface, type MapBounds } from "./flatMap";
 
 const VERT = /* glsl */ `
   attribute vec2 aCL;            // x: colatitude c (radians, 0 at the north pole), y: longitude (radians)
@@ -383,7 +383,7 @@ export class EarthMesh {
     const a = this.mapA === null ? ([k, k] as [number, number]) : axisScale(this.mapA, k);
     const b = this.mapB === null ? ([k, k] as [number, number]) : axisScale(this.mapB, k);
     (this.material.uniforms.uMapScale!.value as THREE.Vector4).set(a[0], a[1], b[0], b[1]);
-    const disc = this.mapB === null || this.mapB.extent === "disc";
+    const disc = this.mapB === null || extentKind(this.mapB) === "disc";
     this.rim.scale.set(k, 1, k);
     this.rim.visible = disc && this.morphNow > 0.6;
     this.edges.scale.set(b[0], 1, b[1]);
@@ -393,7 +393,7 @@ export class EarthMesh {
     this.morphNow = t;
     const o = Math.max(0, (t - 0.6) / 0.4) * 0.5;
     (this.rim.material as THREE.LineBasicMaterial).opacity = o;
-    const disc = this.mapB === null || this.mapB.extent === "disc";
+    const disc = this.mapB === null || extentKind(this.mapB) === "disc";
     this.rim.visible = disc && t > 0.6;
     this.edges.visible = !disc && t > 0.6;
     for (const m of this.edgeMats) (m as THREE.LineBasicMaterial).opacity = o;
@@ -406,7 +406,7 @@ export class EarthMesh {
   /** The centre and radius of the map's picture at the scale now (the disc: its own centre and radius PI k). */
   mapBounds(): MapBounds {
     const m = this.mapB;
-    if (m === null || m.extent === "disc") return { cx: 0, cz: 0, radius: Math.PI * this.mapScaleNow };
+    if (m === null || extentKind(m) === "disc") return { cx: 0, cz: 0, radius: Math.PI * this.mapScaleNow };
     const [sx, sz] = axisScale(m, this.mapScaleNow);
     return boundsOf((this.geo.geometry.getAttribute("aFlatB") as THREE.BufferAttribute).array as Float32Array, sx, sz);
   }
@@ -487,7 +487,7 @@ export class EarthMesh {
     }
     for (const m of this.edgeMats) m.dispose();
     this.edgeMats = [];
-    if (map === null || map.extent === "disc") return;
+    if (map === null || extentKind(map) === "disc") return;
     const mat = (color: number): THREE.LineBasicMaterial => {
       const m = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0 });
       this.edgeMats.push(m);
@@ -504,14 +504,18 @@ export class EarthMesh {
       return new THREE.Vector3(p.x, 0, p.z);
     };
     const N = 192;
-    if (map.extent === "two-discs") {
+    const kind = extentKind(map);
+    if (kind === "two-discs") {
       // the equator seen from each side: one ring per disc
-      for (const lat of [1e-7, -1e-7]) {
+      for (const sheet of [0, 1] as const) {
         const pts: THREE.Vector3[] = [];
-        for (let i = 0; i < N; i++) pts.push(at(lat, -180 + (i / N) * 360));
+        for (let i = 0; i < N; i++) {
+          const p = map.toPlane(0, -180 + (i / N) * 360, 1, sheet);
+          pts.push(new THREE.Vector3(p.x, 0, p.z));
+        }
         line(pts, true);
       }
-    } else if (map.extent === "strip") {
+    } else if (kind === "strip") {
       // the poles are hard edges (top and bottom); east and west are where the map wraps, so they are drawn faint
       for (const lat of [90, -90]) {
         const pts: THREE.Vector3[] = [];

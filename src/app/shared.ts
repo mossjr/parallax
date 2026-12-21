@@ -8,6 +8,8 @@ import { fmtKm, kmSlider } from "./units";
 import { FLAT_PARAM_RANGES } from "../core/ranges";
 import { photoControl } from "./photo";
 import { discScaleSection, type DiscScaleSectionOptions } from "../ui/discScaleControl";
+import { flatMapSection } from "../ui/flatMapControl";
+import { activeFlatModel } from "./flatModel";
 import { activeDiscScale } from "./discScale";
 import { quickPlaceAt, quickPlaceGroups } from "./places";
 
@@ -399,6 +401,11 @@ export function lensControl(d: SharedDeps): Control {
       if (Math.abs(cur.look.fovDeg - v) > 1e-9) d.state.set({ look: { ...cur.look, fovDeg: v } });
     },
   };
+}
+
+/** The flat-map selector (ARCHITECTURE 6.11, Aditya's design): the section for the screens that draw on the chosen map (meta.flatMaps). */
+export function flatMapSelectorSection(state: Store<SharedState>, o: { defaultOpen?: boolean } = {}): PanelSection {
+  return flatMapSection(state, activeFlatModel(), o);
 }
 
 /** The shared disc scale (ARCHITECTURE 6.10, Aditya's design): its own panel section, in every demo that draws the flat disc. */
