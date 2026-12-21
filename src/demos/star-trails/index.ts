@@ -20,7 +20,7 @@ import {
 import { el } from "../../ui/dom";
 import { icon } from "../../ui/icons";
 import { currentSettings, setLabelPref } from "../../app/settings";
-import { flatParametersSection } from "../../app/shared";
+import { discSection, flatParametersSection } from "../../app/shared";
 import { meta } from "./meta";
 
 /** The stars the viewer can ask to have named. The first key of a group carries the tag; the others get a ring. */
@@ -228,6 +228,7 @@ function create(ctx: DemoContext): DemoInstance {
           { type: "readout", id: "sigma", label: "Sigma Octantis altitude", value: "…" },
         ],
       },
+      discSection(state, ctx.panel, { observer: true }),
       flatParametersSection(state, core, ["starApexHeightKm", "starSurface"], "Flat model: star dome"),
     ];
   };
@@ -356,7 +357,7 @@ function create(ctx: DemoContext): DemoInstance {
     if (!cat) return;
     const outside = f.mode === "outside" || f.mode === "transition";
     const p = f.state.place;
-    const pinF = morphFrame(p.lat, p.lon, f.morph, rayFrame).position;
+    const pinF = morphFrame(p.lat, p.lon, f.morph, rayFrame, stage.discScale ?? 1).position;
     const m = f.morph;
     lastMorph = m;
     const gm = core.gmstDeg(f.epochMs);
@@ -440,7 +441,7 @@ function create(ctx: DemoContext): DemoInstance {
         sky.setPrecession(core.precessionMatrix(f.epochMs));
       }
       const p = f.state.place;
-      observerFromFlatSky(p.lat, p.lon, 0, flatM);
+      observerFromFlatSky(p.lat, p.lon, 0, flatM, stage.discScale ?? 1);
       updateRays(f);
 
       const now = performance.now();

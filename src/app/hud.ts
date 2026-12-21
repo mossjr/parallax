@@ -6,6 +6,8 @@ import { el } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { centrePxPerDeg } from "../core/lens";
 import { fmtLocal } from "./shared";
+import { matchLatText } from "../ui/discScaleControl";
+import { DISC_MATCH_LAT_DEFAULT_DEG, isDefaultMatchLat, clampMatchLat } from "../core/disc-scale";
 import type { LookLock } from "./lookLock";
 
 // The observer HUD (Aditya's frames): a compass tape along the top, an altitude ruler down the left that follows the real lens, a card that
@@ -30,11 +32,13 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
   // ---- top-left: back and the place
   const back = el("button", { class: "btn btn-secondary hud-back", type: "button" }, icon("back", 18), "Menu");
   back.addEventListener("click", opts.onBack);
-  const place = el("span", { class: "chip" }, el("span", { class: "tone-dot", "aria-hidden": "true" }), el("span", { class: "chip-text" }));
+  const place = el("span", { class: "chip" }, el("span", { class: "tone-dot", "aria-hidden": "true" }), el("span", { class: "chip-text" }), el("span", { class: "ds-pilltag", hidden: "" }));
   const top = el("div", { class: "hud-top" }, back, place);
   top.setAttribute("aria-label", `${opts.title} status`);
   const dotEl = place.querySelector(".tone-dot") as HTMLElement;
   const placeText = place.querySelector(".chip-text") as HTMLElement;
+  // ARCHITECTURE 6.10 / Aditya: while the flat model is on and the disc is not the standard map, the pill says so, so a screenshot or a shared link shows the assumption
+  const discTag = place.querySelector(".ds-pilltag") as HTMLElement;
 
   // ---- compass tape
   // The scale is the lens's own: pixels per degree at the centre of the picture (core/lens.ts centrePxPerDeg), so a degree on the tape is a
@@ -164,9 +168,13 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
       if (now - last > 100) {
         last = now;
         const flat = f.morph >= 0.5;
-        const key = `${isObs ? cardinalWord(s.look.azDeg) : "outside"}|${flat}`;
+        const lat = clampMatchLat(s.flat.matchLatDeg ?? DISC_MATCH_LAT_DEFAULT_DEG);
+        const tag = flat && !isDefaultMatchLat(lat) ? `Disc scale: ${matchLatText(lat)}` : "";
+        const key = `${isObs ? cardinalWord(s.look.azDeg) : "outside"}|${flat}|${tag}`;
         if (key !== lastKey) {
           lastKey = key;
+          discTag.textContent = tag;
+          discTag.hidden = tag === "";
           placeText.textContent = `${flat ? "Flat model" : "Globe model"} · ${isObs ? `looking ${cardinalWord(s.look.azDeg)}` : "outside view"}`;
           dotEl.className = `tone-dot ${flat ? "tone-model-flat" : "tone-model-globe"}`;
         }

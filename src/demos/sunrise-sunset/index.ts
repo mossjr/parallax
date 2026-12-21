@@ -3,7 +3,7 @@ import type { DemoContext, DemoInstance, DemoModule, FrameInfo, LabelSpec, Panel
 import type { FlatParams, LatLon, StarCatalogue } from "../../contracts/core";
 import { formatClock, startOfLocalDay, sunDay, flatLightDay, dayLengthHours, subsolarPoint, sunAngularDiameterDeg, flatSunSizeRange, OBSERVED_SUN_DIAMETER, type SunDay, type FlatLightDay } from "../../core";
 import { currentSettings, setLabelPref } from "../../app/settings";
-import { flatParametersSection } from "../../app/shared";
+import { discSection, flatParametersSection, lightRadiusHint } from "../../app/shared";
 import { fmtKm } from "../../app/units";
 import { el } from "../../ui/dom";
 import { icon } from "../../ui/icons";
@@ -155,6 +155,7 @@ function create(ctx: DemoContext): DemoInstance {
         ],
       },
       labelsSection(),
+      discSection(state, ctx.panel, { observer: true, lit: { controlId: "p-light-r", baseHint: lightRadiusHint(core.DEFAULT_FLAT_PARAMS.lightRadiusKm) } }),
       flatParametersSection(state, core, ["sunHeightKm", "sunDiameterKm", "lightRadiusKm"], "Flat model: the sun"),
     ];
   };
@@ -211,7 +212,7 @@ function create(ctx: DemoContext): DemoInstance {
   const updateMarkers = (f: FrameInfo): void => {
     if (!groundRing || !stem || !stemPos) return;
     const sub = subsolarPoint(f.epochMs);
-    const fr = morphFrame(sub.lat, sub.lon, f.morph);
+    const fr = morphFrame(sub.lat, sub.lon, f.morph, undefined, stage.discScale ?? 1);
     const k = 1 + Math.max(0, Math.min(2.5, 0.8 * (1 + f.morph)));
     // a ring lying on the surface at the point under the sun, oriented by the local frame
     const m = mBasis.makeBasis(vE.set(fr.east.x, fr.east.y, fr.east.z), vU.set(fr.up.x, fr.up.y, fr.up.z), vN.set(-fr.north.x, -fr.north.y, -fr.north.z));
@@ -320,7 +321,7 @@ function create(ctx: DemoContext): DemoInstance {
     const placeAnchor: LabelSpec["anchor"] = (out, f) => {
       if (!outside(f) || !currentSettings().labels.place) return false;
       const p = f.state.place;
-      const fr = morphFrame(p.lat, p.lon, f.morph);
+      const fr = morphFrame(p.lat, p.lon, f.morph, undefined, stage.discScale ?? 1);
       out.set(fr.position.x + fr.up.x * 0.03, fr.position.y + fr.up.y * 0.03, fr.position.z + fr.up.z * 0.03);
       return true;
     };

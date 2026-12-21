@@ -11,7 +11,7 @@ export const DISC_SCALE_PARAM: MethodsParam = {
   min: MATCH_LAT_MIN_DEG,
   max: MATCH_LAT_MAX_DEG,
   basis: "ours",
-  why: "No flat-model source publishes the disc's scale, so it is an assumption you can change. The Match latitude is the latitude where the disc's east-west distances equal the globe's; north-south distances on the disc are then k times the true ones, with k = sin(c₀) / c₀ and c₀ = 90° minus that latitude. The default, 90° N (k = 1), is the standard map centred on the North Pole that every demo has always drawn. Only the map changes: where places, and the points under the Sun, the Moon and the stars, sit on the disc. Their heights and sizes stay in kilometres, as the model states them. The one derived figure that follows the map is the lit circle: its 14,153 km is worked out on the k = 1 map (the radius that gives the equator a 12-hour day at the equinox), so it is multiplied by k and the equator keeps its 12 hours at every setting.",
+  why: "No flat-model source publishes the disc's scale, so it is an assumption you can change. The Match latitude is the latitude where the disc's east-west distances equal the globe's; north-south distances on the disc are then k times the true ones, with k = sin(c₀) / c₀ and c₀ = 90° minus that latitude. The default is the Equator (k = 2/π), which makes the disc's equator the globe's 40,030 km; 90° N (k = 1) is the standard map centred on the North Pole that every demo drew before this setting existed. Only the map changes: where places, and the points under the Sun, the Moon and the stars, sit on the disc. Their heights and sizes stay in kilometres, as the model states them. The one derived figure that follows the map is the lit circle: its 14,153 km is worked out on the k = 1 map (the radius that gives the equator a 12-hour day at the equinox), so it is multiplied by k and the equator keeps its 12 hours at every setting.",
 };
 
 export const DISC_SCALE_FORMULA = {
@@ -21,4 +21,4 @@ export const DISC_SCALE_FORMULA = {
 } as const;
 
 export const DISC_SCALE_LIMIT =
-  "The disc's scale is an assumption, because no flat source publishes one. At the default the map is the standard one centred on the North Pole; other settings change only the map, not the stated heights and sizes.";
+  "The disc's scale is an assumption, because no flat source publishes one. The default is the Equator (k = 2/π); 90° N is the standard map centred on the North Pole (k = 1). Other settings change only the map, not the stated heights and sizes.";
