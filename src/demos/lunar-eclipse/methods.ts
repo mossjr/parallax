@@ -3,6 +3,7 @@
 import type { MethodsBlock } from "../../contracts/app";
 import { ENLARGEMENT_RANGE, EARTH_RADIUS_KM, MOON_RADIUS_KM, SUN_RADIUS_KM } from "../../core/eclipse";
 import { LUNAR_ECLIPSES } from "../../core/eclipses";
+import { flatMapLimits, flatMapStatedClaims } from "../../core/flat-map-demo-methods";
 import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM, FLAT_MAP_LIMIT, FLAT_MAP_PARAM } from "../../core/disc-scale-methods";
 
 const FIRST = LUNAR_ECLIPSES[0]!.id;
@@ -79,6 +80,7 @@ export const methods: MethodsBlock = {
       text: "Rowbotham says that body is at no great distance above the Earth's surface. The chapter gives no size, height or orbit for it.",
       sources: ["rowbotham-1881-eclipses-distance"],
     },
+    ...flatMapStatedClaims("lunar-eclipse"),
   ],
   params: [
     {
@@ -168,6 +170,7 @@ export const methods: MethodsBlock = {
   },
   limits: [
     FLAT_MAP_LIMIT,
+    ...flatMapLimits("lunar-eclipse"),
     DISC_SCALE_LIMIT,
     "Our contact times, computed with our shorter ephemeris, differ from NASA's published ones by up to a minute. We show NASA's times as the published ones and ours beside them.",
     "The colour and brightness of totality are not predicted: the demo draws an illustration of the Danjon scale at a value you choose.",
