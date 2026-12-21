@@ -324,13 +324,13 @@ describe("invariants of the disc scale", () => {
 
 /* ------------------------------------------------------------------ the module itself */
 describe("disc-scale.ts (Vikram's module, as the flat functions use it)", () => {
-  it("clampMatchLat: a finite number is kept inside -75..90; anything else is the default 90", () => {
+  it("clampMatchLat: a finite number is kept inside -75..90; anything else is the shared default, the Equator (0)", () => {
     expect(clampMatchLat(45)).toBe(45);
     expect(clampMatchLat(95)).toBe(90);
     expect(clampMatchLat(-90)).toBe(-75);
     expect(clampMatchLat(-75)).toBe(-75);
-    for (const bad of [NaN, Infinity, -Infinity, "45", null, undefined, {}]) expect(clampMatchLat(bad)).toBe(90);
-    expect([DISC_MATCH_LAT_DEFAULT_DEG, MATCH_LAT_MIN_DEG, MATCH_LAT_MAX_DEG]).toEqual([90, -75, 90]);
+    for (const bad of [NaN, Infinity, -Infinity, "45", null, undefined, {}]) expect(clampMatchLat(bad)).toBe(0);
+    expect([DISC_MATCH_LAT_DEFAULT_DEG, MATCH_LAT_MIN_DEG, MATCH_LAT_MAX_DEG]).toEqual([0, -75, 90]); // D58: Kyle chose the Equator as the one default
   });
   it("a set of parameters with a bad matchLatDeg falls back to k = 1 rather than NaN; a hand-edited value is clamped; an eased discK wins", () => {
     expect(flatK({ matchLatDeg: NaN })).toBe(1);
@@ -354,9 +354,9 @@ describe("disc-scale.ts (Vikram's module, as the flat functions use it)", () => 
       expect(flatStarView(90, 30, o, TIMES[1]!, a).altDeg).toBeCloseTo(flatStarView(90, 30, o, TIMES[1]!, b).altDeg, 9);
     }
   });
-  it("the presets: North Pole (90, the default), 45 N, Equator (k = 2 / pi), 45 S", () => {
+  it("the presets: North Pole (90, k = 1), 45 N, Equator (k = 2 / pi, the default), 45 S", () => {
     expect(DISC_SCALE_PRESETS.map((x) => [x.label, x.matchLatDeg])).toEqual([["North Pole", 90], ["45° N", 45], ["Equator", 0], ["45° S", -45]]);
-    expect(DISC_SCALE_PRESETS[0]!.matchLatDeg).toBe(DISC_MATCH_LAT_DEFAULT_DEG);
+    expect(DISC_SCALE_PRESETS[2]!.matchLatDeg).toBe(DISC_MATCH_LAT_DEFAULT_DEG);
     expect(matchScale(DISC_SCALE_PRESETS[2]!.matchLatDeg)).toBeCloseTo(2 / Math.PI, 15);
     for (const x of DISC_SCALE_PRESETS) expect(clampMatchLat(x.matchLatDeg)).toBe(x.matchLatDeg);
   });

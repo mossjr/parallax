@@ -1,5 +1,5 @@
 import type { Control, PanelHandle, PanelSection, SharedState, Store } from "../contracts/app";
-import { MATCH_LAT_MAX_DEG, MATCH_LAT_MIN_DEG, clampMatchLat, discScaleReadout, matchScale } from "../core/disc-scale";
+import { DISC_MATCH_LAT_DEFAULT_DEG, isDefaultMatchLat, MATCH_LAT_MAX_DEG, MATCH_LAT_MIN_DEG, clampMatchLat, discScaleReadout, matchScale } from "../core/disc-scale";
 import type { DiscScaleBinding } from "../app/discScale";
 import { fmtKm, fmtKmValue } from "../app/units";
 import { el, nextId } from "./dom";
@@ -37,9 +37,9 @@ export function matchLatLong(deg: number): string {
 
 /** The five ticks (Aditya): the four presets and the limit. */
 export const DISC_SCALE_TICKS: readonly { lat: number; label: string; detail: string; emphasis?: boolean }[] = Object.freeze([
-  { lat: 90, label: "N Pole", detail: "North Pole \u00b7 scale 1 (default)", emphasis: true },
+  { lat: 90, label: "N Pole", detail: "North Pole \u00b7 scale 1" },
   { lat: 45, label: "45\u00b0 N", detail: "45\u00b0 N" },
-  { lat: 0, label: "Equator", detail: `Equator \u00b7 scale ${matchScale(0).toFixed(3)}` },
+  { lat: 0, label: "Equator", detail: `Equator \u00b7 scale ${matchScale(0).toFixed(3)} (default)`, emphasis: true },
   { lat: -45, label: "45\u00b0 S", detail: "45\u00b0 S" },
   { lat: MATCH_LAT_MIN_DEG, label: `${Math.abs(MATCH_LAT_MIN_DEG)}\u00b0 S`, detail: `${Math.abs(MATCH_LAT_MIN_DEG)}\u00b0 S (the limit)` },
 ]);
@@ -122,8 +122,8 @@ export interface DiscScaleSectionOptions {
  * Without a binding (a test harness) the controls are inert.
  */
 export function discScaleSection(state: Store<SharedState>, panel: PanelHandle, binding: DiscScaleBinding | null, o: DiscScaleSectionOptions = {}): PanelSection {
-  const latNow = (): number => clampMatchLat(state.get().flat.matchLatDeg ?? binding?.resolved() ?? 90);
-  const resetLabel = (): string => `Back to the ${matchLatText(binding?.screenDefault() ?? 90)}`;
+  const latNow = (): number => clampMatchLat(state.get().flat.matchLatDeg ?? binding?.resolved() ?? DISC_MATCH_LAT_DEFAULT_DEG);
+  const resetLabel = (): string => `Back to the ${matchLatText(binding?.screenDefault() ?? DISC_MATCH_LAT_DEFAULT_DEG)}`;
   const controls: Control[] = [
     {
       type: "custom",
@@ -170,7 +170,7 @@ export function discScaleSection(state: Store<SharedState>, panel: PanelHandle, 
               head.insertBefore(v, head.lastElementChild);
             }
             v.textContent = matchLatText(lat);
-            v.classList.toggle("is-changed", matchScale(lat) < 1);
+            v.classList.toggle("is-changed", !isDefaultMatchLat(lat));
           }
           panel.update("ds-lat", { value: 0 - lat });
           panel.update("ds-reset", { label: resetLabel(), disabled: !(binding?.chosen() ?? false) });
@@ -198,7 +198,7 @@ export const rowLat = (p: number): number => {
   const near = DISC_SCALE_TICKS.find((t) => Math.abs(t.lat - raw) < 1.5);
   return near ? near.lat : Math.round(raw);
 };
-export const DISC_SCALE_UNSET = "Not set: each demo uses its own starting point";
+export const DISC_SCALE_UNSET = "Not set: every demo starts at the Equator";
 
 export function buildDiscScaleRow(state: Store<SharedState>, binding: DiscScaleBinding): { root: HTMLElement; dispose(): void } {
   const nameId = nextId("st-r");
@@ -229,7 +229,7 @@ export function buildDiscScaleRow(state: Store<SharedState>, binding: DiscScaleB
   const latNow = (): number => clampMatchLat(state.get().flat.matchLatDeg ?? binding.resolved());
   const paint = (): void => {
     const unset = !binding.chosen();
-    const lat = unset ? MATCH_LAT_MAX_DEG : latNow();
+    const lat = unset ? DISC_MATCH_LAT_DEFAULT_DEG : latNow();
     root.classList.toggle("is-unset", unset);
     range.value = String(rowPos(lat));
     range.style.setProperty("--v", unset ? "0%" : `${rowPos(lat) / 10}%`);
@@ -239,7 +239,7 @@ export function buildDiscScaleRow(state: Store<SharedState>, binding: DiscScaleB
     markBtns.forEach((b, i) => b.classList.toggle("is-on", !unset && DISC_SCALE_TICKS[i]!.lat === lat));
     link.disabled = unset;
     if (unset) {
-      card.replaceChildren(el("div", { class: "ds-card" }, el("p", { class: "ds-unset", text: "The North Pole in every demo except Flight paths, which starts at the Equator. Move the slider to use one scale everywhere." })));
+      card.replaceChildren(el("div", { class: "ds-card" }, el("p", { class: "ds-unset", text: "Every demo starts at the Equator. Move the slider to use another scale everywhere." })));
     } else {
       card.replaceChildren(factsCard(discScaleFacts(lat), planView(lat)));
     }

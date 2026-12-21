@@ -1095,13 +1095,13 @@ Rules the tests enforce: the extents are non-decreasing in frame height from ste
 
 #### 6.10.1 Definition (unchanged maths, moved to `src/core/disc-scale.ts`)
 
-The user picks the **match latitude** phi0: the latitude at which the disc's east-west distances equal the globe's. With c0 = 90 deg - phi0 (radians), **k = sin(c0) / c0**. A point at colatitude c (radians) is at disc radius k c (scene units, 1 unit = 6,371.0088 km); meridian (north-south) distances on the disc are k times the true ones. Range -75 to 90 (D24: k stays above 0.0899). **Default 90 (the North Pole, k = 1)**, which is the map every module drew before, so with the setting untouched the numbers do not move (see D58 for the one exception, Flights' own default).
+The user picks the **match latitude** phi0: the latitude at which the disc's east-west distances equal the globe's. With c0 = 90 deg - phi0 (radians), **k = sin(c0) / c0**. A point at colatitude c (radians) is at disc radius k c (scene units, 1 unit = 6,371.0088 km); meridian (north-south) distances on the disc are k times the true ones. Range -75 to 90 (D24: k stays above 0.0899). **Default 0 (the Equator, k = 2/pi), Kyle's choice (D58).** Flights has always drawn this map, so it is unchanged; the other flat screens used k = 1 (the North Pole map) until this setting, so their flat numbers differ from before at the default. 90 (k = 1) stays one click away.
 
 | Match latitude | k | Disc radius (k pi R) | Equator ring on the disc (globe: 40,030 km) | Lit circle (D57: 14,153 km x k) |
 |---|---|---|---|---|
-| 90 N (default, preset "North Pole") | 1 | 20,015 km | 62,879 km | 14,153 km |
+| 90 N (preset "North Pole"; the map before this setting) | 1 | 20,015 km | 62,879 km | 14,153 km |
 | 45 N | 0.9003 | 18,020 km | 56,611 km | 12,742 km |
-| 0 (preset "Equator") | 2/pi = 0.6366 | 12,742 km | 40,030 km | 9,010 km |
+| 0 (preset "Equator"; the default) | 2/pi = 0.6366 | 12,742 km | 40,030 km | 9,010 km |
 | 45 S | 0.3001 | 6,007 km | 18,870 km | 4,247 km |
 | 75 S (the limit) | 0.0899 | 1,799 km | 5,651 km | 1,272 km |
 
@@ -1109,7 +1109,7 @@ The user picks the **match latitude** phi0: the latitude at which the disc's eas
 
 #### 6.10.2 Where k lives (D56)
 
-- **Persisted:** `Settings.matchLatDeg: number | null` in `parallax:settings:v1` (src/app/settings.ts), the same pattern as `lensFovDeg`. `null` = never chosen (so each screen may use its own starting point, D58). The key stays `v1` and the field is optional on read: an old blob without it parses to `null`, an out-of-range or non-number value parses to `null` (a test with the old shape). "Reset settings" sets it back to `null`.
+- **Persisted:** `Settings.matchLatDeg: number | null` in `parallax:settings:v1` (src/app/settings.ts), the same pattern as `lensFovDeg`. `null` = never chosen, which means the shared default, the Equator (D58). The key stays `v1` and the field is optional on read: an old blob without it parses to `null`, an out-of-range or non-number value parses to `null` (a test with the old shape). "Reset settings" sets it back to `null`.
 - **Live:** `state.flat.matchLatDeg?: number` (`FlatParams`, optional, the resolved value; undefined behaves as 90). `main.ts` seeds it from settings and mirrors changes both ways exactly as it does for the lens; nothing else writes `settings.matchLatDeg`.
 - **Resolved in one place:** `flatK(params)` in `core/disc-scale.ts` = `params.discK` if present (the engine's eased value, below), else `matchScale(clamp(matchLatDeg))`, else exactly 1. **No other file computes k.**
 - **Link:** the Flights `?match=` link parameter keeps working and, like `?lens=`, sets the live value for that visit only; it is not saved.
@@ -1129,13 +1129,13 @@ To change (Karan): `core/flat.ts` (`flatSunPosition`, `flatSunViewFor`, `flatLig
 
 #### 6.10.5 The control (Aditya's design; wording neutral, labelled as an assumption)
 
-A slider by latitude, -75 to 90 with the four preset ticks (North Pole, 45 N, Equator, 45 S), a one-click reset (to the screen's starting point, D58), and readouts from `discScaleReadout`: "Disc radius 20,015 km", "Equator ring 62,879 km (globe 40,030 km)", "East-west x0.90 at your place" and "Lit circle 12,742 km on this disc". Neutral line: "No flat-model source gives the disc's scale, so it is an assumption you can change." Units follow Settings > Units.
+A slider by latitude, -75 to 90 with the four preset ticks (North Pole, 45 N, Equator, 45 S), a one-click reset (back to the Equator, D58), and readouts from `discScaleReadout`: "Disc radius 20,015 km", "Equator ring 62,879 km (globe 40,030 km)", "East-west x0.90 at your place" and "Lit circle 12,742 km on this disc". Neutral line: "No flat-model source gives the disc's scale, so it is an assumption you can change." Units follow Settings > Units.
 
 #### 6.10.6 Decisions
 
 - **D56. The shared scale is the match latitude, stored in Settings as `matchLatDeg: number | null` and mirrored into `state.flat.matchLatDeg`; k is computed only by `flatK`.** One number, no hidden second copy; it persists like the lens and syncs panel and sheet through the store.
 - **D57. The lit circle is rescaled with k (14,153 km x k), recommended over keeping 14,153 km.** Its 14,153 km is derived on the k = 1 map from the 12 h equator day (D3): the sun and an equatorial place both circle the centre, a quarter turn apart, a chord of sqrt(2) k (pi/2) R. At k = 2/pi that is 9,010 km. If the km figure were kept, the equator's ring (diameter 12,742 km) would sit entirely inside a 14,153 km lit circle and the equator would never have night, so the setting would break Sunrise and sunset. The Lit circle slider keeps its km range (6,000 to 20,000 km) and means "at the North Pole scale"; the panel prints the radius on this disc beside it. Option: keep the km and let k < 1 change the day length (not recommended).
-- **D58. Where a screen starts: untouched means each screen's own default, a chosen value means everywhere.** Flights' live default is the equator (k = 2/pi), not the pole, so a flat shared default of 90 would change Flights' numbers (SYD-SCL flat 16,347 km) for every visitor who has not touched the control. Recommended: `Settings.matchLatDeg = null` until the user moves the control; a screen may declare `defaultMatchLatDeg` in its meta (Flights 0, every other screen 90) and the shell applies it on entering and withdraws it on leaving while the setting is `null`; the first change anywhere sets the shared value for all screens. Reset returns to `null`. Option: one default of 90 for all, with Flights' numbers moving to the pole map (simplest, but Flights changes live, so against the "nothing live changes" rule).
+- **D58 (decided by Kyle, 2026-12-21). One default everywhere: the Equator (k = 2/pi).** Until a visitor moves the control, every flat screen draws the equator-matched disc (the equator ring is the globe's 40,030 km), and Reset returns to it. Options considered: the North Pole everywhere (k = 1, the map before this setting, but it moved Flights' numbers) and per-screen defaults (Flights at the equator, the rest at the pole, which made the same visitor see two scales). Consequences: Flights is unchanged; Star trails, Sunrise and sunset, the Moon and the eclipse flat numbers differ from the pre-setting live site at the default (they are checked against an independent calculation at k = 2/pi, not against live); the core still treats a `FlatParams` with no `matchLatDeg` as k = 1 bit for bit (the golden tests), the app always sets the field. The per-screen default mechanism (`meta.defaultMatchLatDeg`) stays in the shell but no screen uses it. The control's "changed" mark and the model pill's tag appear when the value is not the Equator.
 - **D59. The engine's eased scale is passed to the core as `discK`, and modules draw with `stage.flatNow()`.** Sun, stars, Moon and markers then move with the ground during the 0.5 s ease; without it they jump to the new k while the Earth is still easing.
 
 ## 7. Audio manager

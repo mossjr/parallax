@@ -42,15 +42,15 @@ describe("disc scale: the persisted setting", () => {
 });
 
 describe("disc scale: the shared binding (D56, D58)", () => {
-  it("untouched: every screen starts from its own default (90, the pole, k = 1; Flights 0), and nothing is saved by entering or leaving a screen", async () => {
+  it("untouched: every screen starts at the shared default (0, the Equator, k = 2/pi; Kyle's D58 choice), a screen may still declare its own, and nothing is saved by entering or leaving a screen", async () => {
     const { state, b, saves } = mk();
-    expect(state.get().flat.matchLatDeg).toBe(90);
-    expect(matchScale(state.get().flat.matchLatDeg!)).toBe(1);
-    b.setScreenDefault(0); // Flights opens
     expect(state.get().flat.matchLatDeg).toBe(0);
+    expect(matchScale(state.get().flat.matchLatDeg!)).toBeCloseTo(2 / Math.PI, 15);
+    b.setScreenDefault(90); // a screen that declares its own start (none does today)
+    expect(state.get().flat.matchLatDeg).toBe(90);
     await tick();
     b.setScreenDefault(undefined); // leaves
-    expect(state.get().flat.matchLatDeg).toBe(90);
+    expect(state.get().flat.matchLatDeg).toBe(0);
     await tick();
     b.setScreenDefault(undefined);
     await tick();
@@ -155,7 +155,7 @@ describe("disc scale: the panel section and the Settings row (Aditya's design)",
     expect(matchLatLong(0)).toBe("0\u00b0 (Equator)");
   });
 
-  it("the section: Disc scale (assumed), folded unless asked, the reused marked slider (left = the pole) with five ticks, and a reset that names this screen's start", async () => {
+  it("the section: Disc scale (assumed), folded unless asked, the reused marked slider (left = the pole) with five ticks, and a reset that names the default (the Equator)", async () => {
     const { state, b } = mk();
     const { panel } = panelStub();
     const sec = discScaleSection(state, panel, b, {});
@@ -164,29 +164,29 @@ describe("disc scale: the panel section and the Settings row (Aditya's design)",
     expect(discScaleSection(state, panel, b, { defaultOpen: true }).defaultOpen).toBe(true);
     const slider = sec.controls.find((c) => c.id === "ds-lat") as Extract<(typeof sec.controls)[number], { type: "slider" }>;
     expect([slider.min, slider.max, slider.step, slider.snapWithin]).toEqual([-90, 75, 1, 1.5]);
-    expect(slider.value).toBe(-90);
+    expect(slider.value).toBe(0); // the default, the Equator, sits at 0 on the slider (left = the pole at -90)
     expect(slider.marks!.map((m) => m.label)).toEqual(["N Pole", "45\u00b0 N", "Equator", "45\u00b0 S", "75\u00b0 S"]);
     expect(slider.marks!.map((m) => m.value)).toEqual([-90, -45, 0, 45, 75]);
-    expect(slider.marks![0]!.emphasis).toBe(true);
+    expect(slider.marks![2]!.emphasis).toBe(true); // the default tick is emphasised
     expect(slider.format!(0)).toBe("0\u00b0 (Equator)");
     expect(slider.hint).toContain("no flat-model source states how big the disc is");
     const only = sec.controls.find((c) => c.id === "ds-only") as { mount(h: HTMLElement): unknown };
     const h = document.createElement("div");
     only.mount(h);
     expect(h.textContent).toBe("Used by the flat model only. The globe model does not depend on it.");
-    slider.onChange(0);
-    await tick();
-    expect(state.get().flat.matchLatDeg).toBe(0);
-    const reset = sec.controls.find((c) => c.id === "ds-reset") as { label: string; onClick(): void };
-    expect(reset.label).toBe("Back to the North Pole");
-    reset.onClick();
+    slider.onChange(-90);
     await tick();
     expect(state.get().flat.matchLatDeg).toBe(90);
-    b.setScreenDefault(0);
-    expect(discScaleSection(state, panel, b).controls.find((c) => c.id === "ds-reset")).toMatchObject({ label: "Back to the Equator" });
+    const reset = sec.controls.find((c) => c.id === "ds-reset") as { label: string; onClick(): void };
+    expect(reset.label).toBe("Back to the Equator");
+    reset.onClick();
+    await tick();
+    expect(state.get().flat.matchLatDeg).toBe(0);
+    b.setScreenDefault(90); // a screen that declares its own start (none does today)
+    expect(discScaleSection(state, panel, b).controls.find((c) => c.id === "ds-reset")).toMatchObject({ label: "Back to the North Pole" });
   });
 
-  it("the card keeps the slider, the reset button and the folded header's value in step; Clay (is-changed) when not the standard map; the lit line under Sunrise's slider", async () => {
+  it("the card keeps the slider, the reset button and the folded header's value in step; Clay (is-changed) when not the default (the Equator); the lit line under Sunrise's slider", async () => {
     const { state, b } = mk();
     const { panel, updates } = panelStub();
     const sec = discScaleSection(state, panel, b, { observer: true, lit: { controlId: "p-light-r", baseHint: "Base." } });
@@ -203,17 +203,17 @@ describe("disc scale: the panel section and the Settings row (Aditya's design)",
     const m = card.mount(body);
     expect(body.querySelector(".ds-card")!.getAttribute("aria-label")).toBe("Disc at this scale");
     expect(body.textContent).toContain("Lit circle on this disc");
-    expect(root.querySelector(".section-value")!.textContent).toBe("North Pole");
-    expect(root.querySelector(".section-value")!.classList.contains("is-changed")).toBe(false);
-    b.choose(0);
-    await tick();
     expect(root.querySelector(".section-value")!.textContent).toBe("Equator");
+    expect(root.querySelector(".section-value")!.classList.contains("is-changed")).toBe(false);
+    b.choose(90);
+    await tick();
+    expect(root.querySelector(".section-value")!.textContent).toBe("North Pole");
     expect(root.querySelector(".section-value")!.classList.contains("is-changed")).toBe(true);
-    expect(body.textContent).toContain("12,742 km");
+    expect(body.textContent).toContain("20,015 km");
     const last = (id: string) => [...updates].reverse().find((u) => u[0] === id)![1];
-    expect(last("ds-lat")["value"]).toBeCloseTo(0, 12);
-    expect(last("ds-reset")).toEqual({ label: "Back to the North Pole", disabled: false });
-    expect(String(last("p-light-r")["hint"])).toBe("Base. At the North Pole scale. On this disc: 9,010 km.");
+    expect(last("ds-lat")["value"]).toBeCloseTo(-90, 12);
+    expect(last("ds-reset")).toEqual({ label: "Back to the Equator", disabled: false });
+    expect(String(last("p-light-r")["hint"])).toBe("Base. At the North Pole scale. On this disc: 14,153 km.");
     b.reset();
     await tick();
     expect(last("ds-reset")["disabled"]).toBe(true);
@@ -227,9 +227,9 @@ describe("disc scale: the panel section and the Settings row (Aditya's design)",
     const row = buildDiscScaleRow(state, b);
     document.body.append(row.root);
     expect(row.root.classList.contains("is-unset")).toBe(true);
-    expect(row.root.querySelector<HTMLInputElement>(".st-range")!.getAttribute("aria-valuetext")).toBe("Not set: each demo uses its own starting point");
+    expect(row.root.querySelector<HTMLInputElement>(".st-range")!.getAttribute("aria-valuetext")).toBe("Not set: every demo starts at the Equator");
     expect(row.root.querySelector<HTMLButtonElement>(".ds-link")!.disabled).toBe(true);
-    expect(row.root.querySelector(".ds-unset")!.textContent).toContain("Flight paths, which starts at the Equator");
+    expect(row.root.querySelector(".ds-unset")!.textContent).toContain("Every demo starts at the Equator");
     expect([...row.root.querySelectorAll(".st-mark")].map((x) => x.textContent)).toEqual(["N Pole", "45\u00b0 N", "Equator", "45\u00b0 S", "75\u00b0 S"]);
     row.root.querySelectorAll<HTMLButtonElement>(".st-mark")[2]!.click();
     await tick();
@@ -256,9 +256,9 @@ describe("disc scale: the panel section and the Settings row (Aditya's design)",
 });
 
 describe("disc scale: the model pill", () => {
-  it("says 'Disc scale: ...' only while the flat model is on and the disc is not the standard map (source check of the HUD)", () => {
+  it("says 'Disc scale: ...' only while the flat model is on and the scale is not the shared default, the Equator (source check of the HUD)", () => {
     const s = readFileSync("src/app/hud.ts", "utf8");
-    expect(s).toMatch(/flat && matchScale\(lat\) < 1 \? `Disc scale: \$\{matchLatText\(lat\)\}` : ""/);
+    expect(s).toContain("flat && !isDefaultMatchLat(lat) ? `Disc scale: ${matchLatText(lat)}` : \"\"");
     expect(s).toMatch(/ds-pilltag/);
   });
 });

@@ -7,7 +7,7 @@ import { icon } from "../ui/icons";
 import { centrePxPerDeg } from "../core/lens";
 import { fmtLocal } from "./shared";
 import { matchLatText } from "../ui/discScaleControl";
-import { matchScale, clampMatchLat } from "../core/disc-scale";
+import { DISC_MATCH_LAT_DEFAULT_DEG, isDefaultMatchLat, clampMatchLat } from "../core/disc-scale";
 import type { LookLock } from "./lookLock";
 
 // The observer HUD (Aditya's frames): a compass tape along the top, an altitude ruler down the left that follows the real lens, a card that
@@ -168,8 +168,8 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
       if (now - last > 100) {
         last = now;
         const flat = f.morph >= 0.5;
-        const lat = clampMatchLat(s.flat.matchLatDeg ?? 90);
-        const tag = flat && matchScale(lat) < 1 ? `Disc scale: ${matchLatText(lat)}` : "";
+        const lat = clampMatchLat(s.flat.matchLatDeg ?? DISC_MATCH_LAT_DEFAULT_DEG);
+        const tag = flat && !isDefaultMatchLat(lat) ? `Disc scale: ${matchLatText(lat)}` : "";
         const key = `${isObs ? cardinalWord(s.look.azDeg) : "outside"}|${flat}|${tag}`;
         if (key !== lastKey) {
           lastKey = key;
