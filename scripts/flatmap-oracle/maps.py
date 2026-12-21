@@ -48,8 +48,11 @@ def distance_km(model, a, b, ml):
         for off in (-W, 0.0, W):
             d = math.hypot(dx + off, bz - az)
             if best is None or d < best[0] - 1e-9: best = (d, off)
-        direct = math.hypot(dx, bz - az)
-        wraps = 0 if abs(best[0] - direct) < 1e-9 else 1       # a tie is not a wrap
+        travel = dx + best[1]                      # signed east-west travel of the shortest copy
+        half = W / 2; start = ax
+        if start >= half - 1e-9 and travel > 0: start = -half      # a place ON the seam is on both edges: leave from the edge the line goes into the map from
+        elif start <= -half + 1e-9 and travel < 0: start = half
+        wraps = 0 if abs(start + travel) <= half + 1e-9 else 1       # a line that ends ON the seam did not cross it; a tie (opposite longitudes) never wraps
         return best[0], wraps
     ax, az, _ = to_plane(model, a[0], a[1], ml); bx, bz, _ = to_plane(model, b[0], b[1], ml); return math.hypot(ax - bx, az - bz), 0
 def traced_km(model, a, b, ml, n=256):
