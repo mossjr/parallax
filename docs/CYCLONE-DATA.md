@@ -106,3 +106,31 @@ Pipeline when the type is agreed: the usual `build-photos` (author/licence from 
 3. **Frame choice** (section 3 note): Earth-frame Coriolis-only solve, Space view derived by transformation.
 4. **Types:** `Demo` in sources.ts gained `"cyclones"`. `PhotoRecord.demo` and the app's demo registry are Vikram's/Rohan's.
 5. **Wind numbers shown:** 1-minute (JTWC/NHC) by default, 10-minute alongside; Arjun to confirm.
+
+## 7. Per-preset facts for the layout (Aditya's request; all from `src/core/cyclone-storms.ts`, i.e. the agencies' files)
+
+Positions are the recorded 6-hourly best-track points (UTC). "Seed" is the first point at 34 kt or more, where the demo drops the low. Spin is by hemisphere (the observed rule, NOAA/BoM, section 1).
+
+| Preset | Name and year (as recorded) | Basin, hemisphere, spin | Track: first, seed, peak, last | Peak (1-min) | Track source |
+|---|---|---|---|---|---|
+| katrina | Hurricane Katrina, 2005 | North Atlantic, north, counter-clockwise | 23.1 N 75.1 W (23 Aug 18Z); seed 24.5 N 76.5 W (24 Aug 12Z); peak 26.3 N 88.6 W (28 Aug 18Z); last 40.1 N 82.9 W (31 Aug 06Z); 34 points | 150 kt, 902 mb | NHC HURDAT2 AL122005 |
+| haiyan | Typhoon Haiyan (Yolanda in the Philippines), 2013 | Western North Pacific, north, counter-clockwise | 6.6 N 161.6 E (2 Nov 06Z); seed 6.1 N 152.0 E (4 Nov 00Z); peak 10.2 N 129.1 E (7 Nov 12Z); last 21.6 N 107.3 E (11 Nov 00Z); 36 points | 170 kt (JMA 10-min: 125 kt), 895 mb | IBTrACS v04r01 2013306N07162 |
+| yasi | Severe Tropical Cyclone Yasi, 2011 | South Pacific / Coral Sea, south, clockwise | 14.3 S 173.7 E (29 Jan 00Z); seed 13.2 S 170.2 E (30 Jan 00Z); peak 17.1 S 148.1 E (2 Feb 06Z); last 24.7 S 130.9 E (6 Feb 12Z); 35 points | 135 kt (BoM 10-min: 110 kt) | IBTrACS v04r01 2011028S13180 |
+| catarina | Hurricane Catarina, 2004 (unnamed in the record; named for the Brazilian state it struck) | South Atlantic, south, clockwise | 28.6 S 41.8 W (25 Mar 18Z, also the seed); peak 29.3 S 45.6 W (27 Mar 06Z); last 28.5 S 50.1 W (28 Mar 12Z); 12 points | 75 kt, 981 mb | IBTrACS v04r01 2004086S29318 |
+
+Caveats for the labels: Haiyan's seed is 6.1 N, just outside the 5 degree band, so its spin on the globe is weak (the table in 5b); the track starts as a depression, so "first point" is not "formed here". Years and names above are the record's, not from memory.
+
+**Observed-rule source line (one line):** "Hurricanes turn counter-clockwise in the Northern Hemisphere and clockwise in the Southern: NOAA Hurricane Research Division FAQ; Australian Bureau of Meteorology, What is a tropical cyclone?" (claims `cyclone.rotation.noaa`, `cyclone.rotation.bom`). Not "every storm on record": no source says "every".
+
+**Pictures (public domain per the Commons file page; Kabir to confirm; none downloaded or resized yet):**
+
+| Preset | First choice (credit as on the page) | Second choice |
+|---|---|---|
+| Katrina | Katrina 2005-08-28 1700Z.jpg, NASA (Worldview MODIS), 28 Aug 2005, 5400 x 7200 | Katrina 2005-08-28 1545Z.jpg, US NOAA, 1919 x 1198 |
+| Haiyan | Haiyan 2013-11-07 1350Z.jpg, NASA Terra MODIS (EOSDIS Worldview), 7 Nov 2013 | Typhoon Haiyan viewed from International Space Station.jpg, NASA/Karen Nyberg, 9 Nov 2013 |
+| Yasi | Yasi 2011-02-02 0335Z.jpg, NASA/Aqua-MODIS (EOSDIS Worldview), 2 Feb 2011 | Yasi Feb 2 2011 0632Z.jpg, NOAA Environmental Visualization Lab (MTSAT-2 globe view) |
+| Catarina | Catarina 2004-03-27 1630Z.jpg, Jeff Schmaltz, MODIS Rapid Response Team, NASA/GSFC | Hurricane Catarina from the ISS on March 26 2004.jpg, NASA astronaut photograph ISS008-E-19646 |
+
+Cloud spirals turn the way the rule says in the four first choices (I looked at them). Captions say only the hemisphere, the spin direction from above, the date and the instrument.
+
+**Flat cause:** see section 2 (the wiki states one in words, and states a fixed Earth; no calculation).
