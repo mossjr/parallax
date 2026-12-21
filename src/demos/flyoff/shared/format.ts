@@ -1,0 +1,73 @@
+// Demo 9, shared formatting: the words and numbers the panel and the picture print (one place, so the canvas and the readouts cannot disagree: every number on the canvas is also in the DOM, 6.13.1).
+
+/** A number to n significant figures, no exponent for the ranges the demo shows. */
+export function sig(x: number, n = 3): string {
+  if (!Number.isFinite(x)) return "\u2014";
+  if (x === 0) return "0";
+  const a = Math.abs(x);
+  if (a >= 1e-3 && a < 1e6) {
+    const d = Math.max(0, n - 1 - Math.floor(Math.log10(a)));
+    return x.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: Math.min(d, 8) });
+  }
+  return x.toExponential(Math.max(0, n - 1)).replace("e+", "e").replace("e", " \u00d7 10^");
+}
+
+/** The length of a day: "23 h 56 min", "84.5 min", "45 s". */
+export function dayLengthText(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "does not turn";
+  if (seconds >= 7200) {
+    const m = Math.round(seconds / 60);
+    const h = Math.floor(m / 60);
+    return `${h.toLocaleString("en-US")} h ${String(m % 60)} min`;
+  }
+  if (seconds >= 120) return `${sig(seconds / 60, 3)} min`;
+  return `${sig(seconds, 3)} s`;
+}
+
+/** "1 in 290": two significant figures (the rounding rule of 6.13.2). Infinity: "none". */
+export function oneInText(share: number): string {
+  if (!(share > 0)) return "none";
+  const n = 1 / share;
+  if (n < 1.5) return "all of it";
+  const e = Math.floor(Math.log10(n));
+  const step = 10 ** Math.max(0, e - 1);
+  return `1 in ${(Math.round(n / step) * step).toLocaleString("en-US")}`;
+}
+
+/** A share (0 to 1) as a percent with two significant figures: "0.35 percent". */
+export function percentText(share: number): string {
+  const p = share * 100;
+  if (p === 0) return "0%";
+  return `${sig(p, 2)}%`;
+}
+
+/** m/s and km/h: "465 m/s (1,674 km/h)". */
+export function speedText(ms: number): string {
+  const kmh = ms * 3.6;
+  const d = Math.abs(ms) >= 100 ? 0 : 1;
+  return `${ms.toLocaleString("en-US", { maximumFractionDigits: d })} m/s (${Math.round(kmh).toLocaleString("en-US")} km/h)`;
+}
+
+/** An acceleration, m/s^2, three significant figures, as a plain number: "0.0339". */
+export function accelText(a: number): string {
+  if (a === 0) return "0";
+  return sig(a, 3);
+}
+
+/** A multiple: "1\u00d7", "17\u00d7", "0.35\u00d7". */
+export function multText(m: number): string {
+  if (m === 0) return "0\u00d7";
+  return `${m >= 10 ? sig(m, 3) : m >= 1 ? sig(m, 3) : sig(m, 2)}\u00d7`;
+}
+
+/** A length in metres, chosen unit: "1.02 mm", "7.1 cm", "2.05 m", "949 m", "8.4 km". */
+export function lengthText(m: number): string {
+  const a = Math.abs(m);
+  if (a === 0) return "0 m";
+  if (a < 1e-2) return `${sig(m * 1000, 3)} mm`;
+  if (a < 1) return `${sig(m * 100, 3)} cm`;
+  if (a < 1000) return `${sig(m, 3)} m`;
+  return `${sig(m / 1000, 3)} km`;
+}
+
+export const DEG = Math.PI / 180;
