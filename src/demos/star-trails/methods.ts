@@ -4,7 +4,7 @@
 import type { MethodsBlock } from "../../contracts/app";
 import { DEFAULT_FLAT_PARAMS } from "../../core/flat";
 import { FLAT_PARAM_RANGES } from "../../core/ranges";
-import { flatMapLimits, flatMapStatedClaims } from "../../core/flat-map-demo-methods";
+import { flatMapLimits, flatMapRelatedClaims, flatMapStatedClaims } from "../../core/flat-map-demo-methods";
 import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM, FLAT_MAP_LIMIT, FLAT_MAP_PARAM } from "../../core/disc-scale-methods";
 
 export const methods: MethodsBlock = {
@@ -35,6 +35,7 @@ export const methods: MethodsBlock = {
       sources: ["fes-wiki-stars"],
     },
     ...flatMapStatedClaims("star-trails"),
+    ...flatMapRelatedClaims("star-trails"),
   ],
   params: [
     {
