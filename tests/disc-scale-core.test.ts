@@ -10,11 +10,9 @@ import { describe, expect, it } from "vitest";
 import type { FlatParams, LatLon } from "../src/contracts/core";
 import { precessFromJ2000 } from "../src/core/astro";
 import {
-  DISC_MATCH_LAT_DEFAULT_DEG, DISC_MATCH_LAT_MAX_DEG, DISC_MATCH_LAT_MIN_DEG, DISC_SCALE_PRESETS, LIT_RADIUS_POLICY,
-  clampDiscMatchLat, discKOf, discPointK, discRimK, discScaleK, discScaleReadout, eastWestFactor, litRadiusKm, matchLatOf,
+  DISC_MATCH_LAT_DEFAULT_DEG, DISC_SCALE_PRESETS, MATCH_LAT_MAX_DEG, MATCH_LAT_MIN_DEG, clampMatchLat, discPointK, discScaleReadout, flatK, matchScale, ringCircumferenceKm,
 } from "../src/core/disc-scale";
 import { DEFAULT_FLAT_PARAMS, flatAxisView, flatDomeHeight, flatLightDay, flatParams, flatStarPosition, flatStarView, flatSunPosition, flatSunSizeRange, flatSunView, flatSunViewFor } from "../src/core/flat";
-import { matchScale } from "../src/core/flights";
 import { EARTH_RADIUS_KM, norm360 } from "../src/core/geo";
 import { earthOcclusion, flatMoonLockAxesAt, flatMoonPosition, flatMoonView, flatMoonViewFor, moonGroundPoint, resolveMoonParams } from "../src/core/moon";
 import { gmstDeg } from "../src/core/time";
@@ -101,11 +99,12 @@ describe("k = 1 (the default, 90) reproduces today's numbers exactly", () => {
       same(earthOcclusion(a as [number, number, number], b as [number, number, number], m!, 1), v, `occlusion k=1 ${String(a)}`);
     }
   });
-  it("the default parameters carry matchLatDeg = 90, and 90 is k = 1", () => {
-    expect(DEFAULT_FLAT_PARAMS.matchLatDeg).toBe(90);
-    expect(discKOf(DEFAULT_FLAT_PARAMS)).toBe(1);
-    expect(discKOf({})).toBe(1);
-    expect(discKOf(undefined)).toBe(1);
+  it("the default parameters leave matchLatDeg out (an untouched setting), and that, 90 and an eased discK of 1 are all k = 1", () => {
+    expect(DEFAULT_FLAT_PARAMS.matchLatDeg).toBeUndefined();
+    expect(flatK(DEFAULT_FLAT_PARAMS)).toBe(1);
+    expect(flatK({})).toBe(1);
+    expect(flatK({ matchLatDeg: 90 })).toBe(1);
+    expect(flatK({ discK: 1 })).toBe(1);
     expect(Object.isFrozen(DEFAULT_FLAT_PARAMS)).toBe(true);
   });
 });
@@ -211,15 +210,15 @@ describe("at other scales every flat view matches an independent calculation (km
 /* ------------------------------------------------------------------ 3. invariants */
 describe("invariants of the disc scale", () => {
   it("k = sin(c0) / c0: 1 at the pole, 2 / pi at the equator, one function for every module (it is Flights' matchScale)", () => {
-    expect(discScaleK(90)).toBe(1);
-    expect(discScaleK(0)).toBeCloseTo(2 / Math.PI, 15);
-    expect(discScaleK(45)).toBeCloseTo(Math.sin(45 * D2R) / (45 * D2R), 15);
-    expect(discScaleK(-45)).toBeCloseTo(Math.sin(135 * D2R) / (135 * D2R), 15);
-    expect(discScaleK(-75)).toBeCloseTo(Math.sin(165 * D2R) / (165 * D2R), 15);
-    for (const lat of [90, 60, 45, 30, 0, -30, -45, -75]) expect(discScaleK(lat)).toBe(matchScale(lat));
+    expect(matchScale(90)).toBe(1);
+    expect(matchScale(0)).toBeCloseTo(2 / Math.PI, 15);
+    expect(matchScale(45)).toBeCloseTo(Math.sin(45 * D2R) / (45 * D2R), 15);
+    expect(matchScale(-45)).toBeCloseTo(Math.sin(135 * D2R) / (135 * D2R), 15);
+    expect(matchScale(-75)).toBeCloseTo(Math.sin(165 * D2R) / (165 * D2R), 15);
+    for (const lat of [90, 60, 45, 30, 0, -30, -45, -75]) expect(matchScale(lat)).toBe(matchScale(lat));
   });
   it("at k = 2 / pi (the equator) the disc's equator is a ring of 40,030 km, the same as the globe's; the whole disc is 4 R across", () => {
-    const k = discScaleK(0);
+    const k = matchScale(0);
     const ring = 2 * Math.PI * Math.hypot(...planar(0, 33, k));
     expect(ring).toBeCloseTo(2 * Math.PI * R, 6);
     expect(ring).toBeCloseTo(40030.23, 1);
@@ -230,39 +229,40 @@ describe("invariants of the disc scale", () => {
   });
   it("at the match latitude the disc's parallel has the globe's own radius R cos(lat): east-west distances are the globe's there, for every match latitude", () => {
     for (const lat0 of [85, 60, 45, 30, 0, -30, -45, -75]) {
-      const k = discScaleK(lat0);
+      const k = matchScale(lat0);
       expect(Math.hypot(...planar(lat0, 70, k))).toBeCloseTo(R * Math.cos(lat0 * D2R), 6);
-      expect(eastWestFactor(lat0, k)).toBeCloseTo(1, 12);
-      expect(discScaleReadout(lat0).matchRingKm).toBeCloseTo(2 * Math.PI * R * Math.cos(lat0 * D2R), 6);
+      expect(discScaleReadout(lat0, { lat: lat0, lon: 0 }).eastWestFactorAt).toBeCloseTo(1, 12);
+      expect(ringCircumferenceKm(lat0)).toBeCloseTo(2 * Math.PI * R * Math.cos(lat0 * D2R), 6);
     }
   });
   it("north-south distances are k times the true ones, at every latitude (a straight radial line)", () => {
     for (const lat0 of [90, 45, 0, -45]) {
       const p = flatParams({ matchLatDeg: lat0 });
-      const k = discKOf(p);
+      const k = flatK(p);
       for (const [a, b] of [[10, 40], [-20, 5], [60, 80], [-50, -10]] as const) {
         const v = flatSunViewFor({ lat: a, lon: 25 }, { lat: b, lon: 25 }, p);
         expect(v.groundDistanceKm).toBeCloseTo(k * R * Math.abs(b - a) * D2R, 6);
       }
     }
   });
-  it("east-west distances at latitude phi are k c / sin(c) times the true ones (c = colatitude): 1 at the match latitude, k at the pole, more to the south", () => {
-    const k = discScaleK(0);
-    expect(eastWestFactor(0, k)).toBeCloseTo(1, 12);
-    expect(eastWestFactor(90, k)).toBeCloseTo(k, 12);
-    expect(eastWestFactor(45, k)).toBeLessThan(1);
-    expect(eastWestFactor(-45, k)).toBeGreaterThan(1);
-    expect(eastWestFactor(-45, k)).toBeCloseTo((k * (135 * D2R)) / Math.sin(135 * D2R), 12);
-    expect(eastWestFactor(-90, k)).toBe(Infinity);
+  it("east-west distances at latitude phi are k c / sin(c) times the true ones (c = colatitude): 1 at the match latitude, about k near the pole, more to the south", () => {
+    const ew = (matchLat: number, lat: number): number | null => discScaleReadout(matchLat, { lat, lon: 0 }).eastWestFactorAt;
+    const k = matchScale(0);
+    expect(ew(0, 0)).toBeCloseTo(1, 12);
+    expect(ew(0, 89.99)).toBeCloseTo(k, 6);
+    expect(ew(0, 45)!).toBeLessThan(1);
+    expect(ew(0, -45)!).toBeGreaterThan(1);
+    expect(ew(0, -45)).toBeCloseTo((k * (135 * D2R)) / Math.sin(135 * D2R), 12);
     // at k = 1: pi / 2 at the equator (the disc's equator ring is 62,879 km against 40,030)
-    expect(eastWestFactor(0, 1)).toBeCloseTo(Math.PI / 2, 12);
+    expect(ew(90, 0)).toBeCloseTo(Math.PI / 2, 12);
+    expect(discScaleReadout(90).eastWestFactorAt).toBeNull();
     const r = discScaleReadout(90);
     expect(r.equatorRingKm).toBeCloseTo(Math.PI * Math.PI * R, 6); // 62,879 km: pi^2 R, with the app's R = 6,371.0088
     expect(r.discRadiusKm).toBeCloseTo(20015.09, 1);
   });
   it("a longitude difference at the match latitude is the globe's arc R cos(lat0) dlon: two places 10 degrees apart on that parallel are that far apart along the ring", () => {
     for (const lat0 of [45, 0, -45]) {
-      const k = discScaleK(lat0);
+      const k = matchScale(lat0);
       const a = planar(lat0, 10, k);
       const b = planar(lat0, 20, k);
       const ring = Math.hypot(...a);
@@ -273,7 +273,7 @@ describe("invariants of the disc scale", () => {
   it("the dome's rim is the disc's rim, k pi: height 0 there, the apex at the centre, and the dome is the same shape scaled", () => {
     for (const lat0 of [90, 45, 0, -45, -75]) {
       const p = flatParams({ matchLatDeg: lat0 });
-      const rim = discRimK(discKOf(p));
+      const rim = Math.PI * flatK(p);
       expect(flatDomeHeight(0, p)).toBeCloseTo(p.starApexHeightKm / R, 12);
       expect(flatDomeHeight(rim, p)).toBeCloseTo(0, 12);
       expect(flatDomeHeight(rim * 0.6, p)).toBeCloseTo((p.starApexHeightKm / R) * Math.sqrt(1 - 0.36), 12);
@@ -297,7 +297,7 @@ describe("invariants of the disc scale", () => {
     expect(earthOcclusion(a, b, 1, 0.5)).toBe(0);
     expect(earthOcclusion([0, 5, 1], [0, -3, 1], 1, 0.5)).toBe(1);
   });
-  it("the light day: with the lit circle's km figure unchanged, the equator at k = 2 / pi is lit all day at the equinox, and with the circle scaled by k it has the same 12 hours as at k = 1", () => {
+  it("the light day (D57): the lit circle's 14,153 km is the k = 1 figure and follows the map, so the equator has the same 12 hours at the equinox at every scale; kept at 14,153 km, the equator at k = 2 / pi would never have night", () => {
     const eq: LatLon = { lat: 0, lon: 0 };
     const t0 = Date.UTC(2026, 2, 20, 0);
     const day = (p: FlatParams): number => {
@@ -305,56 +305,71 @@ describe("invariants of the disc scale", () => {
       return d.state === "normal" && d.sunrise !== null && d.sunset !== null ? ((d.sunset - d.sunrise + 86_400_000) % 86_400_000) / 3_600_000 : d.state === "lit-all-window" ? 24 : 0;
     };
     expect(day(flatParams())).toBeCloseTo(12, 0);
-    const k = discScaleK(0);
-    // these two use the km figure as given, so they hold under the "km" policy only; under "scale" litRadiusKm would multiply it again
-    if (LIT_RADIUS_POLICY === "km") {
-      expect(day(flatParams({ matchLatDeg: 0, lightRadiusKm: 14153 }))).toBe(24); // the km figure kept: the whole disc is within it
-      expect(day(flatParams({ matchLatDeg: 0, lightRadiusKm: 14153 * k }))).toBeCloseTo(12, 0); // the figure scaled with the map
-    } else {
-      expect(day(flatParams({ matchLatDeg: 0, lightRadiusKm: 14153 }))).toBeCloseTo(12, 0);
-    }
+    for (const lat0 of [45, 0, -45, -75]) expect(day(flatParams({ matchLatDeg: lat0 })), `match ${lat0}`).toBeCloseTo(12, 0);
+    // the km figure kept (what D57 rejects): a lit circle of 14,153 km on the equator-scale disc (radius 12,742 km) covers the equator ring whole
+    const kept = flatParams({ matchLatDeg: 0, lightRadiusKm: 14153 / matchScale(0) });
+    expect(day(kept)).toBe(24);
+  });
+  it("inLight uses the lit radius at this scale: 14,153 km x k; a place just inside is lit and just outside is not, at k = 2 / pi", () => {
+    const k = matchScale(0);
+    const p = flatParams({ matchLatDeg: 0 });
+    // observer on the meridian of the sub-sun point, ground distance = k R (colatitude difference)
+    const inside = flatSunViewFor({ lat: 0, lon: 0 }, { lat: (14153 * k * 0.99) / (k * R * D2R), lon: 0 }, p);
+    const outside = flatSunViewFor({ lat: 0, lon: 0 }, { lat: (14153 * k * 1.01) / (k * R * D2R), lon: 0 }, p);
+    expect(inside.groundDistanceKm).toBeCloseTo(14153 * k * 0.99, 4);
+    expect(inside.inLight).toBe(true);
+    expect(outside.inLight).toBe(false);
   });
 });
 
 /* ------------------------------------------------------------------ the module itself */
-describe("disc-scale.ts", () => {
-  it("clampDiscMatchLat: a finite number is kept inside -75..90; anything else is the default 90", () => {
-    expect(clampDiscMatchLat(45)).toBe(45);
-    expect(clampDiscMatchLat(95)).toBe(90);
-    expect(clampDiscMatchLat(-90)).toBe(-75);
-    expect(clampDiscMatchLat(-75)).toBe(-75);
-    for (const bad of [NaN, Infinity, -Infinity, "45", null, undefined, {}]) expect(clampDiscMatchLat(bad)).toBe(90);
-    expect([DISC_MATCH_LAT_DEFAULT_DEG, DISC_MATCH_LAT_MIN_DEG, DISC_MATCH_LAT_MAX_DEG]).toEqual([90, -75, 90]);
+describe("disc-scale.ts (Vikram's module, as the flat functions use it)", () => {
+  it("clampMatchLat: a finite number is kept inside -75..90; anything else is the default 90", () => {
+    expect(clampMatchLat(45)).toBe(45);
+    expect(clampMatchLat(95)).toBe(90);
+    expect(clampMatchLat(-90)).toBe(-75);
+    expect(clampMatchLat(-75)).toBe(-75);
+    for (const bad of [NaN, Infinity, -Infinity, "45", null, undefined, {}]) expect(clampMatchLat(bad)).toBe(90);
+    expect([DISC_MATCH_LAT_DEFAULT_DEG, MATCH_LAT_MIN_DEG, MATCH_LAT_MAX_DEG]).toEqual([90, -75, 90]);
   });
-  it("a set of parameters with a bad matchLatDeg falls back to k = 1 rather than NaN; a hand-edited value is clamped", () => {
-    expect(matchLatOf({ matchLatDeg: NaN })).toBe(90);
-    expect(discKOf({ matchLatDeg: 500 })).toBe(1);
-    expect(discKOf({ matchLatDeg: -500 })).toBeCloseTo(matchScale(-75), 15);
+  it("a set of parameters with a bad matchLatDeg falls back to k = 1 rather than NaN; a hand-edited value is clamped; an eased discK wins", () => {
+    expect(flatK({ matchLatDeg: NaN })).toBe(1);
+    expect(flatK({ matchLatDeg: 500 })).toBe(1);
+    expect(flatK({ matchLatDeg: -500 })).toBeCloseTo(matchScale(-75), 15);
+    expect(flatK({ matchLatDeg: 0, discK: 0.8 })).toBe(0.8);
+    expect(flatK({ matchLatDeg: 0, discK: NaN })).toBeCloseTo(2 / Math.PI, 15);
     const p = flatParams({ matchLatDeg: NaN });
     expect(Number.isFinite(flatSunView({ lat: 10, lon: 10 }, TIMES[0]!, p).altDeg)).toBe(true);
+  });
+  it("the flat functions read the eased discK the engine passes while the disc eases: discK = 0.8 is the same as the match latitude that gives k = 0.8", () => {
+    const lat = (() => { let lo = -75, hi = 90; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (matchScale(m) > 0.8) hi = m; else lo = m; } return (lo + hi) / 2; })();
+    const a = flatParams({ discK: 0.8 });
+    const b = flatParams({ matchLatDeg: lat });
+    for (const o of OBS) {
+      const x = flatSunView(o, TIMES[1]!, a);
+      const y = flatSunView(o, TIMES[1]!, b);
+      expect(x.altDeg).toBeCloseTo(y.altDeg, 9);
+      expect(x.azDeg).toBeCloseTo(y.azDeg, 9);
+      expect(flatMoonView(o, TIMES[1]!, a, null).altDeg).toBeCloseTo(flatMoonView(o, TIMES[1]!, b, null).altDeg, 9);
+      expect(flatStarView(90, 30, o, TIMES[1]!, a).altDeg).toBeCloseTo(flatStarView(90, 30, o, TIMES[1]!, b).altDeg, 9);
+    }
   });
   it("the presets: North Pole (90, the default), 45 N, Equator (k = 2 / pi), 45 S", () => {
     expect(DISC_SCALE_PRESETS.map((x) => [x.label, x.matchLatDeg])).toEqual([["North Pole", 90], ["45° N", 45], ["Equator", 0], ["45° S", -45]]);
     expect(DISC_SCALE_PRESETS[0]!.matchLatDeg).toBe(DISC_MATCH_LAT_DEFAULT_DEG);
-    expect(discScaleK(DISC_SCALE_PRESETS[2]!.matchLatDeg)).toBeCloseTo(2 / Math.PI, 15);
-    for (const x of DISC_SCALE_PRESETS) expect(clampDiscMatchLat(x.matchLatDeg)).toBe(x.matchLatDeg);
+    expect(matchScale(DISC_SCALE_PRESETS[2]!.matchLatDeg)).toBeCloseTo(2 / Math.PI, 15);
+    for (const x of DISC_SCALE_PRESETS) expect(clampMatchLat(x.matchLatDeg)).toBe(x.matchLatDeg);
   });
-  it("the readouts at k = 1: disc radius 20,015 km, equator ring 62,879 km (globe 40,030), north-south x1; at 45 S: k and the matching ring", () => {
+  it("the readouts at k = 1: disc radius 20,015 km, equator ring 62,879 km (globe 40,030), north-south x1; at 45 S: k, the matching ring and the lit circle (14,153 km x k)", () => {
     const r = discScaleReadout(90);
     expect(Math.round(r.discRadiusKm)).toBe(20015);
     expect(Math.round(r.equatorRingKm)).toBe(62879); // pi^2 R (the brief's 62,875 is a rounding of R = 6,370.6)
     expect(Math.round(r.globeEquatorKm)).toBe(40030);
     expect(r.northSouthFactor).toBe(1);
+    expect(r.litCircleKm).toBe(14153);
     const s = discScaleReadout(-45);
     expect(s.k).toBeCloseTo(Math.sin(135 * D2R) / (135 * D2R), 12);
-    expect(Math.round(s.matchRingKm)).toBe(Math.round(2 * Math.PI * R * Math.cos(45 * D2R)));
-  });
-  it("the lit circle's policy is one switch: 'km' keeps the figure, 'scale' multiplies it by k; the current policy is the one the app uses", () => {
-    const p = flatParams({ matchLatDeg: 0 });
-    expect(litRadiusKm(p, "km")).toBe(14153);
-    expect(litRadiusKm(p, "scale")).toBeCloseTo(14153 * (2 / Math.PI), 9);
-    expect(litRadiusKm(flatParams(), "scale")).toBe(14153);
-    expect(["km", "scale"]).toContain(LIT_RADIUS_POLICY);
-    expect(litRadiusKm(p)).toBe(litRadiusKm(p, LIT_RADIUS_POLICY));
+    expect(Math.round(ringCircumferenceKm(-45))).toBe(Math.round(2 * Math.PI * R * Math.cos(45 * D2R)));
+    expect(s.litCircleKm).toBeCloseTo(14153 * s.k, 9);
   });
 });

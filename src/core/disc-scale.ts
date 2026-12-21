@@ -1,115 +1,136 @@
-// "Disc scale": ONE shared, adjustable assumption for every module that draws the flat disc (Star trails, Sunrise & sunset, Moon face, Flights, Lunar eclipse, the title screen).
-// No flat source publishes the disc's scale, so it is a stated assumption, set by the "Match latitude": the latitude where the disc's east-west distances equal the globe's.
-// k = sin(c0) / c0, c0 = 90 degrees - matchLat (in radians): this is Flights' matchScale (flights.ts), one function for every module. North-south distances on the disc are k times the true ones.
-// The default is 90 (the North Pole, k = 1): the map every module has always used, so nothing changes until the user moves the control.
-// What scales: only the map (where a place, the point under the Sun, Moon or a star, sits on the disc). What does NOT: heights and sizes, which stay in km as the model states them
-// (the Sun's height and diameter, the Moon's, the dome's apex). The lit circle's radius is a policy in one place (litRadiusKm below).
-// Pure (no three, no DOM). Scene units: one unit = one Earth radius.
-import type { FlatParams, LatLon, Vec3 } from "../contracts/core";
-import { MATCH_LAT_MAX_DEG, MATCH_LAT_MIN_DEG, matchScale } from "./flights";
+// The disc scale: ONE shared, stated assumption for every module that draws the flat disc (ARCHITECTURE 6.10, D56 to D59).
+// No flat-model source publishes the disc's scale, so the app takes it as a choice: the "match latitude", the latitude at which the disc's
+// east-west distances equal the globe's. k = sin(c0) / c0 with c0 = 90 deg - latitude (radians). A point at colatitude c is at disc radius k * c
+// (scene units; 1 unit = EARTH_RADIUS_KM). Pole: k = 1, today's map. Equator: k = 2/pi. The scale applies to the MAP only; every height and size
+// the model states in km (sun 4,828 km up and 51.5 km across, Moon, dome apex) stays in km. Pure: no three, no DOM.
+import type { FlatParams, LatLon, SurfaceFrame, Vec3 } from "../contracts/core";
 import { DEG, EARTH_RADIUS_KM, RAD, clamp } from "./geo";
 
 const R = EARTH_RADIUS_KM;
 
-/** The default: the North Pole, k = 1. */
+/** The North Pole: k = 1, the map every module drew before the setting existed. The default of the shared setting. */
 export const DISC_MATCH_LAT_DEFAULT_DEG = 90 as const;
-/** The range of the control: 90 N (k = 1) down to 75 S (k = 0.0899, the disc is 1,800 km across); the same domain as Flights' maths. */
-export const DISC_MATCH_LAT_MIN_DEG = MATCH_LAT_MIN_DEG;
-export const DISC_MATCH_LAT_MAX_DEG = MATCH_LAT_MAX_DEG;
+export const EQUATOR_MATCH_LAT_DEG = 0 as const;
+/** Domain of the maths: the pole (k = 1, the ring is a point) down to 75 S (ARCHITECTURE D24; k = 0.0899). Past that sin(c0)/c0 heads to 0. */
+export const MATCH_LAT_MAX_DEG = 90 as const;
+export const MATCH_LAT_MIN_DEG = -75 as const;
 
-/** A value from outside (storage, a URL, a slider) made safe: a finite number inside the range, else the default. */
-export const clampDiscMatchLat = (latDeg: unknown): number =>
-  typeof latDeg === "number" && Number.isFinite(latDeg) ? clamp(latDeg, DISC_MATCH_LAT_MIN_DEG, DISC_MATCH_LAT_MAX_DEG) : DISC_MATCH_LAT_DEFAULT_DEG;
-
-/** k for a match latitude: 1 at the pole, 2/pi at the equator, 0.6366 at 0, 0.0899 at 75 S. */
-export const discScaleK = (matchLatDeg: number): number => matchScale(clampDiscMatchLat(matchLatDeg));
-
-/** The match latitude a set of flat parameters carries (90 if it has none). */
-export const matchLatOf = (p: Pick<FlatParams, "matchLatDeg"> | undefined | null): number => clampDiscMatchLat(p?.matchLatDeg);
-
-/** k for a set of flat parameters. Every flat function reads the disc scale through this one function. */
-export const discKOf = (p: Pick<FlatParams, "matchLatDeg"> | undefined | null): number => discScaleK(matchLatOf(p));
-
-export interface DiscScalePreset {
-  id: "north-pole" | "north-45" | "equator" | "south-45";
-  label: string;
-  matchLatDeg: number;
+/** k = sin(c0) / c0, c0 = (90 - matchLat) in radians. 1 at the pole, 2/pi at the equator, 0.1910 at 60 S, 0.0899 at 75 S. Exactly 1 at the pole. */
+export function matchScale(matchLatDeg: number): number {
+  const c0 = (90 - clamp(matchLatDeg, -90, 90)) * DEG;
+  return c0 < 1e-9 ? 1 : Math.sin(c0) / c0;
 }
-/** The presets, in the order the control shows them. */
-export const DISC_SCALE_PRESETS: readonly DiscScalePreset[] = Object.freeze([
-  { id: "north-pole", label: "North Pole", matchLatDeg: 90 },
-  { id: "north-45", label: "45° N", matchLatDeg: 45 },
+
+const K_AT_CAP = matchScale(MATCH_LAT_MIN_DEG);
+
+/** Inverse of matchScale on the allowed range, by bisection. null if k is outside [matchScale(MATCH_LAT_MIN_DEG), 1]. */
+export function matchLatForScale(k: number): number | null {
+  if (!Number.isFinite(k) || k > 1 + 1e-12 || k < K_AT_CAP - 1e-12) return null;
+  if (k >= 1) return MATCH_LAT_MAX_DEG;
+  let lo = 0; // colatitude, radians; sin(c)/c falls from 1 to 0 on (0, pi)
+  let hi = Math.PI;
+  for (let i = 0; i < 200 && hi - lo > 1e-15; i++) {
+    const mid = (lo + hi) / 2;
+    if (Math.sin(mid) / mid > k) lo = mid;
+    else hi = mid;
+  }
+  return clamp(90 - ((lo + hi) / 2) * RAD, MATCH_LAT_MIN_DEG, MATCH_LAT_MAX_DEG);
+}
+
+/** Disc radius, km: k * pi * R (the rim is colatitude 180 degrees). 20,015 km at k = 1, 12,742 km at the equator scale. */
+export const discRadiusKm = (k: number): number => k * Math.PI * R;
+/** Circumference of the matching circle, km: 2 * pi * R * cos(matchLat). The same number on both models by construction (6.4.1). */
+export const ringCircumferenceKm = (matchLatDeg: number): number => 2 * Math.PI * R * Math.cos(clamp(matchLatDeg, -90, 90) * DEG);
+/** Radius of the red ring on the disc, km: k * R * c0 (equals R * cos(matchLat)). */
+export const ringRadiusOnDiscKm = (matchLatDeg: number): number => matchScale(matchLatDeg) * R * (90 - clamp(matchLatDeg, -90, 90)) * DEG;
+/** Circumference of the equator drawn on the disc, km: 2 * pi * k * R * (pi / 2). 62,875 km at k = 1 (the globe's is 40,030 km). */
+export const equatorRingOnDiscKm = (k: number): number => 2 * Math.PI * k * R * (Math.PI / 2);
+
+/** Clamp to the allowed range; anything that is not a finite number is the default (the pole). */
+export const clampMatchLat = (deg: unknown): number =>
+  typeof deg === "number" && Number.isFinite(deg) ? clamp(deg, MATCH_LAT_MIN_DEG, MATCH_LAT_MAX_DEG) : DISC_MATCH_LAT_DEFAULT_DEG;
+
+/** The one-click presets, in display order. */
+export const DISC_SCALE_PRESETS: readonly { id: string; label: string; matchLatDeg: number }[] = Object.freeze([
+  { id: "pole", label: "North Pole", matchLatDeg: 90 },
+  { id: "n45", label: "45\u00b0 N", matchLatDeg: 45 },
   { id: "equator", label: "Equator", matchLatDeg: 0 },
-  { id: "south-45", label: "45° S", matchLatDeg: -45 },
+  { id: "s45", label: "45\u00b0 S", matchLatDeg: -45 },
 ]);
 
-/** Where a place sits on the disc at scale k, scene units, y = 0: radius k * colatitude, the same direction as the unscaled map (flights.surfacePointK at t = 1). */
-export function discPointK(latDeg: number, lonDeg: number, k: number): Vec3 {
-  const rho = k * (90 - latDeg) * DEG;
-  const l = lonDeg * DEG;
-  return [rho * Math.sin(l), 0, rho * Math.cos(l)];
-}
-export const discPointOf = (latDeg: number, lonDeg: number, p: Pick<FlatParams, "matchLatDeg"> | undefined | null): Vec3 => discPointK(latDeg, lonDeg, discKOf(p));
-/** Radius of the whole disc (colatitude 180 degrees), scene units. The rim of the dome. */
-export const discRimK = (k: number): number => k * Math.PI;
-
-/** km on the disc per km of true distance, going north-south: k, everywhere. */
-export const northSouthFactor = (k: number): number => k;
 /**
- * km on the disc per km of true distance, going east-west at latitude `latDeg`: k * c / sin(c), c = colatitude. 1 at the match latitude (that is its definition),
- * k at the pole itself, larger toward the south (where the parallels are long circles on the disc), infinite at the south pole (a point on the globe, the rim on the disc).
+ * The scale a flat-model function uses. `discK` is set only by the engine while the disc eases to a new scale (so the sky and the
+ * ground move together); otherwise it is derived from `matchLatDeg`. Both missing (every existing caller) = k = 1, bit for bit.
  */
-export function eastWestFactor(latDeg: number, k: number): number {
-  const c = (90 - clamp(latDeg, -90, 90)) * DEG;
-  if (c < 1e-9) return k;
-  const s = Math.sin(c);
-  return s < 1e-12 ? Infinity : (k * c) / s;
+export function flatK(p: Pick<FlatParams, "matchLatDeg" | "discK">): number {
+  if (p.discK !== undefined && Number.isFinite(p.discK) && p.discK > 0) return p.discK;
+  return p.matchLatDeg === undefined ? 1 : matchScale(clampMatchLat(p.matchLatDeg));
 }
 
-/** The readouts under the control. All km, on the sphere the whole app uses (R = 6,371.0088 km). */
+/** geo.discPoint at scale k: the disc point under (lat, lon), scene units (x and z; y = 0). k = 1 is discPoint exactly. */
+export function discPointK(latDeg: number, lonDeg: number, k: number): Vec3 {
+  const c = (90 - latDeg) * DEG * k;
+  const l = lonDeg * DEG;
+  return [c * Math.sin(l), 0, c * Math.cos(l)];
+}
+
+/** geo.surfaceFrame(lat, lon, 1) at scale k: the origin is scaled, the directions are not (the scaling is radial). */
+export function surfaceFrameK(latDeg: number, lonDeg: number, k: number): SurfaceFrame {
+  const c = (90 - latDeg) * DEG;
+  const l = lonDeg * DEG;
+  return {
+    origin: [c * k * Math.sin(l), 0, c * k * Math.cos(l)],
+    east: [Math.cos(l), 0, -Math.sin(l)],
+    north: [-Math.sin(l), 0, -Math.cos(l)],
+    up: [0, 1, 0],
+  };
+}
+
+/** Disc radius (scene units) of a point at colatitude c (radians) at scale k. The one place "km on the map" becomes scene units: km / EARTH_RADIUS_KM. */
+export const discRadiusScene = (colatRad: number, k: number): number => colatRad * k;
+
+/**
+ * Lit circle radius in scene units. `lightRadiusKm` is stated on the k = 1 map (14,153 km = sqrt(2) * (pi / 2) * R, the 12 h equator day, D3);
+ * on a disc of scale k the same geometry gives k times that, so the radius is rescaled (D57).
+ */
+export const lightRadiusScene = (p: Pick<FlatParams, "lightRadiusKm" | "matchLatDeg" | "discK">): number => (p.lightRadiusKm * flatK(p)) / R;
+
+/** The star dome's height (scene units) at disc radius rho: apex * sqrt(1 - (rho / rim)^2), the rim being k * pi. */
+export function domeHeightScene(rho: number, p: Pick<FlatParams, "starApexHeightKm" | "starSurface" | "matchLatDeg" | "discK">): number {
+  const apex = p.starApexHeightKm / R;
+  if (p.starSurface === "plane") return apex;
+  return apex * Math.sqrt(Math.max(0, 1 - (rho / (Math.PI * flatK(p))) ** 2));
+}
+
+/** Everything the control prints (Aditya's readouts), for one match latitude and, optionally, one place. */
 export interface DiscScaleReadout {
   matchLatDeg: number;
   k: number;
-  /** Centre to rim, km: k * pi * R. 20,015 km at k = 1. */
   discRadiusKm: number;
-  /** Radius and circumference of the disc's equator ring, km. 10,007 and 62,875 at k = 1, against 40,030 round the globe's equator. */
-  equatorRingRadiusKm: number;
   equatorRingKm: number;
-  /** The globe's equator, km, for the comparison. */
   globeEquatorKm: number;
-  /** The ring that is the same length on both models, km: 2 pi R cos(matchLat). */
-  matchRingKm: number;
-  /** North-south distances on the disc are this times the true ones (= k). */
+  /** East-west length on the disc over the globe's at the place's latitude: k * c / sin(c). 1 at the matching latitude, k at the pole... */
+  eastWestFactorAt: number | null;
+  /** North-south length on the disc over the globe's: k. */
   northSouthFactor: number;
+  litCircleKm: number;
 }
-export function discScaleReadout(matchLatDeg: number): DiscScaleReadout {
-  const lat = clampDiscMatchLat(matchLatDeg);
-  const k = discScaleK(lat);
+export function discScaleReadout(matchLatDeg: number, place?: LatLon | null, lightRadiusKm = 14153): DiscScaleReadout {
+  const lat = clampMatchLat(matchLatDeg);
+  const k = matchScale(lat);
+  let ew: number | null = null;
+  if (place) {
+    const c = (90 - clamp(place.lat, -90, 90)) * DEG;
+    ew = c < 1e-9 ? 1 : (k * c) / Math.sin(c);
+  }
   return {
     matchLatDeg: lat,
     k,
-    discRadiusKm: k * Math.PI * R,
-    equatorRingRadiusKm: k * (Math.PI / 2) * R,
-    equatorRingKm: 2 * Math.PI * k * (Math.PI / 2) * R,
+    discRadiusKm: discRadiusKm(k),
+    equatorRingKm: equatorRingOnDiscKm(k),
     globeEquatorKm: 2 * Math.PI * R,
-    matchRingKm: 2 * Math.PI * R * Math.cos(lat * DEG),
+    eastWestFactorAt: ew,
     northSouthFactor: k,
+    litCircleKm: lightRadiusKm * k,
   };
 }
-/** "east-west x1.57 at your place": the readout for one place. */
-export const eastWestAt = (place: LatLon, matchLatDeg: number): number => eastWestFactor(place.lat, discScaleK(matchLatDeg));
-
-/**
- * The lit circle's radius on the disc, km, for a set of flat parameters. The default 14,153 km is derived for k = 1 (sqrt(2) * (pi / 2) * R: the radius that gives an equatorial place a
- * 12-hour day at the equinox). POLICY, one switch (ARCHITECTURE 6.10, DECISIONS):
- *   "km"    keep the stated km figure at every k (heights and sizes stay in km, the map alone scales);
- *   "scale" the figure is the k = 1 figure and the circle follows the map: radius * k, so the same 12-hour equator day holds at every k.
- */
-export type LitRadiusPolicy = "km" | "scale";
-export const LIT_RADIUS_POLICY: LitRadiusPolicy = "km";
-export function litRadiusKm(p: Pick<FlatParams, "lightRadiusKm" | "matchLatDeg">, policy: LitRadiusPolicy = LIT_RADIUS_POLICY): number {
-  return policy === "scale" ? p.lightRadiusKm * discKOf(p) : p.lightRadiusKm;
-}
-
-/** Degrees, for tests and the control: the colatitude of a disc radius at scale k (the inverse of k * colatitude). */
-export const colatitudeOfDiscRadiusDeg = (rhoUnits: number, k: number): number => (k > 0 ? (rhoUnits / k) * RAD : NaN);

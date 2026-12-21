@@ -101,39 +101,9 @@ export function vincentyKm(p: LatLon, q: LatLon): number | null {
 
 // ---------------------------------------------------------------- the matching circle
 
-export const EQUATOR_MATCH_LAT_DEG = 0 as const;
-/** Domain of the maths: the pole (k = 1, the ring is a point) down to 75 S (ARCHITECTURE D24, the slider's south end; k = 0.0899, the disc is 1,800 km across). Past that sin(c0)/c0 heads to 0 at the rim and the whole disc collapses (6.4.1). The slider itself stops at 85 N (clampMatchLat, flights-ui.ts). */
-export const MATCH_LAT_MAX_DEG = 90 as const;
-export const MATCH_LAT_MIN_DEG = -75 as const;
-
-/** k = sin(c0) / c0, c0 = (90 - matchLat) in radians. 1 at the pole, 2/pi at the equator, 0.1910 at 60 S. */
-export function matchScale(matchLatDeg: number): number {
-  const c0 = (90 - clamp(matchLatDeg, -90, 90)) * DEG;
-  return c0 < 1e-9 ? 1 : Math.sin(c0) / c0;
-}
-
-const K_AT_CAP = matchScale(MATCH_LAT_MIN_DEG);
-
-/** Inverse of matchScale on the allowed range, by bisection. null if k is outside [matchScale(MATCH_LAT_MIN_DEG), 1]. */
-export function matchLatForScale(k: number): number | null {
-  if (!Number.isFinite(k) || k > 1 + 1e-12 || k < K_AT_CAP - 1e-12) return null;
-  if (k >= 1) return MATCH_LAT_MAX_DEG;
-  let lo = 0; // colatitude, radians; sin(c)/c falls from 1 to 0 on (0, pi)
-  let hi = Math.PI;
-  for (let i = 0; i < 200 && hi - lo > 1e-15; i++) {
-    const mid = (lo + hi) / 2;
-    if (Math.sin(mid) / mid > k) lo = mid;
-    else hi = mid;
-  }
-  return clamp(90 - ((lo + hi) / 2) * RAD, MATCH_LAT_MIN_DEG, MATCH_LAT_MAX_DEG);
-}
-
-/** Disc radius, km: k * pi * R (the rim is colatitude 180 degrees). 12,742 km at the equator scale. */
-export const discRadiusKm = (k: number): number => k * Math.PI * R;
-/** Circumference of the matching circle, km: 2 * pi * R * cos(matchLat). The same number on both models by construction (6.4.1). */
-export const ringCircumferenceKm = (matchLatDeg: number): number => 2 * Math.PI * R * Math.cos(clamp(matchLatDeg, -90, 90) * DEG);
-/** Radius of the red ring on the disc, km: k * R * c0 (equals R * cos(matchLat)). */
-export const ringRadiusOnDiscKm = (matchLatDeg: number): number => matchScale(matchLatDeg) * R * (90 - clamp(matchLatDeg, -90, 90)) * DEG;
+// The matching circle's maths lives in disc-scale.ts since the scale became one shared setting (ARCHITECTURE 6.10); re-exported so every import keeps working.
+import { EQUATOR_MATCH_LAT_DEG, MATCH_LAT_MAX_DEG, MATCH_LAT_MIN_DEG, discRadiusKm, matchLatForScale, matchScale, ringCircumferenceKm, ringRadiusOnDiscKm } from "./disc-scale";
+export { EQUATOR_MATCH_LAT_DEG, MATCH_LAT_MAX_DEG, MATCH_LAT_MIN_DEG, discRadiusKm, matchLatForScale, matchScale, ringCircumferenceKm, ringRadiusOnDiscKm };
 
 /** Like geo.surfacePoint, with the disc scaled by k: x and z are multiplied by (1 - t) + t * k (the vertex shader uses the same factor). Scene units. */
 export function surfacePointK(latDeg: number, lonDeg: number, t: number, k: number): Vec3 {
