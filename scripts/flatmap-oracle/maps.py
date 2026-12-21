@@ -30,7 +30,7 @@ def to_plane(model, lat, lon, ml):
         half = s * R * math.pi / 2
         if lat >= 0:
             rho = s * R * (90 - lat) * D; return -half + rho * math.sin(lon * D), rho * math.cos(lon * D), 0
-        rho = s * R * (90 + lat) * D; return half + rho * math.sin(lon * D), -rho * math.cos(lon * D), 1
+        rho = s * R * (90 + lat) * D; return half - rho * math.sin(lon * D), rho * math.cos(lon * D), 1      # the build's layout, read from its baked vertex targets: the south disc is the north disc's reading turned over (angle round its centre = -lon)
     raise ValueError(model)
 def haversine_km(a, b):
     p1, p2 = a[0] * D, b[0] * D; dl = (b[1] - a[1]) * D

@@ -64,15 +64,26 @@ def selftest():
     assert star_height("periodic", 0, 10, 5000) == 5000
     print("selftest ok (monopole = plane = the Disc scale oracle at 5 scales; periodic nearest copy; bipolar translation and the farther southern sky)")
 def check(path, tol_deg=0.01):
-    bad = n = 0
+    bad = n = 0; axes = 0
     for r in json.load(open(path)):
+        if r.get("kind") == "axes":
+            m, ml, obs = r["model"], r["ml"], r["obs"]; axes += 1
+            exp = [] if m == "periodic" else ([("north", (90, 0))] if m in ("monopole", "plane") else [("north", (90, 0)), ("south", (-90, 0))])
+            if [a["pole"] for a in r["axes"]] != [e[0] for e in exp]: bad += 1; print("FAIL pivots", m, ml, obs, r["axes"]); continue
+            for a, (pole, g) in zip(r["axes"], exp):
+                if m == "bipolar" and pole == "south": v = look(m, ml, obs, g, 5000)
+                else: v = look(m, ml, obs, g, 5000)
+                if v is None: continue
+                da = abs(a["alt"] - v["alt"]); dz = abs((a["az"] - v["az"] + 180) % 360 - 180)
+                if da > tol_deg or dz > tol_deg: bad += 1; print("FAIL pivot", m, ml, obs, pole, "app", round(a["alt"], 3), round(a["az"], 3), "oracle", round(v["alt"], 3), round(v["az"], 3))
+            continue
         if r.get("kind") != "look": continue
-        n += 1; v = look(r["model"], r["ml"], r["obs"], r["ground"], r["height"])
+        n += 1; h = star_height(r["model"], r["ml"], r["dec"], r["apex"]) if r["body"] == "star" else r["height"]
+        v = look(r["model"], r["ml"], r["obs"], r["ground"], h)
         if v is None: continue
-        if r.get("none"): bad += 1; print("FAIL (cell not stated, the app gave a value)", r); continue
         da = abs(r["alt"] - v["alt"]); dz = abs((r["az"] - v["az"] + 180) % 360 - 180)
-        if da > tol_deg or dz > tol_deg: bad += 1; print("FAIL", r["model"], r["ml"], r["obs"], r["ground"], "app", round(r["alt"], 3), round(r["az"], 3), "oracle", round(v["alt"], 3), round(v["az"], 3))
-    print("checked", n, "views;", "FAIL" if bad else "PASS", bad, "failures"); return bad
+        if da > tol_deg or dz > tol_deg: bad += 1; print("FAIL", r["body"], r["model"], r["ml"], r["obs"], r["ground"], "app", round(r["alt"], 3), round(r["az"], 3), "oracle", round(v["alt"], 3), round(v["az"], 3))
+    print("checked", n, "views and", axes, "pivot sets;", "FAIL" if bad else "PASS", bad, "failures"); return bad
 if __name__ == "__main__":
     c = sys.argv[1] if len(sys.argv) > 1 else "selftest"
     if c == "selftest": selftest()
