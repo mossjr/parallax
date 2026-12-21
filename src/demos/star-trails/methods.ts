@@ -4,7 +4,7 @@
 import type { MethodsBlock } from "../../contracts/app";
 import { DEFAULT_FLAT_PARAMS } from "../../core/flat";
 import { FLAT_PARAM_RANGES } from "../../core/ranges";
-import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM } from "../../core/disc-scale-methods";
+import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM, FLAT_MAP_LIMIT, FLAT_MAP_PARAM } from "../../core/disc-scale-methods";
 
 export const methods: MethodsBlock = {
   demoId: "star-trails",
@@ -65,6 +65,7 @@ export const methods: MethodsBlock = {
       why: "All stars brighter than magnitude 6.0 in the Bright Star Catalogue, which is about the faintest a person can see under dark skies. Fainter stars are not drawn.",
       sources: ["bsc5"],
     },
+    FLAT_MAP_PARAM,
     DISC_SCALE_PARAM,
   ],
   maths: {
@@ -84,6 +85,7 @@ export const methods: MethodsBlock = {
     photoDemo: "star-trails",
   },
   limits: [
+    FLAT_MAP_LIMIT,
     DISC_SCALE_LIMIT,
     "No atmospheric refraction. Stars near the horizon are drawn where geometry puts them, which is up to about 0.6° lower than where they are seen.",
     "Positions are the catalogue's year-2000 positions corrected for precession only. Proper motion, nutation and aberration are ignored; together they stay under about 0.05° until 2100.",

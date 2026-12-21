@@ -4,7 +4,7 @@ import type { MethodsBlock } from "../../contracts/app";
 import { SUN_RISE_SET_ALT_DEG } from "../../core/astro";
 import { DEFAULT_FLAT_PARAMS } from "../../core/flat";
 import { FLAT_PARAM_RANGES, MAGNIFY_RANGES } from "../../core/ranges";
-import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM } from "../../core/disc-scale-methods";
+import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM, FLAT_MAP_LIMIT, FLAT_MAP_PARAM } from "../../core/disc-scale-methods";
 
 export const methods: MethodsBlock = {
   demoId: "sunrise-sunset",
@@ -85,6 +85,7 @@ export const methods: MethodsBlock = {
       basis: "ours",
       why: "Draws the Sun larger so changes are easier to see. It changes the picture only, never a number or a calculation.",
     },
+    FLAT_MAP_PARAM,
     DISC_SCALE_PARAM,
   ],
   maths: {
@@ -105,6 +106,7 @@ export const methods: MethodsBlock = {
     photoDemo: "sunrise-sunset",
   },
   limits: [
+    FLAT_MAP_LIMIT,
     DISC_SCALE_LIMIT,
     "Straight-line geometry in the flat model. Atmospheric refraction and perspective convergence are not modelled there.",
     "Globe: sunrise and sunset include standard refraction, but the height and direction readouts are geometric, so near the horizon they differ from what you see by up to about 0.6°.",

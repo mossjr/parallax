@@ -3,7 +3,7 @@
 import type { MethodsBlock } from "../../contracts/app";
 import { ENLARGEMENT_RANGE, EARTH_RADIUS_KM, MOON_RADIUS_KM, SUN_RADIUS_KM } from "../../core/eclipse";
 import { LUNAR_ECLIPSES } from "../../core/eclipses";
-import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM } from "../../core/disc-scale-methods";
+import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM, FLAT_MAP_LIMIT, FLAT_MAP_PARAM } from "../../core/disc-scale-methods";
 
 const FIRST = LUNAR_ECLIPSES[0]!.id;
 const LAST = LUNAR_ECLIPSES[LUNAR_ECLIPSES.length - 1]!.id;
@@ -145,6 +145,7 @@ export const methods: MethodsBlock = {
       why: "None of the flat model's sources we found gives a size, height or path for the body that eclipses the Moon, so we draw none and add no figure of our own.",
       sources: ["fes-wiki-shadow-object", "fes-wiki-lunar-eclipse-ea", "rowbotham-1881-eclipses-distance"],
     },
+    FLAT_MAP_PARAM,
     DISC_SCALE_PARAM,
   ],
   maths: {
@@ -166,6 +167,7 @@ export const methods: MethodsBlock = {
     sources: ["nasa-le-decade"],
   },
   limits: [
+    FLAT_MAP_LIMIT,
     DISC_SCALE_LIMIT,
     "Our contact times, computed with our shorter ephemeris, differ from NASA's published ones by up to a minute. We show NASA's times as the published ones and ours beside them.",
     "The colour and brightness of totality are not predicted: the demo draws an illustration of the Danjon scale at a value you choose.",

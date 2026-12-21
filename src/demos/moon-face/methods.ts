@@ -4,7 +4,7 @@ import type { MethodsBlock } from "../../contracts/app";
 import { DEFAULT_FLAT_PARAMS } from "../../core/flat";
 import { DEFAULT_MOON_PARAMS, MOON_RADIUS_KM, OBSERVED_MOON_DIAMETER } from "../../core/moon";
 import { MAGNIFY_RANGES, MOON_PARAM_RANGES } from "../../core/ranges";
-import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM } from "../../core/disc-scale-methods";
+import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM, FLAT_MAP_LIMIT, FLAT_MAP_PARAM } from "../../core/disc-scale-methods";
 
 const fmt = (n: number, digits = 2): string => n.toFixed(digits);
 
@@ -102,6 +102,7 @@ export const methods: MethodsBlock = {
       basis: "ours",
       why: "Draws the Moon larger in the outside view so it is visible. It never changes the inset, a number or a calculation.",
     },
+    FLAT_MAP_PARAM,
     DISC_SCALE_PARAM,
   ],
   maths: {
@@ -122,6 +123,7 @@ export const methods: MethodsBlock = {
     photoDemo: "moon-face",
   },
   limits: [
+    FLAT_MAP_LIMIT,
     DISC_SCALE_LIMIT,
     "The face lock turns the whole Moon sphere; libration is still not modelled. \"Far side visible\" is the share of the Moon's disc, as the observer sees it, that is far side: 0% looking straight at the face, 50% edge-on, 100% looking at the back. It is our arithmetic on the angle between the face and the line of sight. That angle is measured at the Moon between the locked place and the observer, so the far-side share rises with it, not with the distance on the ground: with the lock on London, Quito (10,083 km away) sees 20.8° and Calgary (7,220 km away) 30.5°, because the Moon is not over the lock place.",
     "Libration, the Moon's slow rocking of up to about 7°, is not modelled. We treat the middle of the Moon's face as the point directly facing you.",
