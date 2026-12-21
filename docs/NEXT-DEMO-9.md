@@ -1,6 +1,6 @@
 # Demo 9 (proposed): "Why don't we fly off?"
 
-Status: **PROPOSED, waiting on Kyle's OK.** Starts after Demo 8 (Spinning air) ships.
+Status: **APPROVED by Kyle 2026-12-22 (plan, 2D cutaway + small 3D inset, the name).** Starts after Demo 8 (Spinning air) ships.
 Kyle's request (2026-12-22): answer the common claim "if the Earth spins that fast, everything would fly off". Use sliders to change the physics and show what would happen. Explain simply that everything moves with the Earth (inertia), that gravity is far stronger than the spin's outward effect, and include the air: a graph and a gradient of how it thins with height.
 
 ## Format (recommended)
