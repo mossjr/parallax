@@ -1138,6 +1138,83 @@ A slider by latitude, -75 to 90 with the four preset ticks (North Pole, 45 N, Eq
 - **D58. Where a screen starts: untouched means each screen's own default, a chosen value means everywhere.** Flights' live default is the equator (k = 2/pi), not the pole, so a flat shared default of 90 would change Flights' numbers (SYD-SCL flat 16,347 km) for every visitor who has not touched the control. Recommended: `Settings.matchLatDeg = null` until the user moves the control; a screen may declare `defaultMatchLatDeg` in its meta (Flights 0, every other screen 90) and the shell applies it on entering and withdraws it on leaving while the setting is `null`; the first change anywhere sets the shared value for all screens. Reset returns to `null`. Option: one default of 90 for all, with Flights' numbers moving to the pole map (simplest, but Flights changes live, so against the "nothing live changes" rule).
 - **D59. The engine's eased scale is passed to the core as `discK`, and modules draw with `stage.flatNow()`.** Sun, stars, Moon and markers then move with the ground during the 0.5 s ease; without it they jump to the new k while the Earth is still easing.
 
+### 6.11 The flat-model selector: four flat maps behind one interface (Kyle-approved plan; D60 to D66)
+
+**Status:** design note, written before research is back. **Do not build until the disc scale (6.10) has shipped**; it builds directly on it. Every statement of what a source says about a map, the Sun, the Moon or the stars is **UNVERIFIED until Karan's source matrix lands** (it is his deliverable); this note fixes the shape of the code and says where his facts plug in. Nothing here says a map is right or wrong.
+
+**What it is.** One shared setting, "Flat model", chooses which flat map the flat side of every module uses: (1) **Monopole disc** (azimuthal equidistant about the north pole, today's map, the default), (2) **Bi-polar** (two centres, a north and a south), (3) **"Pac-Man" periodic rectangle** (equirectangular with east-west wraparound; what happens at the top and bottom is decided from the source), (4) **Infinite plane** (the monopole's known region with no rim or ice wall; the plane continues). Ferguson's 1893 "Square and Stationary" map and the "no map" stance are **Methods page entries only** (an image if openly licensed, plus a short neutral description): they are not selectable and need no code beyond a Methods block. The globe model never reads the setting.
+
+**Kyle's rule for what a model's flat side may show.** Where a model's source never states how the Sun, Moon or stars move, the module shows a clearly labelled **"What if"** construction only if one sensible one exists (like the Moon's face lock, D49), otherwise **"This model doesn't say"** in place of the flat prediction. Our construction is never presented as the model's claim. This is a property of (model x module), so it is data, not scattered `if`s (6.11.4).
+
+#### 6.11.1 The model registry (core, `src/core/flat-models.ts`, Karan)
+
+```ts
+export type FlatModelId = "monopole" | "bipolar" | "periodic" | "plane";
+export interface Plane { x: number; z: number; sheet: 0 | 1 }          // scene units (1 = EARTH_RADIUS_KM); sheet is 0 except on the bi-polar map's second centre
+export interface FlatModel {
+  id: FlatModelId; label: string; shortLabel: string;
+  sourceClaims: string[];                                              // claim ids in core/sources.ts: every map statement the Methods page prints
+  extent: { kind: "disc" | "two-discs" | "strip" | "open"; ... };      // for framing, the rim or ice wall, and picking
+  defaultMatchLatDeg: number;                                          // 90 for the disc maps, 0 for the periodic one (D62)
+  scaleOf(matchLatDeg: number): number;                                // the map's scale s from the shared match latitude (D62)
+  toPlane(lat: number, lon: number, s: number): Plane;                 // where a ground point is on the flat map
+  fromPlane(p: Plane, s: number): LatLon | null;                       // null outside the map
+  frame(lat: number, lon: number, s: number): SurfaceFrame;            // origin on the plane, east / north / up there (the observer's local axes)
+  distanceKm(a: LatLon, b: LatLon, s: number): number | null;          // the straight line the model draws; null = "the model doesn't say"
+  path(a: LatLon, b: LatLon, s: number, n?: number): MapPath | null;   // the line as polylines (below)
+  trace(points: LatLon[], s: number): MapPath;                         // any ground path drawn on this map (a great circle for the traced figures)
+  meshCuts: { lon?: number; lat?: number }[];                          // where the grid must be cut (duplicate vertices): the Pac-Man seam, the bi-polar equator
+}
+export interface MapPath { segments: Plane[][]; km: number; wraps: number; note?: string }   // several segments where the line leaves one edge and re-enters at the other
+```
+
+- `monopole.toPlane` is exactly `discPointK` (6.10): the existing golden tests keep passing unchanged. `plane` uses the same maths and differs only in `extent` (no rim: an "open" extent with the known region drawn and the continuation faded) and in what the sources say (Methods and the matrix).
+- **Periodic:** x = s R (lon in radians) with s = cos(match latitude) (the standard parallel: east-west distances are the globe's at that latitude), z = R (90 - lat in radians) (north-south true). Wraparound: `distanceKm` and `path` take the shortest of the straight lines to the east-west copies of the target (dx = -W, 0, +W, W = 2 pi s R), and `path` returns two segments with `wraps: 1` when the shortest line crosses the seam. Whether the top and bottom edges are hard edges, a wrap or poles collapsed to points is **the source's call** (Karan to report; the registry holds the answer in `extent`). A line may not leave through a hard edge; one that would simply stays on the map.
+- **Bi-polar:** two centres, each drawn as an azimuthal-equidistant disc about its own pole (north centre for the northern hemisphere, south centre for the southern), joined at the equator. **How the two halves are laid out, what happens to a path between them and what the map does near the equator are the source's** (the TFES wiki's bi-polar page, Karan to read); if the source gives no rule for a cross-equator straight line, `distanceKm` returns `null` and the module says "This model doesn't say" instead of inventing one. Within one half the maths is the monopole's.
+- All maps share `fromPlane` for picking (the pointer's ray hits the plane y = 0 at the same height; `engine/picking.pickDisc` dispatches to it) and `frame` for the observer's axes (6.10's `surfaceFrameK` becomes the monopole's frame; the periodic map's frame is constant: east +x, north -z, up +y).
+
+#### 6.11.2 The setting (D60)
+
+`Settings.flatModel: "monopole" | "bipolar" | "periodic" | "plane"`, default `"monopole"`, in `parallax:settings:v1` (an unknown or missing value parses to `"monopole"`; old blobs keep working), mirrored into `FlatParams.model?: FlatModelId` (optional; undefined = monopole) exactly as `matchLatDeg` is (6.10.2). The core resolves it in one place, `flatModelOf(params)`, next to `flatK`. The Flights `?match=` style link gets a `?model=` twin (visit-only, not saved). Settings sheet View group: a "Flat model" row (Aditya's selector). Every flat-capable module shows the selector in its Model parameters, two-way synced.
+
+#### 6.11.3 The scale on each map (D62)
+
+The shared setting stays the **match latitude** phi0 ("where the flat map's east-west distances equal the globe's"); each map turns it into its own scale with `scaleOf`: the monopole, the plane and each bi-polar half use k = sin(c0) / c0 (6.10); the periodic map uses s = cos(phi0). The control's presets and readouts use the active map's own words ("Disc radius ..." on disc maps, "Map width ..." on the rectangle, whose width is 2 pi s R). Because the useful range differs (cos 90 degrees is 0, so the pole is not a sensible periodic match), **the default match latitude is per map** (`defaultMatchLatDeg`: 90 for the disc maps, 0 for the periodic one), and the order of precedence extends D58: **the user's value, then the screen's own default (Flights: 0), then the map's default**. The eased scale the engine passes to the core (`discK`, D59) is the same `s`, so nothing about the easing changes.
+
+#### 6.11.4 What each module may show: the support matrix (D63)
+
+`flatSupport(model, moduleId, body?)` in core returns one of:
+- `{ status: "stated", claims: [...] }`: the source gives the rule; the module shows the flat prediction as it does now.
+- `{ status: "what-if", label, rule: id }`: no source gives it but one sensible construction exists; the module shows the prediction **with a persistent chip "What if: <label>"** and the Methods block says no source states it (the Moon face lock's wording is the template).
+- `{ status: "not-stated" }`: the module replaces the flat prediction with the panel line **"This model doesn't say"** (no number, no drawn path) and the globe side is unaffected.
+
+The matrix is a table in `flat-models.ts` filled from Karan's research (module x model x body: Sun, Moon, stars, distances), with the claim ids it relies on; **a test fails if a "stated" cell has no claim id**. Demos do not hard-code it: they call `flatSupport(...)` and render the state, so a source found later changes a table row, not a module. A demo declares in its meta which flat-model features it uses (`flatSupports: ["distances", "sun", "moon", "stars"]`), and the selector appears only on flat-capable demos.
+
+#### 6.11.5 Morphing to the four maps and between them (D61; engine, Rohan)
+
+Today's vertex shader unrolls the globe into the monopole disc ("umbrella": every meridian keeps its length, 4.3) and scales x and z by `mix(1, k, morph)`. The new targets generalise it without disturbing it:
+- The Earth mesh gets a per-vertex **target attribute `aFlat` (vec2: x, z on the active map)**, filled on the CPU from `model.toPlane` (one pass over the mesh vertices, redone when the model or the scale changes, not per frame). The mesh is cut where the model says (`meshCuts`): vertices on the Pac-Man seam and on the bi-polar equator are duplicated so the texture does not smear across the cut.
+- **Position at morph t:** `p(t) = U(t) + t * (T - U(1))`, where `U` is today's umbrella position (scaled by the monopole's k as now) and `T` is the target `(aFlat.x, 0, aFlat.y)`. For the monopole `T` equals `U(1)` so the offset is exactly zero and **today's morph, its golden tests and the disc-scale tests are untouched**; for another map the surface still unrolls and ends exactly on its target.
+- **Between two flat maps** (the selector changed while the flat side is showing): the engine holds two attributes (`aFlatA`, `aFlatB`) and a uniform `uMapBlend` easing 0 to 1 over about 0.6 s; position = `mix(T_A, T_B, blend)`; then A = B. Reduced motion: an instant swap.
+- **Lit circle and shading:** the lit disc around the sun's ground point is tested in the fragment shader in plane space; the periodic map needs the wrapped distance (`d = min over dx in {-W, 0, W}`), so the shader gets `uWrapWidth` (0 when unused); the bi-polar map needs the sheet. These only matter where a sun model exists for that map (the matrix).
+- **Rim, ice wall and the plane's continuation:** each `extent.kind` has its own edge object: disc rim (today's), two rims, the rectangle's four edges (or none on the seam sides), and for the infinite plane a faded continuation (a large grid plane, labelled as unmapped) instead of a wall. The camera's framing reads `extent`.
+- Everything that reads the disc today moves to the registry: picking (`fromPlane`), labels, pins and place markers (`toPlane`), observer frames (`frame`). Rohan's list is the grep for `discPoint`, `surfacePointK`, `fromDiscPointK`, `DISC_R` and `morphRadius`.
+
+#### 6.11.6 Rounds and tasks
+
+- **R1 (framework, morph, Flights):** Karan: `flat-models.ts` (registry, the four maps, `scaleOf`, `toPlane`/`fromPlane`/`frame`, `distanceKm`/`path`/`trace` including the periodic shortest path, the support matrix as data with the claim-id test, golden: monopole identical to `discPointK`; periodic: wrap shortest, antimeridian, equator and 45 degrees; bi-polar and plane per source), Methods blocks per map, and the sources. Rohan: the `aFlat` attribute, cuts, blend, edge objects, picking and framing from `extent`; the selector control; Flights drawn per model (distances, times, traced figures; wraparound as two segments; "This model doesn't say" where a cell is not-stated). Aditya: the selector, map icons, the "What if" chip and the "doesn't say" panel line. Siddharth: oracle per model (own projection and shortest path), seam cases, morph endpoints, persistence, 375 px.
+- **R2:** Star trails (bi-polar's two rotation centres as a what-if), Sunrise and sunset, Moon and eclipse where defined, the title screen.
+
+#### 6.11.7 Decisions
+
+- **D60. The flat model is a shared setting (`Settings.flatModel`, mirrored in `FlatParams.model`), resolved in one place, default monopole.** Same pattern as the disc scale; the globe never reads it; undefined behaves as monopole so nothing live changes.
+- **D61. Morph position is `U(t) + t (T - U(1))` with a per-vertex target attribute.** It keeps today's umbrella and every golden test for the monopole (zero offset) and reaches any map exactly; the alternative (a separate analytic shader per map) would need four shaders and loses the shared tests.
+- **D62. The shared scale stays the match latitude; each map defines its own scale from it, and the default match latitude is per map.** Keeps one control and one persisted number; the periodic map cannot use 90 degrees. Precedence: user, then screen, then map.
+- **D63. What a module may show is data: `flatSupport(model, module, body)` returns stated, what-if or not-stated, and "stated" needs a claim id.** It makes Kyle's rule mechanical and testable; a missing source can never silently become a prediction.
+- **D64. Ferguson 1893 and the "no map" stance are Methods-only (not selectable).** They have no map with distances to compute; an image goes in only if its licence is open (Kabir), otherwise a description and a link.
+- **D65. Open to the source:** the Pac-Man top and bottom behaviour, the bi-polar layout and cross-equator rule, the infinite plane's treatment of the south (what replaces the rim). These are filled from Karan's matrix, not decided here; the claim "the Pac-Man map originates with Darren Nesbit, 2018" in Arjun's plan is **UNVERIFIED** until he finds it.
+- **D66. What changes if this graduates:** the registry becomes the single place a fifth map is added (one object, its matrix rows, its Methods block); the shader's target attribute already supports it.
+
 ## 7. Audio manager
 
 Web Audio API graph (`src/audio/manager.ts`):
