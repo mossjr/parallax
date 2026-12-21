@@ -38,7 +38,7 @@ export const FLAT_MAP_BLOCKS: readonly FlatMapBlock[] = Object.freeze([
     ],
     assumes: [
       "The disc's scale. No source gives one, so it is the Match latitude setting (\"Disc scale (assumed)\").",
-      "How far the Sun's light reaches (a lit circle of 14,153 km at the default scale) and where the Sun is through the year. Both are labelled where they appear.",
+      "How far the Sun's light reaches (a lit circle of 14,153 km at k = 1, which is 9,010 km at the default Equator scale) and where the Sun is through the year. Both are labelled where they appear.",
     ],
     silent: ["The scale of the map.", "The Moon's face.", "How an eclipse happens."],
   },

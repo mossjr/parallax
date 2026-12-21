@@ -279,3 +279,51 @@ describe("Flights on each map: the 2x2, with null where the model doesn't say", 
     expect(Object.keys(FLAT_MODELS)).toEqual(["monopole", "bipolar", "periodic", "plane"]);
   });
 });
+
+describe("places exactly on the seam (longitude 180 or -180) are not drawn across the whole map (FM-1)", () => {
+  const half = (s: number): number => Math.PI * s;
+  const A: LatLon = { lat: -20, lon: -120 };
+  const B: LatLon = { lat: 0, lon: 180 };
+  it("the drawn line is as long as the distance, both ways round, for either spelling of the seam", () => {
+    for (const s of [1, Math.SQRT1_2]) {
+      for (const seam of [180, -180]) {
+        const Bs: LatLon = { lat: 0, lon: seam };
+        for (const [x, y] of [[A, Bs], [Bs, A], [{ lat: 5, lon: 100 }, Bs], [Bs, { lat: 5, lon: 100 }], [Bs, { lat: 5, lon: -170 }], [{ lat: 5, lon: 170 }, Bs], [Bs, { lat: -30, lon: 10 }]] as [LatLon, LatLon][]) {
+          const p = flatMapPath("periodic", x, y, s)!;
+          const want = ind.shortest(x, y, s).km;
+          expect(p.km, `${x.lon} to ${y.lon}`).toBeCloseTo(want, 6);
+          expect(segKm(p), `drawn ${x.lon} to ${y.lon} s=${s}`).toBeCloseTo(want, 6);
+          for (const seg of p.segments) for (const pt of seg) expect(Math.abs(pt.x)).toBeLessThanOrEqual(half(s) + 1e-12);
+        }
+      }
+    }
+    expect(segKm(flatMapPath("periodic", A, B, 1)!)).toBeCloseTo(7032.6, 0); // Siddharth's number, not the 33,432.6 km that was drawn
+  });
+  it("a line that really does cross still crosses once (a place on the seam does not add a wrap, nor remove one)", () => {
+    expect(flatMapPath("periodic", { lat: 0, lon: 170 }, { lat: 0, lon: -170 }, 1)!.wraps).toBe(1);
+    expect(flatMapPath("periodic", { lat: 0, lon: 180 }, { lat: 0, lon: -170 }, 1)!.wraps).toBe(0);
+    expect(flatMapPath("periodic", { lat: 0, lon: -180 }, { lat: 0, lon: 170 }, 1)!.wraps).toBe(0);
+    expect(flatMapPath("periodic", A, B, 1)!.wraps).toBe(0);
+  });
+  it("traces: a great circle that ends, starts or passes through the seam is drawn as long as its km, and none of its pieces spans the map", () => {
+    for (const s of [1, Math.SQRT1_2]) {
+      const routes: [LatLon, LatLon][] = [[A, B], [B, A], [{ lat: 40, lon: 150 }, { lat: -20, lon: -180 }], [{ lat: -20, lon: 180 }, { lat: 30, lon: -140 }]];
+      for (const [x, y] of routes) {
+        const pts: LatLon[] = [];
+        for (let i = 0; i <= 200; i++) pts.push(i === 0 ? x : i === 200 ? y : greatCircle(x, y, i / 200));
+        const t = flatMapTrace("periodic", pts, s);
+        expect(segKm(t), `${x.lon} to ${y.lon}`).toBeCloseTo(t.km, 9);
+        let sum = 0; // independent: the steps taken the short way round
+        for (let i = 1; i < pts.length; i++) {
+          const dl = ((pts[i]!.lon - pts[i - 1]!.lon + 540) % 360) - 180;
+          sum += Math.hypot(s * dl * D2R, (pts[i]!.lat - pts[i - 1]!.lat) * D2R);
+        }
+        expect(t.km, `${x.lon} to ${y.lon}`).toBeCloseTo(sum * R, 6);
+        for (const seg of t.segments) {
+          const xs = seg.map((q) => q.x);
+          expect(Math.max(...xs) - Math.min(...xs), `${x.lon} to ${y.lon} piece`).toBeLessThan(half(s) * 1.2);
+        }
+      }
+    }
+  });
+});
