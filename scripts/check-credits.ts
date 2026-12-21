@@ -5,6 +5,15 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { metadataSegments } from "./strip-jpeg-metadata.ts";
 import { LUNAR_ECLIPSES } from "../src/core/eclipses.ts";
 
+// The four storm presets of src/core/cyclone-storms.ts: id, hemisphere of the recorded track and the recorded spin (tests/cyclone-photos.test.ts checks this list against the source, because this script runs under plain node and cannot import src).
+const STORMS: Record<string, { hemisphere: string; spin: string }> = {
+  katrina: { hemisphere: "north", spin: "counter-clockwise" },
+  haiyan: { hemisphere: "north", spin: "counter-clockwise" },
+  yasi: { hemisphere: "south", spin: "clockwise" },
+  catarina: { hemisphere: "south", spin: "clockwise" },
+};
+const stormById = (id: unknown): { hemisphere: string; spin: string } | undefined => (typeof id === "string" ? STORMS[id] : undefined);
+
 const dir = new URL("../public/photos/", import.meta.url).pathname;
 const manifest = JSON.parse(readFileSync(`${dir}photos.json`, "utf8")) as Record<string, unknown>[];
 /** Width and height from the JPEG's start-of-frame marker (no image library, so this runs in CI on any OS). */
@@ -24,8 +33,8 @@ const problems: string[] = [];
 const bad = (id: string, msg: string) => problems.push(`${id}: ${msg}`);
 
 const REQUIRED = ["id", "demo", "kind", "file", "width", "height", "caption", "author", "licence", "licenceUrl", "sourceUrl", "verifiedOn", "modifications"];
-const DEMOS = new Set(["star-trails", "sunrise-sunset", "moon-face", "over-the-horizon", "lunar-eclipse", "scale"]);
-const KINDS = new Set(["trails-north", "trails-south", "trails-equator", "sunset", "sunrise", "moon-north", "moon-south", "moon-equator", "hull-down", "skyline-across-water", "sail-away-series", "object-at-distance", "eclipse-sequence", "scale-view"]);
+const DEMOS = new Set(["star-trails", "sunrise-sunset", "moon-face", "over-the-horizon", "lunar-eclipse", "scale", "cyclones"]);
+const KINDS = new Set(["trails-north", "trails-south", "trails-equator", "sunset", "sunrise", "moon-north", "moon-south", "moon-equator", "hull-down", "skyline-across-water", "sail-away-series", "object-at-distance", "eclipse-sequence", "scale-view", "cyclone-satellite"]);
 // The ten ids of src/core/horizon-objects.ts (tests/horizon-photos.test.ts checks this list against the source).
 const HORIZON_OBJECT_IDS = new Set(["person", "pole", "buoy", "sailboat", "lighthouse", "container", "cruise", "turbine", "willis", "cntower"]);
 // The step ids of src/core/scale.ts (tests/scale-photos.test.ts checks this list against the source).
@@ -84,6 +93,17 @@ for (const r of manifest) {
     if (typeof r.lat !== "number" || typeof r.lon !== "number" || !r.place) bad(id, "a lunar-eclipse photo needs place, lat and lon (where the photographer stood)");
     if (!/file page|photographer/i.test(String(r.caption))) bad(id, "the caption must say that the file page or photographer states the eclipse, place and sequence");
   } else if (r.eclipseId !== undefined) bad(id, "eclipseId is for lunar-eclipse photos only");
+  if (String(r.demo) === "cyclones") {
+    if (String(r.kind) !== "cyclone-satellite") bad(id, "a cyclones photo needs the cyclone-satellite kind");
+    const cy = r.cyclone as Record<string, unknown> | undefined;
+    const storm = stormById(cy?.stormId);
+    if (!cy || !storm) bad(id, `cyclone.stormId ${String(cy?.stormId)} is not a storm in src/core/cyclone-storms.ts`);
+    else {
+      if (cy.spin !== storm.spin) bad(id, `cyclone.spin ${String(cy.spin)} differs from the recorded spin for ${String(cy.stormId)} (${storm.spin})`);
+      if (cy.hemisphere !== storm.hemisphere) bad(id, `cyclone.hemisphere ${String(cy.hemisphere)} differs from the storm's (${storm.hemisphere})`);
+    }
+    for (const k of Object.keys(cy ?? {})) if (!["stormId", "hemisphere", "spin", "instrument", "taken"].includes(k)) bad(id, `unknown cyclone field ${k}`);
+  } else if (r.cyclone !== undefined) bad(id, "cyclone info is for cyclones photos only");
   if (String(r.demo) === "scale") {
     if (String(r.kind) !== "scale-view") bad(id, "a scale photo needs the scale-view kind");
     const sc = r.scale as Record<string, unknown> | undefined;

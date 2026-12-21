@@ -126,6 +126,19 @@ export interface NamedStar {
 }
 
 /** What a "View from here" photo says about itself (see PhotoRecord.scale). */
+/** ARCHITECTURE 6.12.6. The storm, where it is, which way the cloud bands turn (the observed sense: counter-clockwise in the north, clockwise in the south), and how the picture was taken. */
+export interface CyclonePhotoInfo {
+  /** A StormId from src/core/cyclone-storms.ts. */
+  stormId: string;
+  hemisphere: 'north' | 'south';
+  /** The sense the cloud bands turn, seen from above. Must agree with the storm's recorded spin (scripts/check-credits.ts). */
+  spin: 'counter-clockwise' | 'clockwise';
+  /** What took it, as the file page states it (\"Aqua MODIS\", \"astronaut photograph from the ISS\"). */
+  instrument?: string;
+  /** When it was taken (ISO date, UTC), as the file page states it. */
+  taken?: string;
+}
+
 export interface ScalePhotoInfo {
   /** A step id from src/core/scale.ts. */
   stepId: string;
@@ -157,13 +170,15 @@ export interface ScalePhotoInfo {
 export interface PhotoRecord {
   id: string;
   /** Which demo shows it. */
-  demo: 'star-trails' | 'sunrise-sunset' | 'moon-face' | 'over-the-horizon' | 'lunar-eclipse' | 'scale';
-  kind: 'trails-north' | 'trails-south' | 'trails-equator' | 'sunset' | 'sunrise' | 'moon-north' | 'moon-south' | 'moon-equator' | 'hull-down' | 'skyline-across-water' | 'sail-away-series' | 'object-at-distance' | 'eclipse-sequence' | 'scale-view';
+  demo: 'star-trails' | 'sunrise-sunset' | 'moon-face' | 'over-the-horizon' | 'lunar-eclipse' | 'scale' | 'cyclones';
+  kind: 'trails-north' | 'trails-south' | 'trails-equator' | 'sunset' | 'sunrise' | 'moon-north' | 'moon-south' | 'moon-equator' | 'hull-down' | 'skyline-across-water' | 'sail-away-series' | 'object-at-distance' | 'eclipse-sequence' | 'scale-view' | 'cyclone-satellite';
   /**
    * "A sense of scale" photos only: which step (src/core/scale.ts) the view belongs to, and what the file page or photographer states about it.
    * Every field but stepId is filled only where the source says it; the caption says so. No prediction is ever attached to a scale photo.
    */
   scale?: ScalePhotoInfo;
+  /** Spinning-air (cyclones) photos only: which preset storm (src/core/cyclone-storms.ts) the picture shows and the sense its cloud bands turn, as the agency's record gives it. Never a model's prediction. */
+  cyclone?: CyclonePhotoInfo;
   /** Lunar-eclipse photos only: the catalogue id (`LunarEclipse.id`, the UT date of greatest eclipse) of the eclipse the photograph shows. place, lat and lon say where the photographer stood. */
   eclipseId?: string;
   /**

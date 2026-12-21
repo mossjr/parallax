@@ -24,6 +24,22 @@ export const methods: MethodsBlock = {
       text: "The Sun's apparent diameter is about 0.53°, between 0.52° and 0.54° over the year.",
       sources: ["nasa-sun-fact"],
     },
+    {
+      text: "The Analemma toggle plots the Sun's position at one clock time on days spread through a year (every 4 days, 92 points). The Sun's apparent position and the equation of time are Meeus's series for the Sun (chapters 25 and 27), the same Sun as above, evaluated for each day. The clock is a fixed offset from UTC, local mean time, so there is no daylight-saving jump and the only things that move the dot are the equation of time (east and west) and the declination (north and south), which together draw a figure 8.",
+      sources: ["an-method", "meeus-aa"],
+    },
+    {
+      text: "The declination runs from +23.44° at the June solstice to −23.44° at the December solstice, the tilt of the Earth's axis to its orbit, so the figure is 46.9° tall at noon (where the Sun stays off the zenith).",
+      sources: ["an-obliquity"],
+    },
+    {
+      text: "The equation of time is the sundial's lead over the clock: ahead by as much as about 16.5 minutes around 3 November, behind by about 14 minutes around 11 February, and zero near 15 April, 13 June, 1 September and 25 December. Our Sun gives +16.4 and −14.2 minutes.",
+      sources: ["an-eot-fast", "an-eot-slow", "an-eot-zeros", "an-eot-table-max", "an-eot-table-min"],
+    },
+    {
+      text: "Against JPL Horizons (ephemeris DE441) on 8 dates at two places, our Sun agrees to 0.005° in height, 0.04° in direction and 2 seconds in the equation of time.",
+      sources: ["an-check"],
+    },
   ],
   flat: [
     {
@@ -88,6 +104,25 @@ export const methods: MethodsBlock = {
       basis: "ours",
       why: "Draws the Sun larger so changes are easier to see. It changes the picture only, never a number or a calculation.",
     },
+    {
+      label: "Analemma: clock time",
+      default: "The time of day now at the place, on a fixed-offset clock (local mean time)",
+      basis: "ours",
+      why: "An analemma needs one clock time. We use the time of day shown, so the figure moves as you change the place or the time of day. A fixed offset keeps the clock time the same on every day.",
+    },
+    {
+      label: "Analemma: days between dots",
+      unit: "days",
+      default: 4,
+      basis: "ours",
+      why: "Four days gives 92 dots a year: enough to show the figure 8 and light enough to draw on a phone. Fewer days draws more dots and the same shape.",
+    },
+    {
+      label: "Analemma on the flat model",
+      default: "Each map's own Sun, at the same instants",
+      basis: "ours",
+      why: "We give each flat map's Sun the dates and clock times of the globe's dots and show what it draws, with no comment. A map that does not place the Sun shows \"This model doesn't say\" in place of the figure.",
+    },
     FLAT_MAP_PARAM,
     DISC_SCALE_PARAM,
   ],
@@ -97,6 +132,7 @@ export const methods: MethodsBlock = {
     formulas: [
       DISC_SCALE_FORMULA,
       { label: "Globe: height of the Sun", text: "sin(alt) = sin φ · sin δ + cos φ · cos δ · cos H", where: "φ latitude, δ the Sun's declination, H its hour angle" },
+      { label: "Analemma: equation of time", text: "E = L₀ − 0.0057183° − α + Δψ · cos ε", where: "apparent minus mean solar time; L₀ the Sun's mean longitude, α its apparent right ascension, Δψ the nutation in longitude, ε the obliquity. Meeus, ch. 27, formula 27.1. Each dot is the Sun's height and direction (formula above) at one clock time on one day" },
       { label: "Globe: sunrise and sunset", text: `alt = ${SUN_RISE_SET_ALT_DEG}°`, where: "Sun's radius 16′ plus standard refraction 34′. Meeus, ch. 15" },
       { label: "Flat: straight-line distance across the disc", text: "g = |P_you − P_sun| on the map, in km", where: "positions on the azimuthal equidistant map centred on the North Pole, true distances from the pole" },
       { label: "Flat: the Sun's height above your horizon", text: "elevation = atan(h / g)", where: "h is the Sun's height above the disc, g the ground distance" },
@@ -112,6 +148,8 @@ export const methods: MethodsBlock = {
     FLAT_MAP_LIMIT,
     ...flatMapLimits("sunrise-sunset"),
     DISC_SCALE_LIMIT,
+    "The analemma's dots are geometric (no refraction) and the Sun is a point, not a disc 0.53° across. The figure is for one clock time; a different time of day gives a tilted copy, higher or lower in the sky.",
+    "The figure's published extremes differ between sources (see the table below); the demo uses the value it computes.",
     "Straight-line geometry in the flat model. Atmospheric refraction and perspective convergence are not modelled there.",
     "Globe: sunrise and sunset include standard refraction, but the height and direction readouts are geometric, so near the horizon they differ from what you see by up to about 0.6°.",
     "The soft band at the day/night edge in the picture is a drawing aid, not a model of twilight.",
@@ -120,6 +158,16 @@ export const methods: MethodsBlock = {
     "The light radius is our own choice (see above). It is adjustable, and every flat-model day length on this page depends on it.",
   ],
   disagreements: [
+    {
+      what: "The extremes of the equation of time",
+      values: [
+        { value: "+16 min 33 s in early November and −14 min 6 s in mid February (the page's text)", source: "an-eot-fast" },
+        { value: "+16 min 25 s on 3 November and −14 min 15 s on 11 February (the page's table, epoch 2000)", source: "an-eot-table-max" },
+        { value: "+16 min 26 s and −14 min 12 s (our Sun, 2026; the extremes drift slowly with the date of perihelion)", source: "an-method" },
+      ],
+      chosen: "The value our Sun computes for the year shown",
+      why: "It is checked against JPL Horizons to 2 seconds, and sits inside both published pairs. The published pairs differ from each other by up to 9 seconds, because they are for different years.",
+    },
     {
       what: "Height of the Sun above the flat Earth",
       values: [

@@ -268,6 +268,12 @@ export interface StageApi {
   setMainPassEnabled?(on: boolean): void;
   /** Star trails "Reference". 'earth' (default): the model holds still and the sky turns. 'stars': outside view only, the camera turns with the sky so the stars hold still and the model turns. 'observer' (Moon face): outside view only, the camera rides with the observer so the pin keeps its screen spot and its up while the model moves and turns underneath. The demo sets it back to 'earth' on dispose. */
   setReferenceFrame?(frame: "earth" | "stars" | "observer"): void;
+  /** Demo 8 (6.12.3, D75). Reference: Space. The outside camera turns by the inverse of `getQ` (the ground's accumulated turn, filled in every frame): the camera is fixed in space and the ground turns. null: back to the ground's frame, eased over 0.5 s (at once in reduced motion). The module sets it to null on dispose. */
+  setSpaceFrame?(getQ: ((out: import("three").Quaternion) => void) | null): void;
+  /** Demo 8 (6.12.4, D77). See DragHandler. The module sets it to null on dispose. */
+  setDragHandler?(h: DragHandler | null): void;
+  /** Demo 8. Where the ray through a screen point meets the ground, in the ground's own frame (the unit sphere on the globe, the plane y = 0 on the disc); false on a miss or in the observer view. */
+  rayToSurface?(ndcX: number, ndcY: number, out: { x: number; y: number; z: number }): boolean;
   /**
    * Demo 3, "Show true scale". Optional. Moves the OUTSIDE camera toward `target` (scene units) and `distance`, along the viewer's own viewing direction
    * (yaw, pitch and roll are the viewer's, untouched). `blend` 0 is the camera exactly as the viewer has it, 1 is fully at target and distance (the distance
@@ -275,6 +281,19 @@ export interface StageApi {
    * exactly as it was. The module sets it to null when it finishes and on dispose.
    */
   setOutsideOverride?(o: { target: Vec3; distance: number; blend: number } | null): void;
+}
+
+/**
+ * Demo 8. A hook ahead of the camera's orbit. `down` is offered a plain primary-button press on the canvas in the outside view (not right-drag, Shift-drag, two fingers or the wheel);
+ * returning true takes the gesture (the pointer is captured and the camera does not orbit); `move` and `up` follow until the pointer is released. `click` is offered a press that
+ * did not move (the module's own, before the shell's); true takes it. `key` is offered a key press while the canvas has focus; true takes it. Coordinates are NDC (-1 to 1, y up).
+ */
+export interface DragHandler {
+  down(ndcX: number, ndcY: number): boolean;
+  move(ndcX: number, ndcY: number): void;
+  up(): void;
+  click?(ndcX: number, ndcY: number): boolean;
+  key?(key: string, shift: boolean): boolean;
 }
 
 export interface InsetSpec {

@@ -2,6 +2,7 @@ import type { ModelChoice } from "../ui/modelButton";
 import type { AudioApi, DemoContext, DemoInstance, DemoModule, DisposableScope, FrameInfo, SharedState, Store } from "../contracts/app";
 import type { PhotoRecord, SkyCoreApi } from "../contracts/core";
 import { CATALOGUE_CREDIT, OPEN_METEO_CREDIT } from "../core";
+import { STORM_TRACKS_CREDIT } from "../core/cyclone-sources";
 import type { Stage } from "../engine/stage";
 import { Panel } from "../ui/panel";
 import { el, safeLink } from "../ui/dom";
@@ -31,7 +32,7 @@ export function parsePhotos(json: unknown): PhotoRecord[] {
     if (typeof r !== "object" || r === null) continue;
     const o = r as Record<string, unknown>;
     if (!PHOTO_FIELDS.every((k) => typeof o[k] === "string" && (o[k] as string).length > 0)) continue;
-    if (o["demo"] !== "star-trails" && o["demo"] !== "sunrise-sunset" && o["demo"] !== "moon-face" && o["demo"] !== "over-the-horizon" && o["demo"] !== "lunar-eclipse" && o["demo"] !== "scale") continue;
+    if (o["demo"] !== "star-trails" && o["demo"] !== "sunrise-sunset" && o["demo"] !== "moon-face" && o["demo"] !== "over-the-horizon" && o["demo"] !== "lunar-eclipse" && o["demo"] !== "scale" && o["demo"] !== "cyclones") continue;
     if (typeof o["file"] === "string" && /(^|\/)\.\.(\/|$)|^[a-z]+:|^\//i.test(o["file"] as string)) continue;
     out.push(o as unknown as PhotoRecord);
   }
@@ -636,7 +637,7 @@ export class Shell {
       el("p", {}, "Contact: ", el("a", { class: "link-quiet", href: "mailto:info@seriousgoosemedia.com", text: "info@seriousgoosemedia.com" })),
       el("p", { class: "support-row" }, supportSlot()), // hidden until Kyle confirms where it should point
       el("h3", { text: "Sources" }),
-      list([CATALOGUE_CREDIT, OPEN_METEO_CREDIT, "Coastlines: Natural Earth (public domain), via the world-atlas package.", "Sky positions are computed in the page from standard formulas (sidereal time, precession, solar position)."]),
+      list([CATALOGUE_CREDIT, OPEN_METEO_CREDIT, STORM_TRACKS_CREDIT, "Coastlines: Natural Earth (public domain), via the world-atlas package.", "Sky positions are computed in the page from standard formulas (sidereal time, precession, solar position)."]),
       (() => {
         const ul = el("ul");
         const bm = el("li");

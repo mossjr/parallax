@@ -4,8 +4,8 @@
 import type { FlatModelId } from "../contracts/core";
 import { parseFlatModel } from "./flat-models";
 
-export type FlatBody = "map" | "distances" | "sun" | "moon" | "moon-face" | "stars" | "lit-area" | "eclipse-shadow" | "fall-cause" | "air-stays" | "spin-push";
-export type FlatModuleId = "flights" | "star-trails" | "sunrise-sunset" | "moon-face" | "lunar-eclipse" | "title" | "flyoff";
+export type FlatBody = "map" | "distances" | "sun" | "moon" | "moon-face" | "stars" | "lit-area" | "eclipse-shadow" | "cyclone-cause" | "air-stationary" | "air-spinning" | "fall-cause" | "air-stays" | "spin-push";
+export type FlatModuleId = "flights" | "star-trails" | "sunrise-sunset" | "moon-face" | "lunar-eclipse" | "title" | "cyclones" | "flyoff";
 /** The bodies each module reads from the flat side. */
 export const FLAT_MODULE_BODIES: Readonly<Record<FlatModuleId, readonly FlatBody[]>> = Object.freeze({
   flights: ["map", "distances"],
@@ -15,6 +15,7 @@ export const FLAT_MODULE_BODIES: Readonly<Record<FlatModuleId, readonly FlatBody
   "lunar-eclipse": ["map", "sun", "moon", "eclipse-shadow"],
   title: ["map"],
   flyoff: ["map", "fall-cause", "air-stays", "spin-push"],
+  cyclones: ["map", "cyclone-cause", "air-stationary", "air-spinning"],
 });
 
 export type FlatSupport =
@@ -39,6 +40,14 @@ const AIR_INFINITE_NOT_STATED = "how the air thins with height; the wiki says on
 const SPIN_PUSH_LABEL = "the disc turning about its centre, once a sidereal day: a push along the ground, away from the centre, of omega^2 r";
 const SPIN_PUSH_RULE = "rotating-frame arithmetic on the disc (no source says it turns)";
 const NO_SPIN_PUSH = (m: string): string => `No source gives a turn, a rotation centre or an outward push on the ${m}.`;
+/** Demo 8 (ARCHITECTURE 6.12.7). The Flat Earth Society's wiki states a cause for the spin of cyclones, in words, and states that the Earth is not rotating (claims in cyclone-sources.ts). It gives no calculation. The air drawn on the disc is ours. */
+const CYCLONE_CAUSE = ["cyclone.flat.directions", "cyclone.flat.cause", "cyclone.flat.counter", "cyclone.flat.vortex"];
+const CYCLONE_CAUSE_NOT_STATED = "any calculation: the page gives no equation, speed or latitude rule";
+const STATIONARY = ["cyclone.flat.stationary", "cyclone.flat.notrotating"];
+const STATIONARY_NOT_STATED = "the flow of air on the disc: the wiki says nothing of how air moves round a low on a disc that is not turning, so the air drawn is ours";
+const SPINNING_LABEL = "the disc turning about its centre, once a sidereal day";
+const SPINNING_RULE = "rotating-frame physics on the disc (f = 2 Omega everywhere)";
+const NO_CYCLONES = (m: string): string => `No source gives a cause, a rotation centre or a flow for cyclones on the ${m}.`;
 
 const SUBPOINT = "sub-point rule";
 const SUBPOINT_LABEL = "each body above the ground point that is under it on the globe";
@@ -57,6 +66,9 @@ export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody
     "fall-cause": stated(FALL_CAUSE, FALL_CAUSE_NOT_STATED),
     "air-stays": stated(AIR_FINITE, AIR_FINITE_NOT_STATED),
     "spin-push": whatIf(SPIN_PUSH_LABEL, SPIN_PUSH_RULE),
+    "cyclone-cause": stated(CYCLONE_CAUSE, CYCLONE_CAUSE_NOT_STATED),
+    "air-stationary": stated(STATIONARY, STATIONARY_NOT_STATED),
+    "air-spinning": whatIf(SPINNING_LABEL, SPINNING_RULE),
   },
   bipolar: {
     map: whatIf("two discs side by side", "bipolar two discs", ["flat.bipolar.poles", "flat.bipolar.icewall", "flat.bipolar.layout.unknown"]),
@@ -70,6 +82,9 @@ export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody
     "fall-cause": stated(FALL_CAUSE, FALL_CAUSE_NOT_STATED),
     "air-stays": stated(AIR_FINITE, AIR_FINITE_NOT_STATED),
     "spin-push": doesntSay(NO_SPIN_PUSH("bi-polar map")),
+    "cyclone-cause": doesntSay(NO_CYCLONES("bi-polar map")),
+    "air-stationary": doesntSay(NO_CYCLONES("bi-polar map")),
+    "air-spinning": doesntSay(NO_CYCLONES("bi-polar map")),
   },
   periodic: {
     map: whatIf("a wrap-around rectangle", "periodic rectangle", ["flat.pacman.wrap", "flat.pacman.diamond"]),
@@ -83,6 +98,9 @@ export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody
     "fall-cause": stated(FALL_CAUSE, FALL_CAUSE_NOT_STATED),
     "air-stays": stated(AIR_FINITE, AIR_FINITE_NOT_STATED),
     "spin-push": doesntSay(NO_SPIN_PUSH("wrap-around map")),
+    "cyclone-cause": doesntSay(NO_CYCLONES("wrap-around map")),
+    "air-stationary": doesntSay(NO_CYCLONES("wrap-around map")),
+    "air-spinning": doesntSay(NO_CYCLONES("wrap-around map")),
   },
   plane: {
     map: whatIf("the monopole's known region with no rim", "known region", ["flat.plane.sentence"]),
@@ -96,6 +114,9 @@ export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody
     "fall-cause": stated(FALL_CAUSE.concat(["flyoff.flat.davis"]), FALL_CAUSE_NOT_STATED),
     "air-stays": stated(AIR_INFINITE, AIR_INFINITE_NOT_STATED),
     "spin-push": whatIf(SPIN_PUSH_LABEL, SPIN_PUSH_RULE, ["flat.plane.sentence"]),
+    "cyclone-cause": stated(CYCLONE_CAUSE.concat([]), CYCLONE_CAUSE_NOT_STATED),
+    "air-stationary": stated(STATIONARY.concat(["flat.plane.sentence"]), STATIONARY_NOT_STATED),
+    "air-spinning": whatIf(SPINNING_LABEL, SPINNING_RULE, ["flat.plane.sentence"]),
   },
 });
 

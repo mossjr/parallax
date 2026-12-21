@@ -11,6 +11,8 @@ import {
 import { HORIZON_CLAIMS, HORIZON_SOURCES } from "./horizon-sources";
 import { SCALE_CLAIMS, SCALE_SOURCES } from "./scale-sources";
 import { FLYOFF_CLAIMS, FLYOFF_SOURCES, foEntryId } from "./flyoff-sources";
+import { CYCLONE_CLAIMS, CYCLONE_SOURCES, cycEntryId } from "./cyclone-sources";
+import { ANALEMMA_CLAIMS, ANALEMMA_SOURCES, anEntryId } from "./analemma-sources";
 import { FLAT_MODEL_CLAIMS, FLAT_MODEL_SOURCES } from "./flat-model-sources";
 import { KM_PER_MILE } from "./units";
 
@@ -87,12 +89,14 @@ export const SOURCES: readonly Source[] = Object.freeze([
   ...HORIZON_SOURCES,
   ...SCALE_SOURCES,
   ...FLYOFF_SOURCES,
+  ...ANALEMMA_SOURCES,
   ...FLAT_MODEL_SOURCES,
+  ...CYCLONE_SOURCES,
 ]);
 
 /* ------------------------------------------------------------------ claims */
 
-export type Demo = "trails" | "sunset" | "moon" | "flights" | "horizon" | "scale" | "flyoff" | "all";
+export type Demo = "trails" | "sunset" | "moon" | "flights" | "horizon" | "scale" | "cyclones" | "flyoff" | "all";
 export interface Claim {
   id: string;
   side: SourceSide;
@@ -152,7 +156,9 @@ export const CLAIMS: readonly Claim[] = Object.freeze([
   ...HORIZON_CLAIMS,
   ...SCALE_CLAIMS,
   ...FLYOFF_CLAIMS,
+  ...ANALEMMA_CLAIMS,
   ...FLAT_MODEL_CLAIMS,
+  ...CYCLONE_CLAIMS,
 ]);
 
 /* ------------------------------------------------------------------ where the flat sources disagree */
@@ -318,6 +324,12 @@ const entries: SourceEntry[] = [
   ...FLAT_MODEL_CLAIMS.map((c) => view(`fm-${c.id.replace(/\./g, "-")}`, c.sourceIds[0]!, "flat", c.text, { quote: c.quote, locator: c.locator })),
   // Demo 9 (docs/FLYOFF-DATA.md): one entry per claim, named fo-<claim id>.
   ...FLYOFF_CLAIMS.map((c) => view(foEntryId(c.id), c.sourceIds[0]!, c.side === "flat" ? "flat" : "observation", c.text, { quote: c.quote, locator: c.locator })),
+  // Demo 8, Spinning air: one entry per claim (cyc-<claim id>) so the Methods page can cite each statement; the two track files are cited as themselves.
+  ...CYCLONE_CLAIMS.map((c) => view(cycEntryId(c.id), c.sourceIds[0]!, c.side === "flat" ? "flat" : "observation", c.text, { quote: c.quote, locator: c.locator })),
+  view("cy-hurdat2", "cy-hurdat2", "observation", "Katrina's track: 34 six-hourly and landfall records of the NHC best track (HURDAT2), with 1-minute sustained wind (kt) and central pressure (mb)."),
+  view("cy-ibtracs", "cy-ibtracs", "observation", "The tracks of Haiyan (storm 2013306N07162), Yasi (2011028S13180) and the March 2004 South Atlantic cyclone (2004086S29318): positions every 6 hours, JTWC or ATCF 1-minute wind and the regional agency's 10-minute wind."),
+  // The analemma (docs/ANALEMMA-DATA.md): one entry per claim, named an-<claim id>.
+  ...ANALEMMA_CLAIMS.map((c) => view(anEntryId(c.id), c.sourceIds[0]!, c.side === "data" ? "observation" : "globe", c.text, { quote: c.quote, locator: c.locator })),
 ];
 
 export const SOURCE_ENTRIES: Readonly<Record<SourceId, SourceEntry>> = Object.freeze(Object.fromEntries(entries.map((e) => [e.id, e])));
@@ -327,6 +339,8 @@ if (Object.keys(SOURCE_ENTRIES).length !== entries.length) throw new Error("sour
 export const SOURCE_ENTRY_NOT_SCRIPTABLE: ReadonlySet<SourceId> = new Set([
   "bsc5", "rowbotham-1881", "rowbotham-1881-eclipses", "rowbotham-1881-eclipses-distance", "umbra-moon-diameters", "radio-4-3-earth", "air-almanac-2026", "hirt-2010-refraction", "obj-container", "obj-turbine", "gleason-1892-projection", "scale-bus", "scale-burj", "scale-everest", "scale-airliner", "scale-us",
   "cruise-787", "cruise-a380", "cruise-a330", "cruise-a332-skybrary", "cruise-a343-skybrary", "flightradar24", // PDFs, and pages that answer scripts with a challenge or a 403
+  ...CYCLONE_CLAIMS.filter((c) => c.scriptCheck === false).map((c) => cycEntryId(c.id)), // the NOAA FAQ answers scripts with an error: read in a browser-based reader
   ...FLAT_MODEL_CLAIMS.filter((c) => c.scriptCheck === false).map((c) => `fm-${c.id.replace(/\./g, "-")}`), // the 1918 PDF and the news site that refuses scripts: read by hand
   ...FLYOFF_CLAIMS.filter((c) => c.scriptCheck === false).map((c) => foEntryId(c.id)), // the scanned Standard Atmosphere and a PDF product guide: read by hand
+  ...ANALEMMA_CLAIMS.filter((c) => c.scriptCheck === false).map((c) => anEntryId(c.id)), // Meeus's book: read by hand
 ]);
