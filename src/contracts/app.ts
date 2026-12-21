@@ -142,7 +142,7 @@ export interface PanelHandle {
   /** Update a readout, slider value, segmented value, toggle, or button label. Cheap; the renderer batches to one rAF. */
   update(
     controlId: string,
-    patch: { value?: string | number | boolean; label?: string; disabled?: boolean; hidden?: boolean; none?: boolean; hint?: string; busy?: boolean; action?: { label: string; onClick: () => void } | null },
+    patch: { value?: string | number | boolean; label?: string; disabled?: boolean; hidden?: boolean; none?: boolean; hint?: string | null; busy?: boolean; action?: { label: string; onClick: () => void } | null },
   ): void;
   /** Replace a whole section (e.g. when the observer moves from north to south and the hint text changes). */
   replaceSection(section: PanelSection): void;

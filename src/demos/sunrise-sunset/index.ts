@@ -524,7 +524,7 @@ function create(ctx: DemoContext): DemoInstance {
       ctx.panel.update("f-set", { value: gLit.shows ? (lit ?? clock(fl.sunset)) : NONE });
       const flen = fl.sunrise != null && fl.sunset != null ? ((fl.sunset - fl.sunrise) / 3_600_000 + 24) % 24 : fl.state === "lit-all-window" ? 24 : 0;
       ctx.panel.update("f-len", { value: gLit.shows ? hm(flen) : NONE });
-      ctx.panel.update("f-now", { value: gSun.shows ? `${flatSun.altDeg.toFixed(1)}° up, bearing ${Math.round(flatSun.azDeg)}°, ${flatSun.angularDiameterDeg.toFixed(2)}° wide, ${fmtKm(flatSun.distanceKm, 0)} away` : NONE, hint: gSun.shows ? undefined : whyNot(gSun) });
+      ctx.panel.update("f-now", { value: gSun.shows ? `${flatSun.altDeg.toFixed(1)}° up, bearing ${Math.round(flatSun.azDeg)}°, ${flatSun.angularDiameterDeg.toFixed(2)}° wide, ${fmtKm(flatSun.distanceKm, 0)} away` : NONE, hint: gSun.shows ? null : whyNot(gSun) });
       ctx.panel.update("f-lit", { value: gLit.shows ? (flatSun.inLight ? "inside the light" : "outside the light") : NONE, hint: gLit.shows ? "Inside or outside the circle of light around the point under the sun." : whyNot(gLit) });
       ctx.panel.update("f-par", { value: `${fmtKm(s.flat.sunHeightKm, 0)} up, ${fmtKm(s.flat.sunDiameterKm)} wide${gLit.shows ? `, lights ${fmtKm(s.flat.lightRadiusKm, 0)}` : ""}` });
       ctx.panel.update("a-globe", { value: `${sunAngularDiameterDeg(f.epochMs).toFixed(2)}°` });
