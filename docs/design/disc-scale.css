@@ -12,6 +12,8 @@
      Add .ds-wide (plan view .ds-prev + the dl side by side) only where the container is 440 px or wider (the Settings sheet), never in the panel.
    - Settings row: .st-row.is-stacked.ds-row-st; the name and the reset link share .ds-st-top; the marks are <button class="st-mark"> (was <span>), 44 px tall.
    - Model pill: when the flat model is on and the value is not the default, append <span class="ds-pilltag">Disc scale: Equator</span>.
+   - Reset: "Back to the <this screen's start>" (disabled while the stored value is null). Settings row: link "Back to each demo's start"; .ds-row-st.is-unset when the value is null (slider dimmed, no fill, card shows .ds-unset text).
+   - Lit circle (Sunrise and sunset): under the existing Lit circle radius slider add <p class="hint ds-onthis">At the North Pole scale. On this disc: <b>9,010 km</b>.</p>; the facts card gets a "Lit circle / on this disc" row (pass lit).
    Focus: the existing white 2 px ring on the thumb and ticks; the reset link has the same ring. */
 
 /* ------------------------------------------------------------------ SHIP */
@@ -38,6 +40,10 @@
 .ds-st-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-3); }
 .ds-link { min-height: 44px; margin: -10px 0; padding: 0 var(--s-1); white-space: nowrap; background: none; border: 0; color: var(--ivory-100); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ds-link:disabled { color: var(--ivory-300); opacity: .55; text-decoration: none; cursor: default; }
+.ds-unset { margin: 0; font: var(--t-caption); font-family: var(--font-ui); color: var(--ivory-300); }
+.ds-row-st.is-unset .st-range { opacity: .55; }
+.ds-row-st.is-unset .st-range::-webkit-slider-runnable-track { background: var(--line-3); }
+.ds-onthis b { color: var(--ivory-100); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ds-link:focus-visible, .st-mark:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
 button.st-mark { background: none; border: 0; padding: 0 4px; min-height: 44px; margin-top: -14px; display: inline-flex; align-items: flex-end; padding-bottom: 8px; font: inherit; font-size: 12px; color: var(--ivory-300); cursor: pointer; }
 button.st-mark.is-on { color: var(--ivory-100); font-weight: 600; }
