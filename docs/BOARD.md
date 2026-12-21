@@ -11,6 +11,7 @@
 ## Next
 | ID | Task | Owner |
 |---|---|---|
+| D9 | Demo 9 "Why don't we fly off?" (PROPOSED, after Demo 8): spin-vs-gravity sliders, inertia (Space / Earth), the air gradient + graph. See docs/NEXT-DEMO-9.md | Arjun (awaiting Kyle's OK) |
 | Q1 | Test plan + acceptance (both models, both demos, 375/768/1440, reduced motion, GPU perf) | Siddharth |
 | S1 | Review: CSP, third-party requests (geocoding, photos), dependencies, no secrets | Kabir |
 | L1 | Launch checklist (meta/OG, 404, favicon, privacy/terms drafts) | Rohan + Arjun |
