@@ -10,6 +10,7 @@ import {
 } from "./flat-figures";
 import { HORIZON_CLAIMS, HORIZON_SOURCES } from "./horizon-sources";
 import { SCALE_CLAIMS, SCALE_SOURCES } from "./scale-sources";
+import { FLYOFF_CLAIMS, FLYOFF_SOURCES, foEntryId } from "./flyoff-sources";
 import { FLAT_MODEL_CLAIMS, FLAT_MODEL_SOURCES } from "./flat-model-sources";
 import { KM_PER_MILE } from "./units";
 
@@ -85,12 +86,13 @@ export const SOURCES: readonly Source[] = Object.freeze([
   { id: "airmiles", side: "data", kind: "web-page", title: "Air Miles Calculator: distance between airports", author: "airmilescalculator.com", year: "2026", url: "https://www.airmilescalculator.com/distance/syd-to-scl/", retrieved: R, read: "page", note: "Nine published distances and airport coordinates used to check our distance maths." },
   ...HORIZON_SOURCES,
   ...SCALE_SOURCES,
+  ...FLYOFF_SOURCES,
   ...FLAT_MODEL_SOURCES,
 ]);
 
 /* ------------------------------------------------------------------ claims */
 
-export type Demo = "trails" | "sunset" | "moon" | "flights" | "horizon" | "scale" | "all";
+export type Demo = "trails" | "sunset" | "moon" | "flights" | "horizon" | "scale" | "flyoff" | "all";
 export interface Claim {
   id: string;
   side: SourceSide;
@@ -149,6 +151,7 @@ export const CLAIMS: readonly Claim[] = Object.freeze([
   { id: "flat.map", side: "flat", demos: ["all"], text: "Gleason's 1892 map is a flat circular map of the world with the North Pole at the centre and the latitude circles running outward to 90 degrees south, as the patent describes.", sourceIds: ["gleason-patent", "gleason-map"], quote: "circular lines from the center or north pole to ninety degrees south representing the latitudes of the earth", locator: "US patent 497,917, description" },
   ...HORIZON_CLAIMS,
   ...SCALE_CLAIMS,
+  ...FLYOFF_CLAIMS,
   ...FLAT_MODEL_CLAIMS,
 ]);
 
@@ -313,6 +316,8 @@ const entries: SourceEntry[] = [
   { id: "rowbotham-1881-eclipses-distance", side: "flat", title: "Zetetic Astronomy: Earth Not a Globe, third edition, Chapter XI, Cause of Solar and Lunar Eclipses", author: "Samuel Birley Rowbotham (\"Parallax\")", year: "1881", url: "https://sacred-texts.com/earth/za/za29.htm", retrieved: R, locator: "Chapter XI, p. 149", quote: "eclipses the moon exists at no great distance above the earth's surface", usedFor: "The only statement of where that body is: 'no great distance above the earth's surface'. The chapter gives no size, height or orbit for it." },
   // The flat-model selector (ARCHITECTURE 6.11): one entry per claim, named fm-<claim id>, so the Methods blocks can cite each statement.
   ...FLAT_MODEL_CLAIMS.map((c) => view(`fm-${c.id.replace(/\./g, "-")}`, c.sourceIds[0]!, "flat", c.text, { quote: c.quote, locator: c.locator })),
+  // Demo 9 (docs/FLYOFF-DATA.md): one entry per claim, named fo-<claim id>.
+  ...FLYOFF_CLAIMS.map((c) => view(foEntryId(c.id), c.sourceIds[0]!, c.side === "flat" ? "flat" : "observation", c.text, { quote: c.quote, locator: c.locator })),
 ];
 
 export const SOURCE_ENTRIES: Readonly<Record<SourceId, SourceEntry>> = Object.freeze(Object.fromEntries(entries.map((e) => [e.id, e])));
@@ -323,4 +328,5 @@ export const SOURCE_ENTRY_NOT_SCRIPTABLE: ReadonlySet<SourceId> = new Set([
   "bsc5", "rowbotham-1881", "rowbotham-1881-eclipses", "rowbotham-1881-eclipses-distance", "umbra-moon-diameters", "radio-4-3-earth", "air-almanac-2026", "hirt-2010-refraction", "obj-container", "obj-turbine", "gleason-1892-projection", "scale-bus", "scale-burj", "scale-everest", "scale-airliner", "scale-us",
   "cruise-787", "cruise-a380", "cruise-a330", "cruise-a332-skybrary", "cruise-a343-skybrary", "flightradar24", // PDFs, and pages that answer scripts with a challenge or a 403
   ...FLAT_MODEL_CLAIMS.filter((c) => c.scriptCheck === false).map((c) => `fm-${c.id.replace(/\./g, "-")}`), // the 1918 PDF and the news site that refuses scripts: read by hand
+  ...FLYOFF_CLAIMS.filter((c) => c.scriptCheck === false).map((c) => foEntryId(c.id)), // the scanned Standard Atmosphere and a PDF product guide: read by hand
 ]);
