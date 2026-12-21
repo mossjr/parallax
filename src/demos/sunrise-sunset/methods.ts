@@ -24,6 +24,10 @@ export const methods: MethodsBlock = {
       text: "The Sun's apparent diameter is about 0.53°, between 0.52° and 0.54° over the year.",
       sources: ["nasa-sun-fact"],
     },
+    {
+      text: "The analemma is the Sun's place in the sky at the same clock time on days through a year. It is a figure of eight because the Sun's height changes with the seasons (the declination runs from −23.4° to +23.4°) and because the Sun runs ahead of and behind a steady clock by up to about 16 minutes (the equation of time, about +16.4 minutes in early November and −14.2 minutes in mid February).",
+      sources: ["meeus-aa", "noaa-solar-calc"],
+    },
   ],
   flat: [
     {
@@ -97,6 +101,7 @@ export const methods: MethodsBlock = {
     formulas: [
       DISC_SCALE_FORMULA,
       { label: "Globe: height of the Sun", text: "sin(alt) = sin φ · sin δ + cos φ · cos δ · cos H", where: "φ latitude, δ the Sun's declination, H its hour angle" },
+      { label: "Analemma: the equation of time", text: "E = L₀ − 0.0057183° − α + Δψ · cos ε   (× 4 minutes per degree)", where: "apparent minus mean solar time; L₀ the Sun's mean longitude, α its right ascension, Δψ the nutation in longitude, ε the obliquity. Meeus, ch. 28" },
       { label: "Globe: sunrise and sunset", text: `alt = ${SUN_RISE_SET_ALT_DEG}°`, where: "Sun's radius 16′ plus standard refraction 34′. Meeus, ch. 15" },
       { label: "Flat: straight-line distance across the disc", text: "g = |P_you − P_sun| on the map, in km", where: "positions on the azimuthal equidistant map centred on the North Pole, true distances from the pole" },
       { label: "Flat: the Sun's height above your horizon", text: "elevation = atan(h / g)", where: "h is the Sun's height above the disc, g the ground distance" },
@@ -115,6 +120,8 @@ export const methods: MethodsBlock = {
     "Straight-line geometry in the flat model. Atmospheric refraction and perspective convergence are not modelled there.",
     "Globe: sunrise and sunset include standard refraction, but the height and direction readouts are geometric, so near the horizon they differ from what you see by up to about 0.6°.",
     "The soft band at the day/night edge in the picture is a drawing aid, not a model of twilight.",
+    "The analemma is drawn for the time of day on the clock, in the place's standard time with no daylight-saving change, one dot about every four days from 1 January. Its shape and tilt depend on that time of day. The height range is the geometric height of the dots (no refraction).",
+    "Flat model, analemma: it shows where this model's Sun would stand at the same instants. The point beneath the Sun is placed from the same computed declination and equation of time as on the globe (our construction, not a stated rule), at the stated height. On a map that places no Sun, nothing is drawn.",
     "No terrain, buildings, clouds or height above sea level. The horizon is level and the observer is on the ground.",
     "Our check against an independent ephemeris (PyEphem) puts the Sun's position within about 0.01° and sunrise and sunset within about 15 seconds.",
     "The light radius is our own choice (see above). It is adjustable, and every flat-model day length on this page depends on it.",
