@@ -258,6 +258,8 @@ export interface SkyCoreApi extends MoonCoreApi {
   flatStarView(raDeg: number, decDeg: number, obs: LatLon, epochMs: number, params: FlatParams): FlatView;
   /** Where the vertical rotation axis (the point above the north-pole centre, at apex height) appears from here. */
   flatAxisView(obs: LatLon, params: FlatParams): FlatView;
+  /** Every point the stars turn round, as seen from here: one (monopole, plane), two (bi-polar, north first), none (rectangle). 6.11.9. */
+  flatAxes(obs: LatLon, params: FlatParams): { pole: "north" | "south"; view: FlatView }[];
   /** Dome height in scene units at disc radius rho (scene units). */
   flatDomeHeight(rho: number, params: FlatParams): number;
 
@@ -342,7 +344,7 @@ export interface MoonCoreApi {
    * How much of the segment a -> b is hidden by the Earth, 0..1, blended by morph:
    * globe = crosses the unit sphere; disc = crosses y = 0 inside radius PI. Used to fade the Earth. Pure.
    */
-  earthOcclusion(a: Vec3, b: Vec3, morph: number): number;
+  earthOcclusion(a: Vec3, b: Vec3, morph: number, discK?: number, model?: FlatModelId): number;
 
   /**
    * First hour boundary at or after fromMs, within spanDays, at which the globe-model Moon is above minAltDeg (default 5)

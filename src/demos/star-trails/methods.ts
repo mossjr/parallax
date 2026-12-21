@@ -4,6 +4,7 @@
 import type { MethodsBlock } from "../../contracts/app";
 import { DEFAULT_FLAT_PARAMS } from "../../core/flat";
 import { FLAT_PARAM_RANGES } from "../../core/ranges";
+import { flatMapLimits, flatMapRelatedClaims, flatMapStatedClaims } from "../../core/flat-map-demo-methods";
 import { DISC_SCALE_FORMULA, DISC_SCALE_LIMIT, DISC_SCALE_PARAM, FLAT_MAP_LIMIT, FLAT_MAP_PARAM } from "../../core/disc-scale-methods";
 
 export const methods: MethodsBlock = {
@@ -33,6 +34,8 @@ export const methods: MethodsBlock = {
       text: "The stars are above the disc and turn around the point above the North Pole.",
       sources: ["fes-wiki-stars"],
     },
+    ...flatMapStatedClaims("star-trails"),
+    ...flatMapRelatedClaims("star-trails"),
   ],
   params: [
     {
@@ -86,6 +89,7 @@ export const methods: MethodsBlock = {
   },
   limits: [
     FLAT_MAP_LIMIT,
+    ...flatMapLimits("star-trails"),
     DISC_SCALE_LIMIT,
     "No atmospheric refraction. Stars near the horizon are drawn where geometry puts them, which is up to about 0.6° lower than where they are seen.",
     "Positions are the catalogue's year-2000 positions corrected for precession only. Proper motion, nutation and aberration are ignored; together they stay under about 0.05° until 2100.",

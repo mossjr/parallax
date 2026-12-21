@@ -5,6 +5,7 @@ import { objectClaim } from "../../core/horizon-objects";
 import { HORIZON_SOURCES } from "../../core/horizon-sources";
 import { el, clear, safeLink } from "../../ui/dom";
 import { icon } from "../../ui/icons";
+import { openLightbox, type LightboxHandle } from "../../ui/lightbox";
 import { HORIZON_OBJECTS, formatLength, photosForObject, type PhotoPrediction, type ReadoutRow } from "./model";
 
 /* ------------------------------------------------------------------ object picker */
@@ -101,7 +102,8 @@ export function photoCard(photos: readonly PhotoRecord[], predict: (p: PhotoReco
   const next = el("button", { class: "photo-step", type: "button", "aria-label": "Next photo" }, icon("chevronRight", 14));
   const label = el("span", { class: "photo-label" });
   const pager = el("div", { class: "photo-pager", role: "group", "aria-label": "Photos" }, prev, label, next);
-  const frame = el("div", { class: "photo-frame" }, img, badge, pager);
+  const expand = el("button", { class: "photo-expand", type: "button", "aria-label": "Enlarge photo" }, icon("expand", 16));
+  const frame = el("div", { class: "photo-frame ho-zoomable" }, img, badge, expand, pager);
   const cap = el("p", { class: "photo-cap" });
   const pred = el("div", { class: "photo-pred ho-photo-pred" });
   const use = el("button", { class: "btn btn-secondary ho-use", type: "button", text: "Match this photo" });
@@ -138,6 +140,7 @@ export function photoCard(photos: readonly PhotoRecord[], predict: (p: PhotoReco
       : `No openly licensed photograph of ${objectLabel()} across water has been found yet. The other photographs are listed.`;
     img.src = photoUrl(p);
     img.alt = p.caption;
+    box?.show(i);
     cap.textContent = p.place ? `${p.caption} (${p.place})` : p.caption;
     clear(credit);
     credit.append(`${p.author} \u00b7 `, safeLink(p.licenceUrl, p.licence), " \u00b7 ", safeLink(p.sourceUrl, "Source"));
@@ -161,6 +164,25 @@ export function photoCard(photos: readonly PhotoRecord[], predict: (p: PhotoReco
     for (const a of pr.assumed) pred.append(el("p", { class: "hint", text: `Assumed: ${a}.` }));
   };
   reorder();
+  // ---- the enlarged view: the expand button or a click on the picture; its pager moves the card too
+  let box: LightboxHandle | null = null;
+  const openBox = (): void => {
+    if (!ordered[i]) return;
+    const items = ordered.map((p) => ({
+      src: photoUrl(p),
+      alt: p.caption,
+      title: p.place ? `${p.caption} (${p.place})` : p.caption,
+      credit(node: HTMLElement) {
+        node.append(`${p.author} \u00b7 `, safeLink(p.licenceUrl, p.licence), " \u00b7 ", safeLink(p.sourceUrl, "Source"));
+      },
+    }));
+    box = openLightbox(items, i, (k) => {
+      i = k;
+      paint();
+    });
+  };
+  expand.addEventListener("click", openBox);
+  img.addEventListener("click", openBox);
   prev.addEventListener("click", () => { i = (i - 1 + ordered.length) % ordered.length; paint(); });
   next.addEventListener("click", () => { i = (i + 1) % ordered.length; paint(); });
   use.addEventListener("click", () => { const p = ordered[i]; if (p) onUseSetup(p); });

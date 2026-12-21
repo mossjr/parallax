@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { SurfaceFrame } from "../contracts/core";
 import { morphFrame, type MorphFrame } from "./morph";
 
 // The observer render path (ARCHITECTURE 5.6). Standing on the earth the eye is about 1e-7 scene units above the surface, which a single
@@ -24,8 +25,15 @@ export function observerFromGlobeSky(lat: number, lon: number, gmstRad: number, 
 }
 
 /** The flat sky: real positions, so the observer's own position is subtracted too. Turned by -GMST about the disc's axis first. */
-export function observerFromFlatSky(lat: number, lon: number, gmstRad: number, out: THREE.Matrix4, k = 1): THREE.Matrix4 {
-  basisMatrix(lat, lon, 1, out, k);
+export function observerFromFlatSky(lat: number, lon: number, gmstRad: number, out: THREE.Matrix4, k = 1, mapFrame: SurfaceFrame | null = null): THREE.Matrix4 {
+  if (mapFrame) {
+    // a map with its own frame (bi-polar, the rectangle): the observer's axes and origin on that map
+    const e = mapFrame.east, n = mapFrame.north, u = mapFrame.up;
+    out.set(e[0], e[1], e[2], 0, u[0], u[1], u[2], 0, -n[0], -n[1], -n[2], 0, 0, 0, 0, 1);
+    frame.position.x = mapFrame.origin[0];
+    frame.position.y = mapFrame.origin[1];
+    frame.position.z = mapFrame.origin[2];
+  } else basisMatrix(lat, lon, 1, out, k);
   const p = frame.position; // set by basisMatrix for the disc frame
   out.multiply(tmpT.makeTranslation(-p.x, -p.y, -p.z));
   tmpR.makeRotationY(-gmstRad);

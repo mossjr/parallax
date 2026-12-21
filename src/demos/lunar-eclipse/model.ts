@@ -9,6 +9,7 @@ import { flatSunView } from "../../core/flat";
 import { DEG } from "../../core/geo";
 import { flatMoonView, moonView } from "../../core/moon";
 import { fmtLocal } from "../../app/shared";
+import { gateOf } from "../../app/flatGate";
 
 export const DEFAULT_ECLIPSE_ID = "2025-09-07";
 export const MAX_OBSERVERS = 4;
@@ -238,7 +239,9 @@ export interface FlatPositions {
 }
 
 /** Where the flat model's own Sun and Moon are for one observer at one instant: the only numbers its sources let us compute (no shadow geometry is stated). */
-export function flatPositions(obs: Observer, epochMs: number, flat: FlatParams): FlatPositions {
+export function flatPositions(obs: Observer, epochMs: number, flat: FlatParams): FlatPositions | null {
+  // D71: no numbers where the matrix does not place the Sun or the Moon on this map (bi-polar)
+  if (!gateOf(flat.model, "sun").shows || !gateOf(flat.model, "moon").shows) return null;
   const at: LatLon = { lat: obs.lat, lon: obs.lon };
   const s = flatSunView(at, epochMs, flat);
   const m = flatMoonView(at, epochMs, flat, null);

@@ -23,7 +23,10 @@ const COMMON = /* glsl */ `
   attribute vec3 aCol;
   uniform mat3 uPrecess;
   uniform vec4 uFlat;       // x sun height, y light radius, z star apex, w dome (1) or plane (0)
-  uniform float uDiscK;     // the disc scale k: the dome stands over a disc of radius k * PI
+  uniform float uDiscK;     // the disc scale k: the dome stands over a disc of radius k * PI (the rectangle's width scale)
+  uniform float uMapKind;   // 0 a disc about one centre, 1 two discs, 2 the periodic rectangle (ARCHITECTURE 6.11.9)
+  uniform float uGm;        // GMST, radians: the maps with no one centre turn the stars here, not by turning the layer
+  uniform vec2 uWrapObs;    // the rectangle from the ground: x = the observer's map x, y = 1 when to draw at the nearest east-west copy
   uniform float uPx;
   uniform float uDim;       // 0 = full sky, 1 = stars washed out (daylight)
   uniform float uAlpha;
@@ -32,13 +35,30 @@ const COMMON = /* glsl */ `
   varying vec3 vC;
   vec3 rotY(vec3 v, float th) { float c = cos(th), s = sin(th); return vec3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z); }
   float bright() { return clamp(pow(10.0, -0.4 * (aMag - 1.0)), 0.05, 1.0); }
+  float domeH(float rho) { return uFlat.w > 0.5 ? uFlat.z * sqrt(max(0.0, 1.0 - pow(rho / PI, 2.0))) : uFlat.z; }
+  float wrapPi(float a) { return a - 2.0 * PI * floor((a + PI) / (2.0 * PI)); }
   vec3 starAt(float age) {
     vec3 d = normalize(uPrecess * aDir);
     #ifdef FLAT
       float rho = acos(clamp(d.y, -1.0, 1.0));
       float lon = atan(d.x, d.z);
-      float h = uFlat.w > 0.5 ? uFlat.z * sqrt(max(0.0, 1.0 - pow(rho / PI, 2.0))) : uFlat.z;
-      d = vec3(uDiscK * rho * sin(lon), h, uDiscK * rho * cos(lon));
+      if (uMapKind < 0.5) {
+        // the monopole and the plane: one centre; the layer carries the turn by -GMST
+        d = vec3(uDiscK * rho * sin(lon), domeH(rho), uDiscK * rho * cos(lon));
+        return rotY(d, age);
+      }
+      float l = lon - uGm + age;                     // the star's hour-angle longitude, RA - GMST, at this moment of the exposure
+      if (uMapKind < 1.5) {
+        // bi-polar: each hemisphere's stars turn about that hemisphere's own centre (the north centre at x = -k PI / 2, the south at +k PI / 2); the dome's shape is the monopole's, per centre
+        float rh = uDiscK * PI * 0.5;
+        if (d.y >= 0.0) return vec3(-rh + uDiscK * rho * sin(l), domeH(rho), uDiscK * rho * cos(l));
+        float rs = PI - rho;
+        return vec3(rh - uDiscK * rs * sin(l), domeH(rs), uDiscK * rs * cos(l));
+      }
+      // the rectangle: no centre, the stars drift west along their parallels under a flat ceiling at the apex height
+      float x = uDiscK * wrapPi(l);
+      if (uWrapObs.y > 0.5) x -= 2.0 * PI * uDiscK * floor((x - uWrapObs.x + PI * uDiscK) / (2.0 * PI * uDiscK));
+      return vec3(x, uFlat.z, rho - PI * 0.5);
     #endif
     return rotY(d, age);
   }
@@ -77,11 +97,17 @@ const TRAIL_VERT = /* glsl */ `
     float dj = uSegStep / ${TRAIL_SEGMENTS}.0;
     float j1 = j + dj <= 1.0 + 1e-5 ? j + dj : j - dj;
     float sgn = j + dj <= 1.0 + 1e-5 ? 1.0 : -1.0;
-    vec4 c0 = projectionMatrix * modelViewMatrix * vec4(starAt(j * uTrail), 1.0);
-    vec4 c1 = projectionMatrix * modelViewMatrix * vec4(starAt(j1 * uTrail), 1.0);
+    vec3 q0 = starAt(j * uTrail);
+    vec3 q1 = starAt(j1 * uTrail);
+    vec4 c0 = projectionMatrix * modelViewMatrix * vec4(q0, 1.0);
+    vec4 c1 = projectionMatrix * modelViewMatrix * vec4(q1, 1.0);
     vC = aCol;
     float fade = pow(1.0 - j, 1.3);
     vA = (0.22 + 0.78 * b) * fade * uAlpha * (1.0 - uDim) * uBoost;
+    #ifdef FLAT
+    // on the rectangle a trail that runs off one side comes in on the other: the two pieces are drawn, never the line across the map
+    if (uMapKind > 1.5 && abs(q0.x - q1.x) > PI * uDiscK) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    #endif
     if (uTrail <= 0.0 || c0.w < 0.02 || c1.w < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     vec2 n0 = c0.xy / c0.w, n1 = c1.xy / c1.w;
     vec2 d = (n1 - n0) * uRes * sgn;
@@ -194,7 +220,7 @@ export class StarSky {
         vertexShader: vs,
         fragmentShader: fs,
         defines: flat ? { FLAT: "" } : {},
-        uniforms: { ...this.shared, uFlat: u.uFlat, uDiscK: u.uDiscK, uAlpha: alpha },
+        uniforms: { ...this.shared, uFlat: u.uFlat, uDiscK: u.uDiscK, uMapKind: u.uMapKind, uGm: u.uGmst, uWrapObs: u.uWrapObs, uAlpha: alpha },
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,

@@ -3,7 +3,7 @@
  * Pure sky maths lives behind SkyCoreApi in ./core and is imported by demos through ctx.core.
  * Only type imports from three here, so this file costs nothing at runtime.
  */
-import type { Group, IUniform, PerspectiveCamera, Scene, Vector3, Vector4 } from 'three';
+import type { Group, IUniform, PerspectiveCamera, Scene, Vector2, Vector3, Vector4 } from 'three';
 import type { FlatParams, LatLon, ModelKind, PhotoRecord, Place, SkyCoreApi, Vec3 } from './core';
 
 /* ------------------------------------------------------------------ shared state */
@@ -142,10 +142,12 @@ export interface PanelHandle {
   /** Update a readout, slider value, segmented value, toggle, or button label. Cheap; the renderer batches to one rAF. */
   update(
     controlId: string,
-    patch: { value?: string | number | boolean; label?: string; disabled?: boolean; hidden?: boolean; hint?: string; busy?: boolean; action?: { label: string; onClick: () => void } | null },
+    patch: { value?: string | number | boolean; label?: string; disabled?: boolean; hidden?: boolean; none?: boolean; hint?: string | null; busy?: boolean; action?: { label: string; onClick: () => void } | null },
   ): void;
   /** Replace a whole section (e.g. when the observer moves from north to south and the hint text changes). */
   replaceSection(section: PanelSection): void;
+  /** Open or close a section by id (a screen whose section opens by the map chosen keeps it in step when the map changes live, as a fresh load would have it). */
+  setSectionOpen?(id: string, open: boolean): void;
 }
 
 /* ------------------------------------------------------------------ stage (three.js side, owned by Rohan) */
@@ -164,6 +166,10 @@ export interface SkyUniforms {
   uFlat: IUniform<Vector4>;
   /** The disc scale k as drawn this frame (ARCHITECTURE 6.10), 1 = the usual disc. The flat star dome is placed at k times the disc radius. */
   uDiscK: IUniform<number>;
+  /** The flat map the stars are placed on (ARCHITECTURE 6.11.9): 0 a disc about one centre (the monopole, the infinite plane), 1 two discs (bi-polar), 2 the periodic rectangle (no centre). */
+  uMapKind: IUniform<number>;
+  /** The rectangle seen from the ground: x = the observer's map x when on (a star is drawn at the nearest east-west copy), y = 1 on, 0 off. */
+  uWrapObs: IUniform<Vector2>;
   /** Opacity of the globe star sphere and the flat dome; cross-faded during a model change. */
   uAlphaGlobe: IUniform<number>;
   uAlphaFlat: IUniform<number>;
@@ -181,6 +187,8 @@ export interface LabelSpec {
   /** Second line, smaller, e.g. "South Star (faint)". */
   detail?: string;
   kind: 'star' | 'pole' | 'compass' | 'sun' | 'moon' | 'place';
+  /** A body that is a What-if on this map (ARCHITECTURE 6.11.9): a dashed label and a dashed ring about it; its text names it "what if". */
+  whatIf?: (f: FrameInfo) => boolean;
   /**
    * Write the label's anchor in the SAME space the camera renders in (observer space when in observer view,
    * world space when outside). Return false to hide this frame. Called once per frame per visible label.
@@ -236,6 +244,18 @@ export interface StageApi {
   readonly discScale?: number;
   /** ARCHITECTURE 6.10 (D59). The shared flat parameters plus the scale actually drawn this frame (`discK`), so anything that moves with the ground (the Sun, stars, Moon, markers) is placed for the same scale as the Earth while it eases. FrameInfo.state.flat is the same object. */
   flatNow?(): FlatParams;
+  /**
+   * ARCHITECTURE 6.11.9. The matrix that takes a flat-sky world point (core's Sun, Moon and star positions: Earth-fixed, GMST already in) to the observer's own space on the map showing
+   * (the map's frame at the place, not always the monopole's), and `foldToObserver`, which moves an x on the periodic rectangle to the east-west copy nearest the observer (D70; other maps unchanged).
+   */
+  /** Where a ground point is at this morph on the map showing, scene units (the CPU twin of the Earth's vertex shader). */
+  /** A ground point's position and east / north / up at this morph on the map showing: what a pin, a ring, a label or a sightline stands on. */
+  surfaceFrame?(lat: number, lon: number, t?: number, out?: { position: { x: number; y: number; z: number }; east: { x: number; y: number; z: number }; north: { x: number; y: number; z: number }; up: { x: number; y: number; z: number } }): { position: { x: number; y: number; z: number }; east: { x: number; y: number; z: number }; north: { x: number; y: number; z: number }; up: { x: number; y: number; z: number } };
+  surfacePoint?(lat: number, lon: number, t?: number, out?: { x: number; y: number; z: number }): { x: number; y: number; z: number };
+  observerFlatMatrix?(lat: number, lon: number, out: import("three").Matrix4): import("three").Matrix4;
+  foldToObserver?(x: number, lat: number, lon: number): number;
+  /** The turn of the flat sky layer (radians): -GMST about the one centre of the monopole and the plane, none on the bi-polar map and the rectangle. A demo that puts a body fixed to the Earth's frame into the layer turns it by the opposite. */
+  readonly flatSkyTurn?: number;
   /** Demos with no observer place (4 and 5) hide the pin; the module sets it back to true on dispose. */
   setPinVisible?(on: boolean): void;
   /** Demo 6. Moves the outside picture's centre down (positive) or up (negative) by this share of the height, eased, so a dock along the bottom does not cover it. The module sets it back to 0 on dispose. */
@@ -246,8 +266,8 @@ export interface StageApi {
    * (the split view uses two). Default true; the module sets it back to true on dispose.
    */
   setMainPassEnabled?(on: boolean): void;
-  /** Star trails "Reference". 'earth' (default): the model holds still and the sky turns. 'stars': outside view only, the camera turns with the sky so the stars hold still and the model turns. The demo sets it back to 'earth' on dispose. */
-  setReferenceFrame?(frame: "earth" | "stars"): void;
+  /** Star trails "Reference". 'earth' (default): the model holds still and the sky turns. 'stars': outside view only, the camera turns with the sky so the stars hold still and the model turns. 'observer' (Moon face): outside view only, the camera rides with the observer so the pin keeps its screen spot and its up while the model moves and turns underneath. The demo sets it back to 'earth' on dispose. */
+  setReferenceFrame?(frame: "earth" | "stars" | "observer"): void;
   /**
    * Demo 3, "Show true scale". Optional. Moves the OUTSIDE camera toward `target` (scene units) and `distance`, along the viewer's own viewing direction
    * (yaw, pitch and roll are the viewer's, untouched). `blend` 0 is the camera exactly as the viewer has it, 1 is fully at target and distance (the distance
@@ -325,11 +345,6 @@ export interface DemoMeta {
   status: 'ready' | 'soon';
   /** ARCHITECTURE 6.10 (D58). Where the shared disc scale starts on this screen while the person has not chosen one: a match latitude, -75 to 90. Default 90 (the pole, k = 1). Flights: 0 (the equator). */
   defaultMatchLatDeg?: number;
-  /**
-   * ARCHITECTURE 6.11, round 1. true: this screen draws and measures on the flat map the person chose (state.flat.model) and shows the Flat map selector. Default false:
-   * the monopole disc, whatever the setting is (the screen's sky and numbers are still the monopole's until its round).
-   */
-  flatMaps?: boolean;
   /**
    * Demo 5 (round 3). Default true. false: the demo has no place on Earth (a controlled scene), so the shell hides the Place section
    * and the pin, and does not run the fly-to. The demo owns what is drawn (see StageApi.setMainPassEnabled).
