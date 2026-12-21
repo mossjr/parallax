@@ -248,8 +248,39 @@ function create(ctx: DemoContext): DemoInstance {
     const fMid = fPath[Math.floor(fPath.length / 2)]!;
     const gA = at(gMid, 0.05);
     const fA = at(fMid, 0.05);
-    labels.set({ id: "fl-dist-g", text: fmtKm(cmp.globeKm), detail: "Great circle", kind: "place", anchor: (out) => showDistances && gA(out) });
-    labels.set({ id: "fl-dist-f", text: fmtKm(cmp.flatKm), detail: cmp.mapFlight ? "Straight line on the map" : "Straight line", kind: "place", anchor: (out) => showDistances && said && fA(out) });
+    // On the bi-polar and rectangle maps the two lines run close together (a disc's own straight line is not far from the great circle drawn on it), so the two
+    // distance tags can land on top of each other. Each frame they are kept TAG_H apart on screen (and a little clear of the airport names), the globe's one way and
+    // the flat line's the other (globe above, flat below), whatever the zoom. (On the monopole disc the lines part by themselves and nothing moves.)
+    const TAG_W = 160;
+    const TAG_H = 62;
+    const spread = (): number => {
+      if (!cmp.mapFlight || !said || !gA(tagG) || !fA(tagF)) return 0;
+      const cam = stage.camera;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const px = (v: import("three").Vector3): [number, number] => {
+        tmpV.copy(v).project(cam);
+        return [((tmpV.x + 1) / 2) * w, ((1 - tmpV.y) / 2) * h];
+      };
+      const [gx, gy] = px(tagG);
+      const [fx, fy] = px(tagF);
+      if (Math.abs(gx - fx) > TAG_W) return 0;
+      // the globe's tag goes above and the flat line's below, TAG_H apart, plus a little more so neither sits on the airport names at the line's ends
+      return Math.max(0, (TAG_H - (fy - gy)) / 2) + 22;
+    };
+    const nudged = (a: (out: import("three").Vector3) => boolean, sign: 1 | -1) => (out: import("three").Vector3): boolean => {
+      if (!a(out)) return false;
+      const px = spread() * sign;
+      if (px === 0) return true;
+      const cam = stage.camera;
+      const unit = (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(out)) / Math.max(1, window.innerHeight);
+      out.addScaledVector(tmpUp.set(0, 1, 0).applyQuaternion(cam.quaternion), px * unit);
+      return true;
+    };
+    const gN = nudged(gA, 1);
+    const fN = nudged(fA, -1);
+    labels.set({ id: "fl-dist-g", text: fmtKm(cmp.globeKm), detail: "Great circle", kind: "place", anchor: (out) => showDistances && gN(out) });
+    labels.set({ id: "fl-dist-f", text: fmtKm(cmp.flatKm), detail: cmp.mapFlight ? "Straight line on the map" : "Straight line", kind: "place", anchor: (out) => showDistances && said && fN(out) });
   }
 
   // ---- panel
@@ -398,6 +429,9 @@ function create(ctx: DemoContext): DemoInstance {
 
   // ---- hovering and tapping a flight path
   const tmpV = new THREE.Vector3();
+  const tmpUp = new THREE.Vector3();
+  const tagG = new THREE.Vector3();
+  const tagF = new THREE.Vector3();
   const project = (p: THREE.Vector3, out: { x: number; y: number }): boolean => {
     tmpV.copy(p).project(stage.camera);
     if (tmpV.z > 1 || tmpV.z < -1) return false;
