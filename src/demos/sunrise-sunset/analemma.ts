@@ -174,6 +174,7 @@ export function createAnalemma(ctx: DemoContext): AnalemmaLayer {
   let outKey = "";
   let outMorph = -1;
   let summaryText = "—";
+  let rangeKey = "";
   let keyDays: { year: number; off: number; days: AnalemmaKeyDate[] } | null = null;
   const offCache = new Map<string, number>();
 
@@ -235,6 +236,36 @@ export function createAnalemma(ctx: DemoContext): AnalemmaLayer {
     return flatModel ? (e) => flatSunView(p, e, flat) : (e) => sunAltAz(p, e);
   }
 
+  // The figure's height range for the place and model on screen. Worked out from the state alone (cached), so the readout follows a place or
+  // model change immediately, also while the camera is still flying and the observer's figure is not being drawn.
+  // a number to one decimal with a real minus sign (U+2212) or a plus, and never a signed zero ("−0.0")
+  const signed = (n: number): string => {
+    const s = Math.abs(n).toFixed(1);
+    return Number(s) === 0 ? "0.0" : `${n < 0 ? "\u2212" : "+"}${s}`;
+  };
+  const minus = (n: number): string => (Math.round(n) < 0 ? `\u2212${Math.abs(Math.round(n))}` : String(Math.abs(Math.round(n))));
+  function rangeFor(f: FrameInfo, flatModel: boolean): string {
+    const s = f.state;
+    const p = s.place;
+    const tz = p.timezone ?? "UTC";
+    const off = stdOffset(tz, new Date(f.epochMs).getUTCFullYear());
+    const clockH = clockHours(f.epochMs, off);
+    const year = new Date(f.epochMs + off * HOUR).getUTCFullYear();
+    const key = `${p.lat.toFixed(3)},${p.lon.toFixed(3)},${tz},${flatModel ? flatKey(s.flat) : "g"},${year},${Math.floor(clockH * 60)}`;
+    if (key === rangeKey) return summaryText;
+    rangeKey = key;
+    const aa = altAzFn(p, flatModel, s.flat);
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const e of analemmaEpochs(year, off, clockH, STEP_DAYS)) {
+      const a = aa(e.epochMs);
+      lo = Math.min(lo, a.altDeg);
+      hi = Math.max(hi, a.altDeg);
+    }
+    summaryText = `${minus(lo)}\u00b0 to ${minus(hi)}\u00b0 (${Math.round(hi - lo)}\u00b0 tall)`;
+    return summaryText;
+  }
+
   // ---- the observer's sky
   function rebuildObserver(f: FrameInfo, flatModel: boolean): void {
     const s = f.state;
@@ -285,15 +316,6 @@ export function createAnalemma(ctx: DemoContext): AnalemmaLayer {
     }
     obsFig.count = i;
     obsFig.commit(n, ups);
-    // the height range of this model's figure (the samples only; today's dot lies on the same curve)
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (const e of eps) {
-      const a = aa(e.epochMs);
-      lo = Math.min(lo, a.altDeg);
-      hi = Math.max(hi, a.altDeg);
-    }
-    summaryText = `${lo.toFixed(0)}° to ${hi.toFixed(0)}° (${(hi - lo).toFixed(0)}° tall)`;
   }
 
   // ---- the ground figure, seen from outside
@@ -450,15 +472,15 @@ export function createAnalemma(ctx: DemoContext): AnalemmaLayer {
       const h = clockHours(f.epochMs, off);
       const hh = Math.floor(h);
       const mm = Math.floor((h - hh) * 60);
-      const sign = off < 0 ? "-" : "+";
+      const sign = off < 0 ? "\u2212" : "+";
       const offA = Math.abs(off);
       const offText = `UTC${sign}${Math.floor(offA)}${offA % 1 ? `:${String(Math.round((offA % 1) * 60)).padStart(2, "0")}` : ""}`;
       ctx.panel.update("analemma-on", { value: on });
       ctx.panel.update("an-clock", { value: on ? `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")} standard time (${offText})` : "—" });
-      ctx.panel.update("an-eot", { value: eotSentence(sf.equationOfTimeMin), hint: `Equation of time today: ${sf.equationOfTimeMin >= 0 ? "+" : "−"}${Math.abs(sf.equationOfTimeMin).toFixed(1)} min (apparent minus mean solar time; Meeus, chapter 28). The same on both models: it comes from the Sun's computed position.` });
-      ctx.panel.update("an-dec", { value: `${sf.decDeg >= 0 ? "+" : "−"}${Math.abs(sf.decDeg).toFixed(1)}°` });
+      ctx.panel.update("an-eot", { value: eotSentence(sf.equationOfTimeMin), hint: `Equation of time today: ${signed(sf.equationOfTimeMin)} min (apparent minus mean solar time; Meeus, chapter 28). The same on both models: it comes from the Sun's computed position.` });
+      ctx.panel.update("an-dec", { value: `${signed(sf.decDeg)}°` });
       const none = flatModel && !gSun.shows;
-      ctx.panel.update("an-range", { value: !on ? "—" : none ? SAYS_NOTHING : summaryText, hint: none ? whyNot(gSun) : "Lowest to highest dot, degrees above the horizon, in the model on screen." });
+      ctx.panel.update("an-range", { value: !on ? "—" : none ? SAYS_NOTHING : rangeFor(f, flatModel), hint: none ? whyNot(gSun) : "Lowest to highest dot, degrees above the horizon, in the model on screen." });
     },
     dispose() {},
   };
