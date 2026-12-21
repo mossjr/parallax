@@ -91,3 +91,18 @@
   .md-table th[scope="row"] { font: 600 17px/1.3 var(--font-ui); }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+/* The flat maps section (ARCHITECTURE 6.11): state is always in words, never colour alone. */
+.md-map { margin: 22px 0 0; padding: 16px 20px 8px; border: 1px solid var(--line-2); border-radius: 16px; background: rgba(12, 15, 22, .55); }
+.md-map h3 { margin: 0 0 8px; } .md-map h4 { margin: 14px 0 6px; font: 600 14px/1.3 var(--font-ui); color: var(--ivory-300); letter-spacing: .02em; }
+.md-scroll { overflow-x: auto; }
+.md-matrix { min-width: 760px; table-layout: auto; } .md-matrix th:nth-child(n) { width: auto; }
+.md-matrix td small { display: block; margin-top: 4px; color: var(--ivory-300); font-size: 13px; line-height: 1.4; }
+.md-chip { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; border: 1px solid var(--line-3); color: var(--ivory-100); }
+.md-chip.is-what-if { border-style: dashed; border-color: var(--model-flat); color: var(--model-flat); }
+.md-chip.is-not-stated { color: var(--ivory-300); border-color: var(--line-2); }
+.md-described { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.md-fig { margin: 0; } .md-fig img { display: block; width: 100%; height: auto; border: 1px solid var(--line-2); border-radius: 12px; }
+.md-fig figcaption { margin-top: 10px; font-size: 15px; line-height: 1.5; } .md-fig figcaption small { display: block; margin-top: 8px; color: var(--ivory-300); font-size: 13px; }
+.md-nomap h4 { margin: 0 0 8px; font: 600 15px/1.3 var(--font-ui); }
+@media (max-width: 760px) { .md-described { grid-template-columns: 1fr; } }
