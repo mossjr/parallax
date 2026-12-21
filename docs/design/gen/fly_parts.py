@@ -34,14 +34,19 @@ SECTIONS = [("spin", "Spin", "spin"), ("move", "Moving with the Earth", "move"),
 
 
 # ------------------------------------------------------------------ small drawing helpers
-def arrow(x0, y0, dx, dy, L, colour, w=3, dash=None, head=10, op=1.0, hollow=False):
-    """an arrow from (x0,y0) along the unit direction (dx,dy), length L px. Under 3 px it is drawn as a dot and a short tick, never as a bigger arrow."""
+def arrow(x0, y0, dx, dy, L, colour, w=3, dash=None, head=10, op=1.0, hollow=False, tiny_head=False):
+    """an arrow from (x0,y0) along the unit direction (dx,dy), length L px. Under 3 px the true arrow is still drawn, as a hairline with a small head, and the picture marks it 'to scale: too small to see'."""
     n = math.hypot(dx, dy) or 1.0
     dx, dy = dx / n, dy / n
     da = f' stroke-dasharray="{dash}"' if dash else ""
     if L < 3.0:
-        return (f'<circle cx="{x0:.1f}" cy="{y0:.1f}" r="2.6" fill="{colour}" fill-opacity="{op}"/>'
-                f'<path d="M{x0:.1f} {y0:.1f}L{x0 + dx * max(L, 0.8):.1f} {y0 + dy * max(L, 0.8):.1f}" stroke="{colour}" stroke-width="{w}" stroke-linecap="round" stroke-opacity="{op}"/>')
+        x1, y1 = x0 + dx * max(L, 0.6), y0 + dy * max(L, 0.6)
+        nx, ny = -dy, dx
+        h = 5.0
+        pts = [(x1 + dx * h, y1 + dy * h), (x1 + nx * h * .5, y1 + ny * h * .5), (x1 - nx * h * .5, y1 - ny * h * .5)]
+        p = " ".join(f"{a:.1f},{b:.1f}" for a, b in pts)
+        return (f'<path d="M{x0:.1f} {y0:.1f}L{x1:.1f} {y1:.1f}" stroke="{colour}" stroke-width="1.2" stroke-linecap="round" stroke-opacity="{op}"/>'
+                f'<polygon points="{p}" fill="{colour}" fill-opacity="{op}"/>')
     h = min(head, L * 0.6)
     x1, y1 = x0 + dx * L, y0 + dy * L
     s = f'<path d="M{x0:.1f} {y0:.1f}L{x1 - dx * h * .6:.1f} {y1 - dy * h * .6:.1f}" stroke="{colour}" stroke-width="{w}" stroke-linecap="round" stroke-opacity="{op}"{da}/>'
@@ -111,18 +116,63 @@ def hit(x, y, r=24, sel=False, name=""):
 
 
 # ------------------------------------------------------------------ the screen
-def screen(svg, pill_text, panel_html, hint="", take="", legend="", extra="", g=DESK, flat=False):
+def screen(svg, pill_text, panel_html, hint="", take="", legend="", extra="", g=DESK, flat=False, tab="spin", cap=""):
     w, h = g["w"], g["h"]
     top = pill_text if pill_text.startswith("<") else ds.pill(pill_text)
     ph = ' sa-ph' if g["phone"] else ""
-    tk = f'<p class="fo-take{" is-ph" if g["phone"] else ""}{" has-chip" if "fm-stage-chip" in top else ""}">{take}</p>' if take else ""
+    tk = f'<p class="fo-take{" is-ph" if g["phone"] else ""}">{take}</p>' if (take and not (g["phone"] and "fm-st-note" in extra)) else ""
     hn = f'<p class="sa-hint">{hint}</p>' if (hint and not g["phone"]) else ""
-    lg = f'<div class="fo-key{" is-ph" if g["phone"] else ""}">{legend}</div>' if legend else ""
+    lg = f'<div class="fo-key">{legend}</div>' if (legend and not g["phone"]) else ""
+    cp = (f'<div class="fo-cap">{cap}' + (f'<div class="fo-cap-key">{legend}</div>' if legend else "") + "</div>") if (g["phone"] and (cap or legend)) else ""
     bead = f'<div class="sa-beads">{fs.CLUSTER}</div>' if not g["phone"] else ""
-    pill_cls = "sa-ph-pill" if g["phone"] else "sa-pillrow"
     return (f'<div class="sa-screen{ph} fo-screen" style="width:{w}px;height:{h}px"><svg class="sa-svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" aria-hidden="true">{svg}</svg>'
             f'<div class="sa-top"><span class="chip sa-menu">{sa.ICON["back"]}<span>Menu</span></span>{"" if g["phone"] else top}</div>'
-            f'{"<div class=sa-ph-pill>" + top + "</div>" if g["phone"] else ""}{tk}{extra}{bead}{hn}{lg}{panel_html}</div>')
+            f'{"<div class=sa-ph-pill>" + top + "</div>" if g["phone"] else ""}{tabs(tab, g["phone"])}{tk}{extra}{bead}{hn}{lg}{cp}{panel_html}</div>')
+
+
+def tabs(active, phone=False):
+    """the three-tab strip on the stage (the same state as the panel's accordion): a phone can switch scene without opening the panel"""
+    names = [("spin", "Spin"), ("move", "Moving"), ("air", "The air")]
+    i = [k for k, _ in names].index(active)
+    b = "".join(f'<button class="seg-opt" type="button" role="radio" data-value="{k}" aria-checked="{"true" if k == active else "false"}" tabindex="{0 if k == active else -1}"><span>{t}</span></button>' for k, t in names)
+    return f'<div class="fo-tabs{" is-ph" if phone else ""}"><div class="seg" role="radiogroup" aria-label="Scene" style="--n: 3; --i: {i};"><span class="seg-pill" aria-hidden="true"></span>{b}</div></div>'
+
+
+def ruler(x, y, px, text, vertical=False, size=12):
+    """a printed ruler: a bar of px pixels with end ticks and its length in words"""
+    if vertical:
+        return (f'<path d="M{x:.1f} {y:.1f}V{y - px:.1f}M{x - 4:.1f} {y:.1f}H{x + 4:.1f}M{x - 4:.1f} {y - px:.1f}H{x + 4:.1f}" stroke="{IVORY}" stroke-width="1.6" fill="none"/>'
+                + label(x + 8, y - px / 2 + 4, text, size, "start", .9))
+    return (f'<path d="M{x:.1f} {y:.1f}H{x + px:.1f}M{x:.1f} {y - 4:.1f}V{y + 4:.1f}M{x + px:.1f} {y - 4:.1f}V{y + 4:.1f}" stroke="{IVORY}" stroke-width="1.6" fill="none"/>'
+            + label(x + px + 8, y + 4, text, size, "start", .9))
+
+
+def tug(share, label_, bar_px=300):
+    """the tug-of-war bar (6.13.3): gravity is the whole bar; the share the spin cancels is shaded, and a second bar zooms the share by a stated factor"""
+    f = fly.magnify_factor(share * bar_px, lo=bar_px * .35) if share > 0 else 1
+    z = min(share * f, 1.0)
+    return (f'<div class="fo-tug" role="img" aria-label="{label_}"><span class="fo-tug-l">Gravity: the whole bar</span>'
+            f'<span class="fo-tug-bar"><span class="fo-tug-share" style="width:max(2px, {share * 100:.3f}%)"></span></span>'
+            f'<span class="fo-tug-l">The share the spin cancels: {label_}</span>'
+            f'<span class="fo-tug-l is-zoom">Zoomed {fly.factor_text(f)}</span>'
+            f'<span class="fo-tug-bar is-zoom"><span class="fo-tug-share" style="width:max(2px, {z * 100:.2f}%)"></span></span></div>')
+
+
+def inset_disc(cx, cy, R, spinning=False, sel=None, note="Seen from above", size=12):
+    """the flat model's inset: the disc with its places, and the turn arrow when it spins"""
+    s = (f'<circle cx="{cx}" cy="{cy}" r="{R}" fill="#16233B" stroke="{CLAY}" stroke-opacity=".7" stroke-width="1.4"/>'
+         f'<circle cx="{cx}" cy="{cy}" r="{R * .5:.1f}" fill="none" stroke="{IVORY}" stroke-opacity=".18" stroke-dasharray="2 4"/>')
+    for fr, key in ((0, "ctr"), (.5, "ring"), (1.0, "rim")):
+        x = cx + R * fr * math.cos(math.radians(-30))
+        y = cy + R * fr * math.sin(math.radians(-30))
+        on = sel == key
+        s += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{5 if on else 3.4}" fill="{IVORY if on else "#07090D"}" stroke="{IVORY}" stroke-width="1.6"/>'
+    if spinning:
+        pts = [(cx + R * 1.25 * math.cos(math.radians(a)), cy - R * 1.25 * math.sin(math.radians(a))) for a in range(200, 330, 6)]
+        d = "M" + "L".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+        s += f'<path d="{d}" fill="none" stroke="{IVORY}" stroke-width="1.6" stroke-linecap="round"/>' + sa.arrow_head(pts[-1], (pts[-1][0] - pts[-3][0], pts[-1][1] - pts[-3][1]), 7, IVORY)
+    s += label(cx, cy + R + size + 8, note, size, "middle", .8)
+    return s
 
 
 def inset_globe(cx, cy, R, marks=((0, "Equator"), (45, "45° N"), (90, "Pole")), sel=None, note="Same spin, outside view", size=12):
