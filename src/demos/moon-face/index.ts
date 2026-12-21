@@ -72,6 +72,9 @@ function create(ctx: DemoContext): DemoInstance {
   let placeA: Place = placeOf("london");
   let placeB: Place = placeOf("hervey-bay");
   let lockLook = true;
+  // "Reference": Earth (the camera is fixed to the model, the observer travels across it) or Observer (the camera rides with the observer, the model moves and turns underneath). Outside view only.
+  let reference: "earth" | "observer" = "earth";
+  scope.onDispose(() => stage.setReferenceFrame?.("earth"));
   let lastLookWritten: { az: number; alt: number } | null = null;
   let lastPlaceWritten: Place | null = null;
   let findNote = "";
@@ -601,6 +604,22 @@ function create(ctx: DemoContext): DemoInstance {
             format: (v) => `${Math.round(v)} s`,
             onChange: (v) => drift.setSeconds(v),
           },
+          {
+            type: "segmented",
+            id: "reference",
+            label: "Reference",
+            hint: "Outside view only. Observer keeps you in one spot on the screen while the model moves and turns underneath.",
+            options: [
+              { value: "earth", label: "Earth" },
+              { value: "observer", label: "Observer" },
+            ],
+            value: reference,
+            onChange: (v: string) => {
+              reference = v === "observer" ? "observer" : "earth";
+              ctx.audio.sfx("toggle");
+              stage.setReferenceFrame?.(reference);
+            },
+          },
           { type: "toggle", id: "lock", label: "Keep the view on the Moon", hint: "From the ground, turns your view to follow the Moon.", value: lockLook, onChange: (v) => (lockLook = v) },
           {
             type: "datetime",
@@ -988,6 +1007,7 @@ function create(ctx: DemoContext): DemoInstance {
       panel.update("drift-p", { value: drift.p });
     }
 
+    panel.update("reference", { disabled: f.mode === "observer" });
     trueScaleFrame(f);
     if (!ts.running) gDist = DISPLAY_DISTANCE;
     syncVisibility(s.model);
