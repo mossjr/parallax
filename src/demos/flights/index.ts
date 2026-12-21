@@ -2,7 +2,8 @@
 // circle that makes the disc's size a stated choice. Outside view only, no place on Earth. The numbers come from core; this file wires them to the picture,
 // the panel and the clock.
 import type { DemoContext, DemoInstance, DemoModule, FrameInfo, PanelSection } from "../../contracts/app";
-import type { LatLon, Place } from "../../contracts/core";
+import type { FlatModelId, LatLon, Place } from "../../contracts/core";
+import { flatModelOf, parseFlatModel } from "../../core/flat-models";
 import { loadAirports } from "../../core/airports";
 import { CRUISE_KMH_MAX, CRUISE_KMH_MIN, DEFAULT_CRUISE_KMH, flightRoute, matchScale } from "../../core/flights";
 import { MATCH_LAT_DEFAULT_DEG, clampMatchLat, describeDiscScale, mapRouteToDisc, type MappedRoute } from "../../core/flights-ui";
@@ -23,6 +24,8 @@ import { hoverCard } from "./hoverCard";
 import { viewedModel, type MeasureModel } from "./measure";
 import { compareView } from "./compareView";
 import { meta } from "./meta";
+import { mapLines, usesDiscGeometry } from "./maps";
+import { flatMapName } from "../../ui/flatMapControl";
 import { FlightScene, type BackgroundRoute } from "./scene";
 import {
   CLOCK_SECONDS_AT_1X, clockRate, compare, defaultBasis, placeOf, planePlace, progressAt, tableRows, timing, timeOf, type TableRow,
@@ -93,7 +96,7 @@ function create(ctx: DemoContext): DemoInstance {
   let tracedCols = false;
   const paintMeasure = (): void => {
     const m = viewedModel(stage.morph);
-    renderMeasure(measureHost, cmp.measures, m);
+    renderMeasure(measureHost, cmp.measures, m, mapName());
     measureShown = m;
   };
   const cardHost = el("div", { class: "fl-card", "aria-label": "What each model predicts" });
@@ -151,7 +154,10 @@ function create(ctx: DemoContext): DemoInstance {
       else card.move(x, y);
     },
   });
-  const k = (): number => matchScale(clampMatchLat(matchLat));
+  // ARCHITECTURE 6.11: the flat map and its scale (k on the disc maps, cos of the match latitude on the rectangle). The monopole and the infinite plane share one geometry.
+  const model = (): FlatModelId => parseFlatModel(state.get().flat.model);
+  const k = (): number => flatModelOf(state.get().flat).scaleOf(clampMatchLat(matchLat));
+  const mapName = (): string | undefined => (usesDiscGeometry(model()) && model() === "monopole" ? undefined : flatMapName(model()));
   const midPlace = (): Place => {
     const m = greatCircle(placeOf(sel.from), placeOf(sel.to), 0.5);
     return { name: "Route midpoint", lat: m.lat, lon: m.lon, timezone: "Etc/GMT", region: "Flight paths" };
@@ -170,15 +176,20 @@ function create(ctx: DemoContext): DemoInstance {
     const b = placeOf(sel.to);
     const lat = clampMatchLat(matchLat);
     matchLat = lat;
+    const mdl = model();
+    const sc = k();
     fr = flightRoute(a, b, lat, 128);
     mapped = mapRouteToDisc(a, b, matchScale(lat), 128);
     if (!timeOf(sel.record, basis)) basis = defaultBasis(sel.record);
-    cmp = compare(sel, lat, cruise, basis);
-    tm = timing(cmp.globeKm, cmp.flatKm, mapped.lengthKm, cruise, showThird);
+    cmp = compare(sel, lat, cruise, basis, mdl, sc);
+    const mf = cmp.mapFlight;
+    tm = timing(cmp.globeKm, Number.isFinite(cmp.flatKm) ? cmp.flatKm : 0, mf ? (mf.mappedKm ?? 0) : mapped.lengthKm, cruise, showThird);
     clockH = clamp(clockH, 0, tm.spanHours);
-    scene.setRoute(a, b, { globePath: fr.globePath, flatPath: fr.flatPath }, lat, sel.record?.id ?? "active");
-    rowsNow = tableRows(routes, byIata, lat);
-    const bgKey = `${lat}|${sel.record?.id ?? ""}`;
+    // on another map the lines are the map's own (cut at a seam, or where it gives none); on the monopole and the plane they are the disc's, as before
+    scene.setRoute(a, b, { globePath: mf?.globe?.points ?? fr.globePath, flatPath: mf ? (mf.flat?.points ?? [a, b]) : fr.flatPath, ...(mf?.globe ? { globeBreaks: mf.globe.breaks } : {}), ...(mf?.flat ? { flatBreaks: mf.flat.breaks } : {}) }, lat, sel.record?.id ?? "active");
+    scene.setFlatSaid(!mf || mf.said);
+    rowsNow = tableRows(routes, byIata, lat, mdl, sc);
+    const bgKey = `${lat}|${sel.record?.id ?? ""}|${mdl}|${sc.toFixed(5)}`;
     if (bgKey !== bgLat) {
       // every listed route, faint, so any of them can be hovered; the flat lines depend on the matching circle, so they follow it.
       // A flight and its return are the same line, so each pair is drawn once (the direction on screen if it is one of the pair, else the first listed).
@@ -190,6 +201,8 @@ function create(ctx: DemoContext): DemoInstance {
         if (!have || r.record.id === sel.record?.id) seen.set(pair, r);
       }
       const bg: BackgroundRoute[] = [...seen.values()].map((r) => {
+        const ml = mapLines(mdl, placeOf(r.from), placeOf(r.to), sc, 64);
+        if (ml) return { id: r.record.id, globePath: ml.globe.points, flatPath: ml.flat?.points ?? [placeOf(r.from), placeOf(r.to)], globeBreaks: ml.globe.breaks, ...(ml.flat ? { flatBreaks: ml.flat.breaks } : {}) };
         const f = flightRoute(placeOf(r.from), placeOf(r.to), lat, 64);
         return { id: r.record.id, globePath: f.globePath, flatPath: f.flatPath };
       });
@@ -201,7 +214,8 @@ function create(ctx: DemoContext): DemoInstance {
 
   function reframe(): void {
     const flat = state.get().model === "flat";
-    stage.frameBounds([0, 0, 0], flat ? Math.max(1, Math.PI * k()) * 1.04 : 1.04);
+    const box = stage.flatBox();
+    stage.frameBounds(flat ? [box.cx, 0, box.cz] : [0, 0, 0], flat ? Math.max(1, box.radius) * 1.04 : 1.04);
   }
 
   function setRoute(s: RouteSel): void {
@@ -227,12 +241,15 @@ function create(ctx: DemoContext): DemoInstance {
       const a = at(ll, 0.03);
       labels.set({ id, text: ap.iata, detail: cityOf(ap), kind: "place", anchor: (out) => showAirports && a(out) });
     }
-    const gMid = fr.globePath[Math.floor(fr.globePath.length / 2)]!;
-    const fMid = fr.flatPath[Math.floor(fr.flatPath.length / 2)]!;
+    const gPath = cmp.mapFlight?.globe?.points ?? fr.globePath;
+    const fPath = cmp.mapFlight?.flat?.points ?? fr.flatPath;
+    const said = !cmp.mapFlight || cmp.mapFlight.said;
+    const gMid = gPath[Math.floor(gPath.length / 2)]!;
+    const fMid = fPath[Math.floor(fPath.length / 2)]!;
     const gA = at(gMid, 0.05);
     const fA = at(fMid, 0.05);
     labels.set({ id: "fl-dist-g", text: fmtKm(cmp.globeKm), detail: "Great circle", kind: "place", anchor: (out) => showDistances && gA(out) });
-    labels.set({ id: "fl-dist-f", text: fmtKm(cmp.flatKm), detail: "Straight line", kind: "place", anchor: (out) => showDistances && fA(out) });
+    labels.set({ id: "fl-dist-f", text: fmtKm(cmp.flatKm), detail: cmp.mapFlight ? "Straight line on the map" : "Straight line", kind: "place", anchor: (out) => showDistances && said && fA(out) });
   }
 
   // ---- panel
@@ -251,7 +268,7 @@ function create(ctx: DemoContext): DemoInstance {
       tracedCols = on;
       audio.sfx("toggle");
       paintPanel();
-    });
+    }, usesDiscGeometry(model()));
   }
 
   const sections = (): PanelSection[] => {
@@ -400,7 +417,7 @@ function create(ctx: DemoContext): DemoInstance {
   const cardFor = (_id: string, touch: boolean): void => {
     // round 3: the picture's hover is the chosen route only; its card carries the two numbers for the model being looked at
     void touch;
-    card.showMeasure(sel.record ? `${sel.record.from} → ${sel.record.to}` : `${sel.from.iata} → ${sel.to.iata}`, sel.record ? `${sel.record.flightNumber} · ${sel.record.airline}` : "", cmp.measures, viewedModel(stage.morph), ptr.x, ptr.y);
+    card.showMeasure(sel.record ? `${sel.record.from} → ${sel.record.to}` : `${sel.from.iata} → ${sel.to.iata}`, sel.record ? `${sel.record.flightNumber} · ${sel.record.airline}` : "", cmp.measures, viewedModel(stage.morph), ptr.x, ptr.y, mapName());
   };
   let canvasEl: HTMLElement | null = null;
   const setCursor = (on: boolean): void => {
@@ -501,6 +518,7 @@ function create(ctx: DemoContext): DemoInstance {
     }
     const t = stage.morph;
     const kk = stage.discScale ?? 1;
+    scene.setMap(stage.flatMap);
     scene.refresh(t, kk);
     scene.setResolution(window.innerWidth, window.innerHeight);
     const a = placeOf(sel.from);
@@ -512,14 +530,14 @@ function create(ctx: DemoContext): DemoInstance {
       const dp = 0.004;
       const end = p + dp > 1;
       planes[kind] = {
-        here: planePlace(kind, p, a, b, k(), mapped),
-        ahead: planePlace(kind, end ? p - dp : p + dp, a, b, k(), mapped),
+        here: planePlace(kind, p, a, b, k(), mapped, cmp.mapFlight),
+        ahead: planePlace(kind, end ? p - dp : p + dp, a, b, k(), mapped, cmp.mapFlight),
         ...(end ? { reverse: true } : {}),
       };
     }
     scene.place(t, kk, stage.camera.position.length(), planes);
     const air = timeOf(sel.record, basis);
-    clock.update({ clockH, playing, step, timing: tm, reduced, ...(air ? { airline: { label: basis === "typical" ? "Typical airline time" : "Scheduled airline time", minutes: air.minutes } } : {}), third: showThird });
+    clock.update({ clockH, playing, step, timing: tm, reduced, ...(air ? { airline: { label: basis === "typical" ? "Typical airline time" : "Scheduled airline time", minutes: air.minutes } } : {}), third: showThird, flatSaid: !cmp.mapFlight || cmp.mapFlight.said });
   }
 
   const debug = {
@@ -634,6 +652,11 @@ function create(ctx: DemoContext): DemoInstance {
       scope.onDispose(
         state.subscribe((n, p) => {
           if (n.model !== p.model) reframe();
+          if (n.flat.model !== p.flat.model) {
+            // another flat map: the numbers, the lines and the framing all follow it
+            recompute();
+            reframe();
+          }
           if (n.flat.matchLatDeg !== p.flat.matchLatDeg) {
             matchLat = clampMatchLat(n.flat.matchLatDeg ?? MATCH_LAT_DEFAULT_DEG);
             recompute();

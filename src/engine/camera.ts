@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { clamp01, damp, discLinePoint, easeInOutCubic, flightDistance, greatCirclePoint, lerp, normaliseLon, arcRadians, planFlight, routeProgress, shortestDelta, smoothstep, type LatLon } from "./flight";
-import { mapModelRadius, morphFrame, morphRadius, type MorphFrame } from "./morph";
+import { mapModelRadius, morphFrame, morphRadius, type MorphFrame, type V3 } from "./morph";
 import { LENS_DEFAULT_DEG, RECTILINEAR_MAX_DEG, centrePxPerDeg, clampHFov, vFovFromHFov } from "../core/lens";
 
 // The camera (ARCHITECTURE 5.2 to 5.5). Outside: a place-centred orbit that works for every morph value. Observer: handled by the stage's
@@ -42,6 +42,21 @@ interface Dive {
 
 const _x = new THREE.Vector3();
 const _y = new THREE.Vector3();
+/** Turns the umbrella's frame toward the map's own as the surface flattens (renormalised: a straight blend of two unit vectors is not one). */
+function blendFrame(f: MorphFrame, m: { east: V3; north: V3; up: V3 }, t: number): void {
+  for (const k of ["east", "north", "up"] as const) {
+    const a = f[k];
+    const b = m[k];
+    const x = a.x + (b.x - a.x) * t;
+    const y = a.y + (b.y - a.y) * t;
+    const z = a.z + (b.z - a.z) * t;
+    const l = Math.hypot(x, y, z) || 1;
+    a.x = x / l;
+    a.y = y / l;
+    a.z = z / l;
+  }
+}
+
 const _z = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _r = new THREE.Quaternion();
@@ -149,6 +164,9 @@ export class CameraController {
   /** Where the map moves a ground point at this morph, away from the umbrella's own position (the stage's CPU twin of the shader's offset); null for the disc. */
   mapShift: ((lat: number, lon: number, t: number, out: { x: number; z: number }) => void) | null = null;
   private shiftOut = { x: 0, z: 0 };
+  /** The map's own east, north and up at a place (its `frame`, at morph 1); null for the disc. The camera turns to it as the surface flattens, so north stays up on a rectangle. */
+  mapFrame: ((lat: number, lon: number, out: { east: V3; north: V3; up: V3 }) => void) | null = null;
+  private mapFrameOut = { east: { x: 0, y: 0, z: 0 }, north: { x: 0, y: 0, z: 0 }, up: { x: 0, y: 0, z: 0 } };
 
   private modelRadius(morph: number, disc: number, box: { cx: number; cz: number; radius: number } | null): number {
     const r = morphRadius(morph, 48, disc);
@@ -351,7 +369,8 @@ export class CameraController {
     const boxMoved = (b === null) !== (lb === null) || (b !== null && lb !== null && (Math.abs(b.radius - lb.radius) > 1e-6 || Math.abs(b.cx - lb.cx) > 1e-6 || Math.abs(b.cz - lb.cz) > 1e-6));
     if (Math.abs(this.discScale - this.lastDiscScale) > 1e-6 || boxMoved) {
       // the disc (or the map) was rescaled while viewed from outside: the camera follows so the model stays the same size on screen (the same way a change of lens does)
-      if (this.mode === "outside" && !this.flight && !this.dive && morph > 0.5) {
+      // (a demo that frames itself, like Flight paths, says its own target when the scale or the map changes: that is set absolutely, so it is not scaled again here)
+      if (this.mode === "outside" && !this.flight && !this.dive && morph > 0.5 && this.framedReach === 0) {
         const r = this.modelRadius(morph, this.discScale, b) / this.modelRadius(morph, this.lastDiscScale, lb);
         this.D *= r;
         this.logDT += Math.log(r);
@@ -441,6 +460,10 @@ export class CameraController {
 
   private applyOutside(morph: number): void {
     const f = morphFrame(this.focus.lat, this.focus.lon, morph, this.frame, this.discScale);
+    if (this.mapFrame && morph > 0) {
+      this.mapFrame(this.focus.lat, this.focus.lon, this.mapFrameOut);
+      blendFrame(f, this.mapFrameOut, morph);
+    }
     const up = this.up.set(f.up.x, f.up.y, f.up.z);
     const north = this.north.set(f.north.x, f.north.y, f.north.z);
     const east = this.east.set(f.east.x, f.east.y, f.east.z);

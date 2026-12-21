@@ -8,6 +8,7 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import type { LatLon } from "../../contracts/core";
 import { surfacePointK } from "../../core/flights";
 import { surfaceNormalScaled } from "../../core/flights-ui";
+import { mapSurfacePoint, umbrellaScale, type FlatMapSurface } from "../../engine/flatMap";
 import type { PlaneKind } from "./model";
 
 /** Aditya's tokens: steel = Globe model, clay = Flat model, and the red matching circle that is used for nothing else. */
@@ -40,7 +41,7 @@ class SegLine {
   }
 
   /** Fill path `path` from a function that writes sample i into `out` (x, y, z). Call `commit()` after the last path. */
-  fill(write: (i: number, out: THREE.Vector3) => void, path = 0): void {
+  fill(write: (i: number, out: THREE.Vector3) => void, path = 0, cut?: (i: number, j: number) => boolean): void {
     const v = this.tmp;
     const d = this.data;
     const o = path * this.segsPer * 6;
@@ -50,7 +51,8 @@ class SegLine {
         d[o + s * 6] = v.x;
         d[o + s * 6 + 1] = v.y;
         d[o + s * 6 + 2] = v.z;
-        write(s * 2 + 1, v);
+        // a line cut here (a seam, the gap between two discs) is not drawn across: both ends of this piece sit on its first point
+        if (!cut?.(s * 2, s * 2 + 1)) write(s * 2 + 1, v);
         d[o + s * 6 + 3] = v.x;
         d[o + s * 6 + 4] = v.y;
         d[o + s * 6 + 5] = v.z;
@@ -61,7 +63,7 @@ class SegLine {
         d[o + i * 6] = v.x;
         d[o + i * 6 + 1] = v.y;
         d[o + i * 6 + 2] = v.z;
-        write(i + 1, v);
+        if (!cut?.(i, i + 1)) write(i + 1, v);
         d[o + i * 6 + 3] = v.x;
         d[o + i * 6 + 4] = v.y;
         d[o + i * 6 + 5] = v.z;
@@ -112,6 +114,9 @@ export interface BackgroundRoute {
   id: string;
   globePath: readonly LatLon[];
   flatPath: readonly LatLon[];
+  /** Sample indices after which the line is cut (ARCHITECTURE 6.11: the rectangle's seam, the gap between the bi-polar discs). */
+  globeBreaks?: ReadonlySet<number>;
+  flatBreaks?: ReadonlySet<number>;
 }
 /** How strongly the faint routes show: resting, and while one is hovered. */
 const BG_OPACITY = { rest: 0.24, hover: 0.07 };
@@ -121,7 +126,21 @@ export interface RouteLines {
   /** Latitude and longitude samples of the great circle and of the straight disc line (mapped back to lat/lon), first = from, last = to. */
   globePath: readonly LatLon[];
   flatPath: readonly LatLon[];
+  globeBreaks?: ReadonlySet<number>;
+  flatBreaks?: ReadonlySet<number>;
 }
+
+/** Is the line cut between path samples j0 and j1 (a cut sits after sample b, so b >= j0 and b < j1)? */
+function cutBetween(breaks: ReadonlySet<number> | undefined, j0: number, j1: number): boolean {
+  if (!breaks || breaks.size === 0) return false;
+  for (let b = Math.min(j0, j1); b < Math.max(j0, j1); b++) if (breaks.has(b)) return true;
+  return false;
+}
+/** A `cut` callback for a SegLine over a path of `len` points sampled at `samples`. */
+const cutFor = (breaks: ReadonlySet<number> | undefined, samples: number, len: number) =>
+  breaks && breaks.size > 0
+    ? (i: number, j: number): boolean => cutBetween(breaks, Math.round((i / (samples - 1)) * (len - 1)), Math.round((j / (samples - 1)) * (len - 1)))
+    : undefined;
 
 export class FlightScene {
   readonly group = new THREE.Group();
@@ -297,10 +316,31 @@ export class FlightScene {
 
   /** A point on the surface lifted along its normal, in scene units. */
   private lifted(lat: number, lon: number, t: number, k: number, lift: number, out: THREE.Vector3): THREE.Vector3 {
+    const m = this.map;
+    const n = surfaceNormalScaled(lat, lon, t, umbrellaScale(m, k));
+    if (m) {
+      const q = mapSurfacePoint(lat, lon, t, m, k, this.mapTmp);
+      return out.set(q.x + n[0] * lift, q.y + n[1] * lift, q.z + n[2] * lift);
+    }
     const p = surfacePointK(lat, lon, t, k);
-    const n = surfaceNormalScaled(lat, lon, t, k);
     return out.set(p[0] + n[0] * lift, p[1] + n[1] * lift, p[2] + n[2] * lift);
   }
+  private mapTmp = { x: 0, y: 0, z: 0 };
+  /** ARCHITECTURE 6.11: the flat map the picture is drawn on (null: the monopole disc, as before). Set by the module each frame, before `refresh`. */
+  private map: FlatMapSurface | null = null;
+  private lastMap: FlatMapSurface | null = null;
+  setMap(m: FlatMapSurface | null): void {
+    this.map = m;
+  }
+  /** false: the chosen map gives no straight line between these places, so no flat line and no flat aircraft are drawn. */
+  setFlatSaid(on: boolean): void {
+    if (on === this.flatSaid) return;
+    this.flatSaid = on;
+    this.flatLine.object.visible = on;
+    this.dirty = true;
+    this.hlDirty = true;
+  }
+  private flatSaid = true;
 
   /** Where a label or pin goes for this place: on the surface, a little above it. */
   anchor(lat: number, lon: number, t: number, k: number, out: THREE.Vector3, lift = LIFT.pin * 2): THREE.Vector3 {
@@ -310,6 +350,11 @@ export class FlightScene {
   /** Rewrites the line vertices when the morph, the disc scale or the route changed. Cheap otherwise. */
   refresh(t: number, k: number): void {
     if (!this.route) return;
+    if (this.map !== this.lastMap) {
+      this.lastMap = this.map;
+      this.dirty = true;
+      this.hlDirty = true;
+    }
     if (!this.dirty && Math.abs(t - this.lastT) < 1e-5 && Math.abs(k - this.lastK) < 1e-5) {
       this.paintHover(t, k);
       return;
@@ -322,11 +367,11 @@ export class FlightScene {
     this.globeLine.fill((i, out) => {
       const p = g[Math.round((i / (this.globeLine.samples - 1)) * (g.length - 1))]!;
       this.lifted(p.lat, p.lon, t, k, LIFT.route, out);
-    });
+    }, 0, cutFor(this.route.globeBreaks, this.globeLine.samples, g.length));
     this.flatLine.fill((i, out) => {
       const p = f[Math.round((i / (this.flatLine.samples - 1)) * (f.length - 1))]!;
       this.lifted(p.lat, p.lon, t, k, LIFT.route * 1.5, out);
-    });
+    }, 0, cutFor(this.route.flatBreaks, this.flatLine.samples, f.length));
     this.ring.fill((i, out) => {
       const lon = -180 + (i / (this.ringSamples - 1)) * 360;
       this.lifted(this.ringLat, lon, t, k, LIFT.ring, out);
@@ -337,11 +382,11 @@ export class FlightScene {
         this.bgGlobe!.fill((i, out) => {
           const p = r.globePath[Math.round((i / (this.bgGlobe!.samples - 1)) * (r.globePath.length - 1))]!;
           this.lifted(p.lat, p.lon, t, k, LIFT.route * 0.6, out);
-        }, n);
+        }, n, cutFor(r.globeBreaks, this.bgGlobe!.samples, r.globePath.length));
         this.bgFlat!.fill((i, out) => {
           const p = r.flatPath[Math.round((i / (this.bgFlat!.samples - 1)) * (r.flatPath.length - 1))]!;
           this.lifted(p.lat, p.lon, t, k, LIFT.route * 1.0, out);
-        }, n);
+        }, n, cutFor(r.flatBreaks, this.bgFlat!.samples, r.flatPath.length));
       });
     }
     this.paintHover(t, k);
@@ -356,11 +401,11 @@ export class FlightScene {
     this.hlGlobe.fill((i, out) => {
       const p = r.globePath[Math.round((i / (this.hlGlobe.samples - 1)) * (r.globePath.length - 1))]!;
       this.lifted(p.lat, p.lon, t, k, LIFT.route * 2.2, out);
-    });
+    }, 0, cutFor(r.globeBreaks, this.hlGlobe.samples, r.globePath.length));
     this.hlFlat.fill((i, out) => {
       const p = r.flatPath[Math.round((i / (this.hlFlat.samples - 1)) * (r.flatPath.length - 1))]!;
       this.lifted(p.lat, p.lon, t, k, LIFT.route * 2.6, out);
-    });
+    }, 0, cutFor(r.flatBreaks, this.hlFlat.samples, r.flatPath.length));
   }
 
   /** Pins and aircraft. `camDist` keeps them readable from far away and not huge up close. */
@@ -370,12 +415,13 @@ export class FlightScene {
     this.lifted(this.to.lat, this.to.lon, t, k, LIFT.pin, this.pinB.position);
     this.pinA.scale.setScalar(s * 0.34);
     this.pinB.scale.setScalar(s * 0.34);
+    this.planes.flat.group.visible = this.flatSaid;
     for (const kind of ["globe", "flat", "third"] as const) {
       const ac = this.planes[kind];
       const at = planes[kind];
       if (!at || !ac.group.visible) continue;
       const here = this.lifted(at.here.lat, at.here.lon, t, k, LIFT.plane, this.v);
-      this.n.set(...surfaceNormalScaled(at.here.lat, at.here.lon, t, k));
+      this.n.set(...surfaceNormalScaled(at.here.lat, at.here.lon, t, umbrellaScale(this.map, k)));
       this.lifted(at.ahead.lat, at.ahead.lon, t, k, LIFT.plane, this.fwd);
       this.fwd.sub(here);
       if (at.reverse) this.fwd.negate(); // at the end of its path the aircraft heads away from where it just was

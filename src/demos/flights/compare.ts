@@ -107,6 +107,8 @@ export interface RouteCompare {
 }
 
 export function modelNumbers(km: number, airlineMin: number | null, cruise: CruiseRef): ModelNumbers {
+  // a map with no line between the two places (NaN): no number follows from it
+  if (!Number.isFinite(km)) return { km, speedNeededKmh: null, speedDevKmh: null, speedDevPct: null, timeMin: NaN, timeDevMin: null, timeDevPct: null };
   const timeMin = (km / cruise.kmh) * 60;
   if (airlineMin === null) return { km, speedNeededKmh: null, speedDevKmh: null, speedDevPct: null, timeMin, timeDevMin: null, timeDevPct: null };
   const speed = km / (airlineMin / 60);
@@ -150,6 +152,10 @@ export type SortDir = "asc" | "desc";
 
 /** The number a column sorts on, for this mode. Rows without it (no airline time) sort last in either direction. */
 export function sortValue(c: RouteCompare, key: SortKey, mode: CompareMode): number | string | null {
+  const v = sortValueRaw(c, key, mode);
+  return typeof v === "number" && !Number.isFinite(v) ? null : v;
+}
+function sortValueRaw(c: RouteCompare, key: SortKey, mode: CompareMode): number | string | null {
   const m = mode === "airline-time";
   switch (key) {
     case "route":

@@ -22,7 +22,8 @@ let uid = 0;
 
 /** A parsed copy of one of the drawings, at `size` px (the 64-unit picture scales; the line icon keeps its 24 grid). */
 export function flatMapSvg(kind: "thumb" | "icon", id: FlatMapIconId, size: number): SVGElement {
-  const src = (kind === "thumb" ? FLAT_MAP_THUMBS : FLAT_MAP_ICONS)[id].split("UID").join(`fm${++uid}`);
+  // the drawings are written for inline use in a page, where the namespace is implied; parsed as XML they need it said
+  const src = (kind === "thumb" ? FLAT_MAP_THUMBS : FLAT_MAP_ICONS)[id].split("UID").join(`fm${++uid}`).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');
   const doc = new DOMParser().parseFromString(src, "image/svg+xml");
   const svg = document.importNode(doc.documentElement, true) as unknown as SVGElement;
   svg.setAttribute("width", String(size));

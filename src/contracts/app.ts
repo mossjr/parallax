@@ -223,6 +223,9 @@ export interface StageApi {
    * Instant with reduced motion. Never called every frame: only on enter, on a change of cities, and on a model change.
    */
   frameBounds(center: Vec3, radius: number): void;
+  /** ARCHITECTURE 6.11: the flat map the screen is drawn on (null: the monopole disc), and the centre and radius of the flat picture at the scale it is easing to. */
+  readonly flatMap: import("../engine/flatMap").FlatMapSurface | null;
+  flatBox(): { cx: number; cz: number; radius: number };
   /**
    * Demo 4. Optional until U4 lands, then required. Scales the DISC only, in X and Z, by (1 - t) + t * k at morph t (the globe is untouched;
    * k = 1 is today's disc). Applies to the Earth mesh, its picking and its labels. Default 1; the module resets it to 1 on dispose.

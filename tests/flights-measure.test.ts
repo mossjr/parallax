@@ -64,7 +64,7 @@ describe("the wiring (source checks)", () => {
   });
   it("a click on the picture no longer chooses another route; changing route hands the hover to the new one", () => {
     expect(index).not.toMatch(/a click on a route chooses it/);
-    expect(index).toMatch(/scene\.setRoute\(a, b, \{ globePath: fr\.globePath, flatPath: fr\.flatPath \}, lat, sel\.record\?\.id \?\? "active"\)/);
+    expect(index).toMatch(/scene\.setRoute\(a, b, \{ globePath: mf\?\.globe\?\.points \?\? fr\.globePath, flatPath: mf \? \(mf\.flat\?\.points \?\? \[a, b\]\) : fr\.flatPath/);
   });
   it("the distance card repaints when the picture crosses half way to the other model", () => {
     expect(index).toMatch(/viewedModel\(stage\.morph\) !== measureShown/);

@@ -14,7 +14,7 @@ import { morphPosition, type V3 } from "./morph";
 export type MapExtent = "disc" | "two-discs" | "strip" | "open";
 
 /** What the engine takes of a registry map: `FlatModel` (core/flat-models.ts, 6.11.1) satisfies it as it is. */
-export type FlatMapSurface = Pick<FlatModel, "id" | "defaultMatchLatDeg" | "scaleOf" | "toPlane" | "fromPlane" | "extent" | "layoutIsWhatIf">;
+export type FlatMapSurface = Pick<FlatModel, "id" | "defaultMatchLatDeg" | "scaleOf" | "toPlane" | "fromPlane" | "extent" | "frame" | "layoutIsWhatIf">;
 
 /** What the map's edge is: one rim, two rims, a strip with free east and west edges, or no edge (the plane goes on). */
 export const extentKind = (m: FlatMapSurface): MapExtent => m.extent(1).kind;

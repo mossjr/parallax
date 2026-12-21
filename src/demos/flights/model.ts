@@ -1,7 +1,9 @@
 // Demo 4 (Flight paths): the numbers behind the panel, the card and the clock, with no DOM and no three.js so they can be tested on their own.
 // Every figure comes from core (flights.ts, flights-ui.ts, flight-routes.ts); nothing here is a model of its own.
 import { routeMeasures, type RouteMeasures } from "../../core/flight-traced";
-import type { LatLon } from "../../contracts/core";
+import type { FlatModelId, LatLon } from "../../contracts/core";
+import { flatKmOnMap, flightOnMap, pointAlong, usesDiscGeometry, type MapFlight } from "./maps";
+import { flatModelById } from "../../core/flat-models";
 import type { Airport } from "../../core/flights-types";
 import type { RouteFileRecord } from "../../core/flight-routes";
 import type { SourceRef } from "../../core/flights-types";
@@ -48,9 +50,13 @@ export const defaultBasis = (record: RouteFileRecord | undefined): TimeBasis => 
 
 export interface Comparison {
   rc: RouteComparison;
-  /** Round 3: each path measured on each model (core/flight-traced.ts), at this matching latitude. */
-  measures: RouteMeasures;
+  /** Round 3: each path measured on each model (core/flight-traced.ts), at this matching latitude. null where the map gives no straight line between the places ("This model doesn't say"). */
+  measures: RouteMeasures | null;
+  /** ARCHITECTURE 6.11: the flat map the flat figures are for, and (for the maps that are not the monopole's geometry) the lines and figures on it. */
+  model: FlatModelId;
+  mapFlight: MapFlight | null;
   globeKm: number;
+  /** The straight line on the map, km. NaN where the map does not say. */
   flatKm: number;
   /** The time the "speed needed" lines use, or null (any two airports, or a route with no time of that kind). */
   time: ReturnType<typeof timeOf>;
@@ -60,21 +66,52 @@ export interface Comparison {
   equalAtLat: number | null;
 }
 
-export function compare(sel: RouteSel, matchLatDeg: number, cruiseKmh: number, basis: TimeBasis): Comparison {
+/**
+ * `model` and `scale` are the flat map and its scale (ARCHITECTURE 6.11). The monopole and the infinite plane share one geometry, so for them every figure is the disc's own
+ * (the plane has no rim and nothing else changes); the bi-polar map and the periodic rectangle take Karan's figures (core/flat-model-flights.ts).
+ */
+export function compare(sel: RouteSel, matchLatDeg: number, cruiseKmh: number, basis: TimeBasis, model: FlatModelId = "monopole", scale?: number): Comparison {
   const a = placeOf(sel.from);
   const b = placeOf(sel.to);
   const lat = clampMatchLat(matchLatDeg);
   const time = timeOf(sel.record, basis);
-  const rc = compareRoute(a, b, { matchLatDeg: lat, cruiseKmh, ...(sel.record ? { scheduledMin: sel.record.blockMin } : {}), ...(sel.record?.typicalMin !== undefined ? { typicalMin: sel.record.typicalMin } : {}) });
+  const rc0 = compareRoute(a, b, { matchLatDeg: lat, cruiseKmh, ...(sel.record ? { scheduledMin: sel.record.blockMin } : {}), ...(sel.record?.typicalMin !== undefined ? { typicalMin: sel.record.typicalMin } : {}) });
+  const mf = flightOnMap(model, a, b, lat, scale ?? flatModelById(model).scaleOf(lat));
+  if (!mf) {
+    return {
+      rc: rc0,
+      measures: routeMeasures(a, b, lat),
+      model,
+      mapFlight: null,
+      globeKm: rc0.globeKm,
+      flatKm: rc0.flatLineKm,
+      time,
+      needGlobeKmh: time ? speedNeededKmh(rc0.globeKm, time.minutes / 60) : null,
+      needFlatKmh: time ? speedNeededKmh(rc0.flatLineKm, time.minutes / 60) : null,
+      equalAtLat: matchLatForEqualDistance(a, b),
+    };
+  }
+  const flatKm = mf.flatKm ?? NaN;
+  const speed = rc0.cruise.speedKmh;
+  const rc: RouteComparison = {
+    ...rc0,
+    flatLineKm: flatKm,
+    flatRouteKm: mf.mappedKm ?? NaN,
+    flatOverGlobe: rc0.globeKm === 0 ? 1 : flatKm / rc0.globeKm,
+    cruise: { ...rc0.cruise, flatHours: flatKm / speed },
+  };
   return {
     rc,
-    measures: routeMeasures(a, b, lat),
+    measures: mf.measures,
+    model,
+    mapFlight: mf,
     globeKm: rc.globeKm,
-    flatKm: rc.flatLineKm,
+    flatKm,
     time,
     needGlobeKmh: time ? speedNeededKmh(rc.globeKm, time.minutes / 60) : null,
-    needFlatKmh: time ? speedNeededKmh(rc.flatLineKm, time.minutes / 60) : null,
-    equalAtLat: matchLatForEqualDistance(a, b),
+    needFlatKmh: time && Number.isFinite(flatKm) ? speedNeededKmh(flatKm, time.minutes / 60) : null,
+    // "the matching latitude where flat equals globe" is a statement about the monopole's scale; other maps do not have it
+    equalAtLat: null,
   };
 }
 
@@ -132,9 +169,16 @@ export { flightProgress };
  * The place under an aircraft at progress p (0..1 of its own path). The straight line is walked on the disc and then mapped back to latitude and
  * longitude, so one picture serves both models (the same latitude and longitude go through the morph). `route` is the great circle drawn on the disc.
  */
-export function planePlace(kind: PlaneKind, p: number, a: LatLon, b: LatLon, k: number, route: MappedRoute): LatLon {
+export function planePlace(kind: PlaneKind, p: number, a: LatLon, b: LatLon, k: number, route: MappedRoute, mf: MapFlight | null = null): LatLon {
   const u = Math.min(1, Math.max(0, p));
   if (kind === "globe") return greatCircle(a, b, u);
+  if (mf) {
+    // another flat map: walk the line the map drew (the straight line for the flat aircraft, the great circle as drawn on the map for the third), and ask the map what is under that point
+    const line = kind === "flat" ? mf.flat : mf.globe;
+    if (!line) return a;
+    const map = flatModelById(mf.model);
+    return pointAlong(line, u, (q) => map.fromPlane(q, mf.scale));
+  }
   if (kind === "flat") {
     const pa = discPointScaled(a.lat, a.lon, k);
     const pb = discPointScaled(b.lat, b.lon, k);
@@ -151,17 +195,20 @@ export interface TableRow {
   from: Airport;
   to: Airport;
   globeKm: number;
+  /** The straight line on the chosen map, km; NaN where the map gives no line between the two places. */
   flatKm: number;
 }
 
-export function tableRows(records: readonly RouteFileRecord[], byIata: ReadonlyMap<string, Airport>, matchLatDeg: number): TableRow[] {
-  const k = matchScale(clampMatchLat(matchLatDeg));
+export function tableRows(records: readonly RouteFileRecord[], byIata: ReadonlyMap<string, Airport>, matchLatDeg: number, model: FlatModelId = "monopole", scale?: number): TableRow[] {
+  const lat = clampMatchLat(matchLatDeg);
+  const k = matchScale(lat);
+  const s = scale ?? flatModelById(model).scaleOf(lat);
   const rows: TableRow[] = [];
   for (const r of records) {
     const from = byIata.get(r.from);
     const to = byIata.get(r.to);
     if (!from || !to) continue;
-    rows.push({ record: r, from, to, globeKm: haversineKm(from, to), flatKm: flatDistanceKm(from, to, k) });
+    rows.push({ record: r, from, to, globeKm: haversineKm(from, to), flatKm: usesDiscGeometry(model) ? flatDistanceKm(from, to, k) : flatKmOnMap(model, from, to, s) });
   }
   return rows;
 }

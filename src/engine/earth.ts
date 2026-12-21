@@ -404,10 +404,10 @@ export class EarthMesh {
     return this.mapB;
   }
   /** The centre and radius of the map's picture at the scale now (the disc: its own centre and radius PI k). */
-  mapBounds(): MapBounds {
+  mapBounds(at: number = this.mapScaleNow): MapBounds {
     const m = this.mapB;
-    if (m === null || extentKind(m) === "disc") return { cx: 0, cz: 0, radius: Math.PI * this.mapScaleNow };
-    const [sx, sz] = axisScale(m, this.mapScaleNow);
+    if (m === null || extentKind(m) === "disc") return { cx: 0, cz: 0, radius: Math.PI * at };
+    const [sx, sz] = axisScale(m, at);
     return boundsOf((this.geo.geometry.getAttribute("aFlatB") as THREE.BufferAttribute).array as Float32Array, sx, sz);
   }
 

@@ -30,6 +30,21 @@ export const PIXEL_RATIO_CAP: Record<QualityTier, number> = { high: 2, balanced:
 const GLOBE_R = 1;
 const DISC_R = Math.PI;
 
+/** The pin's frame turns toward the map's own as the surface flattens (the same blend the camera uses). */
+function blendPinFrame(f: { east: { x: number; y: number; z: number }; north: { x: number; y: number; z: number }; up: { x: number; y: number; z: number } }, m: { east: { x: number; y: number; z: number }; north: { x: number; y: number; z: number }; up: { x: number; y: number; z: number } }, t: number): void {
+  for (const k of ["east", "north", "up"] as const) {
+    const a = f[k];
+    const b = m[k];
+    const x = a.x + (b.x - a.x) * t;
+    const y = a.y + (b.y - a.y) * t;
+    const z = a.z + (b.z - a.z) * t;
+    const l = Math.hypot(x, y, z) || 1;
+    a.x = x / l;
+    a.y = y / l;
+    a.z = z / l;
+  }
+}
+
 /** Does a ray from `o` along unit `d` meet the Earth at this morph (0 globe, 1 disc)? Sphere at the origin below 0.95, disc in the plane y = 0 above 0.05. */
 export function rayHitsEarth(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, morph: number, discScale = 1, inside?: (x: number, z: number) => boolean): boolean {
   if (morph < 0.95) {
@@ -371,8 +386,22 @@ export class Stage implements StageApi {
     this.setDiscScale(this.kOf(this.state.get().flat));
     if (reduced) this.discScaleNow = this.discScaleT;
   }
+  /** The map's own axes at a place (its `frame` at the scale now), for the camera and the pin. */
+  private mapFrameFn = (lat: number, lon: number, out: { east: { x: number; y: number; z: number }; north: { x: number; y: number; z: number }; up: { x: number; y: number; z: number } }): void => {
+    const fr = this.flatMapNow!.frame(lat, lon, this.discScaleNow);
+    out.east.x = fr.east[0];
+    out.east.y = fr.east[1];
+    out.east.z = fr.east[2];
+    out.north.x = fr.north[0];
+    out.north.y = fr.north[1];
+    out.north.z = fr.north[2];
+    out.up.x = fr.up[0];
+    out.up.y = fr.up[1];
+    out.up.z = fr.up[2];
+  };
   private shiftTmp = { x: 0, y: 0, z: 0 };
   private shiftOut2 = { x: 0, z: 0 };
+  private pinFrame = { east: { x: 0, y: 0, z: 0 }, north: { x: 0, y: 0, z: 0 }, up: { x: 0, y: 0, z: 0 } };
   private umbTmp = { x: 0, y: 0, z: 0 };
   private mapShiftFn = (lat: number, lon: number, t: number, out: { x: number; z: number }): void => {
     const m = this.shiftTmp;
@@ -393,6 +422,10 @@ export class Stage implements StageApi {
   }
   private applyFlatMap(): void {
     this.setFlatMap(this.flatMapsOn ? Stage.mapOf(this.state.get().flat) : null);
+  }
+  /** The centre and radius of the flat picture at the scale it is easing to (for framing the camera on it), scene units. */
+  flatBox(): { cx: number; cz: number; radius: number } {
+    return this.earth.mapBounds(this.discScaleT);
   }
   get flatMap(): FlatMapSurface | null {
     return this.flatMapNow;
@@ -666,6 +699,10 @@ export class Stage implements StageApi {
       this.mapShiftFn(s.place.lat, s.place.lon, this._morph, this.shiftOut2);
       f.position.x += this.shiftOut2.x;
       f.position.z += this.shiftOut2.z;
+      if (!isUmbrellaMap(this.flatMapNow)) {
+        this.mapFrameFn(s.place.lat, s.place.lon, this.pinFrame);
+        blendPinFrame(f, this.pinFrame, this._morph);
+      }
     }
     // free orbit can take the camera round to the far side: the pin is not drawn through the model from there (it is only drawn over the surface)
     const cam = this.cam.camera.position;
@@ -744,6 +781,7 @@ export class Stage implements StageApi {
     const flatBox = this.flatMapNow !== null && extentKind(this.flatMapNow) !== "disc" ? this.earth.mapBounds() : null;
     this.cam.mapBox = flatBox;
     this.cam.mapShift = flatBox ? this.mapShiftFn : null;
+    this.cam.mapFrame = this.flatMapNow !== null && !isUmbrellaMap(this.flatMapNow) ? this.mapFrameFn : null;
     this.cam.update(dt, m, this.lookT);
     const mode = this.cam.mode;
     let refTurn = 0;

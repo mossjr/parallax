@@ -5,6 +5,7 @@ import { clear, el } from "../../ui/dom";
 import type { CompareMode, RouteCompare } from "./compare";
 import { deviationText, keyText } from "./compareView";
 import type { RouteMeasures } from "../../core/flight-traced";
+import { DOESNT_SAY, kmOrSay } from "./maps";
 import { measureView, type MeasureModel } from "./measure";
 
 export interface HoverCard {
@@ -12,7 +13,7 @@ export interface HoverCard {
   /** Fill and show it for this route; `touch` adds the select button. */
   show(c: RouteCompare, mode: CompareMode, x: number, y: number, touch: boolean): void;
   /** Round 3: the chosen route under the pointer, the two numbers for the model being looked at (the route's own line there, the other model's line traced onto it). */
-  showMeasure(title: string, sub: string, m: RouteMeasures, model: MeasureModel, x: number, y: number): void;
+  showMeasure(title: string, sub: string, m: RouteMeasures | null, model: MeasureModel, x: number, y: number, mapName?: string): void;
   /** Follow the pointer. */
   move(x: number, y: number): void;
   hide(): void;
@@ -47,10 +48,20 @@ export function hoverCard(onSelect: (id: string) => void): HoverCard {
     get id() {
       return id;
     },
-    showMeasure(title, sub, m, model, x, y) {
+    showMeasure(title, sub, m, model, x, y, mapName) {
       id = "active";
       clear(root);
-      const v = measureView(m, model);
+      if (m === null) {
+        // a map with no line between these two places: say so, print no number
+        root.append(el("div", { class: "fl-hover-title" }, el("strong", { text: title }), sub ? el("span", { text: sub }) : null), el("p", { class: "fl-hover-head", text: model === "flat" ? `Measured on the flat map${mapName ? ` (${mapName})` : ""}` : "Measured on the globe" }), el("p", { class: "fm-none", text: DOESNT_SAY }));
+        root.classList.remove("is-touch");
+        root.hidden = false;
+        w = root.offsetWidth || 220;
+        h = root.offsetHeight || 140;
+        place(x, y, false);
+        return;
+      }
+      const v = measureView(m, model, mapName);
       const line = (l: typeof v.own): HTMLElement =>
         el("div", { class: "fl-hover-line" }, el("i", { class: `fl-swatch fl-swatch-${l.path}`, "aria-hidden": "true" }), el("span", { class: "fl-hover-label", text: l.label }), el("strong", { text: fmtKm(l.km) }), l.note ? el("small", { text: l.note }) : null);
       root.append(el("div", { class: "fl-hover-title" }, el("strong", { text: title }), sub ? el("span", { text: sub }) : null), el("p", { class: "fl-hover-head", text: v.heading }), line(v.own), line(v.traced));
@@ -76,7 +87,7 @@ export function hoverCard(onSelect: (id: string) => void): HoverCard {
           el("dd", { class: "fl-tone-flat", text: "Flat model" }),
           el("dt", { text: "Distance" }),
           el("dd", { text: fmtKm(c.globe.km) }),
-          el("dd", { text: fmtKm(c.flat.km) }),
+          el("dd", { text: kmOrSay(c.flat.km, fmtKm) }),
           el("dt", { text: label }),
           el("dd", { text: keyText(mode, c.globe) }),
           el("dd", { text: keyText(mode, c.flat) }),
