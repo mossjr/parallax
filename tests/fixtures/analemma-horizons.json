@@ -1,0 +1,181 @@
+{
+ "_about": "JPL Horizons API (https://ssd.jpl.nasa.gov/api/horizons.api), COMMAND 10 (the Sun), CENTER coord@399 geodetic site, APPARENT AIRLESS, QUANTITIES 2 (apparent RA/Dec), 4 (apparent az/el), 7 (local apparent sidereal time), DE441, fetched 2026-12-21. eotMin is derived from Horizons' own numbers: apparent solar time = (LAST - RA)/15 + 12 h, minus mean solar time = UT + lon/15. Sites: Hervey Bay (152.85, -25.29) at 02:00 UT, London (-0.13, 51.5) at 12:00 UT, on 8 dates.",
+ "rows": [
+  {
+   "site": "hb",
+   "lat": -25.29,
+   "lon": 152.85,
+   "epochMs": 1770775199971,
+   "raDeg": 324.69996,
+   "decDeg": -14.06402,
+   "azDeg": 3.451606,
+   "altDeg": 78.755133,
+   "eotMin": -14.1734
+  },
+  {
+   "site": "hb",
+   "lat": -25.29,
+   "lon": 152.85,
+   "epochMs": 1776218399971,
+   "raDeg": 23.27825,
+   "decDeg": 9.72357,
+   "azDeg": 355.158731,
+   "altDeg": 54.87853,
+   "eotMin": -0.105
+  },
+  {
+   "site": "hb",
+   "lat": -25.29,
+   "lon": 152.85,
+   "epochMs": 1778723999971,
+   "raDeg": 50.9167,
+   "decDeg": 18.60081,
+   "azDeg": 354.85879,
+   "altDeg": 45.956243,
+   "eotMin": 3.6759
+  },
+  {
+   "site": "hb",
+   "lat": -25.29,
+   "lon": 152.85,
+   "epochMs": 1782007199971,
+   "raDeg": 89.7222,
+   "decDeg": 23.4395,
+   "azDeg": 357.049958,
+   "altDeg": 41.214201,
+   "eotMin": -1.7258
+  },
+  {
+   "site": "hb",
+   "lat": -25.29,
+   "lon": 152.85,
+   "epochMs": 1785031199971,
+   "raDeg": 125.43019,
+   "decDeg": 19.45715,
+   "azDeg": 358.381803,
+   "altDeg": 45.237421,
+   "eotMin": -6.5658
+  },
+  {
+   "site": "hb",
+   "lat": -25.29,
+   "lon": 152.85,
+   "epochMs": 1788227999971,
+   "raDeg": 160.29266,
+   "decDeg": 8.31882,
+   "azDeg": 354.978446,
+   "altDeg": 56.27961,
+   "eotMin": -0.1402
+  },
+  {
+   "site": "hb",
+   "lat": -25.29,
+   "lon": 152.85,
+   "epochMs": 1793671199971,
+   "raDeg": 218.24129,
+   "decDeg": -15.02052,
+   "azDeg": 326.256073,
+   "altDeg": 77.834286,
+   "eotMin": 16.4467
+  },
+  {
+   "site": "hb",
+   "lat": -25.29,
+   "lon": 152.85,
+   "epochMs": 1797904799971,
+   "raDeg": 270.23862,
+   "decDeg": -23.43716,
+   "azDeg": 301.2712,
+   "altDeg": 86.499095,
+   "eotMin": 1.6449
+  },
+  {
+   "site": "london",
+   "lat": 51.5,
+   "lon": -0.13,
+   "epochMs": 1770811200000,
+   "raDeg": 325.11085,
+   "decDeg": -13.92953,
+   "azDeg": 176.081652,
+   "altDeg": 24.492285,
+   "eotMin": -14.1738
+  },
+  {
+   "site": "london",
+   "lat": 51.5,
+   "lon": -0.13,
+   "epochMs": 1776254400000,
+   "raDeg": 23.66397,
+   "decDeg": 9.8695,
+   "azDeg": 179.805411,
+   "altDeg": 48.369362,
+   "eotMin": -0.0048
+  },
+  {
+   "site": "london",
+   "lat": 51.5,
+   "lon": -0.13,
+   "epochMs": 1778760000000,
+   "raDeg": 51.32785,
+   "decDeg": 18.69826,
+   "azDeg": 181.378737,
+   "altDeg": 57.192352,
+   "eotMin": 3.6744
+  },
+  {
+   "site": "london",
+   "lat": 51.5,
+   "lon": -0.13,
+   "epochMs": 1782043200000,
+   "raDeg": 90.15573,
+   "decDeg": 23.43673,
+   "azDeg": 178.860709,
+   "altDeg": 61.933114,
+   "eotMin": -1.8168
+  },
+  {
+   "site": "london",
+   "lat": 51.5,
+   "lon": -0.13,
+   "epochMs": 1785067200000,
+   "raDeg": 125.84075,
+   "decDeg": 19.36197,
+   "azDeg": 176.860283,
+   "altDeg": 57.831756,
+   "eotMin": -6.5648
+  },
+  {
+   "site": "london",
+   "lat": 51.5,
+   "lon": -0.13,
+   "epochMs": 1788264000000,
+   "raDeg": 160.67029,
+   "decDeg": 8.16474,
+   "azDeg": 179.809745,
+   "altDeg": 46.664606,
+   "eotMin": -0.0076
+  },
+  {
+   "site": "london",
+   "lat": 51.5,
+   "lon": -0.13,
+   "epochMs": 1793707200000,
+   "raDeg": 218.65205,
+   "decDeg": -15.1532,
+   "azDeg": 184.183475,
+   "altDeg": 23.256324,
+   "eotMin": 16.4467
+  },
+  {
+   "site": "london",
+   "lat": 51.5,
+   "lon": -0.13,
+   "epochMs": 1797940800000,
+   "raDeg": 270.70105,
+   "decDeg": -23.43824,
+   "azDeg": 180.218124,
+   "altDeg": 15.06149,
+   "eotMin": 1.4383
+  }
+ ]
+}
