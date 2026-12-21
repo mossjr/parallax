@@ -196,10 +196,10 @@ export class SpaceBackdrop {
 export class OutwardArrows {
   readonly group = new THREE.Group();
   private readonly lines: THREE.LineSegments;
-  constructor(radii = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0], perRing = 12) {
+  constructor(radii = [0.4, 0.8, 1.2, 1.6, 2.0, 2.4], perRing = 12) {
     const pts: number[] = [];
     for (const r of radii) {
-      const len = 0.08 + 0.12 * r; // grows with the radius
+      const len = 0.08 + 0.12 * r; // grows with the radius; the last ring plus its arrow stays inside the rim (pi)
       for (let i = 0; i < perRing; i++) {
         const a = (i / perRing) * 2 * Math.PI + r;
         const ca = Math.cos(a), sa = Math.sin(a);
