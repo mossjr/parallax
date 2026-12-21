@@ -1,0 +1,85 @@
+// What each flat map's sources let a module show (ARCHITECTURE 6.11.4, D63): per model and body, the flat prediction as stated, with a "What if" chip, or "This model doesn't say".
+// The matrix is data (docs/FLAT-MODELS-RESEARCH.md section 5): a module asks flatSupport() and renders the answer, so a source found later changes a table row, not a module. A "stated" cell has
+// to name claims (flat-model-sources.ts), and tests/flat-model-support.test.ts fails if one is missing, unknown, off the flat side or unsourced. Pure; no three, no DOM.
+import type { FlatModelId } from "../contracts/core";
+import { parseFlatModel } from "./flat-models";
+
+export type FlatBody = "map" | "distances" | "sun" | "moon" | "moon-face" | "stars" | "lit-area" | "eclipse-shadow";
+export type FlatModuleId = "flights" | "star-trails" | "sunrise-sunset" | "moon-face" | "lunar-eclipse" | "title";
+/** The bodies each module reads from the flat side. */
+export const FLAT_MODULE_BODIES: Readonly<Record<FlatModuleId, readonly FlatBody[]>> = Object.freeze({
+  flights: ["map", "distances"],
+  "star-trails": ["map", "stars"],
+  "sunrise-sunset": ["map", "sun", "lit-area"],
+  "moon-face": ["map", "moon", "moon-face", "sun"],
+  "lunar-eclipse": ["map", "sun", "moon", "eclipse-shadow"],
+  title: ["map"],
+});
+
+export type FlatSupport =
+  /** The source gives the rule; `notStated` says what part of it we supply (a height, say). */
+  | { status: "stated"; claims: readonly string[]; notStated?: string }
+  /** No source gives it, one sensible construction exists: shown with the "What if" chip. */
+  | { status: "what-if"; label: string; rule: string; claims?: readonly string[] }
+  /** The module shows "This model doesn't say" in place of the flat prediction. */
+  | { status: "not-stated"; why: string };
+
+const stated = (claims: string[], notStated?: string): FlatSupport => ({ status: "stated", claims, ...(notStated ? { notStated } : {}) });
+const whatIf = (label: string, rule: string, claims?: string[]): FlatSupport => ({ status: "what-if", label, rule, ...(claims ? { claims } : {}) });
+const doesntSay = (why: string): FlatSupport => ({ status: "not-stated", why });
+
+const SUBPOINT = "sub-point rule";
+const SUBPOINT_LABEL = "each body above the ground point that is under it on the globe";
+
+/** The matrix (docs/FLAT-MODELS-RESEARCH.md section 5). A "stated" cell names the claims it relies on; flat-models.test.ts fails if one is missing or unknown. */
+export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody, FlatSupport>>>> = Object.freeze({
+  monopole: {
+    map: stated(["flat.mono.map", "flat.mono.pole"], "the disc's scale (the Match latitude)"),
+    distances: stated(["flat.mono.map"], "the straight line is the app's reading of the map"),
+    sun: stated(["flat.mono.sun.height", "flat.mono.sun.rotation"], "the seasonal radius of the Sun's circuit"),
+    moon: stated(["flat.mono.sun.height"], "the Moon's own path"),
+    "moon-face": whatIf("a face rule", "moon-face rule", []),
+    stars: stated(["flat.mono.stars.height", "flat.mono.stars.rate"]),
+    "lit-area": whatIf("a lit circle of 14,153 km x k (12-hour equator day)", "lit circle"),
+    "eclipse-shadow": doesntSay("The sources state no shadow geometry for an eclipse."),
+  },
+  bipolar: {
+    map: whatIf("two discs side by side", "bipolar two discs", ["flat.bipolar.poles", "flat.bipolar.icewall", "flat.bipolar.layout.unknown"]),
+    distances: whatIf("a straight line on one disc; none between the two", "bipolar same disc", ["flat.bipolar.layout.unknown"]),
+    sun: doesntSay("The sources say the Sun goes round each centre for six months, but give no rule for where it is hour by hour."),
+    moon: doesntSay("The sources say only that the same explanation applies to the Moon, with different periods and altitudes."),
+    "moon-face": doesntSay("No source places the Moon on this model."),
+    stars: stated(["flat.bipolar.centres.stars", "flat.bipolar.centres.wiki"], "the stars' height"),
+    "lit-area": doesntSay("The wiki gives a figure-eight light area at the equinox only."),
+    "eclipse-shadow": doesntSay("The sources state no shadow geometry for an eclipse."),
+  },
+  periodic: {
+    map: whatIf("a wrap-around rectangle", "periodic rectangle", ["flat.pacman.wrap", "flat.pacman.diamond"]),
+    distances: whatIf("the shortest straight line, through the seam if shorter", "periodic shortest", ["flat.pacman.wrap"]),
+    sun: whatIf(SUBPOINT_LABEL, SUBPOINT, ["flat.pacman.teleport"]),
+    moon: whatIf(SUBPOINT_LABEL, SUBPOINT, ["flat.pacman.teleport"]),
+    "moon-face": doesntSay("No source gives the Moon's face on this model."),
+    stars: whatIf(SUBPOINT_LABEL, SUBPOINT, ["flat.pacman.teleport"]),
+    "lit-area": doesntSay("No source gives a lit area on this model."),
+    "eclipse-shadow": doesntSay("The sources state no shadow geometry for an eclipse."),
+  },
+  plane: {
+    map: whatIf("the monopole's known region with no rim", "known region", ["flat.plane.sentence"]),
+    distances: whatIf("the same straight lines as the monopole", "known region", ["flat.plane.sentence"]),
+    sun: whatIf(SUBPOINT_LABEL, SUBPOINT, ["flat.plane.sentence"]),
+    moon: whatIf(SUBPOINT_LABEL, SUBPOINT, ["flat.plane.sentence"]),
+    "moon-face": doesntSay("No source gives the Moon's face on this model."),
+    stars: whatIf(SUBPOINT_LABEL, SUBPOINT, ["flat.plane.sentence"]),
+    "lit-area": doesntSay("No source gives a lit area on this model."),
+    "eclipse-shadow": doesntSay("The sources state no shadow geometry for an eclipse."),
+  },
+});
+
+/** What a module may show for one body of one model: the prediction, the prediction with a "What if" chip, or "This model doesn't say". */
+export const flatSupport = (model: FlatModelId | unknown, body: FlatBody): FlatSupport => FLAT_SUPPORT[parseFlatModel(model)][body];
+/** The cells a module reads, in the module's own order. */
+export const flatSupportForModule = (model: FlatModelId | unknown, moduleId: FlatModuleId): { body: FlatBody; support: FlatSupport }[] =>
+  FLAT_MODULE_BODIES[moduleId].map((body) => ({ body, support: flatSupport(model, body) }));
+/** True when the module has at least one body it cannot show on this model: the panel then carries the "This model doesn't say" line. */
+export const flatModuleSaysNothing = (model: FlatModelId | unknown, moduleId: FlatModuleId): boolean =>
+  flatSupportForModule(model, moduleId).some((c) => c.support.status === "not-stated" && c.body !== "map");

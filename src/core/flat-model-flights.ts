@@ -5,12 +5,12 @@
 //   flat route on the globe    the map's straight line traced back onto the sphere
 // null means "the model doesn't say": a bi-polar line from one disc to the other has no straight line, so nothing is measured on that map. On the monopole the numbers are exactly
 // flight-traced.routeMeasures'. Pure; no three.
-import type { LatLon } from "../contracts/core";
-import { flatModelById, flatModelOf, flatModelScale, type FlatModel, type FlatModelId, type MapPath } from "./flat-models";
+import type { FlatModelId, FlatParams, LatLon } from "../contracts/core";
+import { flatMapDistanceKm, flatMapPath, flatMapTrace } from "./flat-model-paths";
+import { flatModelById, flatModelOf, flatScale, type FlatModel, type MapPath } from "./flat-models";
 import { CONVERGENCE_TOLERANCE, TRACED_MAX_SAMPLES, TRACED_MIN_SAMPLES } from "./flight-traced";
 import { haversineKm } from "./flights";
 import { greatCircle } from "./geo";
-import type { FlatParams } from "../contracts/core";
 
 export interface ModelRouteMeasures {
   model: FlatModelId;
@@ -57,14 +57,14 @@ const gcSamples = (a: LatLon, b: LatLon, n: number): LatLon[] => {
 
 /** The great circle from a to b drawn on the map, its length on the map, km (converged). */
 function globeOnMap(m: FlatModel, a: LatLon, b: LatLon, s: number): Converged {
-  return converge((n) => m.trace(gcSamples(a, b, n), s).km);
+  return converge((n) => flatMapTrace(m.id, gcSamples(a, b, n), s).km);
 }
 
 /** The map's straight line traced back onto the sphere, km (converged): each segment mapped back point by point; the join across a seam is the same meridian, so not a length. */
 function flatOnGlobe(m: FlatModel, a: LatLon, b: LatLon, s: number): Converged | null {
-  if (!m.path(a, b, s, 2)) return null;
+  if (!flatMapPath(m.id, a, b, s, 2)) return null;
   return converge((n) => {
-    const p = m.path(a, b, s, n)!;
+    const p = flatMapPath(m.id, a, b, s, n)!;
     let sum = 0;
     for (const seg of p.segments) {
       let prev: LatLon | null = null;
@@ -82,15 +82,15 @@ function flatOnGlobe(m: FlatModel, a: LatLon, b: LatLon, s: number): Converged |
 export function routeMeasuresAt(model: FlatModelId | FlatModel, a: LatLon, b: LatLon, s: number): ModelRouteMeasures {
   const m = typeof model === "string" ? flatModelById(model) : model;
   const globeOnGlobeKm = haversineKm(a, b);
-  const flatOnMapKm = m.distanceKm(a, b, s);
+  const flatOnMapKm = flatMapDistanceKm(m.id, a, b, s);
   const same = a.lat === b.lat && a.lon === b.lon;
-  const flatPath = m.path(a, b, s);
+  const flatPath = flatMapPath(m.id, a, b, s);
   if (flatOnMapKm === null || flatPath === null) {
     return { model: m.id, scale: s, globeOnGlobeKm, flatOnMapKm: null, globeOnMapKm: null, flatOnGlobeKm: null, flatOnGlobeExtraPct: null, globeOnMapExtraPct: null, flatPath: null, globePath: null, flatWraps: 0, globeWraps: 0, relChange: 0, note: "This model doesn't say how a line from one disc to the other would run, so nothing is measured on this map." };
   }
   const fog = same ? { km: 0, relChange: 0, samples: 2 } : flatOnGlobe(m, a, b, s)!;
   const gom = same ? { km: 0, relChange: 0, samples: 2 } : globeOnMap(m, a, b, s);
-  const globePath = m.trace(gcSamples(a, b, 129), s);
+  const globePath = flatMapTrace(m.id, gcSamples(a, b, 129), s);
   return {
     model: m.id,
     scale: s,
@@ -110,4 +110,4 @@ export function routeMeasuresAt(model: FlatModelId | FlatModel, a: LatLon, b: La
 }
 
 /** The same, for a set of flat parameters (the model and the scale, eased or not, are read from them). */
-export const routeMeasuresFor = (params: Pick<FlatParams, "model" | "matchLatDeg" | "discK">, a: LatLon, b: LatLon): ModelRouteMeasures => routeMeasuresAt(flatModelOf(params), a, b, flatModelScale(params));
+export const routeMeasuresFor = (params: Pick<FlatParams, "model" | "matchLatDeg" | "discK">, a: LatLon, b: LatLon): ModelRouteMeasures => routeMeasuresAt(flatModelOf(params), a, b, flatScale(params));

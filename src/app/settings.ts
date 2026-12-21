@@ -1,4 +1,6 @@
 import type { QualityTier } from "../contracts/app";
+import type { FlatModelId } from "../contracts/core";
+import { parseFlatModel } from "../core/flat-models";
 import { LENS_DEFAULT_DEG, LENS_MAX_DEG, LENS_MIN_DEG } from "../core/lens";
 import { MATCH_LAT_MAX_DEG, MATCH_LAT_MIN_DEG } from "../core/disc-scale";
 import { parseUnits, type Units } from "../core/units";
@@ -44,10 +46,12 @@ export interface Settings {
    * null = never chosen, so each screen starts from its own default (D58); the first change anywhere sets it for all screens. Reset returns it to null.
    */
   matchLatDeg: number | null;
+  /** Which flat map the flat side of every module uses (ARCHITECTURE 6.11, D60). An unknown or missing value is the monopole disc. */
+  flatModel: FlatModelId;
 }
 
 export const DEFAULT_LABELS: Readonly<LabelPrefs> = { moon: true, cities: true, place: true, terminator: true, sun: true, polaris: true, sigma: true, cross: true };
-export const DEFAULT_SETTINGS: Readonly<Settings> = { music: 0.5, sfx: 0.6, muted: true, shuffle: true, lensFovDeg: LENS_DEFAULT_DEG, motion: "auto", quality: "balanced", mapStyle: "lines", labels: { ...DEFAULT_LABELS }, units: "km", matchLatDeg: null };
+export const DEFAULT_SETTINGS: Readonly<Settings> = { music: 0.5, sfx: 0.6, muted: true, shuffle: true, lensFovDeg: LENS_DEFAULT_DEG, motion: "auto", quality: "balanced", mapStyle: "lines", labels: { ...DEFAULT_LABELS }, units: "km", matchLatDeg: null, flatModel: "monopole" };
 const KEY = "parallax:settings:v1";
 
 const num01 = (v: unknown, d: number): number => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
@@ -79,6 +83,7 @@ export function parseSettings(raw: string | null): Settings {
     mapStyle: r["mapStyle"] === "satellite" ? "satellite" : "lines",
     units: parseUnits(r["units"]),
     matchLatDeg: parseMatchLat(r["matchLatDeg"]),
+    flatModel: parseFlatModel(r["flatModel"]),
     labels: {
       moon: bool(l["moon"], DEFAULT_LABELS.moon),
       cities: bool(l["cities"], DEFAULT_LABELS.cities),
