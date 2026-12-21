@@ -54,6 +54,9 @@ const NAME: Readonly<Record<FlatBody, string>> = Object.freeze({
   stars: "the stars",
   "lit-area": "the lit area",
   "eclipse-shadow": "the eclipse shadow",
+  "fall-cause": "why things fall",
+  "air-stays": "why the air stays",
+  "spin-push": "the push from a turning disc",
 });
 const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 const lower1 = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);

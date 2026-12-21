@@ -12,7 +12,7 @@ const DEG = Math.PI / 180;
 // the numbers typed in again here, from the source pages, so the core is compared with something that does not share its constants
 const SIDEREAL_DAY = 86164.0905; // globe.sidereal
 const A = 6378137; // NASA Earth Fact Sheet 6378.137 km
-const GM = 3.986e14; // NASA Earth Fact Sheet 0.39860e6 km^3/s^2
+const GM = 3.986004418e14; // WGS 84 (NGA.STND.0036); NASA's 0.39860e6 km^3/s^2 agrees to 1.1e-5
 const OMEGA = (2 * Math.PI) / SIDEREAL_DAY;
 
 describe("the Earth's numbers (section 1 of the brief)", () => {

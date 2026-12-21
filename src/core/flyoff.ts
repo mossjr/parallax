@@ -15,8 +15,8 @@ export interface Planet {
   gm: number;
   radiusM: number;
 }
-/** The Earth as the demo's default: NASA's equatorial radius 6,378,137 m and GM 3.9860e14 m^3/s^2 (the Earth Fact Sheet's 0.39860e6 km^3/s^2). */
-export const EARTH: Planet = Object.freeze({ gm: 3.986e14, radiusM: 6378137 });
+/** The Earth as the demo's default: the equatorial radius 6,378,137 m and GM 3.986004418e14 m^3/s^2 (WGS 84; NASA's Earth Fact Sheet gives the radius the same and GM as 0.39860e6 km^3/s^2, five digits). */
+export const EARTH: Planet = Object.freeze({ gm: 3.986004418e14, radiusM: 6378137 });
 /** The volumetric mean radius NASA gives (6,371.000 km), used for the escape speed and for heights in the atmosphere. */
 export const EARTH_MEAN_RADIUS_M = 6371000;
 /** NASA's measured equatorial and polar surface acceleration (Earth Fact Sheet), m/s^2: these include the spin and the bulge. */
@@ -182,3 +182,19 @@ export const averageAcceleration = (finalSpeedMs: number, seconds: number): numb
 
 /** Conversions the page needs. */
 export const kmhToMs = (v: number): number => v / 3.6;
+
+/* ------------------------------------------------------------------ plumb line, grip and the day at which things slide (ARCHITECTURE 6.13.2, 6.13.6) */
+
+/** How far a plumb line leans from the line to the centre, degrees: atan(sideways push / (pull - the push's upward part)). 0.0993 degrees at 45 on the Earth, the most. */
+export function plumbLeanDeg(p: Planet, omega: number, latDeg: number): number {
+  const g = surfaceGravity(p), push = spinPush(p, omega, latDeg);
+  return Math.atan2(push.towardEquator, g - push.up) / DEG;
+}
+/** "Grip needed to stay put": the sideways push over the weight, omega^2 r / g. On the globe pass the along-the-ground part (towardEquator) and the planet's pull; on the disc the whole push and g0. */
+export const gripNeeded = (sidewaysPushMs2: number, gravityMs2: number): number => sidewaysPushMs2 / gravityMs2;
+/** The length of day at which things at distance r from the axis begin to slide, for a grip mu: omega = sqrt(mu g / r), so T = 2 pi / omega, seconds. */
+export const slideDayS = (mu: number, gravityMs2: number, distanceM: number): number => (2 * Math.PI) / Math.sqrt((mu * gravityMs2) / distanceM);
+/** Acceleration of something moving at speed v round a circle of radius r: v^2 / r. The Earth round the Sun: 0.00593 m/s^2. */
+export const centripetalMs2 = (speedMs: number, radiusM: number): number => (speedMs * speedMs) / radiusM;
+/** The grip assumed for the flat what-if (ours): the bottom of the 0.6 to 0.8 band printed for asphalt and dry ground (flyoff.mu). */
+export const ASSUMED_GRIP_MU = 0.6;

@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FLAT_MODEL_IDS } from "../src/core/flat-models";
-import { FLYOFF_FLAT_SUPPORT, FLYOFF_TOPICS, flyoffFlatCell } from "../src/core/flyoff-flat";
+import { FLAT_MODULE_BODIES, flatSupport } from "../src/core/flat-model-support";
+import { FLYOFF_TOPICS, flyoffFlatCell } from "../src/core/flyoff-flat";
 import { FLYOFF_CLAIMS, FLYOFF_SOURCES, foEntryId } from "../src/core/flyoff-sources";
 import { AVOGADRO_PER_MOL, BOLTZMANN_J_PER_K, SIDEREAL_DAY_S } from "../src/core/flyoff-constants";
 import { EARTH, EARTH_MEASURED_G, EARTH_MEAN_RADIUS_M, STANDARD_GRAVITY, averageAcceleration, discOutwardPush, EARTH_OMEGA, kmhToMs } from "../src/core/flyoff";
@@ -26,8 +27,8 @@ describe("the Demo 9 register", () => {
     }
     expect(FLYOFF_CLAIMS.every((c) => c.id.startsWith("flyoff."))).toBe(true);
   });
-  it("the claims without a quote are the Standard Atmosphere's tables, said to be read by hand (the scan has no text layer)", () => {
-    expect(FLYOFF_CLAIMS.filter((c) => !c.quote).map((c) => c.id).sort()).toEqual(["flyoff.us76.composition", "flyoff.us76.constants", "flyoff.us76.layers", "flyoff.us76.rows", "flyoff.us76.sealevel"]);
+  it("the claims without a quote are the Standard Atmosphere's tables (a scan with no text layer) and a table of friction coefficients, all said to be read by hand", () => {
+    expect(FLYOFF_CLAIMS.filter((c) => !c.quote).map((c) => c.id).sort()).toEqual(["flyoff.gm", "flyoff.mu", "flyoff.us76.composition", "flyoff.us76.constants", "flyoff.us76.layers", "flyoff.us76.rows", "flyoff.us76.sealevel"]);
     for (const c of FLYOFF_CLAIMS.filter((c) => c.sourceIds[0] === "fo-us76")) expect(c.scriptCheck, c.id).toBe(false);
   });
   it("uses no judging or mocking words anywhere in the texts and notes", () => {
@@ -70,32 +71,45 @@ describe("the Demo 9 register", () => {
 });
 
 describe("what the flat sources state (the flat cells)", () => {
-  it("every topic has a cell on every map; a stated cell names claims that exist and are on the flat side; a doesn't-say cell gives its reason", () => {
+  it("every topic has a cell on every map; a stated cell names claims that exist and are on the flat side; a not-stated cell gives its reason; a what-if cell is the push only", () => {
     for (const m of FLAT_MODEL_IDS) for (const t of FLYOFF_TOPICS) {
       const c = flyoffFlatCell(m, t);
       if (c.status === "stated") {
         expect(c.claims.length, `${m} ${t}`).toBeGreaterThan(0);
         for (const id of c.claims) { const k = FLYOFF_CLAIMS.find((x) => x.id === id); expect(k, `${m} ${t} ${id}`).toBeDefined(); expect(k!.side).toBe("flat"); }
-      } else expect(c.why.length, `${m} ${t}`).toBeGreaterThan(20);
+      } else if (c.status === "not-stated") expect(c.why.length, `${m} ${t}`).toBeGreaterThan(20);
+      else expect(t, `${m}`).toBe("push");
     }
-    expect(Object.keys(FLYOFF_FLAT_SUPPORT)).toEqual(["monopole", "plane", "bipolar", "periodic"]);
   });
-  it("monopole and plane state five of the six topics (the air moving with the Earth is not stated); bi-polar and Pac-Man state none", () => {
-    for (const m of ["monopole", "plane"] as const) expect(FLYOFF_TOPICS.filter((t) => flyoffFlatCell(m, t).status === "stated")).toEqual(["falls", "spin", "weight", "air-stays", "air-thins"]);
-    for (const m of ["bipolar", "periodic"] as const) expect(FLYOFF_TOPICS.filter((t) => flyoffFlatCell(m, t).status === "stated")).toEqual([]);
-    expect(flyoffFlatCell("monopole", "air-moves").status).toBe("doesnt-say");
+  it("the three gated cells (module flyoff) are in the support matrix: fall-cause and air-stays stated on every layout, the push a what-if on monopole and plane and \"doesn't say\" on bi-polar and Pac-Man", () => {
+    expect(FLAT_MODULE_BODIES.flyoff).toEqual(["map", "fall-cause", "air-stays", "spin-push"]);
+    for (const m of FLAT_MODEL_IDS) {
+      expect(flatSupport(m, "fall-cause").status).toBe("stated");
+      expect(flatSupport(m, "air-stays").status).toBe("stated");
+    }
+    expect(FLAT_MODEL_IDS.map((m) => flatSupport(m, "spin-push").status)).toEqual(FLAT_MODEL_IDS.map((m) => (m === "monopole" || m === "plane" ? "what-if" : "not-stated")));
   });
-  it("the plane's air is the infinite-earth sentence, the monopole's are the three containment ideas; the plane adds the Davis model to the account of falling", () => {
-    expect(flyoffFlatCell("plane", "air-stays")).toMatchObject({ status: "stated", claims: ["flyoff.flat.infinite"] });
-    expect(flyoffFlatCell("monopole", "air-stays")).toMatchObject({ claims: ["flyoff.flat.contain", "flyoff.flat.contain.def", "flyoff.flat.contain.lip"] });
-    const claimsOf = (m: "plane" | "monopole"): readonly string[] => { const c = flyoffFlatCell(m, "falls"); return c.status === "stated" ? c.claims : []; };
-    expect(claimsOf("plane")).toContain("flyoff.flat.davis");
-    expect(claimsOf("monopole")).not.toContain("flyoff.flat.davis");
+  it("the other topics: stated for the Earth's rest, weights and the thinning of the air on every layout; the air moving with the Earth is not stated anywhere", () => {
+    for (const m of FLAT_MODEL_IDS) {
+      for (const t of ["spin", "weight", "air-thins"] as const) expect(flyoffFlatCell(m, t).status, `${m} ${t}`).toBe("stated");
+      expect(flyoffFlatCell(m, "air-moves").status).toBe("not-stated");
+    }
   });
-  it("a source file scan: this file names no claim the register lacks", () => {
-    const src = readFileSync(new URL("../src/core/flyoff-flat.ts", import.meta.url), "utf8");
-    const ids = [...src.matchAll(/"(flyoff\.flat\.[a-z.]+)"/g)].map((m) => m[1]!);
-    expect(ids.length).toBeGreaterThan(8);
-    for (const id of ids) expect(FLYOFF_CLAIMS.some((c) => c.id === id), id).toBe(true);
+  it("the plane's air is the infinite-earth sentence, the finite maps' are the three containment ideas; the plane adds the Davis model to the account of falling", () => {
+    const claimsOf = (m: "plane" | "monopole" | "bipolar", t: "falls" | "air-stays"): readonly string[] => { const c = flyoffFlatCell(m, t); return c.status === "stated" ? c.claims : []; };
+    expect(claimsOf("plane", "air-stays")).toEqual(["flyoff.flat.infinite"]);
+    for (const m of ["monopole", "bipolar"] as const) expect(claimsOf(m, "air-stays")).toEqual(["flyoff.flat.contain", "flyoff.flat.contain.def", "flyoff.flat.contain.lip"]);
+    expect(claimsOf("plane", "falls")).toContain("flyoff.flat.davis");
+    expect(claimsOf("monopole", "falls")).not.toContain("flyoff.flat.davis");
+    expect(claimsOf("monopole", "falls")).toContain("flyoff.flat.terminal");
+  });
+  it("every flyoff flat claim is used by some cell (none is left unreferenced), and the source files name no claim the register lacks", () => {
+    const used = new Set<string>();
+    for (const m of FLAT_MODEL_IDS) for (const t of FLYOFF_TOPICS) { const c = flyoffFlatCell(m, t); if (c.status !== "not-stated" && c.claims) c.claims.forEach((id) => used.add(id)); }
+    for (const c of FLYOFF_CLAIMS.filter((c) => c.side === "flat")) expect(used.has(c.id), c.id).toBe(true);
+    for (const f of ["../src/core/flyoff-flat.ts", "../src/core/flat-model-support.ts"]) {
+      const src = readFileSync(new URL(f, import.meta.url), "utf8");
+      for (const m of src.matchAll(/"(flyoff\.flat\.[a-z.]+)"/g)) expect(FLYOFF_CLAIMS.some((c) => c.id === m[1]), m[1]).toBe(true);
+    }
   });
 });

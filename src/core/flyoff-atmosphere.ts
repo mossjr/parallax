@@ -250,3 +250,16 @@ export function gasLeak(gm: number, radiusM: number, temperatureK: number, gas: 
     escapeSpeedMs: vEsc, escapeOverRms: vEsc / rms, jeansLambda: jeansLambda(gm, radiusM, temperatureK, molarMassGPerMol), fractionAboveEscape: fractionFasterThan(vEsc, temperatureK, molarMassGPerMol), log10FractionAboveEscape: log10FractionFasterThan(vEsc, temperatureK, molarMassGPerMol),
   };
 }
+
+/** Samples of the Standard for the graph, every `stepM` from 0 to 100 km inclusive (default 100 m: 1,001 samples): the graph never recomputes physics. */
+export function standardAtmosphereTable(stepM = 100): { heightM: Float64Array; pressurePa: Float64Array; densityKgM3: Float64Array; temperatureK: Float64Array } {
+  const n = Math.round(100000 / stepM) + 1;
+  const heightM = new Float64Array(n), pressurePa = new Float64Array(n), densityKgM3 = new Float64Array(n), temperatureK = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const z = Math.min(100000, i * stepM), s = standardAtmosphere(z);
+    heightM[i] = z; pressurePa[i] = s.pressurePa; densityKgM3[i] = s.densityKgM3; temperatureK[i] = s.molecularScaleTemperatureK;
+  }
+  return { heightM, pressurePa, densityKgM3, temperatureK };
+}
+/** Geopotential metres from geometric metres (what the Standard's layer tables are written in): H = r0 z / (r0 + z). The halving heights 5,477 m, 10,278 m, 14,681 m and 19,077 m are in these. */
+export const geopotentialM = (geometricM: number): number => geopotentialKm(geometricM / 1000) * 1000;
