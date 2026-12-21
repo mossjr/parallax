@@ -87,6 +87,8 @@ export class Stage implements StageApi {
     uSunPos: { value: new THREE.Vector3() },
     uFlat: { value: new THREE.Vector4(0.78, 2.22, 0.78, 1) },
     uDiscK: { value: 1 },
+    uMapKind: { value: 0 },
+    uWrapObs: { value: new THREE.Vector2(0, 0) },
     uAlphaGlobe: { value: 1 },
     uMoonDir: { value: new THREE.Vector3(0, 0, 1) },
     uMoonRegion: { value: 0 },
@@ -353,6 +355,26 @@ export class Stage implements StageApi {
     this.requestRender();
   }
 
+  /**
+   * The turn of the flat sky layer, radians: the sky turns about the one centre of the monopole and the plane, so the layer is turned by -GMST. The bi-polar map has two
+   * centres and the rectangle none, so there the stars are placed (and turned) in their shader and the layer is not turned. Bodies fixed to the Earth's frame (the Sun, the Moon)
+   * are put into the layer with the opposite of this turn, so they stand at their map points on every map.
+   */
+  get flatSkyTurn(): number {
+    return this.flatMapNow === null || isUmbrellaMap(this.flatMapNow) ? this.uniforms.uGmst.value : 0;
+  }
+  observerFlatMatrix(lat: number, lon: number, out: THREE.Matrix4): THREE.Matrix4 {
+    const m = this.flatMapNow;
+    const mf = m !== null && !isUmbrellaMap(m) ? m.frame(lat, lon, this.discScaleNow) : null;
+    return observerFromFlatSky(lat, lon, 0, out, this.discScaleNow, mf);
+  }
+  foldToObserver(x: number, lat: number, lon: number): number {
+    const m = this.flatMapNow;
+    if (m === null || m.id !== "periodic") return x;
+    const w = 2 * Math.PI * this.discScaleNow;
+    const ox = m.frame(lat, lon, this.discScaleNow).origin[0];
+    return x - w * Math.floor((x - ox + w / 2) / w);
+  }
   private flatMapNow: FlatMapSurface | null = null;
   /** The map the parameters ask for; null is the monopole disc (today's morph, bit for bit). */
   private static mapOf(f: FlatParams): FlatMapSurface | null {
@@ -410,10 +432,10 @@ export class Stage implements StageApi {
     out.x = m.x - this.umbTmp.x;
     out.z = m.z - this.umbTmp.z;
   };
-  private flatMapsOn = false;
+  private flatMapsOn = true;
   /**
-   * Which screens draw on the chosen flat map: a screen whose meta says `flatMaps` (Flight paths in round 1). Every other screen, and the title, draw the monopole disc,
-   * whatever the setting is, because their sky and measurements are still the monopole's (round 2). The setting itself is untouched.
+   * Whether the flat side is drawn on the chosen flat map. Round 2: on for every screen, and the title; each screen gates what it shows on `flatSupport` (a source-scan test
+   * holds them to it). Off draws the monopole disc whatever the setting is (kept for a harness).
    */
   setFlatMapsEnabled(on: boolean): void {
     if (on === this.flatMapsOn) return;
@@ -766,8 +788,12 @@ export class Stage implements StageApi {
     const sp = this.core.flatSunPosition(this.epoch, flatK);
     u.uSunPos.value.set(sp[0], sp[1], sp[2]);
     // the lit circle is rescaled with k (D57); the dome's rim is at k pi (the shader reads uDiscK); heights stay in km
-    u.uFlat.value.set(s.flat.sunHeightKm / R_KM, lightRadiusScene(flatK), s.flat.starApexHeightKm / R_KM, s.flat.starSurface === "dome" ? 1 : 0);
+    // a map with no stated lit area (every map but the monopole, D71) has no day and night on its flat side: a lit circle too large to see
+    u.uFlat.value.set(s.flat.sunHeightKm / R_KM, this.flatMapNow !== null ? 1e3 : lightRadiusScene(flatK), s.flat.starApexHeightKm / R_KM, s.flat.starSurface === "dome" ? 1 : 0);
     u.uDiscK.value = this.discScaleNow;
+    // the stars' map (6.11.9): one centre, two centres or none; the sky of a map with no one centre is turned in the shader, so its layer is not turned
+    const mapKind = this.flatMapNow === null || isUmbrellaMap(this.flatMapNow) ? 0 : this.flatMapNow.id === "bipolar" ? 1 : 2;
+    u.uMapKind.value = mapKind;
     u.uAlphaGlobe.value = 1 - smoothstep(0.35, 0.65, m);
     u.uAlphaFlat.value = smoothstep(0.35, 0.65, m);
     u.uTime.value = t / 1000;
@@ -864,7 +890,7 @@ export class Stage implements StageApi {
       L.skyGlobe.rotation.set(0, -g, 0);
       L.skyGlobe.scale.setScalar(SKY_OUT);
       L.skyFlat.position.set(0, 0, 0);
-      L.skyFlat.rotation.set(0, -g, 0);
+      L.skyFlat.rotation.set(0, -this.flatSkyTurn, 0);
       L.skyFlat.scale.setScalar(1);
       this.ground.setFade(0);
       return;
@@ -878,7 +904,10 @@ export class Stage implements StageApi {
     observerFromGlobeSky(lat, lon, g, SKY_OBS, this.tmpM);
     L.skyGlobe.matrix.copy(this.tmpM);
     L.skyGlobe.matrixWorldNeedsUpdate = true;
-    observerFromFlatSky(lat, lon, g, this.tmpM2, this.discScaleNow);
+    const mf = this.flatMapNow !== null && !isUmbrellaMap(this.flatMapNow) ? this.flatMapNow.frame(lat, lon, this.discScaleNow) : null;
+    observerFromFlatSky(lat, lon, this.flatSkyTurn, this.tmpM2, this.discScaleNow, mf);
+    // the rectangle from the ground draws each star at the east-west copy nearest the observer (D70)
+    this.uniforms.uWrapObs.value.set(mf ? mf.origin[0] : 0, mf && this.flatMapNow!.id === "periodic" ? 1 : 0);
     L.skyFlat.matrix.copy(this.tmpM2);
     L.skyFlat.matrixWorldNeedsUpdate = true;
     void flat;

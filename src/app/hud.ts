@@ -105,7 +105,10 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
   }
   const poleText = el("span", { class: "ruler-pole-text" });
   const pole = el("span", { class: "ruler-pole" }, el("span", { class: "ruler-pole-line" }), poleText);
-  ruler.append(pole);
+  // the bi-polar map has a second centre (the other hemisphere's); the rectangle has none (D69, D70)
+  const poleText2 = el("span", { class: "ruler-pole-text" });
+  const pole2 = el("span", { class: "ruler-pole", hidden: "" }, el("span", { class: "ruler-pole-line" }), poleText2);
+  ruler.append(pole, pole2);
   ruler.hidden = true;
 
   // ---- readout card
@@ -225,11 +228,25 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
       };
       for (const m of marks) place1(m.alt, m.node);
       const flat = f.morph >= 0.5;
-      const poleAlt = flat ? core.flatAxisView(s.place, s.flat).altDeg : Math.abs(s.place.lat);
-      poleText.textContent = flat ? `Centre of the circles, ${poleAlt.toFixed(1)}°` : `Pole = your latitude, ${poleAlt.toFixed(1)}°`;
-      pole.classList.toggle("tone-model-flat", flat);
-      pole.classList.toggle("tone-model-globe", !flat);
-      place1(poleAlt, pole);
+      // the flat pivots as this map has them (core.flatAxes): one centre (monopole, plane), two (bi-polar: the observer's own hemisphere's first), none (the rectangle)
+      const axes = flat ? core.flatAxes(s.place, s.flat) : [];
+      const own = axes.length === 2 && s.place.lat < 0 ? axes[1]! : axes[0];
+      const other = axes.length === 2 ? (own === axes[0] ? axes[1]! : axes[0]!) : null;
+      const poleAlt = flat ? (own ? own.view.altDeg : null) : Math.abs(s.place.lat);
+      if (poleAlt === null) {
+        pole.hidden = true;
+      } else {
+        const two = axes.length === 2;
+        poleText.textContent = flat ? `${two ? (own!.pole === "north" ? "North centre" : "South centre") : "Centre of the circles"}, ${poleAlt.toFixed(1)}°` : `Pole = your latitude, ${poleAlt.toFixed(1)}°`;
+        pole.classList.toggle("tone-model-flat", flat);
+        pole.classList.toggle("tone-model-globe", !flat);
+        place1(poleAlt, pole);
+      }
+      if (other) {
+        poleText2.textContent = `${other.pole === "north" ? "North centre" : "South centre"}, ${other.view.altDeg.toFixed(1)}°`;
+        pole2.classList.add("tone-model-flat");
+        place1(other.view.altDeg, pole2);
+      } else pole2.hidden = true;
     },
   };
 }

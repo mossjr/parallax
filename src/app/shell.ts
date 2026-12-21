@@ -212,7 +212,7 @@ export class Shell {
     this.d.stage.setEarthOpacity(1);
     this.d.stage.releaseFraming();
     this.d.discScale?.setScreenDefault(undefined);
-    this.d.stage.setFlatMapsEnabled(false);
+    this.d.stage.setFlatMapsEnabled(true);
     if (this.d.state.get().placeMotion) this.d.state.set({ placeMotion: "fly" });
     dm.panel.clearAll();
     this.d.state.set({ time: { ...this.d.state.get().time, playing: false } });
@@ -399,7 +399,7 @@ export class Shell {
     const ctx: DemoContext = { state, core, stage, panel, labels: stage.labels, audio, scope, photos: this.photos, signal: abort.signal, overlayRoot };
     // this screen's own starting point for the disc scale applies while nothing is chosen (before the module is built, so it reads the right value)
     this.d.discScale?.setScreenDefault(entry.meta.defaultMatchLatDeg);
-    this.d.stage.setFlatMapsEnabled(entry.meta.flatMaps === true);
+    this.d.stage.setFlatMapsEnabled(true); // round 2: every screen, and the title, draws the chosen flat map
     const instance = mod.create(ctx);
     this.demo = { entry, instance, scope, abort, panel, unsub };
     queueMicrotask(() => this.onScreenChange?.());

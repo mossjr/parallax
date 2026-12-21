@@ -129,8 +129,8 @@ describe("the panel section 'Flat map'", () => {
     expect(radios.map((r) => r.tabIndex)).toEqual([0, -1, -1, -1]);
     expect(body.querySelector('[role="radiogroup"]')!.getAttribute("aria-label")).toBe("Flat map");
     expect(body.textContent).toContain("Used by the flat model only. The globe model does not depend on it.");
-    // the plain truth about round 1
-    expect(body.textContent).toContain("Flight paths uses it; the other demos still draw the monopole disc.");
+    // round 2: every demo draws the chosen map
+    expect(body.textContent).toContain("the one the flat side uses in every demo");
     m.dispose();
     root.remove();
   });
@@ -206,15 +206,14 @@ describe("neutral words and the pill", () => {
     expect(s).toMatch(/FLAT_MAP_WHAT_IF\[mapId\]/);
   });
 
-  it("wiring: only a screen that says flatMaps draws on the chosen map; the shell turns it on entering and off leaving; the stage follows state.flat.model", () => {
+  it("wiring: every screen and the title draw the chosen map (round 2); the stage follows state.flat.model", () => {
     const src = (f: string) => readFileSync(f, "utf8");
-    expect(src("src/demos/flights/meta.ts")).toMatch(/flatMaps: true/);
-    for (const d of ["star-trails", "sunrise-sunset", "moon-face", "lunar-eclipse"]) expect(src(`src/demos/${d}/meta.ts`), d).not.toMatch(/flatMaps/);
-    expect(src("src/app/shell.ts")).toMatch(/setFlatMapsEnabled\(entry\.meta\.flatMaps === true\)/);
-    expect(src("src/app/shell.ts")).toMatch(/setFlatMapsEnabled\(false\)/);
+    expect(src("src/app/shell.ts")).not.toMatch(/setFlatMapsEnabled\(false\)/);
+    expect(src("src/app/shell.ts")).toMatch(/setFlatMapsEnabled\(true\)/);
+    // every demo carries the selector, so the map can be changed where it is seen
+    for (const d of ["flights", "star-trails", "sunrise-sunset", "moon-face", "lunar-eclipse"]) expect(src(`src/demos/${d}/${d === "lunar-eclipse" ? "panel" : "index"}.ts`), d).toMatch(/flatMapSelectorSection\(state\)/);
     expect(src("src/engine/stage.ts")).toMatch(/next\.flat\.model !== prev\.flat\.model\) this\.applyFlatMap\(\)/);
     expect(src("src/ui/settingsSheet.ts")).toMatch(/buildFlatMapRow/);
-    expect(src("src/demos/flights/index.ts")).toMatch(/flatMapSelectorSection\(state\)/);
     // the shared Flat map is saved nowhere but through the binding
     expect(src("src/main.ts")).toMatch(/bindFlatModel\(state/);
   });

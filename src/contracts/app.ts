@@ -3,7 +3,7 @@
  * Pure sky maths lives behind SkyCoreApi in ./core and is imported by demos through ctx.core.
  * Only type imports from three here, so this file costs nothing at runtime.
  */
-import type { Group, IUniform, PerspectiveCamera, Scene, Vector3, Vector4 } from 'three';
+import type { Group, IUniform, PerspectiveCamera, Scene, Vector2, Vector3, Vector4 } from 'three';
 import type { FlatParams, LatLon, ModelKind, PhotoRecord, Place, SkyCoreApi, Vec3 } from './core';
 
 /* ------------------------------------------------------------------ shared state */
@@ -164,6 +164,10 @@ export interface SkyUniforms {
   uFlat: IUniform<Vector4>;
   /** The disc scale k as drawn this frame (ARCHITECTURE 6.10), 1 = the usual disc. The flat star dome is placed at k times the disc radius. */
   uDiscK: IUniform<number>;
+  /** The flat map the stars are placed on (ARCHITECTURE 6.11.9): 0 a disc about one centre (the monopole, the infinite plane), 1 two discs (bi-polar), 2 the periodic rectangle (no centre). */
+  uMapKind: IUniform<number>;
+  /** The rectangle seen from the ground: x = the observer's map x when on (a star is drawn at the nearest east-west copy), y = 1 on, 0 off. */
+  uWrapObs: IUniform<Vector2>;
   /** Opacity of the globe star sphere and the flat dome; cross-faded during a model change. */
   uAlphaGlobe: IUniform<number>;
   uAlphaFlat: IUniform<number>;
@@ -236,6 +240,16 @@ export interface StageApi {
   readonly discScale?: number;
   /** ARCHITECTURE 6.10 (D59). The shared flat parameters plus the scale actually drawn this frame (`discK`), so anything that moves with the ground (the Sun, stars, Moon, markers) is placed for the same scale as the Earth while it eases. FrameInfo.state.flat is the same object. */
   flatNow?(): FlatParams;
+  /**
+   * ARCHITECTURE 6.11.9. The matrix that takes a flat-sky world point (core's Sun, Moon and star positions: Earth-fixed, GMST already in) to the observer's own space on the map showing
+   * (the map's frame at the place, not always the monopole's), and `foldToObserver`, which moves an x on the periodic rectangle to the east-west copy nearest the observer (D70; other maps unchanged).
+   */
+  /** Where a ground point is at this morph on the map showing, scene units (the CPU twin of the Earth's vertex shader). */
+  surfacePoint?(lat: number, lon: number, t?: number, out?: { x: number; y: number; z: number }): { x: number; y: number; z: number };
+  observerFlatMatrix?(lat: number, lon: number, out: import("three").Matrix4): import("three").Matrix4;
+  foldToObserver?(x: number, lat: number, lon: number): number;
+  /** The turn of the flat sky layer (radians): -GMST about the one centre of the monopole and the plane, none on the bi-polar map and the rectangle. A demo that puts a body fixed to the Earth's frame into the layer turns it by the opposite. */
+  readonly flatSkyTurn?: number;
   /** Demos with no observer place (4 and 5) hide the pin; the module sets it back to true on dispose. */
   setPinVisible?(on: boolean): void;
   /** Demo 6. Moves the outside picture's centre down (positive) or up (negative) by this share of the height, eased, so a dock along the bottom does not cover it. The module sets it back to 0 on dispose. */
