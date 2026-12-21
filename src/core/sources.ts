@@ -10,6 +10,7 @@ import {
 } from "./flat-figures";
 import { HORIZON_CLAIMS, HORIZON_SOURCES } from "./horizon-sources";
 import { SCALE_CLAIMS, SCALE_SOURCES } from "./scale-sources";
+import { CYCLONE_CLAIMS, CYCLONE_SOURCES, cycEntryId } from "./cyclone-sources";
 import { FLAT_MODEL_CLAIMS, FLAT_MODEL_SOURCES } from "./flat-model-sources";
 import { KM_PER_MILE } from "./units";
 
@@ -86,11 +87,12 @@ export const SOURCES: readonly Source[] = Object.freeze([
   ...HORIZON_SOURCES,
   ...SCALE_SOURCES,
   ...FLAT_MODEL_SOURCES,
+  ...CYCLONE_SOURCES,
 ]);
 
 /* ------------------------------------------------------------------ claims */
 
-export type Demo = "trails" | "sunset" | "moon" | "flights" | "horizon" | "scale" | "all";
+export type Demo = "trails" | "sunset" | "moon" | "flights" | "horizon" | "scale" | "cyclones" | "all";
 export interface Claim {
   id: string;
   side: SourceSide;
@@ -150,6 +152,7 @@ export const CLAIMS: readonly Claim[] = Object.freeze([
   ...HORIZON_CLAIMS,
   ...SCALE_CLAIMS,
   ...FLAT_MODEL_CLAIMS,
+  ...CYCLONE_CLAIMS,
 ]);
 
 /* ------------------------------------------------------------------ where the flat sources disagree */
@@ -313,6 +316,10 @@ const entries: SourceEntry[] = [
   { id: "rowbotham-1881-eclipses-distance", side: "flat", title: "Zetetic Astronomy: Earth Not a Globe, third edition, Chapter XI, Cause of Solar and Lunar Eclipses", author: "Samuel Birley Rowbotham (\"Parallax\")", year: "1881", url: "https://sacred-texts.com/earth/za/za29.htm", retrieved: R, locator: "Chapter XI, p. 149", quote: "eclipses the moon exists at no great distance above the earth's surface", usedFor: "The only statement of where that body is: 'no great distance above the earth's surface'. The chapter gives no size, height or orbit for it." },
   // The flat-model selector (ARCHITECTURE 6.11): one entry per claim, named fm-<claim id>, so the Methods blocks can cite each statement.
   ...FLAT_MODEL_CLAIMS.map((c) => view(`fm-${c.id.replace(/\./g, "-")}`, c.sourceIds[0]!, "flat", c.text, { quote: c.quote, locator: c.locator })),
+  // Demo 8, Spinning air: one entry per claim (cyc-<claim id>) so the Methods page can cite each statement; the two track files are cited as themselves.
+  ...CYCLONE_CLAIMS.map((c) => view(cycEntryId(c.id), c.sourceIds[0]!, c.side === "flat" ? "flat" : "observation", c.text, { quote: c.quote, locator: c.locator })),
+  view("cy-hurdat2", "cy-hurdat2", "observation", "Katrina's track: 34 six-hourly and landfall records of the NHC best track (HURDAT2), with 1-minute sustained wind (kt) and central pressure (mb)."),
+  view("cy-ibtracs", "cy-ibtracs", "observation", "The tracks of Haiyan (storm 2013306N07162), Yasi (2011028S13180) and the March 2004 South Atlantic cyclone (2004086S29318): positions every 6 hours, JTWC or ATCF 1-minute wind and the regional agency's 10-minute wind."),
 ];
 
 export const SOURCE_ENTRIES: Readonly<Record<SourceId, SourceEntry>> = Object.freeze(Object.fromEntries(entries.map((e) => [e.id, e])));
@@ -322,5 +329,6 @@ if (Object.keys(SOURCE_ENTRIES).length !== entries.length) throw new Error("sour
 export const SOURCE_ENTRY_NOT_SCRIPTABLE: ReadonlySet<SourceId> = new Set([
   "bsc5", "rowbotham-1881", "rowbotham-1881-eclipses", "rowbotham-1881-eclipses-distance", "umbra-moon-diameters", "radio-4-3-earth", "air-almanac-2026", "hirt-2010-refraction", "obj-container", "obj-turbine", "gleason-1892-projection", "scale-bus", "scale-burj", "scale-everest", "scale-airliner", "scale-us",
   "cruise-787", "cruise-a380", "cruise-a330", "cruise-a332-skybrary", "cruise-a343-skybrary", "flightradar24", // PDFs, and pages that answer scripts with a challenge or a 403
+  ...CYCLONE_CLAIMS.filter((c) => c.scriptCheck === false).map((c) => cycEntryId(c.id)), // the NOAA FAQ answers scripts with an error: read in a browser-based reader
   ...FLAT_MODEL_CLAIMS.filter((c) => c.scriptCheck === false).map((c) => `fm-${c.id.replace(/\./g, "-")}`), // the 1918 PDF and the news site that refuses scripts: read by hand
 ]);

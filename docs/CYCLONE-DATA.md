@@ -1,0 +1,79 @@
+# Demo 8, "Spinning air": cited physics, storm tracks, sources and images (Karan)
+
+Read on 2026-12-21. Code: `src/core/cyclone.ts` (physics), `cyclone-storms.ts` (tracks), `cyclone-sources.ts` (sources and claims). Tests: `tests/cyclone-physics.test.ts`, `tests/cyclone-storms.test.ts`, with the agencies' raw lines in `tests/fixtures/storm-source-lines.json`.
+
+## 1. What the sources say about the rule (the "observed rule")
+
+| Statement | Source | Quote (under 25 words) |
+|---|---|---|
+| Hurricanes turn counter-clockwise north, clockwise south | NOAA AOML Hurricane FAQ | "This force causes hurricanes in the Northern hemisphere to rotate counter-clockwise, and in the southern hemisphere to rotate clockwise" |
+| The same | Bureau of Meteorology | "Tropical cyclones turn in different directions north and south of the equator" (then: anticlockwise in the northern hemisphere, clockwise in the southern) |
+| The same, from the Flat Earth Society's wiki | wiki.tfes.org, Coriolis Effect (Weather), rev 19551 | "these rotational directions are generally true for the hurricanes and tropical cyclones" |
+| The Coriolis force deflects air right (north), left (south) | NOAA | "deflects movement of air to the right coming from the Northern hemisphere and to the left coming from the Southern hemisphere" |
+| It is zero at the equator | NOAA | "The force is greatest at the poles and zero at the equator" |
+| No storm forms near the equator | NOAA | "the storm must be at least 300 miles from the equator in order for the Coriolis force to create the spin" |
+| The same | Bureau of Meteorology | "we don't typically see cyclones forming within about 500 km of the equator" |
+
+**Arjun's brief said "every tropical cyclone on record turns ...".** No source I found says "every"; NOAA, the Bureau and the flat wiki say the directions hold, and the wiki says "generally true". The demo says what they say and does not add "every". NASA's caption of the astronauts' photograph of the South Atlantic storm says "Note the clockwise circulation of Southern Hemisphere cyclones" (an observation caption).
+
+**The band near the equator.** The brief says "about 5 degrees". The sources give distances: 300 miles = 483 km = **4.34 degrees** of latitude (NOAA) and 500 km = **4.50 degrees** (Bureau, "typically"). They agree within 0.2 degrees. The app uses **5 degrees** (`TC_MIN_LATITUDE_DEG`), the rounding up of both, so a seed placed closer than that is refused. The lowest latitude on any of the four preset tracks is 6.1 N (Haiyan). Listed on Methods as a rounding, not a disagreement.
+
+## 2. What the Flat Earth Society's wiki states about cyclones (for the flat panel)
+
+Arjun asked: where a flat source states a cause, present it as stated. One does, so the flat panel should NOT say "This model doesn't say" for the cause. The wiki page "Coriolis Effect (Weather)" (rev 19551, section "Hurricanes and Tropical Cyclones") says, qualitatively:
+
+- The directions are accepted: "these rotational directions are generally true for the hurricanes and tropical cyclones".
+- The cause is not the Coriolis effect: the spin is "entirely explainable with known and existing phenomena called Kelvin Waves which do not require the Coriolis Effect".
+- The picture: "at the equator there exists a strong wind current called the Equatorial Counter Current" (easterly, between westerly currents to its north and south), and "friction in water creates oppositely rotating vortexes".
+- It also says hurricanes are steered by the prevailing winds and rarely cross the equator, and that the average life is about 9 days. (Not quoted in the app; available in the page.)
+
+**What it does NOT give:** any equation, speed, latitude dependence or sign rule a program could compute. So the flat panel can print the statement (with quotes and the source) as "stated, qualitative", show the observed directions as an observation both models share, and show no flat simulation. Anything we drew would be our construction, labelled "What if" if shown at all. Recommendation: no flat simulation; the panel carries the stated cause in words, with the line "The wiki gives no calculation for this" (true of the page). Not checked: the other flat sources (Rowbotham, Gleason, Ferguson) say nothing I found on cyclones; I searched only the wiki.
+
+## 3. Physics core (what Vikram's solver can rely on)
+
+`src/core/cyclone.ts`: Omega = 2 pi / 86,164.0905 s = 7.2921158e-5 rad/s (the sidereal day the star demos already cite, claim `globe.sidereal`); f = 2 Omega sin(lat) (1.458e-4 per s at a pole, 0 on the equator, negative south); inertial period 2 pi / |f| = **11.967 h / |sin lat|** (the "12 h / sin" shorthand is within 0.3%; 23.93 h at 30 degrees); inertial radius V / |f|; ground speed Omega R cos(lat) = 464.6 m/s at the equator on the app's sphere; `cycloneSpin(lat)` (none inside 5 degrees); `headingRateOnGround(lat, u)` = -(f + u tan(lat) / R); gradient-wind balance `gradientWindMs`; Rossby number; the two frames (`earthToSpace`, `spaceToEarth`, velocity transforms, `coriolisAcceleration`).
+
+**Two checks that the physics is not just asserted** (`tests/cyclone-physics.test.ts`, 65 tests):
+1. A frictionless flow is integrated as vectors in the Earth's frame (acceleration = tangential part of -2 Omega x v, no latitude in the integrator); its heading rate matches -(f + u tan / R) at 8 latitudes x 6 flows within 0.3%, with the sign right (clockwise from above north, counter-clockwise south).
+2. A parcel drawn toward a low is integrated step by step (RK4) on a tangent plane: its circulation is counter-clockwise for f > 0, clockwise for f < 0, zero for f = 0, mirror-symmetric, and weaker as f weakens.
+
+**A modelling note for Vikram (affects the Space frame).** On a perfect sphere in the space frame a free particle goes on a great circle, but seen from the ground that path also feels the sphere's own centrifugal pull toward the equator (0.017 m/s^2 at 45 degrees, many times the Coriolis turn at 10 m/s). Real Earth is slightly flattened so that pull is cancelled by the shape, and the textbook (and NOAA) treatment leaves it out. Recommendation: the sim solves in the Earth's frame with Coriolis only (the standard model); the Space view is that state transformed with `velocitySpaceToEarth`'s inverse. The Space view's air then is "nearly straight" only for flows fast compared with the surface drag; label it as the same air seen from outside, not as a separate calculation. My first test (a great circle in space) failed for exactly this reason (heading rates 5 to 70 times too large), which is how I found it.
+
+## 4. Storm presets (tracks, all from the agencies' files)
+
+| Preset | Track source | Points | Spin (rule) | Seed (first 34 kt) | Peak (1-min wind) | Stated facts |
+|---|---|---|---|---|---|---|
+| Hurricane Katrina (2005) | NHC HURDAT2, storm AL122005 | 34 (6-hourly + 3 landfall records) | counter-clockwise | 2005-08-24 12:00 UTC, 24.5 N 76.5 W, 35 kt | 150 kt, 902 mb, 2005-08-28 18:00 UTC at 26.3 N 88.6 W | NHC report: peak and "near Buras, Louisiana at 1110 UTC 29 August" |
+| Typhoon Haiyan (2013) | IBTrACS v04r01, SID 2013306N07162, JTWC wind | 36 (2 Nov 06 UTC to 11 Nov 06 UTC) | counter-clockwise | 2013-11-04 00:00 UTC, 6.1 N 152.0 E, 35 kt | 170 kt (JTWC, 1-min), 895 mb, 7 Nov 12:00 and 18:00 UTC; JMA 10-min 125 kt | NASA: first landfall 20:40 UTC 7 Nov; JTWC about 315 km/h (= 170 kt) |
+| Severe Tropical Cyclone Yasi (2011) | IBTrACS v04r01, SID 2011028S13180 (JTWC wind; BoM/Fiji 10-min alongside) | 35 (29 Jan 00 UTC to 6 Feb 18 UTC) | clockwise | 2011-01-30 00:00 UTC, 13.2 S 170.2 E, 40 kt | 135 kt (JTWC, 1-min); BoM 110 kt (10-min), 2 Feb 06 UTC | BoM: landfall near Mission Beach between midnight and 1 am on 3 Feb (local) |
+| Hurricane Catarina (2004) | IBTrACS v04r01, SID 2004086S29318 (ATCF), unnamed in the record | 12 (25 Mar 18 UTC to 28 Mar 12 UTC) | clockwise | 2004-03-25 18:00 UTC, 28.6 S 41.8 W, 45 kt (the record opens at 45) | 75 kt, 981 mb, 27 Mar 06 to 28 Mar 06 UTC | NASA EO: rare; no official warning system, so unnamed; NASA caption: "clockwise circulation of Southern Hemisphere cyclones" |
+
+**Things to know.**
+- **Wind averaging.** JTWC and the NHC report the 1-minute sustained wind; JMA, BoM and Fiji average over 10 minutes, so their figures are lower (Haiyan 170 kt vs 125 kt; Yasi 135 kt vs 110 kt). Both are stored (`windKt`, `windKtRegional`); the demo shows the 1-minute figure and says so (a disagreement entry for Methods).
+- **Catarina's name.** "Catarina" is the Brazilian state it struck (NASA: "unofficially dubbed"). IBTrACS has the storm unnamed (`2004086S29318`, ATCF). The first two lines of the NASA ISS caption contradict each other on dates (hurricane strength "Friday, March 28", landfall "Saturday, March 27"); the demo takes the track from IBTrACS only. The Earth Observatory's Terra picture is dated 26 March, the Aqua picture 27 March.
+- **Landfall times are checked against the tracks** (`tests/cyclone-storms.test.ts`): interpolating the 6-hourly track to 20:40 UTC on 7 November puts Haiyan at the east of Samar within 0.5 degrees of Guiuan; at 14:30 UTC on 2 February Yasi is within 0.3 degrees of Mission Beach; Katrina's HURDAT2 landfall record is at 29.3 N 89.6 W at 1110 UTC. (The town coordinates in those tests are the towns' own published positions, used only as a sanity check, not shipped.)
+- Every raw line the tracks came from is in `tests/fixtures/storm-source-lines.json` and the tests compare every point.
+
+## 5. Satellite images (public domain, NASA/NOAA, via Wikimedia Commons file pages)
+
+Not yet added to the photo manifest: waiting for Vikram's note (ARCHITECTURE 6.12) to fix the record type (`PhotoRecord.demo` needs `cyclones`). All candidates below were read from the Commons file page (licence, author) on 2026-12-21; I looked at the four main ones and each cloud spiral turns the way the rule says (Katrina and Haiyan counter-clockwise, Yasi and Catarina clockwise); NASA's own captions do not say so except for the ISS Catarina photograph.
+
+| Storm | File (Commons) | Licence and credit on the page | Size |
+|---|---|---|---|
+| Katrina | Katrina 2005-08-28 1700Z.jpg (MODIS, 28 Aug 2005) | Public domain, NASA | 5400 x 7200 |
+| Haiyan | Haiyan 2013-11-07 1350Z.jpg (Terra MODIS, peak intensity) | Public domain, NASA Terra MODIS | 3500 x 4500 |
+| Haiyan | Typhoon Haiyan viewed from International Space Station.jpg (Karen Nyberg, 9 Nov 2013) | Public domain, NASA/Karen Nyberg | 4256 x 2832 |
+| Yasi | Yasi 2011-02-02 0335Z.jpg (Aqua MODIS) | Public domain, NASA/Aqua-MODIS | 5800 x 7500 |
+| Yasi | Yasi Feb 2 2011 0632Z.jpg (MTSAT-2 globe view, NOAA EVL) | Public domain, NOAA Environmental Visualization Lab | 4096 x 2048 |
+| Catarina | Catarina 2004-03-27 1630Z.jpg (Aqua MODIS, Jeff Schmaltz) | Public domain, NASA/GSFC MODIS Rapid Response | 4000 x 5200 |
+| Catarina | Hurricane Catarina from the ISS on March 26 2004.jpg | Public domain, NASA astronaut photograph ISS008-E-19646 | 3032 x 2008 |
+
+Pipeline when the type is agreed: the usual `build-photos` (author/licence from the file page, 640-720 px web copy under 200 KB, metadata stripped, credits test). Caption rule: "seen from above, the cloud bands turn counter-clockwise (Northern Hemisphere)" attributed to the rule in section 1, and the storm's date and instrument from the file page; no argument.
+
+## 6. Open points for Vikram / Arjun
+
+1. **Flat panel:** I recommend printing the wiki's stated cause (section 2) as "stated, qualitative" with no flat simulation; Arjun's wording ("This model doesn't say" unless a source states one) allows this because one does.
+2. **5 degrees:** a rounding of 4.34 and 4.50; say if you would rather use 4.5 exactly.
+3. **Frame choice** (section 3 note): Earth-frame Coriolis-only solve, Space view derived by transformation.
+4. **Types:** `Demo` in sources.ts gained `"cyclones"`. `PhotoRecord.demo` and the app's demo registry are Vikram's/Rohan's.
+5. **Wind numbers shown:** 1-minute (JTWC/NHC) by default, 10-minute alongside; Arjun to confirm.
