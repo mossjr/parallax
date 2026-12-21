@@ -52,6 +52,8 @@ export interface OutsideInput {
   flatMoon: { position: readonly [number, number, number]; radius: number } | null;
   observers: readonly Observer[];
   discScale: number;
+  /** Where a ground point is at this morph on the map showing (the stage's `surfacePoint`); absent: the monopole's. */
+  surfacePoint?: (lat: number, lon: number, t: number) => { x: number; y: number; z: number };
 }
 
 export interface OutsideScene {
@@ -227,7 +229,8 @@ export function createOutsideScene(stage: StageApi, labels: LabelApi, scope: Dis
       su.radii.value.set(g.umbraAtMoon, g.penumbraAtMoon);
       // observers
       for (const mk of markers) {
-        const p = surfacePointK(mk.lat, mk.lon, m, i.discScale);
+        const sp = i.surfacePoint?.(mk.lat, mk.lon, m);
+        const p = sp ? ([sp.x, sp.y, sp.z] as const) : surfacePointK(mk.lat, mk.lon, m, i.discScale);
         mk.mesh.position.set(p[0] * 1.004, p[1] + (m > 0.5 ? 0.012 : 0), p[2] * 1.004);
       }
       lastDrawn = { moon: [px, py, pz], moonRadius: rad, coneVisible: coneOn, umbraAtMoon: g.umbraAtMoon, length: g.length };

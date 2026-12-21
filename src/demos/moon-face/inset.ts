@@ -36,6 +36,8 @@ export interface InsetFrame {
   readonly size: number;
   /** From the ground the readout card sits bottom left, so the frame moves along to clear it. */
   setObserverDock(on: boolean): void;
+  /** Hides the whole frame (the flat model on a map that does not say what the Moon's face does, D71). */
+  setHidden(on: boolean): void;
   /** Swaps the ball's colour map. */
   setTexture(t: THREE.Texture | null): void;
   dispose(): void;
@@ -81,7 +83,16 @@ export function createInset(stage: StageApi, root: HTMLElement, texture: THREE.T
   const caption = el("p", { class: "inset-caption" });
   window_.append(up, turned, horizon, tick);
   const frame = el("section", { class: "moon-inset", "aria-label": "What the observer sees of the Moon" }, window_, readout, caption);
-  root.append(frame);
+  // where the face is not stated the frame is replaced by a card of the same place (Aditya, flat-states FIG 17): nothing jumps, nothing is claimed
+  const none = el(
+    "div",
+    { class: "fm-inset-none", role: "group", "aria-label": "The Moon\u2019s face on this map" },
+    el("span", { class: "fm-inset-title", text: "The Moon\u2019s face" }),
+    el("strong", { text: "This model doesn\u2019t say" }),
+    el("small", { text: "Which face an observer sees on this map." }),
+  );
+  none.hidden = true;
+  root.append(frame, none);
 
   const handle: InsetHandle = stage.addInset({
     scene,
@@ -102,6 +113,10 @@ export function createInset(stage: StageApi, root: HTMLElement, texture: THREE.T
     },
     setObserverDock(on) {
       frame.classList.toggle("is-observer", on);
+    },
+    setHidden(on) {
+      frame.hidden = on;
+      none.hidden = !on;
     },
     setTexture: (t) => ball.setTexture(t),
     telescopeNow: () => last,
@@ -143,6 +158,7 @@ export function createInset(stage: StageApi, root: HTMLElement, texture: THREE.T
     dispose() {
       handle.dispose();
       frame.remove();
+      none.remove();
       ball.dispose();
       scene.clear();
     },

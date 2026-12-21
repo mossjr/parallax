@@ -6,7 +6,8 @@ import { CameraController } from "./camera";
 import { EarthMesh } from "./earth";
 import { easeInOutCubic, smoothstep } from "./flight";
 import { LabelLayer } from "./labels";
-import { morphFrame } from "./morph";
+import { morphFrame, type MorphFrame } from "./morph";
+import { ObserverReference } from "./observer-reference";
 import { ObserverGround, observerFromFlatSky, observerFromGlobeSky } from "./observer";
 import { pickSurface } from "./picking";
 import { flatModelOf } from "../core/flat-models";
@@ -87,6 +88,8 @@ export class Stage implements StageApi {
     uSunPos: { value: new THREE.Vector3() },
     uFlat: { value: new THREE.Vector4(0.78, 2.22, 0.78, 1) },
     uDiscK: { value: 1 },
+    uMapKind: { value: 0 },
+    uWrapObs: { value: new THREE.Vector2(0, 0) },
     uAlphaGlobe: { value: 1 },
     uMoonDir: { value: new THREE.Vector3(0, 0, 1) },
     uMoonRegion: { value: 0 },
@@ -337,7 +340,11 @@ export class Stage implements StageApi {
   private skyRefAngle = 0;
   private readonly skyRefQ = new THREE.Quaternion();
   private static readonly Y_AXIS = new THREE.Vector3(0, 1, 0);
-  setReferenceFrame(frame: "earth" | "stars"): void {
+  /** Moon face "Reference: Observer": the outside camera rides with the observer (observer-reference.ts). */
+  private readonly obsRef = new ObserverReference();
+  private readonly obsFrame: MorphFrame = { position: { x: 0, y: 0, z: 0 }, east: { x: 0, y: 0, z: 0 }, north: { x: 0, y: 0, z: 0 }, up: { x: 0, y: 0, z: 0 } };
+  setReferenceFrame(frame: "earth" | "stars" | "observer"): void {
+    this.obsRef.set(frame === "observer");
     const on = frame === "stars";
     if (this.skyRef && !on && this.skyRefG0 !== null) {
       const a = Math.atan2(Math.sin(this.skyRefAngle), Math.cos(this.skyRefAngle)); // the short way round
@@ -353,6 +360,26 @@ export class Stage implements StageApi {
     this.requestRender();
   }
 
+  /**
+   * The turn of the flat sky layer, radians: the sky turns about the one centre of the monopole and the plane, so the layer is turned by -GMST. The bi-polar map has two
+   * centres and the rectangle none, so there the stars are placed (and turned) in their shader and the layer is not turned. Bodies fixed to the Earth's frame (the Sun, the Moon)
+   * are put into the layer with the opposite of this turn, so they stand at their map points on every map.
+   */
+  get flatSkyTurn(): number {
+    return this.flatMapNow === null || isUmbrellaMap(this.flatMapNow) ? this.uniforms.uGmst.value : 0;
+  }
+  observerFlatMatrix(lat: number, lon: number, out: THREE.Matrix4): THREE.Matrix4 {
+    const m = this.flatMapNow;
+    const mf = m !== null && !isUmbrellaMap(m) ? m.frame(lat, lon, this.discScaleNow) : null;
+    return observerFromFlatSky(lat, lon, 0, out, this.discScaleNow, mf);
+  }
+  foldToObserver(x: number, lat: number, lon: number): number {
+    const m = this.flatMapNow;
+    if (m === null || m.id !== "periodic") return x;
+    const w = 2 * Math.PI * this.discScaleNow;
+    const ox = m.frame(lat, lon, this.discScaleNow).origin[0];
+    return x - w * Math.floor((x - ox + w / 2) / w);
+  }
   private flatMapNow: FlatMapSurface | null = null;
   /** The map the parameters ask for; null is the monopole disc (today's morph, bit for bit). */
   private static mapOf(f: FlatParams): FlatMapSurface | null {
@@ -410,10 +437,10 @@ export class Stage implements StageApi {
     out.x = m.x - this.umbTmp.x;
     out.z = m.z - this.umbTmp.z;
   };
-  private flatMapsOn = false;
+  private flatMapsOn = true;
   /**
-   * Which screens draw on the chosen flat map: a screen whose meta says `flatMaps` (Flight paths in round 1). Every other screen, and the title, draw the monopole disc,
-   * whatever the setting is, because their sky and measurements are still the monopole's (round 2). The setting itself is untouched.
+   * Whether the flat side is drawn on the chosen flat map. Round 2: on for every screen, and the title; each screen gates what it shows on `flatSupport` (a source-scan test
+   * holds them to it). Off draws the monopole disc whatever the setting is (kept for a harness).
    */
   setFlatMapsEnabled(on: boolean): void {
     if (on === this.flatMapsOn) return;
@@ -620,7 +647,7 @@ export class Stage implements StageApi {
     const placeChanged = !this.lastPlace || next.place.lat !== this.lastPlace.lat || next.place.lon !== this.lastPlace.lon;
     if (placeChanged) {
       this.lastPlace = { lat: next.place.lat, lon: next.place.lon };
-      if (next.placeMotion === "follow") {
+      if (next.placeMotion === "follow" || (this.obsRef.isOn && this.cam.mode === "outside")) {
         // the observer is moving along a path (Demo 3): the pin and frame move with it, with no fly-to. From outside the camera stays
         // where it is, so the viewer watches the pin travel; standing on the ground the camera is the observer, so it goes along.
         if (this.cam.mode !== "outside") this.cam.focus = { lat: next.place.lat, lon: next.place.lon };
@@ -690,20 +717,29 @@ export class Stage implements StageApi {
     this.pin.frustumCulled = false;
   }
 
+  /**
+   * A ground point's position and east / north / up at this morph on the map showing (the globe at 0, the chosen flat map at 1): what the pin, a ring on the ground, a label above a place
+   * and a sightline all stand on. The monopole's is `morphFrame` as ever; another map adds its own offset and frame (D61).
+   */
+  surfaceFrame(lat: number, lon: number, t: number = this._morph, out?: MorphFrame): MorphFrame {
+    const f = morphFrame(lat, lon, t, out, umbrellaScale(this.flatMapNow, this.discScaleNow));
+    if (this.flatMapNow !== null && t > 0) {
+      this.mapShiftFn(lat, lon, t, this.shiftOut2);
+      f.position.x += this.shiftOut2.x;
+      f.position.z += this.shiftOut2.z;
+      if (!isUmbrellaMap(this.flatMapNow)) {
+        this.mapFrameFn(lat, lon, this.pinFrame);
+        blendPinFrame(f, this.pinFrame, t);
+      }
+    }
+    return f;
+  }
+
   private placePin(s: Readonly<SharedState>): void {
     const mode = this.cam.mode;
     this.pin.visible = mode !== "observer" && mode !== "title" && !this.pinHidden;
     if (!this.pin.visible) return;
-    const f = morphFrame(s.place.lat, s.place.lon, this._morph, undefined, umbrellaScale(this.flatMapNow, this.discScaleNow));
-    if (this.flatMapNow !== null && this._morph > 0) {
-      this.mapShiftFn(s.place.lat, s.place.lon, this._morph, this.shiftOut2);
-      f.position.x += this.shiftOut2.x;
-      f.position.z += this.shiftOut2.z;
-      if (!isUmbrellaMap(this.flatMapNow)) {
-        this.mapFrameFn(s.place.lat, s.place.lon, this.pinFrame);
-        blendPinFrame(f, this.pinFrame, this._morph);
-      }
-    }
+    const f = this.surfaceFrame(s.place.lat, s.place.lon, this._morph);
     // free orbit can take the camera round to the far side: the pin is not drawn through the model from there (it is only drawn over the surface)
     const cam = this.cam.camera.position;
     const toCam = this.tmpDir.set(cam.x - f.position.x, cam.y - f.position.y, cam.z - f.position.z);
@@ -766,8 +802,12 @@ export class Stage implements StageApi {
     const sp = this.core.flatSunPosition(this.epoch, flatK);
     u.uSunPos.value.set(sp[0], sp[1], sp[2]);
     // the lit circle is rescaled with k (D57); the dome's rim is at k pi (the shader reads uDiscK); heights stay in km
-    u.uFlat.value.set(s.flat.sunHeightKm / R_KM, lightRadiusScene(flatK), s.flat.starApexHeightKm / R_KM, s.flat.starSurface === "dome" ? 1 : 0);
+    // a map with no stated lit area (every map but the monopole, D71) has no day and night on its flat side: a lit circle too large to see
+    u.uFlat.value.set(s.flat.sunHeightKm / R_KM, this.flatMapNow !== null ? 1e3 : lightRadiusScene(flatK), s.flat.starApexHeightKm / R_KM, s.flat.starSurface === "dome" ? 1 : 0);
     u.uDiscK.value = this.discScaleNow;
+    // the stars' map (6.11.9): one centre, two centres or none; the sky of a map with no one centre is turned in the shader, so its layer is not turned
+    const mapKind = this.flatMapNow === null || isUmbrellaMap(this.flatMapNow) ? 0 : this.flatMapNow.id === "bipolar" ? 1 : 2;
+    u.uMapKind.value = mapKind;
     u.uAlphaGlobe.value = 1 - smoothstep(0.35, 0.65, m);
     u.uAlphaFlat.value = smoothstep(0.35, 0.65, m);
     u.uTime.value = t / 1000;
@@ -804,6 +844,14 @@ export class Stage implements StageApi {
       const c = this.cam.camera;
       c.position.applyQuaternion(this.skyRefQ);
       c.quaternion.premultiply(this.skyRefQ);
+      c.updateMatrixWorld();
+    }
+    // Reference: Observer. After the camera and any sky turn: slide and turn it with the observer so the pin keeps its place on the screen and its up its way up (outside view only).
+    const ride = this.obsRef.active ? this.obsRef.step(mode === "outside" ? this.surfaceFrame(s.place.lat, s.place.lon, this._morph, this.obsFrame) : null, dt, reduced) : null;
+    if (ride !== null) {
+      const c = this.cam.camera;
+      c.position.applyQuaternion(ride.quat).add(ride.pos);
+      c.quaternion.premultiply(ride.quat);
       c.updateMatrixWorld();
     }
     const observer = mode === "observer";
@@ -864,7 +912,7 @@ export class Stage implements StageApi {
       L.skyGlobe.rotation.set(0, -g, 0);
       L.skyGlobe.scale.setScalar(SKY_OUT);
       L.skyFlat.position.set(0, 0, 0);
-      L.skyFlat.rotation.set(0, -g, 0);
+      L.skyFlat.rotation.set(0, -this.flatSkyTurn, 0);
       L.skyFlat.scale.setScalar(1);
       this.ground.setFade(0);
       return;
@@ -878,7 +926,10 @@ export class Stage implements StageApi {
     observerFromGlobeSky(lat, lon, g, SKY_OBS, this.tmpM);
     L.skyGlobe.matrix.copy(this.tmpM);
     L.skyGlobe.matrixWorldNeedsUpdate = true;
-    observerFromFlatSky(lat, lon, g, this.tmpM2, this.discScaleNow);
+    const mf = this.flatMapNow !== null && !isUmbrellaMap(this.flatMapNow) ? this.flatMapNow.frame(lat, lon, this.discScaleNow) : null;
+    observerFromFlatSky(lat, lon, this.flatSkyTurn, this.tmpM2, this.discScaleNow, mf);
+    // the rectangle from the ground draws each star at the east-west copy nearest the observer (D70)
+    this.uniforms.uWrapObs.value.set(mf ? mf.origin[0] : 0, mf && this.flatMapNow!.id === "periodic" ? 1 : 0);
     L.skyFlat.matrix.copy(this.tmpM2);
     L.skyFlat.matrixWorldNeedsUpdate = true;
     void flat;
