@@ -27,6 +27,15 @@ export const OBSERVER_REFERENCE_JUMP_SECONDS = 0.6;
 /** A frame-to-frame move of the observer beyond this (scene units of position, or radians of up) is a jump, not travel: about 640 km, or 5.7 degrees. */
 export const OBSERVER_REFERENCE_JUMP = 0.1;
 
+/**
+ * Travel that is still travel, per second (the same sum as above: scene units of position plus radians of up). A drift at the fastest trip speed (10 s, the Moon face's
+ * Time to travel) moves the observer thousands of kilometres a second at the peak of its ease; on a slow frame that is more than OBSERVER_REFERENCE_JUMP in one step
+ * and was mistaken for a jump (the pin slid up to 23 px and the up turned for about a second: MR-1). The test for a jump allows this much for the time the frame took.
+ */
+export const OBSERVER_REFERENCE_TRAVEL_PER_SECOND = 2;
+/** A frame that took longer than this is counted as this long (a stall is not a licence to swallow a real jump). */
+const TRAVEL_DT_CAP = 0.25;
+
 const smooth = (w: number): number => w * w * (3 - 2 * w);
 
 export class ObserverReference {
@@ -86,7 +95,7 @@ export class ObserverReference {
       this.t.decompose(this.now.pos, this.now.quat, this.scale);
       this.nowPos.set(frame.position.x, frame.position.y, frame.position.z);
       this.nowUp.set(frame.up.x, frame.up.y, frame.up.z);
-      if (this.havePrev && this.nowPos.distanceTo(this.prevPos) + Math.acos(Math.max(-1, Math.min(1, this.nowUp.dot(this.prevUp)))) > OBSERVER_REFERENCE_JUMP) {
+      if (this.havePrev && this.nowPos.distanceTo(this.prevPos) + Math.acos(Math.max(-1, Math.min(1, this.nowUp.dot(this.prevUp)))) > OBSERVER_REFERENCE_JUMP + OBSERVER_REFERENCE_TRAVEL_PER_SECOND * Math.min(Math.max(dt, 0), TRAVEL_DT_CAP)) {
         // a jump: ease from the transform being applied (the pre-jump one, or the middle of an ease already running) to the new one
         this.from.pos.copy(this.out.pos);
         this.from.quat.copy(this.out.quat);

@@ -175,6 +175,10 @@ export class Panel implements PanelHandle {
     return view;
   }
 
+  setSectionOpen(id: string, open: boolean): void {
+    this.toggleSection(id, open);
+  }
+
   private toggleSection(id: string, open: boolean): void {
     const v = this.sections.get(id);
     if (!v) return;

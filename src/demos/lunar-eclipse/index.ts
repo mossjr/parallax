@@ -465,6 +465,8 @@ function create(ctx: DemoContext): DemoInstance {
       scope.onDispose(
         state.subscribe((n, p) => {
           if (n.view !== "outside") state.set({ view: "outside" });
+          // the flat model's section opens on any map but the monopole: keep it so when the map changes live, as a fresh load has it
+          if ((n.flat.model ?? "monopole") !== (p.flat.model ?? "monopole")) panel.setSectionOpen?.("ec-flat", (n.flat.model ?? "monopole") !== "monopole");
           if (n.model !== p.model) {
             if (ts.running) ts.abort();
             reframe();

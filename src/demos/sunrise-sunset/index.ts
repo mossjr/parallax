@@ -174,7 +174,7 @@ function create(ctx: DemoContext): DemoInstance {
 
   function events(p: LatLon & { timezone?: string }, epoch: number, flat: FlatParams): void {
     const day0 = startOfLocalDay(epoch, p.timezone ?? "UTC");
-    const key = `${p.lat.toFixed(3)},${p.lon.toFixed(3)},${day0},${flat.sunHeightKm},${flat.lightRadiusKm},${flat.sunDiameterKm},${flat.model ?? "monopole"}`;
+    const key = `${p.lat.toFixed(3)},${p.lon.toFixed(3)},${day0},${flat.sunHeightKm},${flat.lightRadiusKm},${flat.sunDiameterKm},${flat.model ?? "monopole"},${flat.matchLatDeg ?? "d"},${flat.discK ?? "k"}`;
     if (key === evKey) return;
     evKey = key;
     gEv = sunDay(p, day0);

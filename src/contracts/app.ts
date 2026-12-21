@@ -146,6 +146,8 @@ export interface PanelHandle {
   ): void;
   /** Replace a whole section (e.g. when the observer moves from north to south and the hint text changes). */
   replaceSection(section: PanelSection): void;
+  /** Open or close a section by id (a screen whose section opens by the map chosen keeps it in step when the map changes live, as a fresh load would have it). */
+  setSectionOpen?(id: string, open: boolean): void;
 }
 
 /* ------------------------------------------------------------------ stage (three.js side, owned by Rohan) */

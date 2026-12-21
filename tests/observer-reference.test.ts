@@ -42,12 +42,12 @@ function pinOnScreen(c: THREE.PerspectiveCamera, f: MorphFrame) {
 }
 
 /** A trip as the app runs it: 10 s at 60 frames a second (a drift moves a few hundred kilometres a frame at most). */
-function trip(frameAt: (u: number) => MorphFrame, cam: [number, number, number], steps = 600, settle = 0) {
+function trip(frameAt: (u: number) => MorphFrame, cam: [number, number, number], steps = 600, settle = 0, dt = 1 / 60) {
   const ref = new ObserverReference();
   const base = baseCamera(cam);
   ref.set(true);
   const f0 = frameAt(0);
-  const r0 = ref.step(f0, 1 / 60, false);
+  const r0 = ref.step(f0, dt, false);
   const at0 = pinOnScreen(ride(base, r0), f0);
   let worst = 0;
   let worstUp = 0;
@@ -60,7 +60,7 @@ function trip(frameAt: (u: number) => MorphFrame, cam: [number, number, number],
   let prevModel = ndc(ride(base, r0), mp);
   for (let i = 1; i <= steps + settle; i++) {
     const f = frameAt(Math.min(1, i / steps));
-    const c = ride(base, ref.step(f, 1 / 60, false));
+    const c = ride(base, ref.step(f, dt, false));
     const now = pinOnScreen(c, f);
     if (i <= steps) {
       worst = Math.max(worst, px(now.pin, at0.pin));
@@ -152,6 +152,24 @@ describe("Moon face Reference: Observer keeps the pin and its up still on screen
     ref.step(frameOf(40, 20, 0.6), 1 / 60, false);
     const m = ref.step(frameOf(-10, 130, 0.6), 1 / 60, false)!;
     expect(m.quat.length()).toBeCloseTo(1, 12);
+  });
+});
+
+describe("MR-1: a fast trip on a slow frame is travel, not a jump", () => {
+  const path = (u: number) => greatCircle({ lat: 38, lon: -122 }, { lat: 5, lon: 100 }, u);
+  for (const [fps, steps] of [[60, 600], [15, 150], [8, 80], [4, 40]] as const) {
+    it(`a 10 s trip across the globe sampled at ${fps} frames a second holds the pin and its up exactly`, () => {
+      const r = trip((u) => { const q = path(u); return frameOf(q.lat, q.lon, 0); }, [1.2, 2.5, 7], steps, 0, 1 / fps);
+      expect(r.worst).toBeLessThan(0.01);
+      expect(r.worstUp).toBeLessThan(0.01);
+    });
+  }
+  it("a real jump (a preset) on a normal frame is still eased, not followed", () => {
+    const ref = new ObserverReference();
+    ref.set(true);
+    ref.step(frameOf(10, 0, 1), 1 / 60, false);
+    const c = ref.step(frameOf(-30, 150, 1), 1 / 60, false)!;
+    expect(c.quat.angleTo(new THREE.Quaternion())).toBeLessThan(0.05); // first frame after the jump: still the pre-jump transform
   });
 });
 
