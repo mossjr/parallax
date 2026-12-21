@@ -121,6 +121,41 @@ def check(path, tol=0.5):
         elif r["km"] is None or abs(d - r["km"]) > tol: bad += 1; print("FAIL", r.get("id"), r["model"], r["ml"], r["a"], r["b"], "app", r["km"], "oracle", round(d, 3))
         elif "wraps" in r and r["wraps"] != w: bad += 1; print("FAIL wraps", r.get("id"), r["model"], r["a"], r["b"], "app", r["wraps"], "oracle", w)
     print("checked", n, "distances;", "FAIL" if bad else "PASS", bad, "failures"); return bad
+def flat_on_globe_km(model, a, b, ml, n=4096):
+    """The flat model's straight line a-b drawn back onto the globe and summed along (the Flights 'flat route on the globe'); None if the model does not say."""
+    if distance_km(model, a, b, ml)[0] is None: return None
+    s = scale_of(model, ml); pts = []
+    if model == "periodic":
+        dlon = wrap180(b[1] - a[1])
+        for i in range(n + 1):
+            u = i / n; pts.append((a[0] + (b[0] - a[0]) * u, a[1] + dlon * u))
+    else:
+        ax, az, sa = to_plane(model, a[0], a[1], ml); bx, bz, sb = to_plane(model, b[0], b[1], ml)
+        for i in range(n + 1):
+            u = i / n; x, z = ax + (bx - ax) * u, az + (bz - az) * u
+            if model == "bipolar":
+                half = s * R * math.pi / 2; cx = -half if sa == 0 else half; x -= cx
+                rho = math.hypot(x, z); c = rho / (s * R); lon = math.degrees(math.atan2(x, z if sa == 0 else -z))
+                pts.append((90 - math.degrees(c) if sa == 0 else -90 + math.degrees(c), lon))
+            else:
+                rho = math.hypot(x, z); c = rho / (s * R); pts.append((90 - math.degrees(c), math.degrees(math.atan2(x, z))))
+    tot = 0.0
+    for p, q in zip(pts, pts[1:]): tot += haversine_km(p, (q[0], p[1] + wrap180(q[1] - p[1])))
+    return tot
+def check_measures(path, tol=0.01):
+    """DUMP rows kind 'm': {model, ml, a, b, flatOnMapKm, globeOnMapKm, flatOnGlobeKm, globeOnGlobeKm} (null where the model does not say); tolerance 1 percent for the traced sums (my polyline vs the app's converged sum)."""
+    bad = n = 0
+    for r in json.load(open(path)):
+        if r.get("kind") != "m": continue
+        n += 1; m, ml, a, b = r["model"], r["ml"], r["a"], r["b"]
+        exp = {"globeOnGlobeKm": haversine_km(a, b), "flatOnMapKm": distance_km(m, a, b, ml)[0], "globeOnMapKm": traced_km(m, a, b, ml, 2048), "flatOnGlobeKm": flat_on_globe_km(m, a, b, ml, 4096)}
+        for k, v in exp.items():
+            g = r[k]
+            if v is None: ok = g is None
+            else: ok = g is not None and abs(g - v) <= max(0.5, tol * v) if k in ("globeOnMapKm", "flatOnGlobeKm") else (g is not None and abs(g - v) <= 0.5)
+            if not ok: bad += 1; print("FAIL", m, ml, a, b, k, "app", g, "oracle", None if v is None else round(v, 2))
+    print("checked", n, "route measure sets;", "FAIL" if bad else "PASS", bad, "failures"); return bad
+
 if __name__ == "__main__":
     c = sys.argv[1] if len(sys.argv) > 1 else "selftest"
     if c == "selftest": selftest()
@@ -128,4 +163,5 @@ if __name__ == "__main__":
         P = {"SYD-SCL": ((-33.9458, 151.1769), (-33.3930, -70.7856)), "LHR-JFK": ((51.47, -0.4543), (40.6413, -73.7781)), "SYD-LHR": ((-33.9458, 151.1769), (51.47, -0.4543)), "AKL-HNL": ((-37.0081, 174.7917), (21.3187, -157.9224))}
         for name, (a, b) in P.items():
             print(name, "globe %.0f" % haversine_km(a, b), " ".join("%s=%s" % (m, ("%.0f/w%d" % distance_km(m, a, b, 0)) if distance_km(m, a, b, 0)[0] is not None else "doesn't say") for m in ("monopole", "plane", "bipolar", "periodic")))
+    elif c == "measures": sys.exit(1 if check_measures(sys.argv[2]) else 0)
     else: sys.exit(1 if check(sys.argv[2]) else 0)
