@@ -57,6 +57,7 @@ export function photoControl(photos: readonly PhotoRecord[], core: SkyCoreApi, s
       let list: PhotoRecord[] = [];
       let i = 0;
       let key = "";
+      let flatKey = "";
 
       const paintBox = (): void => {
         const p = list[i];
@@ -147,6 +148,18 @@ export function photoControl(photos: readonly PhotoRecord[], core: SkyCoreApi, s
         img.src = photoUrl(p);
         img.alt = p.caption;
         cap.textContent = captionOf(p);
+        paintPred();
+        fillCredit(credit, p, false);
+        label.textContent = `${i + 1} of ${list.length}`;
+        prev.disabled = next.disabled = list.length < 2;
+        pager.hidden = list.length < 2;
+        paintBox();
+      }
+
+      /** The Moon photo's prediction line. Recomputed whenever the flat map or its settings change, not only when the photo does (the card went stale on a map change). */
+      function paintPred(): void {
+        const p = list[i];
+        if (!p) return;
         // Moon photos that say when and where they were taken: what each model predicts for that moment, next to what the photo shows
         const t = p.takenAtUtc ? Date.parse(p.takenAtUtc) : NaN;
         if (p.demo === "moon-face" && Number.isFinite(t) && p.lat !== undefined && p.lon !== undefined) {
@@ -161,16 +174,17 @@ export function photoControl(photos: readonly PhotoRecord[], core: SkyCoreApi, s
             (p.moonRollDeg !== undefined ? `, photo shows about ${sg(p.moonRollDeg)} (our estimate from the image, ±10°).` : ".");
           pred.hidden = false;
         } else pred.hidden = true;
-        fillCredit(credit, p, false);
-        label.textContent = `${i + 1} of ${list.length}`;
-        prev.disabled = next.disabled = list.length < 2;
-        pager.hidden = list.length < 2;
-        paintBox();
       }
 
       const refresh = (): void => {
         const s = state.get();
         const f = facing();
+        // the prediction depends on the flat map and its settings: repaint it when they change, whatever the photos on offer do
+        const fk = JSON.stringify(s.flat);
+        if (fk !== flatKey) {
+          flatKey = fk;
+          paintPred();
+        }
         const k = `${s.place.lat.toFixed(1)},${s.place.lon.toFixed(1)},${f === undefined ? "" : Math.round(f / 45)}`;
         if (k === key) return;
         const had = key !== "";
