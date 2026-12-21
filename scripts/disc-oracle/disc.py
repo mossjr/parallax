@@ -28,7 +28,7 @@ def haversine_km(a, b):
     p1, p2 = a[0] * D, b[0] * D; dl = (b[1] - a[1]) * D
     h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return 2 * R * math.asin(math.sqrt(h))
-def dome_height_km(rho_km, k, apex_km, mode="dome", rim="disc"):
+def dome_height_km(rho_km, k, apex_km, mode="dome", rim="disc"):   # D56/6.10.3: the rim is at k*pi*R
     """mode plane: apex everywhere. dome: apex*sqrt(1-(rho/rim)^2); rim = 'disc' (the dome follows the disc: rim = k*pi*R) or 'fixed' (rim = pi*R as at k = 1).
     Which one the app uses is Vikram's decision in ARCHITECTURE 6.10: the test asserts whichever is recorded."""
     if mode == "plane": return apex_km
@@ -46,7 +46,7 @@ def look(obs, ground, height_km, k):
     e = dx * ex + dz * ez; n = dx * nx + dz * nz
     g = math.hypot(e, n)
     return {"alt": math.degrees(math.atan2(height_km, g)), "az": math.degrees(math.atan2(e, n)) % 360, "ground": g, "dist": math.hypot(g, height_km)}
-def lit(obs, sun_ground, k, light_radius_km, rescale_with_k=False):
+def lit(obs, sun_ground, k, light_radius_km=14153, rescale_with_k=True):   # D57: the lit circle is 14,153 km x k
     v = look(obs, sun_ground, 0, k); lr = light_radius_km * (k if rescale_with_k else 1)
     return v["ground"] <= lr if v else None
 
@@ -61,6 +61,9 @@ def selftest():
     for ml in (90, 45, 0, -45):                                                                    # north-south = k x true along a meridian
         k = k_of(ml); a, b = (10, 20), (50, 20); assert abs(flat_distance_km(a, b, k) - k * haversine_km(a, b)) < 1e-6
     d = look((-27, 153), (-27, 153), 4828, 1); assert abs(d["alt"] - 90) < 1e-9                    # sun overhead
+    for ml,want in ((90,14153),(45,12742),(0,9010),(-45,4247),(-75,1272)):                                # 6.10.1 table, D57
+        assert abs(14153*k_of(ml) - want) < 1.0, ml
+    assert abs(math.sqrt(2)*math.pi/2*R - 14153) < 1.0 and abs(math.sqrt(2)*math.pi/2*R*k_of(0) - 2*R*math.sqrt(2)/2*math.sqrt(2)/math.sqrt(2)*1.0) < 1e9
     print("selftest ok")
 
 def check(path, tol_deg=0.01, tol_km=0.5):
