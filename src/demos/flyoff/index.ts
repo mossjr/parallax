@@ -188,8 +188,8 @@ function create(ctx: DemoContext): DemoInstance {
     size.w = w; size.h = h; size.dpr = dpr; size.phone = phone;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
-    const top = phone ? 214 : 250;
-    size.box = { x: margin, y: top, w: Math.max(160, x1 - 2 * margin), h: Math.max(120, h - top - (phone ? reserve + 56 : 64)) };
+    const top = phone ? 168 : 250;
+    size.box = { x: margin, y: top, w: Math.max(160, x1 - 2 * margin), h: Math.max(120, h - top - (phone ? reserve + 8 : 64)) };
     root.classList.toggle("fo-phone", phone);
     tabsHost.classList.toggle("is-ph", phone);
     take.classList.toggle("is-ph", phone);
@@ -671,7 +671,8 @@ function create(ctx: DemoContext): DemoInstance {
       panel.update("fo-spin-day", { hidden: true });
       panel.update("fo-air-show", { hidden: isFlat() });
       setScene("spin");
-      panel.setSectionOpen?.("model", false); // the design keeps Model and view closed: one picture and its own section
+      panel.setSectionOpen?.("model", false);
+      requestAnimationFrame(() => panel.setSectionOpen?.("model", false)); // the design keeps Model and view closed: one picture and its own section
     },
     update(f: FrameInfo) {
       const dt = Math.min(0.05, f.dt);

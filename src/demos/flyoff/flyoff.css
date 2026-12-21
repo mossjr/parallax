@@ -82,3 +82,8 @@
   .fo-key { left: 12px; bottom: auto; top: 188px; }
   .fo-notice { left: 12px; right: 12px; top: 114px; max-width: none; }
 }
+
+@media (max-width: 640px) {
+  .fo-take small { display: none; }
+  .fo-take { font-size: 15px; }
+}
