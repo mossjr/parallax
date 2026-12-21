@@ -7,7 +7,9 @@ import { createStore } from "../src/app/store";
 import { DEFAULT_SETTINGS, parseSettings, updateSettings } from "../src/app/settings";
 import type { SharedState } from "../src/contracts/app";
 import { DEFAULT_FLAT_PARAMS } from "../src/core";
-import { FLAT_MAP_OPTIONS, FLAT_MAP_WHAT_IF, buildFlatMapRow, flatMapName, flatMapSection } from "../src/ui/flatMapControl";
+import { FLAT_MAPS_ID } from "../src/app/methods-flat-maps";
+import { rectScaleFacts, discScaleFacts } from "../src/ui/discScaleControl";
+import { FLAT_MAPS_ANCHOR, FLAT_MAP_OPTIONS, FLAT_MAP_WHAT_IF, METHODS_FLAT_MAPS_HREF, buildFlatMapRow, buildLayoutLine, flatMapName, flatMapSection } from "../src/ui/flatMapControl";
 import { FLAT_MAP_ICONS, FLAT_MAP_THUMBS, flatMapSvg } from "../src/ui/flatMapIcons";
 import type { FlatModelId } from "../src/contracts/core";
 
@@ -122,7 +124,7 @@ describe("the panel section 'Flat map'", () => {
     expect(sec.id).toBe("flat-map");
     expect(sec.defaultOpen).toBe(false);
     const radios = [...body.querySelectorAll<HTMLElement>('[role="radio"]')];
-    expect(radios.map((r) => r.querySelector(".fm-name")!.textContent)).toEqual(["Monopole disc", "Bi-polar", "Periodic rectangle", "Infinite plane"]);
+    expect(radios.map((r) => r.querySelector(".fm-name")!.textContent)).toEqual(["Monopole disc", "Bi-polar", "\u201cPac-Man\u201d rectangle", "Infinite plane"]);
     expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false", "false", "false"]);
     expect(radios.map((r) => r.tabIndex)).toEqual([0, -1, -1, -1]);
     expect(body.querySelector('[role="radiogroup"]')!.getAttribute("aria-label")).toBe("Flat map");
@@ -143,7 +145,7 @@ describe("the panel section 'Flat map'", () => {
     expect(b.current()).toBe("periodic");
     expect(radios().map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "false", "true", "false"]);
     const val = root.querySelector(".section-value")!;
-    expect(val.textContent).toBe("Periodic rectangle");
+    expect(val.textContent).toBe("\u201cPac-Man\u201d rectangle");
     expect(val.classList.contains("is-changed")).toBe(true);
     radios()[2]!.focus();
     radios()[2]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
@@ -194,7 +196,7 @@ describe("neutral words and the pill", () => {
     }
     const all = JSON.stringify([FLAT_MAP_OPTIONS, FLAT_MAP_WHAT_IF]).toLowerCase();
     for (const bad of ["impossible", "wrong", "false", "lie", "hoax", "debunk", "proves"]) expect(all).not.toContain(bad);
-    expect(flatMapName("periodic")).toBe("Periodic rectangle");
+    expect(flatMapName("periodic")).toBe("\u201cPac-Man\u201d rectangle");
   });
 
   it("the pill names the map and carries the What-if chip only while a flat map other than the monopole is on a screen that uses it (source check of the HUD)", () => {
@@ -215,5 +217,72 @@ describe("neutral words and the pill", () => {
     expect(src("src/demos/flights/index.ts")).toMatch(/flatMapSelectorSection\(state\)/);
     // the shared Flat map is saved nowhere but through the binding
     expect(src("src/main.ts")).toMatch(/bindFlatModel\(state/);
+  });
+});
+
+describe("Aditya's R1 pass (D67 layout line, chip, Pac-Man map width)", () => {
+  it("the standing layout line: empty for the monopole; for the other three 'No source gives this layout: <layout>.' with a Methods link to the flat-maps section", () => {
+    expect(FLAT_MAPS_ANCHOR).toBe(FLAT_MAPS_ID);
+    expect(METHODS_FLAT_MAPS_HREF).toBe(`/methods#${FLAT_MAPS_ID}`);
+    const l = buildLayoutLine();
+    l.paint("monopole");
+    expect(l.root.hidden).toBe(true);
+    const say: Record<string, string> = { bipolar: "two-disc layout", periodic: "periodic rectangle", plane: "no rim" };
+    for (const id of ["bipolar", "periodic", "plane"] as const) {
+      l.paint(id);
+      expect(l.root.hidden).toBe(false);
+      expect(l.root.textContent).toBe(`What ifNo source gives this layout: ${say[id]}. Methods`);
+      expect(l.root.querySelector("a")!.getAttribute("href")).toBe(METHODS_FLAT_MAPS_HREF);
+      expect(FLAT_MAP_WHAT_IF[id]!.chip).toBe(`What if: ${say[id]}`);
+    }
+    l.paint("monopole");
+    expect(l.root.hidden).toBe(true);
+  });
+
+  it("the panel shows the line only while a what-if map is chosen", async () => {
+    const { state, b } = mk();
+    const sec = flatMapSection(state, b);
+    const root = document.createElement("section");
+    root.className = "section";
+    const head = document.createElement("button");
+    head.className = "section-head";
+    head.append(document.createElementNS("http://www.w3.org/2000/svg", "svg"), document.createElement("span"), document.createElementNS("http://www.w3.org/2000/svg", "svg"));
+    const body = document.createElement("div");
+    root.append(head, body);
+    document.body.append(root);
+    (sec.controls.find((c) => c.id === "fm-group") as { mount(h: HTMLElement): unknown }).mount(body);
+    const line = () => body.querySelector<HTMLElement>(".fm-layout")!;
+    await tick();
+    expect(line().hidden).toBe(true);
+    b.choose("bipolar");
+    await tick();
+    expect(line().hidden).toBe(false);
+    expect(line().textContent).toContain("two-disc layout");
+    b.choose("monopole");
+    await tick();
+    expect(line().hidden).toBe(true);
+    root.remove();
+  });
+
+  it("the Pac-Man map says 'Map width' in place of the disc's radius and ring: 2 pi R cos(match latitude), north-south true, east-west cos(match)/cos(your latitude); held within 75 degrees", () => {
+    const eq = rectScaleFacts(0);
+    expect(eq.map((f) => f.label)).toEqual(["Map width", "North\u2013south"]);
+    expect(eq[0]!.value).toMatch(/40,030/);
+    expect(eq[0]!.small).toMatch(/globe 40,030/);
+    expect(eq[1]!.value).toBe("\u00d7 1.00");
+    const at45 = rectScaleFacts(45);
+    expect(at45[0]!.value).toMatch(/28,3/); // 40,030 x cos 45
+    // a stored 90 N from the disc maps is held at 75 N: the same width as 75 N
+    expect(rectScaleFacts(90)[0]!.value).toBe(rectScaleFacts(75)[0]!.value);
+    const here = rectScaleFacts(0, { place: { lat: -25.3, lon: 152.85 } });
+    expect(here.map((f) => f.label)).toEqual(["Map width", "North\u2013south", "East\u2013west at your place"]);
+    expect(here[2]!.value).toBe("\u00d7 1.11"); // 1 / cos 25.3 degrees
+    // the disc's card is unchanged
+    expect(discScaleFacts(0).map((f) => f.label)).toEqual(["Disc radius", "Equator ring", "North\u2013south"]);
+  });
+
+  it("the stage chip is a link to Methods (source check of the HUD)", () => {
+    const h = readFileSync("src/app/hud.ts", "utf8");
+    expect(h).toMatch(/class: "fm-stage-chip", href: METHODS_FLAT_MAPS_HREF/);
   });
 });

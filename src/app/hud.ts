@@ -8,7 +8,7 @@ import { icon } from "../ui/icons";
 import { centrePxPerDeg } from "../core/lens";
 import { fmtLocal } from "./shared";
 import { matchLatText } from "../ui/discScaleControl";
-import { FLAT_MAP_WHAT_IF, flatMapName } from "../ui/flatMapControl";
+import { FLAT_MAP_WHAT_IF, METHODS_FLAT_MAPS_HREF, flatMapName } from "../ui/flatMapControl";
 import { DISC_MATCH_LAT_DEFAULT_DEG, isDefaultMatchLat, clampMatchLat } from "../core/disc-scale";
 import type { LookLock } from "./lookLock";
 
@@ -36,8 +36,9 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
   back.addEventListener("click", opts.onBack);
   const place = el("span", { class: "chip" }, el("span", { class: "tone-dot", "aria-hidden": "true" }), el("span", { class: "chip-text" }), el("span", { class: "ds-pilltag", hidden: "" }));
   // D67: a flat map that no source lays out is a what-if as a whole, so the stage says so for as long as it is shown (the monopole shows none)
-  const whatIf = el("span", { class: "fm-chip is-whatif", hidden: "" });
-  const top = el("div", { class: "hud-top" }, back, place, whatIf);
+  const whatIf = el("span", { class: "fm-chip is-whatif" });
+  const whatIfLink = el("a", { class: "fm-stage-chip", href: METHODS_FLAT_MAPS_HREF, hidden: "" }, whatIf);
+  const top = el("div", { class: "hud-top" }, back, place, whatIfLink);
   top.setAttribute("aria-label", `${opts.title} status`);
   const dotEl = place.querySelector(".tone-dot") as HTMLElement;
   const placeText = place.querySelector(".chip-text") as HTMLElement;
@@ -182,9 +183,9 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
           discTag.hidden = tag === "";
           placeText.textContent = `${flat ? (mapId === "monopole" ? "Flat model" : `Flat model · ${flatMapName(mapId)}`) : "Globe model"} · ${isObs ? `looking ${cardinalWord(s.look.azDeg)}` : "outside view"}`;
           const wi = FLAT_MAP_WHAT_IF[mapId];
-          whatIf.hidden = wi === null;
+          whatIfLink.hidden = wi === null;
           whatIf.textContent = wi?.chip ?? "";
-          whatIf.title = wi?.detail ?? "";
+          whatIfLink.title = wi?.detail ?? "";
           dotEl.className = `tone-dot ${flat ? "tone-model-flat" : "tone-model-globe"}`;
         }
         if (isObs) {

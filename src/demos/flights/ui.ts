@@ -8,6 +8,8 @@ import { SLIDER_MATCH_LAT_MIN_DEG } from "../../core/flights-ui";
 import { fmtKm, fmtKmh } from "../../app/units";
 import { clear, el, nextId, safeLink } from "../../ui/dom";
 import { icon } from "../../ui/icons";
+import { FLAT_MAP_WHAT_IF } from "../../ui/flatMapControl";
+import type { FlatModelId } from "../../contracts/core";
 import { routeMeasures, type RouteMeasures } from "../../core/flight-traced";
 import { DOESNT_SAY, DOESNT_SAY_WHY } from "./maps";
 import { measureTable, measureView, pctText, TRACED_NOTE, type MeasureModel } from "./measure";
@@ -259,14 +261,21 @@ export function renderCard(host: HTMLElement, sel: RouteSel, c: Comparison, basi
   const head = el("div", { class: "fl-card-row fl-card-head" }, el("span"), el("span", { class: "fl-tone fl-tone-globe" }, el("i", { class: "tone-dot" }), "Globe model predicts"), el("span", { class: "fl-tone fl-tone-flat" }, el("i", { class: "tone-dot" }), "Flat model predicts"));
   const row = (label: string, g: HTMLElement | string, f: HTMLElement | string): HTMLElement => el("div", { class: "fl-card-row" }, el("span", { class: "fl-card-label", text: label }), el("span", { class: "fl-card-val" }, g), el("span", { class: "fl-card-val" }, f));
   const val = (main: string, sub?: string): HTMLElement => el("span", {}, el("strong", { text: main }), sub ? el("small", { text: sub }) : null);
+  // Aditya's card (flat-map.html, E): a cell the map does not give says so in its own words and names what it is waiting for
+  const none = (main: string, sub: string): HTMLElement => el("span", { class: "fm-cell-none" }, el("strong", { text: main }), el("small", { text: sub }));
   const kmh = c.rc.cruise.speedKmh;
   const said = Number.isFinite(c.flatKm);
+  const NEEDS = "Needs a distance";
   const rows: HTMLElement[] = [
-    row("Distance", val(fmtKm(c.globeKm), "Great circle"), said ? val(fmtKm(c.flatKm), c.mapFlight ? "Straight line on the map" : "Straight line on the disc") : val(DOESNT_SAY)),
-    row(`Time at ${fmtKmh(kmh)}`, val(hm(c.rc.cruise.globeHours)), said ? val(hm(c.rc.cruise.flatHours)) : val(DOESNT_SAY)),
+    row("Distance", val(fmtKm(c.globeKm), "Great circle"), said ? val(fmtKm(c.flatKm), c.mapFlight ? "Straight line on the map" : "Straight line on the disc") : none(DOESNT_SAY, DOESNT_SAY_WHY)),
+    row(`Time at ${fmtKmh(kmh)}`, val(hm(c.rc.cruise.globeHours)), said ? val(hm(c.rc.cruise.flatHours)) : none("\u2014", NEEDS)),
   ];
+  const whatIf = FLAT_MAP_WHAT_IF[c.model as FlatModelId] ?? null;
+  const note = whatIf
+    ? el("div", { class: "fl-card-row fm-card-note" }, el("span", { class: "fm-chip is-whatif", text: "What if" }), el("span", { text: cardNote(c.model as FlatModelId, sel, said) }))
+    : null;
   if (c.time && c.needGlobeKmh !== null && !said) {
-    rows.push(row(`Speed needed to match the ${c.time.basis} time`, val(fmtKmh(c.needGlobeKmh), `${(c.needGlobeKmh / kmh).toFixed(2)}× cruise`), val(DOESNT_SAY)));
+    rows.push(row(`Speed needed to match the ${c.time.basis} time`, val(fmtKmh(c.needGlobeKmh), `${(c.needGlobeKmh / kmh).toFixed(2)}× cruise`), none("\u2014", NEEDS)));
   } else if (c.time && c.needGlobeKmh !== null && c.needFlatKmh !== null) {
     rows.push(row(`Speed needed to match the ${c.time.basis} time`, val(fmtKmh(c.needGlobeKmh), `${(c.needGlobeKmh / kmh).toFixed(2)}× cruise`), val(fmtKmh(c.needFlatKmh), `${(c.needFlatKmh / kmh).toFixed(2)}× cruise`)));
   } else {
@@ -274,9 +283,12 @@ export function renderCard(host: HTMLElement, sel: RouteSel, c: Comparison, basi
   }
   if (c.mapFlight) {
     // the matching latitude where flat equals globe is a statement about the monopole's scale; another map does not have it
-    host.append(head, ...rows);
-    if (c.mapFlight.note) host.append(el("p", { class: "fm-why", text: c.mapFlight.note }));
-    if (!said) host.append(el("p", { class: "fm-why", text: DOESNT_SAY_WHY }));
+    host.append(head);
+    if (note) host.append(note);
+    host.append(...rows);
+    if (!said) host.append(el("div", { class: "fl-card-eq" }, el("span", { class: "fl-card-label", text: "Matching latitude where flat equals globe" }), none("\u2014", NEEDS)));
+    // when the map gives no line the cell already says why; a note is for what a drawn line does (the wrap-around)
+    if (said && c.mapFlight.note) host.append(el("p", { class: "fm-why", text: c.mapFlight.note }));
     host.append(scheduleBlock(sel));
     return;
   }
@@ -287,8 +299,20 @@ export function renderCard(host: HTMLElement, sel: RouteSel, c: Comparison, basi
     const beyond = c.equalAtLat < SLIDER_MATCH_LAT_MIN_DEG;
     eq.append(el("strong", { text: latText(c.equalAtLat) }), el("small", { text: beyond ? "Beyond the end of the slider." : `At that latitude the straight line on the disc is as long as the great circle: ${fmtKm(c.globeKm)}.` }));
   }
-  host.append(head, ...rows, eq);
+  host.append(head);
+  if (note) host.append(note);
+  host.append(...rows, eq);
   host.append(scheduleBlock(sel));
+}
+
+/** The card's "What if" line for a map nobody lays out; a bi-polar line also says which half it is on. */
+function cardNote(model: FlatModelId, sel: RouteSel, said: boolean): string {
+  if (model === "bipolar") {
+    const south = sel.from.lat < 0 && sel.to.lat < 0;
+    return `No source gives the two-disc layout.${said ? ` This line is on the ${south ? "southern" : "northern"} half.` : ""}`;
+  }
+  if (model === "periodic") return "No source gives the rectangle layout.";
+  return "No source gives this map\u2019s layout.";
 }
 
 function scheduleBlock(sel: RouteSel): HTMLElement {
