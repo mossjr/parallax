@@ -1,5 +1,6 @@
 import type { Control, SharedState, Store } from "../contracts/app";
 import type { PhotoRecord, SkyCoreApi } from "../contracts/core";
+import { SAYS_NOTHING, gateNow } from "./flatGate";
 import { clear, el } from "../ui/dom";
 import { icon } from "../ui/icons";
 
@@ -56,6 +57,7 @@ export function photoControl(photos: readonly PhotoRecord[], core: SkyCoreApi, s
       let list: PhotoRecord[] = [];
       let i = 0;
       let key = "";
+      let flatKey = "";
 
       const paintBox = (): void => {
         const p = list[i];
@@ -146,18 +148,7 @@ export function photoControl(photos: readonly PhotoRecord[], core: SkyCoreApi, s
         img.src = photoUrl(p);
         img.alt = p.caption;
         cap.textContent = captionOf(p);
-        // Moon photos that say when and where they were taken: what each model predicts for that moment, next to what the photo shows
-        const t = p.takenAtUtc ? Date.parse(p.takenAtUtc) : NaN;
-        if (p.demo === "moon-face" && Number.isFinite(t) && p.lat !== undefined && p.lon !== undefined) {
-          const at = { lat: p.lat, lon: p.lon };
-          const g = core.moonView(at, t).rollDeg;
-          const fl = core.flatMoonView(at, t, state.get().flat).rollDeg;
-          const sg = (v: number): string => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(0)}°`;
-          pred.textContent =
-            `At the time and place of this photo: Globe model predicts ${sg(g)}, Flat model predicts ${sg(fl)}` +
-            (p.moonRollDeg !== undefined ? `, photo shows about ${sg(p.moonRollDeg)} (our estimate from the image, ±10°).` : ".");
-          pred.hidden = false;
-        } else pred.hidden = true;
+        paintPred();
         fillCredit(credit, p, false);
         label.textContent = `${i + 1} of ${list.length}`;
         prev.disabled = next.disabled = list.length < 2;
@@ -165,9 +156,35 @@ export function photoControl(photos: readonly PhotoRecord[], core: SkyCoreApi, s
         paintBox();
       }
 
+      /** The Moon photo's prediction line. Recomputed whenever the flat map or its settings change, not only when the photo does (the card went stale on a map change). */
+      function paintPred(): void {
+        const p = list[i];
+        if (!p) return;
+        // Moon photos that say when and where they were taken: what each model predicts for that moment, next to what the photo shows
+        const t = p.takenAtUtc ? Date.parse(p.takenAtUtc) : NaN;
+        if (p.demo === "moon-face" && Number.isFinite(t) && p.lat !== undefined && p.lon !== undefined) {
+          const at = { lat: p.lat, lon: p.lon };
+          const g = core.moonView(at, t).rollDeg;
+          // the Moon's tilt needs a stated face rule (D71): on a flat map that has none the card says so and shows no number
+          const flatSays = gateNow(state.get(), "moon-face").shows;
+          const fl = flatSays ? core.flatMoonView(at, t, state.get().flat).rollDeg : 0;
+          const sg = (v: number): string => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(0)}°`;
+          pred.textContent =
+            `At the time and place of this photo: Globe model predicts ${sg(g)}, Flat model predicts ${flatSays ? sg(fl) : SAYS_NOTHING.toLowerCase()}` +
+            (p.moonRollDeg !== undefined ? `, photo shows about ${sg(p.moonRollDeg)} (our estimate from the image, ±10°).` : ".");
+          pred.hidden = false;
+        } else pred.hidden = true;
+      }
+
       const refresh = (): void => {
         const s = state.get();
         const f = facing();
+        // the prediction depends on the flat map and its settings: repaint it when they change, whatever the photos on offer do
+        const fk = JSON.stringify(s.flat);
+        if (fk !== flatKey) {
+          flatKey = fk;
+          paintPred();
+        }
         const k = `${s.place.lat.toFixed(1)},${s.place.lon.toFixed(1)},${f === undefined ? "" : Math.round(f / 45)}`;
         if (k === key) return;
         const had = key !== "";

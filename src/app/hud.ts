@@ -9,6 +9,8 @@ import { centrePxPerDeg } from "../core/lens";
 import { fmtLocal } from "./shared";
 import { matchLatText } from "../ui/discScaleControl";
 import { FLAT_MAP_WHAT_IF, METHODS_FLAT_MAPS_HREF, flatMapName } from "../ui/flatMapControl";
+import { FLAT_MODULE_BODIES, type FlatModuleId } from "../core/flat-model-support";
+import { stageNotice } from "./flatGate";
 import { DISC_MATCH_LAT_DEFAULT_DEG, isDefaultMatchLat, clampMatchLat } from "../core/disc-scale";
 import type { LookLock } from "./lookLock";
 
@@ -24,11 +26,13 @@ const cardinalWord = (az: number): string => WORDS[Math.round((((az % 360) + 360
 
 export interface Hud {
   top: HTMLElement;
+  /** The stage's one notice for what this screen does not draw on the flat map showing (Aditya, flat-states FIG 3); hidden when there is none. */
+  note: HTMLElement;
   observer: HTMLElement;
   update(f: FrameInfo): void;
 }
 
-export function buildHud(opts: { title: string; stage: Stage; state: Store<SharedState>; core: SkyCoreApi; lock?: LookLock; onBack(): void }): Hud {
+export function buildHud(opts: { title: string; moduleId?: string; stage: Stage; state: Store<SharedState>; core: SkyCoreApi; lock?: LookLock; onBack(): void }): Hud {
   const { stage, state, core } = opts;
 
   // ---- top-left: back and the place
@@ -44,6 +48,11 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
   const placeText = place.querySelector(".chip-text") as HTMLElement;
   // ARCHITECTURE 6.10 / Aditya: while the flat model is on and the disc is not the standard map, the pill says so, so a screenshot or a shared link shows the assumption
   const discTag = place.querySelector(".ds-pilltag") as HTMLElement;
+
+  // ---- the stage's notice for bodies this screen does not draw on this map
+  const noteText = el("span", {});
+  const note = el("div", { class: "fm-st-note", role: "status", hidden: "" }, el("span", { class: "fm-chip is-none", text: "Doesn\u2019t say" }), noteText);
+  const moduleBodies = opts.moduleId && opts.moduleId in FLAT_MODULE_BODIES ? FLAT_MODULE_BODIES[opts.moduleId as FlatModuleId] : null;
 
   // ---- compass tape
   // The scale is the lens's own: pixels per degree at the centre of the picture (core/lens.ts centrePxPerDeg), so a degree on the tape is a
@@ -105,7 +114,10 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
   }
   const poleText = el("span", { class: "ruler-pole-text" });
   const pole = el("span", { class: "ruler-pole" }, el("span", { class: "ruler-pole-line" }), poleText);
-  ruler.append(pole);
+  // the bi-polar map has a second centre (the other hemisphere's); the rectangle has none (D69, D70)
+  const poleText2 = el("span", { class: "ruler-pole-text" });
+  const pole2 = el("span", { class: "ruler-pole", hidden: "" }, el("span", { class: "ruler-pole-line" }), poleText2);
+  ruler.append(pole, pole2);
   ruler.hidden = true;
 
   // ---- readout card
@@ -151,6 +163,7 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
   let lastMeasure = 0;
   return {
     top,
+    note,
     observer,
     update(f) {
       const s = f.state;
@@ -187,6 +200,10 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
           whatIf.textContent = wi?.chip ?? "";
           whatIfLink.title = wi?.detail ?? "";
           dotEl.className = `tone-dot ${flat ? "tone-model-flat" : "tone-model-globe"}`;
+          const text = flat && moduleBodies ? stageNotice(mapId, moduleBodies) : null;
+          note.hidden = text === null;
+          note.classList.toggle("is-observer", isObs);
+          noteText.textContent = text ?? "";
         }
         if (isObs) {
           const az = ((s.look.azDeg % 360) + 360) % 360;
@@ -225,11 +242,25 @@ export function buildHud(opts: { title: string; stage: Stage; state: Store<Share
       };
       for (const m of marks) place1(m.alt, m.node);
       const flat = f.morph >= 0.5;
-      const poleAlt = flat ? core.flatAxisView(s.place, s.flat).altDeg : Math.abs(s.place.lat);
-      poleText.textContent = flat ? `Centre of the circles, ${poleAlt.toFixed(1)}°` : `Pole = your latitude, ${poleAlt.toFixed(1)}°`;
-      pole.classList.toggle("tone-model-flat", flat);
-      pole.classList.toggle("tone-model-globe", !flat);
-      place1(poleAlt, pole);
+      // the flat pivots as this map has them (core.flatAxes): one centre (monopole, plane), two (bi-polar: the observer's own hemisphere's first), none (the rectangle)
+      const axes = flat ? core.flatAxes(s.place, s.flat) : [];
+      const own = axes.length === 2 && s.place.lat < 0 ? axes[1]! : axes[0];
+      const other = axes.length === 2 ? (own === axes[0] ? axes[1]! : axes[0]!) : null;
+      const poleAlt = flat ? (own ? own.view.altDeg : null) : Math.abs(s.place.lat);
+      if (poleAlt === null) {
+        pole.hidden = true;
+      } else {
+        const two = axes.length === 2;
+        poleText.textContent = flat ? `${two ? (own!.pole === "north" ? "North centre" : "South centre") : "Centre of the circles"}, ${poleAlt.toFixed(1)}°` : `Pole = your latitude, ${poleAlt.toFixed(1)}°`;
+        pole.classList.toggle("tone-model-flat", flat);
+        pole.classList.toggle("tone-model-globe", !flat);
+        place1(poleAlt, pole);
+      }
+      if (other) {
+        poleText2.textContent = `${other.pole === "north" ? "North centre" : "South centre"}, ${other.view.altDeg.toFixed(1)}°`;
+        pole2.classList.add("tone-model-flat");
+        place1(other.view.altDeg, pole2);
+      } else pole2.hidden = true;
     },
   };
 }

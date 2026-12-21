@@ -1,10 +1,8 @@
 import type { DemoContext, DemoInstance, DemoModule, FrameInfo, PanelSection } from "../../contracts/app";
 import type { StarCatalogue } from "../../contracts/core";
 import { Matrix4, Vector3, Line, LineBasicMaterial, BufferGeometry, BufferAttribute, Sphere, Color } from "three";
-import { morphFrame, type MorphFrame } from "../../engine/morph";
 import { startOfLocalDay } from "../../core";
 import { StarSky } from "../../engine/starfield";
-import { observerFromFlatSky } from "../../engine/observer";
 import {
   DEFAULT_EXPOSURE_SECONDS,
   EXPOSURE_NOTE,
@@ -20,7 +18,8 @@ import {
 import { el } from "../../ui/dom";
 import { icon } from "../../ui/icons";
 import { currentSettings, setLabelPref } from "../../app/settings";
-import { discSection, flatParametersSection } from "../../app/shared";
+import { discSection, flatMapSelectorSection, flatParametersSection } from "../../app/shared";
+import { flatNoteControl, gateNow } from "../../app/flatGate";
 import { meta } from "./meta";
 
 /** The stars the viewer can ask to have named. The first key of a group carries the tag; the others get a ring. */
@@ -224,11 +223,13 @@ function create(ctx: DemoContext): DemoInstance {
         controls: [
           { type: "readout", id: "pred-globe", label: "Globe model predicts", value: "…", tone: "model-globe", hint: "The sky turns about the celestial pole, which stands as high above the horizon as your latitude." },
           { type: "readout", id: "pred-flat", label: "Flat model predicts", value: "…", tone: "model-flat", hint: "Every star circles one point above the centre of the disc." },
+          flatNoteControl(state, "star-trails"),
           { type: "readout", id: "polaris", label: "Polaris altitude", value: "…", hint: "Degrees above the horizon. Negative means below it." },
           { type: "readout", id: "sigma", label: "Sigma Octantis altitude", value: "…" },
         ],
       },
       discSection(state, ctx.panel, { observer: true }),
+      flatMapSelectorSection(state),
       flatParametersSection(state, core, ["starApexHeightKm", "starSurface"], "Flat model: star dome"),
     ];
   };
@@ -265,14 +266,26 @@ function create(ctx: DemoContext): DemoInstance {
               out.set(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).multiplyScalar(OBS_R * 0.98);
               return true;
             }
+            // the star's own point on this map; on the rectangle the east-west copy nearest the observer (D70)
             const w = core.flatStarPosition(ra, dec, f.epochMs, f.state.flat);
-            out.set(w[0], w[1], w[2]).applyMatrix4(flatM);
+            out.set(stage.foldToObserver?.(w[0], p.lat, p.lon) ?? w[0], w[1], w[2]).applyMatrix4(flatM);
             return out.y > 0.0004;
           },
         });
       }
     }
   }
+
+  /** The flat prediction in words, for the map showing (D69, D70): one centre, two (the observer's own first) or none, where the stars drift west along their parallels. */
+  const flatCentres = (f: FrameInfo): string => {
+    const g = gateNow(f.state, "stars");
+    const axes = core.flatAxes(f.state.place, f.state.flat);
+    const say = (a: { pole: "north" | "south"; view: { altDeg: number; azDeg: number } }): string => `${axes.length === 2 ? `${a.pole} centre ` : "centre "}${a.view.altDeg.toFixed(1)}° up, ${azName(a.view.azDeg)}`;
+    if (!g.shows) return "This model doesn\u2019t say";
+    if (axes.length === 0) return "no centre: the stars drift west along their parallels";
+    const own = axes.length === 2 && f.state.place.lat < 0 ? [axes[1]!, axes[0]!] : axes;
+    return own.map(say).join(" · ");
+  };
 
   const azName = (az: number): string => ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round((((az % 360) + 360) % 360) / 45) % 8]!;
 
@@ -295,7 +308,7 @@ function create(ctx: DemoContext): DemoInstance {
   const rayColour = new Color();
   const rays: Ray[] = [];
   let lastMorph = 0;
-  const rayFrame: MorphFrame = { position: { x: 0, y: 0, z: 0 }, east: { x: 0, y: 0, z: 0 }, north: { x: 0, y: 0, z: 0 }, up: { x: 0, y: 0, z: 0 } };
+  const rayPin = { x: 0, y: 0, z: 0 };
 
   function setupRays(): void {
     for (const [key, starKey, text, detail] of [
@@ -357,7 +370,7 @@ function create(ctx: DemoContext): DemoInstance {
     if (!cat) return;
     const outside = f.mode === "outside" || f.mode === "transition";
     const p = f.state.place;
-    const pinF = morphFrame(p.lat, p.lon, f.morph, rayFrame, stage.discScale ?? 1).position;
+    const pinF = stage.surfacePoint?.(p.lat, p.lon, f.morph, rayPin) ?? rayPin;
     const m = f.morph;
     lastMorph = m;
     const gm = core.gmstDeg(f.epochMs);
@@ -378,10 +391,11 @@ function create(ctx: DemoContext): DemoInstance {
       const dG = core.globePoint(pr.decDeg, pr.raDeg - gm);
       // flat: the star's own point above the disc
       const w = core.flatStarPosition(ra, dec, f.epochMs, f.state.flat);
+      const wx = stage.foldToObserver?.(w[0], p.lat, p.lon) ?? w[0]; // the ray is a view from the pin: the nearest east-west copy on the rectangle
       const gx = pinF.x + dG[0] * RAY_LEN;
       const gy = pinF.y + dG[1] * RAY_LEN;
       const gz = pinF.z + dG[2] * RAY_LEN;
-      const ex = gx + (w[0] - gx) * m;
+      const ex = gx + (wx - gx) * m;
       const ey = gy + (w[1] - gy) * m;
       const ez = gz + (w[2] - gz) * m;
       r.pos[0] = pinF.x;
@@ -441,7 +455,7 @@ function create(ctx: DemoContext): DemoInstance {
         sky.setPrecession(core.precessionMatrix(f.epochMs));
       }
       const p = f.state.place;
-      observerFromFlatSky(p.lat, p.lon, 0, flatM, stage.discScale ?? 1);
+      stage.observerFlatMatrix?.(p.lat, p.lon, flatM);
       updateRays(f);
 
       const now = performance.now();
@@ -454,8 +468,7 @@ function create(ctx: DemoContext): DemoInstance {
       const lat = p.lat;
       const pole = Math.abs(lat);
       ctx.panel.update("pred-globe", { value: `pole ${pole.toFixed(1)}° up, due ${lat >= 0 ? "north" : "south"}` });
-      const axis = core.flatAxisView(p, f.state.flat);
-      ctx.panel.update("pred-flat", { value: `centre ${axis.altDeg.toFixed(1)}° up, ${azName(axis.azDeg)}` });
+      ctx.panel.update("pred-flat", { value: flatCentres(f) });
       const pol = cat.named.find((n) => n.key === "polaris");
       const sig = cat.named.find((n) => n.key === "sigma-octantis");
       const line = (n: typeof pol): string => {

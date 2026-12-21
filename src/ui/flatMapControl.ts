@@ -8,7 +8,7 @@ import { flatMapSvg } from "./flatMapIcons";
 
 /**
  * The flat-map selector (ARCHITECTURE 6.11, design docs/design/flat-map.html): one shared setting, four radio cards.
- *   - `flatMapSection`: the panel section "Flat map" for the screens that draw on the chosen map (meta.flatMaps).
+ *   - `flatMapSection`: the panel section "Flat map" in every demo (round 2).
  *   - `buildFlatMapRow`: the Settings sheet's row (View group, after Default lens).
  * Both read and write the same value through the binding (app/flatModel.ts), so they stay in step. Text only through textContent; the drawings are parsed static SVG.
  */
@@ -17,7 +17,7 @@ export const FLAT_MAP_TITLE = "Flat map";
 const ONLY_FLAT = "Used by the flat model only. The globe model does not depend on it.";
 /** Round 1: only Flight paths draws on the chosen map. Said plainly, so a person never wonders why another demo still shows the disc. */
 export const FLAT_MAP_INTRO =
-  "The flat model has more than one published map. This picks the one the flat side uses. It does not change the globe model. Flight paths uses it; the other demos still draw the monopole disc.";
+  "The flat model has more than one published map. This picks the one the flat side uses in every demo. It does not change the globe model.";
 /** The Methods page's section on the flat maps. (A test pins this to the page's own id; importing it here would put the whole Methods text in the app bundle.) */
 export const FLAT_MAPS_ANCHOR = "flat-maps";
 export const METHODS_FLAT_MAPS_HREF = `${METHODS_HREF}#${FLAT_MAPS_ANCHOR}`;
