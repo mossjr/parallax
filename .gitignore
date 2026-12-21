@@ -10,3 +10,5 @@ dist/
 # Owner-private patterns for scripts/check-public-safe.sh (never commit)
 .public-safe-extra
 release/
+
+__pycache__/

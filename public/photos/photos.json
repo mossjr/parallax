@@ -985,5 +985,97 @@
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:First_photograph_of_Earth_from_space_24_October_1946.jpg",
     "verifiedOn": "2026-12-18",
     "modifications": "Resized from 1440x1138 to 1440x1138 and recompressed as JPEG (185 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
+  },
+  {
+    "id": "cyclone-katrina",
+    "demo": "cyclones",
+    "kind": "cyclone-satellite",
+    "file": "cyclone-katrina.jpg",
+    "width": 844,
+    "height": 1125,
+    "caption": "Hurricane Katrina over the Gulf of Mexico on 28 August 2005, the day it reached its peak of 150 knots in the National Hurricane Center's report. A MODIS satellite image from NASA Worldview. Northern Hemisphere: seen from above, the cloud bands turn counter-clockwise, as the agencies record for storms north of the equator.",
+    "place": "Gulf of Mexico",
+    "cyclone": {
+      "stormId": "katrina",
+      "hemisphere": "north",
+      "spin": "counter-clockwise",
+      "instrument": "MODIS imagery, NASA Worldview",
+      "taken": "2005-08-28"
+    },
+    "author": "NASA",
+    "licence": "Public domain",
+    "licenceUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Katrina_2005-08-28_1700Z.jpg",
+    "verifiedOn": "2026-12-22",
+    "modifications": "Resized from 5400x7200 to 844x1125 and recompressed as JPEG (167 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
+  },
+  {
+    "id": "cyclone-yasi",
+    "demo": "cyclones",
+    "kind": "cyclone-satellite",
+    "file": "cyclone-yasi.jpg",
+    "width": 1090,
+    "height": 1409,
+    "caption": "Severe Tropical Cyclone Yasi approaching Queensland, Australia, on 2 February 2011 (the file page's wording). An Aqua MODIS image from NASA Worldview. Southern Hemisphere: seen from above, the cloud bands turn clockwise, as the agencies record for storms south of the equator.",
+    "place": "Coral Sea, off Queensland",
+    "cyclone": {
+      "stormId": "yasi",
+      "hemisphere": "south",
+      "spin": "clockwise",
+      "instrument": "Aqua MODIS, NASA Worldview",
+      "taken": "2011-02-02"
+    },
+    "author": "NASA/Aqua-MODIS",
+    "licence": "Public domain",
+    "licenceUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Yasi_2011-02-02_0335Z.jpg",
+    "verifiedOn": "2026-12-22",
+    "modifications": "Resized from 5800x7500 to 1090x1409 and recompressed as JPEG (194 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
+  },
+  {
+    "id": "cyclone-catarina",
+    "demo": "cyclones",
+    "kind": "cyclone-satellite",
+    "file": "cyclone-catarina.jpg",
+    "width": 844,
+    "height": 1097,
+    "caption": "The rare South Atlantic cyclone off the coast of Santa Catarina and Rio Grande do Sul, Brazil, on 27 March 2004, in a true-colour image from the MODIS instrument on NASA's Aqua satellite. The file page notes that the National Hurricane Center estimated a Category 1 hurricane and that Brazilian scientists estimated weaker winds. Southern Hemisphere: seen from above, the cloud bands turn clockwise.",
+    "place": "South Atlantic, off southern Brazil",
+    "cyclone": {
+      "stormId": "catarina",
+      "hemisphere": "south",
+      "spin": "clockwise",
+      "instrument": "Aqua MODIS, NASA MODIS Rapid Response Team",
+      "taken": "2004-03-27"
+    },
+    "author": "Jeff Schmaltz, MODIS Rapid Response Team, NASA/GSFC",
+    "licence": "Public domain",
+    "licenceUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Catarina_2004-03-27_1630Z.jpg",
+    "verifiedOn": "2026-12-22",
+    "modifications": "Resized from 4000x5200 to 844x1097 and recompressed as JPEG (196 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
+  },
+  {
+    "id": "cyclone-haiyan",
+    "demo": "cyclones",
+    "kind": "cyclone-satellite",
+    "file": "cyclone-haiyan.jpg",
+    "width": 1239,
+    "height": 1593,
+    "caption": "Typhoon Haiyan (Yolanda in the Philippines) on 7 November 2013, approaching the Philippines near its peak intensity, as the file page puts it. A greyscale Terra MODIS image from NASA Worldview, with coastlines drawn over the islands. Northern Hemisphere: seen from above, the cloud bands turn counter-clockwise.",
+    "place": "Western North Pacific, east of the Philippines",
+    "cyclone": {
+      "stormId": "haiyan",
+      "hemisphere": "north",
+      "spin": "counter-clockwise",
+      "instrument": "Terra MODIS, NASA Worldview",
+      "taken": "2013-11-07"
+    },
+    "author": "MODIS Imagery from NASA's Terra Satellite",
+    "licence": "Public domain",
+    "licenceUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Haiyan_2013-11-07_1350Z.jpg",
+    "verifiedOn": "2026-12-22",
+    "modifications": "Resized from 3500x4500 to 1239x1593 and recompressed as JPEG (182 KB). Camera metadata (EXIF, XMP, IPTC) removed. No other changes."
   }
 ]

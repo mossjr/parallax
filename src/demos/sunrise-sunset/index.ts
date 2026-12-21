@@ -13,6 +13,7 @@ import { morphFrame } from "../../engine/morph";
 import { StarSky } from "../../engine/starfield";
 import { SunSprite } from "../../engine/sun";
 import { meta } from "./meta";
+import { createAnalemma } from "./analemma";
 
 const R_KM = 6371.0088;
 const DEG = Math.PI / 180;
@@ -66,6 +67,7 @@ function create(ctx: DemoContext): DemoInstance {
   const vS = new THREE.Vector3();
 
   const tz = (): string => state.get().place.timezone ?? "UTC";
+  const analemma = createAnalemma(ctx);
 
   const sections = (): PanelSection[] => {
     const s = state.get();
@@ -156,6 +158,7 @@ function create(ctx: DemoContext): DemoInstance {
           },
         ],
       },
+      analemma.section(),
       labelsSection(),
       discSection(state, ctx.panel, { observer: true, lit: { controlId: "p-light-r", baseHint: lightRadiusHint(core.DEFAULT_FLAT_PARAMS.lightRadiusKm) } }),
       flatMapSelectorSection(state),
@@ -504,11 +507,13 @@ function create(ctx: DemoContext): DemoInstance {
       sky.glow = !flatModel ? Math.exp(-(((globeSun.altDeg - 1) / 7) ** 2)) * 0.95 : gLit.shows ? Math.max(0, 1 - Math.abs(margin - 0.03) / 0.08) * 0.9 : gSun.shows ? Math.exp(-(((flatSun.altDeg - 1) / 7) ** 2)) * 0.95 : 0;
       stars.setDim(Math.pow(day, 0.6));
       updateMarkers(f);
+      analemma.update(f);
 
       const now = performance.now();
       if (now - lastText < 250) return;
       lastText = now;
       events(p, f.epochMs, s.flat);
+      analemma.updateText(f);
       ctx.panel.update("play", { label: s.time.playing ? "Pause" : "Play the day" });
       ctx.panel.update("when", { value: f.epochMs });
       const gl = gEv!;
