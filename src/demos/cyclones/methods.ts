@@ -53,7 +53,7 @@ export const methods: MethodsBlock = {
   ],
   maths: {
     plain:
-      "Each parcel of air is a point on a sphere with a velocity relative to the ground. The ground turns, so the parcel's path relative to the ground curves: that is the Coriolis effect, and it is exactly a turn of the velocity about the local vertical at a rate f. Seen from space (the Space view) the same air goes nearly straight and the ground turns under it. Both views come from one calculation; the Reference control only moves the camera.",
+      "Each parcel of air is a point on a sphere with a velocity relative to the ground. The ground turns, so the parcel's path relative to the ground curves: that is the Coriolis effect, and it is exactly a turn of the velocity about the local vertical at a rate f. The Reference control only moves the camera: in the Space view the globe turns in front of you, and the air is still drawn as it moves over the ground, so the storms look the same in both views, as weather satellites see them.",
     formulas: [
       { label: "Coriolis parameter", text: "f = 2 Ω sin(latitude)", where: `Ω is the ground's spin, ${OMEGA_RAD_S.toExponential(4)} rad/s for the Earth; f is positive in the north (the air turns right), negative in the south, zero on the equator` },
       { label: "Motion of a parcel in the ground's frame", text: "dw/dt = −f (p × w) − γ w − (dΩ/dt × p) − ∇Φ", where: "p is the parcel's position (a unit vector), w its velocity relative to the ground, γ the friction, dΩ/dt the change of the spin while you spin the globe, Φ the storm seed's pressure bowl. The first term is exact: it turns w about p" },
