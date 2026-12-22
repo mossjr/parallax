@@ -60,7 +60,7 @@ function create(ctx: DemoContext): DemoInstance {
   const backdrop = new SpaceBackdrop();
   const arrows = new OutwardArrows();
 
-  let mode: SimMode = "snow";
+  let mode: SimMode = "reality"; // Snow globe is switched off (Kyle 2026-12-22); the code stays for a later return
   let reference: Reference = "space";
   let paused = false;
   let showPush = false;
@@ -106,7 +106,7 @@ function create(ctx: DemoContext): DemoInstance {
 
   const setStageText = (): void => {
     const ground = onDisc() ? "disc" : "globe";
-    legendText.textContent = `Streaks are air. Longer and brighter means faster, as seen from ${reference === "space" ? "space" : "the ground"}.`;
+    legendText.textContent = "Streaks are air moving over the ground. Longer and brighter means faster.";
     legendNote.hidden = mode === "snow";
     hint.textContent = mode === "snow" ? `Drag or flick to spin${onDisc() ? " (left or right)" : ""} \u00b7 Right-drag to look around \u00b7 Scroll to zoom` : `Click to drop a storm \u00b7 Drag to look around \u00b7 Scroll to zoom`;
     void ground;
@@ -433,7 +433,7 @@ function create(ctx: DemoContext): DemoInstance {
     panel.update("sa-mode", { label: `What the ${thing} does` });
     panel.update("sa-stop", { label: `Stop the ${thing}` });
     panel.update("sa-day", { hint: `How fast the ${thing} turns. A day is 24 hours of Earth time whichever you choose.` });
-    show("sa-mode", can);
+    show("sa-mode", false); // Snow globe off: one mode, so no mode switch
     show("sa-mode-hint", can);
     show("sa-disc", can && d && reality);
     show("sa-ref", can);
@@ -457,7 +457,7 @@ function create(ctx: DemoContext): DemoInstance {
     // Reference is the same frame when nothing turns
     const sameFrame = d && reality && !sim.cfg.discSpinning;
     panel.update("sa-ref", { disabled: sameFrame });
-    refHint.set(sameFrame ? "Space and Earth are the same frame when nothing turns." : reference === "space" ? "You float beside the Earth. The globe turns, and moving air keeps its heading while the ground turns under it." : "You ride with the ground. The ground holds still, and the same air curves.");
+    refHint.set(sameFrame ? "Space and Earth are the same frame when nothing turns." : reference === "space" ? "You float beside the Earth and watch it turn. The air is still drawn as it moves over the ground, so the storms are the same as in the Earth view, the way weather satellites see them." : "You ride with the ground. The ground holds still and the storms turn in place.");
     earthNote.set("In the Earth view the ground holds still while you spin it, so only the air moves.");
     modeHint.set(
       !can ? "This model doesn\u2019t say."
@@ -587,8 +587,9 @@ function create(ctx: DemoContext): DemoInstance {
       stage.layers.earth.userData["dayNight"] = false;
       stage.setPinVisible?.(false);
       state.set({ view: "outside", pickMode: false });
-      reference = "space";
-      mode = "snow";
+      reference = "earth";
+      mode = "reality";
+      sim.cfg.mode = "reality";
       rebuild();
       paintPresetCard();
     },
@@ -622,7 +623,7 @@ function create(ctx: DemoContext): DemoInstance {
         }
         sampleAcc += step;
         if (sampleAcc >= SAMPLE_DT) { sampleAcc = 0; layer.commit(sim.ground.Q); }
-        layer.prepare(sim.ground.Q, space());
+        layer.prepare(sim.ground.Q, false); // trails always relative to the ground: the Reference moves only the camera (Kyle 2026-12-22)
         measureAcc += step;
         if (measureAcc >= MEASURE_EVERY_S) { measureAcc = 0; sim.measure(); }
         // seeds
