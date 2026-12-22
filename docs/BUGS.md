@@ -688,3 +688,13 @@ Supersedes b4d8cf9. Muted, silent sink asserted true; 1440 x 900 and 375 x 667; 
 - AN-3 fixed: the Height readout switches to the new place's range within 0.6 s of a place change (London 8 to 50 deg, matching the oracle), while the camera is still in transition. The sky figure itself still appears only when the camera lands (about 10 s in software GL; mode transition then observer), max alt diff 0.001 deg; unchanged by design.
 - Regression: the 8 demos (incl. cyclones, now on main) at both sizes, 1 panel, no overflow, 0 errors. Flat maps still match sky.py to 0.002 deg (monopole, plane, periodic); Bi-polar draws nothing and says "This model doesn't say".
 - Not run: real touch, real GPU frame rate, fisheye lens, Satellite map, keyboard use.
+
+## Regression PASS: main f627aea (Spinning air: Snow globe off, Reference moves only the camera), 2026-12-22
+Muted, silent sink asserted true; 1440 x 900, 375 x 667, reduced motion; no console errors.
+- Gates: typecheck 0, 1,714/1,714 tests (122 files), build, public-safe, credits (48 photos), gitleaks clean.
+- No mode switch: the "What the globe does" group (Snow globe | Spin at Earth's rate), the "Give the surface a push" arrows and the snow wording are all in the DOM but hidden; no visible "Snow globe", "Simulate reality", "Stop the globe", bearing or friction text at either size; Methods has 0 mentions of Snow globe, Simulate reality, drag or flick; anchors resolve; verdict-word scan clean. Reference defaults to Earth.
+- Space vs Earth show the same storms: with a Katrina seed and the sim paused, the trail LineSegments (216,000 floats), the air parcels and the storm mesh buffers are identical in Space and Earth (sums and world matrices equal); only the star sky and the camera differ. The Space camera still turns with the day (0.23 rad/s on this slow renderer against 0.26 expected), the Earth camera holds 0.0000 rad over 3 s. The Space hint reads "the storms are the same as in the Earth view".
+- Drag looks around and drops no seed; a click drops one (26.8 N, 100.5 W); the Storms on record chips place Katrina (24.8 N, 76.6 W) and Yasi (13.2 S, 169.9 E, f -3.3e-5).
+- 375 px: no overflow, Space hint wraps, no snow controls. 8 demos at both sizes: 1 panel, no overflow, 0 errors.
+- Info: in reduced-motion the Space camera still turns with the sim day (azimuth -0.82, -1.10, -1.37 rad at 1.2 s steps); I treat that as the content (the day), not a decoration, but it is not frozen.
+- Not run: real touch, real GPU fps, audible output, the Satellite map, keyboard-only.
