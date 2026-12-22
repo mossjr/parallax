@@ -15,6 +15,22 @@ import { SunSprite } from "../../engine/sun";
 import { meta } from "./meta";
 import { createAnalemma } from "./analemma";
 
+const DAY_MS = 86_400_000;
+/** Whole days since 1 January (UTC) of the instant's year: the date slider's position. Moving it shifts the instant by whole days. */
+export function dayOfYear(ms: number): number {
+  const y = new Date(ms).getUTCFullYear();
+  return Math.floor((ms - Date.UTC(y, 0, 1)) / DAY_MS);
+}
+/** The slider's label: the local date the slider position stands for (e.g. "22 Dec"). */
+export function fmtDayOfYear(ms: number, v: number, timeZone: string): string {
+  const at = ms + (Math.round(v) - dayOfYear(ms)) * DAY_MS;
+  try {
+    return new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", timeZone }).format(at);
+  } catch {
+    return new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short" }).format(at);
+  }
+}
+
 const R_KM = 6371.0088;
 const DEG = Math.PI / 180;
 const OBS_R = 50;
@@ -86,6 +102,23 @@ function create(ctx: DemoContext): DemoInstance {
             value: s.time.epochMs,
             timeZone: tz(),
             onChange: (ms) => state.set({ time: { ...state.get().time, epochMs: ms, playing: false } }),
+          },
+          {
+            // the date through the year, in whole days, so the clock time stays put (standard time: what the analemma uses)
+            type: "slider",
+            id: "doy",
+            label: "Date through the year",
+            hint: "Slide through the year without changing the time of day. With the analemma on, watch the Sun move along the figure of eight.",
+            min: 0,
+            max: 365,
+            step: 1,
+            value: dayOfYear(s.time.epochMs),
+            format: (v) => fmtDayOfYear(state.get().time.epochMs, v, tz()),
+            onChange: (v) => {
+              const t = state.get().time;
+              const shift = Math.round(v) - dayOfYear(t.epochMs);
+              if (shift !== 0) state.set({ time: { ...t, epochMs: t.epochMs + shift * DAY_MS, playing: false } });
+            },
           },
           {
             type: "button",
@@ -516,6 +549,7 @@ function create(ctx: DemoContext): DemoInstance {
       analemma.updateText(f);
       ctx.panel.update("play", { label: s.time.playing ? "Pause" : "Play the day" });
       ctx.panel.update("when", { value: f.epochMs });
+      ctx.panel.update("doy", { value: dayOfYear(f.epochMs) });
       const gl = gEv!;
       const fl = fEv!;
       ctx.panel.update("g-rise", { value: gl.state === "normal" || gl.sunrise ? clock(gl.sunrise) : gl.state === "midnight-sun" ? "sun stays up" : "sun stays down" });
