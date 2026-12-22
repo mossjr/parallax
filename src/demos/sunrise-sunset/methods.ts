@@ -25,7 +25,7 @@ export const methods: MethodsBlock = {
       sources: ["nasa-sun-fact"],
     },
     {
-      text: "The Analemma toggle plots the Sun's position at one clock time on days spread through a year (every 4 days, 92 points). The Sun's apparent position and the equation of time are Meeus's series for the Sun (chapters 25 and 27), the same Sun as above, evaluated for each day. The clock is a fixed offset from UTC, local mean time, so there is no daylight-saving jump and the only things that move the dot are the equation of time (east and west) and the declination (north and south), which together draw a figure 8.",
+      text: "The Analemma toggle plots the Sun's position at one clock time on days spread through a year (every 4 days, 92 points). The Sun's apparent position and the equation of time are Meeus's series for the Sun (chapter 25) and his equation of time (chapter 28), the same Sun as above, evaluated for each day. The clock is a fixed offset from UTC (the place's standard time), so there is no daylight-saving jump and the only things that move the dot are the equation of time (east and west) and the declination (north and south), which together draw a figure 8.",
       sources: ["an-method", "meeus-aa"],
     },
     {
@@ -132,7 +132,7 @@ export const methods: MethodsBlock = {
     formulas: [
       DISC_SCALE_FORMULA,
       { label: "Globe: height of the Sun", text: "sin(alt) = sin φ · sin δ + cos φ · cos δ · cos H", where: "φ latitude, δ the Sun's declination, H its hour angle" },
-      { label: "Analemma: equation of time", text: "E = L₀ − 0.0057183° − α + Δψ · cos ε", where: "apparent minus mean solar time; L₀ the Sun's mean longitude, α its apparent right ascension, Δψ the nutation in longitude, ε the obliquity. Meeus, ch. 27, formula 27.1. Each dot is the Sun's height and direction (formula above) at one clock time on one day" },
+      { label: "Analemma: equation of time", text: "E = L₀ − 0.0057183° − α + Δψ · cos ε", where: "apparent minus mean solar time; L₀ the Sun's mean longitude, α its apparent right ascension, Δψ the nutation in longitude, ε the obliquity. Meeus, ch. 28, formula 28.1. Each dot is the Sun's height and direction (formula above) at one clock time on one day" },
       { label: "Globe: sunrise and sunset", text: `alt = ${SUN_RISE_SET_ALT_DEG}°`, where: "Sun's radius 16′ plus standard refraction 34′. Meeus, ch. 15" },
       { label: "Flat: straight-line distance across the disc", text: "g = |P_you − P_sun| on the map, in km", where: "positions on the azimuthal equidistant map centred on the North Pole, true distances from the pole" },
       { label: "Flat: the Sun's height above your horizon", text: "elevation = atan(h / g)", where: "h is the Sun's height above the disc, g the ground distance" },
