@@ -4,8 +4,8 @@
 import type { FlatModelId } from "../contracts/core";
 import { parseFlatModel } from "./flat-models";
 
-export type FlatBody = "map" | "distances" | "sun" | "moon" | "moon-face" | "stars" | "lit-area" | "eclipse-shadow" | "cyclone-cause" | "air-stationary" | "air-spinning" | "sun-season" | "moon-tilt" | "moon-axis" | "eclipse-rarity";
-export type FlatModuleId = "flights" | "star-trails" | "sunrise-sunset" | "moon-face" | "lunar-eclipse" | "title" | "cyclones" | "relative";
+export type FlatBody = "map" | "distances" | "sun" | "moon" | "moon-face" | "stars" | "lit-area" | "eclipse-shadow" | "cyclone-cause" | "air-stationary" | "air-spinning" | "sun-season" | "moon-tilt" | "moon-axis" | "eclipse-rarity" | "fall-cause" | "air-stays" | "spin-push";
+export type FlatModuleId = "flights" | "star-trails" | "sunrise-sunset" | "moon-face" | "lunar-eclipse" | "title" | "cyclones" | "relative" | "flyoff";
 /** The bodies each module reads from the flat side. */
 export const FLAT_MODULE_BODIES: Readonly<Record<FlatModuleId, readonly FlatBody[]>> = Object.freeze({
   flights: ["map", "distances"],
@@ -14,6 +14,7 @@ export const FLAT_MODULE_BODIES: Readonly<Record<FlatModuleId, readonly FlatBody
   "moon-face": ["map", "moon", "moon-face", "sun"],
   "lunar-eclipse": ["map", "sun", "moon", "eclipse-shadow"],
   title: ["map"],
+  flyoff: ["map", "fall-cause", "air-stays", "spin-push"],
   cyclones: ["map", "cyclone-cause", "air-stationary", "air-spinning"],
   relative: ["map", "sun", "moon", "sun-season", "moon-tilt", "moon-axis", "eclipse-rarity"],
 });
@@ -30,6 +31,16 @@ const stated = (claims: string[], notStated?: string): FlatSupport => ({ status:
 const whatIf = (label: string, rule: string, claims?: string[]): FlatSupport => ({ status: "what-if", label, rule, ...(claims ? { claims } : {}) });
 const doesntSay = (why: string): FlatSupport => ({ status: "not-stated", why });
 
+/** Demo 9 (ARCHITECTURE 6.13.6). The wiki's accounts of falling (an upward acceleration of the Earth, or on the Davis model a finite pull) and of the air staying are about "the Earth" and "finite earth models"; they name no map, so they are stated once for every layout. The infinite plane has no edge to keep the air in. No source says a disc turns: the push of a turning disc is a what-if, on the monopole and the plane only (D85). */
+const FALL_CAUSE = ["flyoff.flat.ua", "flyoff.flat.ua.word", "flyoff.flat.ua.weight", "flyoff.flat.ua.moving", "flyoff.flat.terminal"];
+const FALL_CAUSE_NOT_STATED = "any calculation beyond the 9.8 m/s^2: the page gives no account of what the Earth pushes against or how the push reaches each object; the density and buoyancy it mentions concern scale readings, not falling";
+const AIR_FINITE = ["flyoff.flat.contain", "flyoff.flat.contain.def", "flyoff.flat.contain.lip"];
+const AIR_FINITE_NOT_STATED = "which of the three ideas holds (the wiki lists them as ideas), and the rate at which the air thins";
+const AIR_INFINITE = ["flyoff.flat.infinite"];
+const AIR_INFINITE_NOT_STATED = "how the air thins with height; the wiki says only that an infinite earth has nothing for the air to fall off";
+const SPIN_PUSH_LABEL = "the disc turning about its centre, once a sidereal day: a push along the ground, away from the centre, of omega^2 r";
+const SPIN_PUSH_RULE = "rotating-frame arithmetic on the disc (no source says it turns)";
+const NO_SPIN_PUSH = (m: string): string => `No source gives a turn, a rotation centre or an outward push on the ${m}.`;
 /** Demo 8 (ARCHITECTURE 6.12.7). The Flat Earth Society's wiki states a cause for the spin of cyclones, in words, and states that the Earth is not rotating (claims in cyclone-sources.ts). It gives no calculation. The air drawn on the disc is ours. */
 const CYCLONE_CAUSE = ["cyclone.flat.directions", "cyclone.flat.cause", "cyclone.flat.counter", "cyclone.flat.vortex"];
 const CYCLONE_CAUSE_NOT_STATED = "any calculation: the page gives no equation, speed or latitude rule";
@@ -60,6 +71,9 @@ export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody
     stars: stated(["flat.mono.stars.height", "flat.mono.stars.rate"]),
     "lit-area": whatIf("a lit circle of 14,153 km x k (12-hour equator day)", "lit circle"),
     "eclipse-shadow": doesntSay("The sources state no shadow geometry for an eclipse."),
+    "fall-cause": stated(FALL_CAUSE, FALL_CAUSE_NOT_STATED),
+    "air-stays": stated(AIR_FINITE, AIR_FINITE_NOT_STATED),
+    "spin-push": whatIf(SPIN_PUSH_LABEL, SPIN_PUSH_RULE),
     "cyclone-cause": stated(CYCLONE_CAUSE, CYCLONE_CAUSE_NOT_STATED),
     "air-stationary": stated(STATIONARY, STATIONARY_NOT_STATED),
     "air-spinning": whatIf(SPINNING_LABEL, SPINNING_RULE),
@@ -77,6 +91,9 @@ export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody
     stars: stated(["flat.bipolar.centres.stars", "flat.bipolar.centres.wiki"], "the stars' height"),
     "lit-area": doesntSay("The wiki gives a figure-eight light area at the equinox only."),
     "eclipse-shadow": doesntSay("The sources state no shadow geometry for an eclipse."),
+    "fall-cause": stated(FALL_CAUSE, FALL_CAUSE_NOT_STATED),
+    "air-stays": stated(AIR_FINITE, AIR_FINITE_NOT_STATED),
+    "spin-push": doesntSay(NO_SPIN_PUSH("bi-polar map")),
     "cyclone-cause": doesntSay(NO_CYCLONES("bi-polar map")),
     "air-stationary": doesntSay(NO_CYCLONES("bi-polar map")),
     "air-spinning": doesntSay(NO_CYCLONES("bi-polar map")),
@@ -94,6 +111,9 @@ export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody
     stars: whatIf(SUBPOINT_LABEL, SUBPOINT, ["flat.pacman.teleport"]),
     "lit-area": doesntSay("No source gives a lit area on this model."),
     "eclipse-shadow": doesntSay("The sources state no shadow geometry for an eclipse."),
+    "fall-cause": stated(FALL_CAUSE, FALL_CAUSE_NOT_STATED),
+    "air-stays": stated(AIR_FINITE, AIR_FINITE_NOT_STATED),
+    "spin-push": doesntSay(NO_SPIN_PUSH("wrap-around map")),
     "cyclone-cause": doesntSay(NO_CYCLONES("wrap-around map")),
     "air-stationary": doesntSay(NO_CYCLONES("wrap-around map")),
     "air-spinning": doesntSay(NO_CYCLONES("wrap-around map")),
@@ -111,6 +131,9 @@ export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody
     stars: whatIf(SUBPOINT_LABEL, SUBPOINT, ["flat.plane.sentence"]),
     "lit-area": doesntSay("No source gives a lit area on this model."),
     "eclipse-shadow": doesntSay("The sources state no shadow geometry for an eclipse."),
+    "fall-cause": stated(FALL_CAUSE.concat(["flyoff.flat.davis"]), FALL_CAUSE_NOT_STATED),
+    "air-stays": stated(AIR_INFINITE, AIR_INFINITE_NOT_STATED),
+    "spin-push": whatIf(SPIN_PUSH_LABEL, SPIN_PUSH_RULE, ["flat.plane.sentence"]),
     "cyclone-cause": stated(CYCLONE_CAUSE.concat([]), CYCLONE_CAUSE_NOT_STATED),
     "air-stationary": stated(STATIONARY.concat(["flat.plane.sentence"]), STATIONARY_NOT_STATED),
     "air-spinning": whatIf(SPINNING_LABEL, SPINNING_RULE, ["flat.plane.sentence"]),

@@ -14,6 +14,7 @@ const BODY_NAMES: Readonly<Record<FlatBody, string>> = Object.freeze({
   map: "the map", distances: "distances", sun: "the Sun", moon: "the Moon", "moon-face": "the Moon's face", stars: "the stars", "lit-area": "the lit area", "eclipse-shadow": "the eclipse shadow",
   "cyclone-cause": "the cause of the spin", "air-stationary": "the air on a disc that is not turning", "air-spinning": "the air on a disc that turns",
   "sun-season": "the Sun's path through the year", "moon-tilt": "the tilt of the Moon's path", "moon-axis": "the Moon's axis", "eclipse-rarity": "why eclipses are rare",
+  "fall-cause": "why things fall", "air-stays": "why the air stays", "spin-push": "the push from a turning disc",
 });
 const OTHER_MAPS: readonly FlatModelId[] = Object.freeze(["bipolar", "periodic", "plane"]);
 

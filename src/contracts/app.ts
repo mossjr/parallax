@@ -134,6 +134,8 @@ export interface PanelSection {
   icon: IconName;
   collapsible?: boolean;
   defaultOpen?: boolean;
+  /** Demo 9. Called after the section opens or closes, by the person or by `setSectionOpen` (a screen whose sections are one accordion with a tab strip keeps the two in step). */
+  onToggle?(open: boolean): void;
   controls: Control[];
 }
 
