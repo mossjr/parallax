@@ -114,6 +114,7 @@ function create(ctx: DemoContext): DemoInstance {
   const handleF = stage.addInset({ scene: fv.scene, camera: fv.camera, rect: () => (box.w > 4 && isFlat() ? box : null) });
   scope.onDispose(() => { handle.dispose(); handleF.dispose(); rs.dispose(); fv.dispose(); arcSet.dispose(); fArcs.dispose(); chips.dispose(); });
   let dirty = true;
+  let frameTick = 0;
   const markDirty = (): void => { dirty = true; handle.invalidate(); handleF.invalidate(); };
 
   const measure = (): void => {
@@ -123,9 +124,12 @@ function create(ctx: DemoContext): DemoInstance {
     const x1 = phone ? w : w - panelW - 2 * margin;
     let reserve = 0;
     if (phone) { const p = document.querySelector(".panel"); reserve = p ? Math.max(120, h - p.getBoundingClientRect().top + 4) : 300; }
-    box = { x: 0, y: 0, w: Math.max(160, x1), h: Math.max(160, h - reserve) };
+    const nb = { x: 0, y: 0, w: Math.max(160, x1), h: Math.max(160, h - reserve) };
+    const changed = nb.w !== box.w || nb.h !== box.h;
+    box = nb;
+    root.style.setProperty("--rl-reserve", `${phone ? reserve : 0}px`);
     root.classList.toggle("rl-phone", phone);
-    markDirty();
+    if (changed) markDirty();
   };
 
   // ---------------------------------------------------------------- stars and the Earth's texture (loaded once)
@@ -695,6 +699,7 @@ function create(ctx: DemoContext): DemoInstance {
     update(f: FrameInfo) {
       const dt = Math.min(0.05, f.dt);
       let moving = false;
+      if (phone && (frameTick = (frameTick + 1) % 15) === 0) measure(); // the bottom sheet moves (open, collapsed, dragged)
       if (S.ease < 1) { S.ease = Math.min(1, S.ease + dt / OBSERVER_REFERENCE_EASE_SECONDS); moving = true; }
       if (S.playing) {
         const span = TIME_SPANS[S.span].ms;

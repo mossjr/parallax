@@ -65,9 +65,9 @@
 .rl-root.rl-phone .rl-frames { left: 8px; right: 8px; top: 62px; justify-content: space-between; padding: 4px; }
 .rl-root.rl-phone .rl-frames-l { display: none; }
 .rl-root.rl-phone .rl-fr { flex: 1; padding: 0 2px; min-height: 40px; }
-.rl-root.rl-phone .rl-scale { display: none; }
-.rl-root.rl-phone .rl-take { left: 8px; right: 8px; max-width: none; font-size: 12.5px; padding: 6px 10px; bottom: auto; top: 112px; }
-.rl-root.rl-phone .rl-guide { left: 8px; right: 8px; width: auto; bottom: auto; top: 112px; }
-.rl-root.rl-phone .rl-dock { left: 8px; right: 8px; bottom: auto; top: 160px; }
-.rl-root.rl-phone .rl-notice { left: 8px; right: 8px; max-width: none; bottom: auto; top: 112px; }
+.rl-root.rl-phone .rl-scale { display: block; left: 8px; right: auto; top: 118px; font-size: 12px; }
+.rl-root.rl-phone .rl-take { left: 8px; right: 8px; max-width: none; font-size: 12.5px; padding: 6px 10px; top: auto; bottom: calc(var(--rl-reserve, 330px) + 64px); }
+.rl-root.rl-phone .rl-guide { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(var(--rl-reserve, 330px) + 64px); }
+.rl-root.rl-phone .rl-dock { left: 8px; right: 8px; top: auto; bottom: calc(var(--rl-reserve, 330px) + 8px); }
+.rl-root.rl-phone .rl-notice { left: 8px; right: 8px; max-width: none; top: auto; bottom: calc(var(--rl-reserve, 330px) + 64px); }
 .rl-root.rl-phone .rl-when { min-width: 64px; font-size: 12.5px; }
