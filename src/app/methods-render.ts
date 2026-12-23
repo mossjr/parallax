@@ -25,6 +25,7 @@ export const METHODS_DEMOS: readonly MethodsDemoInfo[] = Object.freeze([
   { id: "lunar-eclipse", title: "The lunar eclipse", href: "/#/demo/lunar-eclipse" },
   { id: "scale", title: "A sense of scale", href: "/#/demo/scale" },
   { id: "cyclones", title: "Spinning air", href: "/#/demo/cyclones" },
+  { id: "flyoff", title: "Why don't we fly off?", href: "/#/demo/flyoff" },
 ]);
 
 export interface MethodsPageInput {

@@ -1,0 +1,89 @@
+/* Demo 9, Why don't we fly off?: Aditya's SHIP block (docs/design/fly-off.css, unchanged) plus the live positions at the end. */
+/* Demo 9 "Why don't we fly off?" : markup contract + SHIP CSS for the parts that are new.
+   Everything else is the live app's CSS (panel, section, seg, slider, readout, chip-toggle) plus flat-states.css (.fm-state, .fm-chip) and spinning-air.css (.sa-screen frame only).
+   New parts: .fo-tabs (the three-tab scene strip, the same state as the panel accordion), .fo-take (the takeaway line), .fo-key (the arrow scale key),
+   .fo-cap (a phone's one-line numbers for the chosen place), .fo-bar (linear bars), .fo-tug (the tug-of-war bar with its zoom), .fo-rows, .fo-pause, .fo-badge (the squeeze badge). */
+
+/* the scene strip: a segmented control, 44 px tall, under the Menu row on a desktop, beside it full width on a phone */
+.fo-tabs { position: absolute; left: 16px; top: 60px; width: 264px; }
+.fo-tabs .seg { height: 44px; }
+.fo-tabs.is-ph { left: 12px; right: 12px; top: 62px; width: auto; }
+
+.fo-take { position: absolute; left: 16px; top: 116px; margin: 0; max-width: 250px; font: 400 26px/1.15 var(--font-display); letter-spacing: -0.01em; color: var(--ivory-100); text-wrap: balance; }
+.fo-take small { display: block; margin-top: 8px; font: 400 12.5px/1.4 var(--font-ui); letter-spacing: 0; color: var(--ivory-300); text-wrap: pretty; }
+.fo-take.is-ph { left: 12px; top: 114px; max-width: 262px; font-size: 18px; line-height: 1.2; }
+
+.fo-key { position: absolute; left: 470px; bottom: 64px; display: flex; align-items: center; gap: 10px; max-width: 262px; padding: 8px 12px; border-radius: 12px; background: rgba(7, 9, 13, .72); border: 1px solid var(--line-1); font: 400 12.5px/1.4 var(--font-ui); color: var(--ivory-300); }
+.fo-key svg { flex: none; }
+.fo-key-t { display: grid; gap: 2px; }
+.fo-key-mag { color: var(--ivory-100); font-weight: 600; }
+
+/* a phone has no room for cards on the stage: one strip above the sheet with the chosen place's numbers and the scale key */
+.fo-cap { position: absolute; left: 12px; right: 12px; bottom: 342px; display: grid; gap: 4px; padding: 6px 10px; border-radius: 12px; background: rgba(7, 9, 13, .78); border: 1px solid var(--line-1); font: 400 12.5px/1.35 var(--font-ui); color: var(--ivory-300); }
+.fo-cap b { color: var(--ivory-100); font-weight: 600; }
+.fo-cap-key { display: flex; align-items: center; gap: 8px; }
+.fo-cap-key svg { flex: none; }
+
+.fo-rows { display: grid; gap: 2px; margin-top: var(--s-3); }
+
+/* a linear bar: the track is the full range, the fill is the value; a tiny value stays a hairline (min 2 px) so the size is honest */
+.fo-bar { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: baseline; padding: 6px 0; }
+.fo-bar-l { font: 400 13px/1.3 var(--font-ui); color: var(--ivory-300); }
+.fo-bar-v { font: 500 13px/1.3 var(--font-ui); color: var(--ivory-100); font-variant-numeric: tabular-nums; }
+.fo-bar-t { grid-column: 1 / -1; display: block; height: 8px; border-radius: 4px; background: var(--inset-fill); border: 1px solid var(--line-1); overflow: hidden; }
+.fo-bar-f { display: block; height: 100%; background: var(--ivory-100); border-radius: 3px; }
+.fo-bar.tone-model-globe .fo-bar-f { background: var(--model-globe); }
+.fo-bar.tone-model-flat .fo-bar-f { background: var(--model-flat); }
+.fo-bar.tone-observed .fo-bar-f { background: var(--ivory-300); }
+
+/* the tug-of-war bar: gravity is the whole bar, the share the spin cancels is shaded, and a second bar zooms the share by a stated factor */
+.fo-tug { display: grid; gap: 4px; margin: var(--s-3) 0 0; }
+.fo-tug-l { font: 400 13px/1.3 var(--font-ui); color: var(--ivory-300); }
+.fo-tug-l.is-zoom { margin-top: 6px; color: var(--ivory-100); font-weight: 600; }
+.fo-tug-bar { display: block; height: 14px; border-radius: 7px; background: rgba(243, 238, 226, .22); border: 1px solid var(--line-2); overflow: hidden; }
+.fo-tug-bar.is-zoom { background: var(--inset-fill); }
+.fo-tug-share { display: block; height: 100%; background: var(--model-globe); }
+
+/* pause on the stage: one 44 px round button, always visible while anything moves (WCAG 2.2.2) */
+.fo-pause { position: absolute; left: 288px; top: 60px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--bead-fill); border: var(--bead-rim); color: var(--ivory-100); }
+.fo-pause.is-ph { left: auto; right: 12px; top: auto; bottom: 342px; }
+
+/* the one stage notice (a Doesn't say), moved off the drawings: beside the take line on a desktop, in place of it on a phone */
+.fo-screen .fm-st-note { left: 290px; right: 560px; top: 112px; bottom: auto; }
+.fo-screen .fm-st-note.fo-wide { right: 372px; }
+.fo-screen.sa-ph .fm-st-note { left: 12px; right: 12px; top: 114px; bottom: auto; }
+.fo-screen.sa-ph .sa-ph-pill { top: 16px; left: 112px; }
+
+/* ---- live: the module's own positions (the design's mock coordinates are replaced by the overlay's own) */
+.fo-root { position: absolute; inset: 0; pointer-events: none; }
+.fo-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; display: block; }
+.fo-root .fo-tabs, .fo-root .fo-pause, .fo-root .fo-hit, .fo-root .fo-place, .fo-root .fo-airhit { pointer-events: auto; }
+.fo-root .fo-take { pointer-events: none; }
+.fo-key { left: 16px; bottom: 76px; }
+.fo-key-bar { display: block; height: 3px; background: var(--ivory-100); border-radius: 2px; min-width: 8px; }
+.fo-notice { left: 16px; right: auto; top: 112px; bottom: auto; max-width: 270px; }
+.fo-cards { position: absolute; display: grid; gap: 8px; width: 200px; }
+.fo-cards.is-ph { display: none; }
+.fo-place { text-align: left; display: grid; gap: 2px; padding: 8px 12px; border-radius: 12px; background: rgba(7, 9, 13, .78); border: 1px solid var(--line-1); color: var(--ivory-100); font: 400 12.5px/1.35 var(--font-ui); cursor: pointer; }
+.fo-place.is-chosen { border-color: var(--ivory-100); }
+.fo-place-h { font-weight: 600; font-size: 13px; }
+.fo-place-small { color: var(--ivory-300); }
+.fo-place-l.is-p { color: var(--model-globe); }
+.fo-hit { position: absolute; background: transparent; border: 0; border-radius: 50%; padding: 0; cursor: pointer; }
+.fo-hit:focus-visible, .fo-airhit:focus-visible { outline: 2px solid var(--ivory-100); outline-offset: 2px; }
+.fo-airhit { position: absolute; cursor: ns-resize; touch-action: none; }
+.fo-inset-cap { position: absolute; font: 400 12px/1.3 var(--font-ui); color: var(--ivory-100); pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+.fo-flatstate .fm-state { margin: 0 0 var(--s-3); }
+.fo-flatstate:empty { display: none; }
+.fo-topics { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fo-take { min-height: 1.2em; }
+@media (max-width: 640px) {
+  .fo-tabs { left: 12px; right: 12px; top: 62px; width: auto; }
+  .fo-key { left: 12px; bottom: auto; top: 188px; }
+  .fo-notice { left: 12px; right: 12px; top: 114px; max-width: none; }
+}
+
+@media (max-width: 640px) {
+  .fo-take small { display: none; }
+  .fo-take { font-size: 15px; }
+}
