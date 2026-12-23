@@ -32,7 +32,8 @@ export function dayLengthText(seconds: number): string {
 /** "1 in 290": two significant figures (the rounding rule of 6.13.2). Infinity: "none". */
 export function oneInText(share: number): string {
   if (!(share > 1e-9)) return "none"; // float noise at the pole counts as none
-  if (share >= 0.05) return share >= 0.995 ? "all of it" : percentText(share); // "1 in N" only reads well for a small share
+  if (share >= 1 - 1e-9) return "all of it"; // only when it really cancels all of it
+  if (share >= 0.05) return percentText(share); // "1 in N" only reads well for a small share
   const n = 1 / share;
   const e = Math.floor(Math.log10(n));
   const step = 10 ** Math.max(0, e - 1);
@@ -42,7 +43,8 @@ export function oneInText(share: number): string {
 /** A share (0 to 1) as a percent with two significant figures: "0.35 percent". */
 export function percentText(share: number): string {
   const p = share * 100;
-  if (p === 0) return "0%";
+  if (Math.abs(p) < 1e-9) return "0%"; // float noise is none
+  if (p >= 99 && p < 100 - 1e-9) return `${Math.floor(p * 100) / 100}%`; // never "100%" below all of it
   return `${sig(p, 2)}%`;
 }
 

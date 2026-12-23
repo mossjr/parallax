@@ -225,7 +225,7 @@ function create(ctx: DemoContext): DemoInstance {
     const shareTake = `about ${shareText(st.share)} of your weight`;
     const where = SPIN_PLACES.find((x) => x.id === S.place)!.name;
     if (!forTake) return;
-    setTake(w > 0 && st.share > 0 ? `At the ${where === "Equator" ? "equator" : where}, the spin cancels ${shareTake}.` : w > 0 ? "At the pole, the spin cancels none of your weight." : "Nothing turns, so the spin cancels none of your weight.", `The push uses the planet's own pull, ${accelText(surfaceGravity(p))} m/s\u00b2, not a scale's reading.`);
+    setTake(w > 0 && st.share > 1e-9 ? `At the ${where === "Equator" ? "equator" : where}, the spin cancels ${shareTake}.` : w > 0 ? `At the ${where === "Equator" ? "equator" : where}, the spin cancels none of your weight.` : "Nothing turns, so the spin cancels none of your weight.", `The push uses the planet's own pull, ${accelText(surfaceGravity(p))} m/s\u00b2, not a scale's reading.`);
   };
 
   const refreshFlatSpinReadouts = (): void => {
@@ -244,7 +244,7 @@ function create(ctx: DemoContext): DemoInstance {
     const f = throwFacts(ti);
     const r = verticalThrow(ti.u, ti.g, ti.omega, ti.latDeg);
     set("fo-m-flight", `${sig(f.flightS, 3)} s up and down`);
-    set("fo-m-speed", ti.groundSpeedMs > 0 ? speedText(ti.groundSpeedMs) : "the ground does not move");
+    set("fo-m-speed", ti.groundSpeedMs > 1e-6 ? speedText(ti.groundSpeedMs) : "the ground does not move");
     set("fo-m-drift", `${lengthText(Math.abs(r.landingEastM))} ${r.landingEastM < 0 ? "west" : "east"} of the hand`);
     const bend = 0.5 * (ti.groundSpeedMs > 0 && planet().radiusM > 0 ? turnAccelerationMs2(planet(), ti.omega, ti.latDeg) : 0) * f.flightS * f.flightS;
     set("fo-m-bend", `${lengthText(bend)} in ${sig(f.flightS, 3)} s`);

@@ -5,7 +5,7 @@ import { methods } from "../src/demos/flyoff/methods";
 import { METHODS_DEMOS } from "../src/app/methods-render";
 import { SOURCE_ENTRIES } from "../src/core/sources";
 import { FLYOFF_CLAIMS, FLYOFF_SOURCES, foEntryId } from "../src/core/flyoff-sources";
-import { accelText, lengthText, oneInText } from "../src/demos/flyoff/shared/format";
+import { accelText, lengthText, oneInText, percentText } from "../src/demos/flyoff/shared/format";
 
 const page = readFileSync(new URL("../public/methods.html", import.meta.url), "utf8");
 const start = page.indexOf('<section class="md-sec" id="flyoff"');
@@ -44,12 +44,17 @@ describe("readout words at the edges (DF-1, DF-2)", () => {
     expect(oneInText(0.88)).toBe("88%");
     expect(oneInText(0.5)).toBe("50%");
     expect(oneInText(1)).toBe("all of it");
+    expect(oneInText(0.875)).toBe("88%");
+    expect(oneInText(0.997)).toBe("99.7%"); // never "all of it" or "100%" below all of it
+    expect(oneInText(0.99996)).toBe("99.99%");
+    expect(percentText(0.99996)).toBe("99.99%");
     expect(oneInText(0.00346)).toBe("1 in 290");
   });
   it("float noise at the pole is none, not '1 in 7.7e34' or '6.2e-17 mm'", () => {
     expect(oneInText(1.3e-35)).toBe("none");
     expect(lengthText(6.2e-20)).toBe("0 m");
     expect(accelText(1e-18)).toBe("0");
+    expect(percentText(1.2e-33)).toBe("0%");
     expect(lengthText(1.02e-3)).toBe("1.02 mm");
   });
 });
