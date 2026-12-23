@@ -13,7 +13,7 @@ export interface PresetStep {
   orbitShape?: boolean;
   /** An instant for this step. */
   time?: (c: PresetCtx) => number;
-  camera?: { yaw?: number; pitch?: number; dist?: number };
+  camera?: { yaw?: number; pitch?: number; dist?: number; focus?: "earth" };
   /** Play at this many seconds of the span a second? (true: the usual speed.) */
   play?: boolean;
 }
@@ -38,7 +38,7 @@ export const PRESETS: readonly Preset[] = Object.freeze([
   {
     id: "seasons", title: "Why seasons", line: "The Sun, a year, the axial tilt",
     steps: [
-      { frame: "sun", span: "year", arcs: ["earth-axial-tilt"], orbitShape: false, camera: { yaw: 0.35, pitch: 0.12, dist: 210 }, time: (c) => solstice(c, "December"),
+      { frame: "sun", span: "year", arcs: ["earth-axial-tilt"], orbitShape: false, camera: { yaw: 0.35, pitch: 0.12 }, time: (c) => solstice(c, "December"),
         caption: "The Earth's axis keeps pointing the same way while the Earth goes round the Sun. This is the December solstice: the south leans toward the Sun." },
       { frame: "sun", span: "year", arcs: ["earth-axial-tilt"], time: (c) => solstice(c, "June"),
         caption: "Half a year later the same axis, pointing the same way, leans the other way: now the north leans toward the Sun." },
@@ -50,12 +50,12 @@ export const PRESETS: readonly Preset[] = Object.freeze([
     id: "eclipse", title: "Why not an eclipse every month", line: "The Sun, the Moon's orbit and its nodes",
     links: [{ label: "The lunar eclipse", demo: "lunar-eclipse" }],
     steps: [
-      { frame: "sun", span: "year", arcs: ["moon-orbit-ecliptic", "sun-node"], camera: { yaw: 0.5, pitch: 0.35, dist: 40 },
+      { frame: "sun", span: "year", arcs: ["moon-orbit-ecliptic", "sun-node"], camera: { yaw: 0.5, pitch: 0.35, focus: "earth" },
         caption: "The Moon's path is tilted about 5 degrees to the Earth's. The two diamonds are the nodes, where the Moon's path crosses the plane of the Earth's." },
-      { frame: "sun", span: "year", arcs: ["moon-orbit-ecliptic", "sun-node"],
+      { frame: "sun", span: "year", arcs: ["moon-orbit-ecliptic", "sun-node"], camera: { focus: "earth" },
         time: (c) => eclipseMargin(c.epochMs).nextNewMoon.epochMs,
         caption: (c) => { const z = eclipseMargin(c.epochMs).nextNewMoon; return `At this new Moon the Moon is ${deg(Math.abs(z.moonLatDeg))} degrees ${z.moonLatDeg >= 0 ? "north" : "south"} of the Sun's path, and the Sun is ${deg(z.nodeDistanceDeg)} degrees from the nearest node. An eclipse needs both to be small.`; } },
-      { frame: "sun", span: "year", arcs: ["moon-orbit-ecliptic", "sun-node"], play: true,
+      { frame: "sun", span: "year", arcs: ["moon-orbit-ecliptic", "sun-node"], camera: { focus: "earth" }, play: true,
         caption: "The Sun, the Earth and the Moon line up only when a new or full Moon falls near a node. That happens in two seasons a year, about every 173 days." },
     ],
   },

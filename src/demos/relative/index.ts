@@ -75,6 +75,8 @@ function create(ctx: DemoContext): DemoInstance {
     arcsOn: new Set<ArcId>(["earth-axial-tilt"]),
     place: state.get().place,
     guided: null as { preset: Preset; step: number } | null,
+    focusEarth: false,
+    zoomed: new Set<string>(),
     flatFrom: "disc" as "disc" | "sun" | "you",
     flatSightOn: true,
     fcam: { disc: { yaw: 0.4, pitch: 0.75, dist: 6 }, sun: { yaw: 0.7, pitch: 0.35, dist: 4 }, you: { yaw: 0, pitch: 0.25, dist: 1 } } as Record<"disc" | "sun" | "you", { yaw: number; pitch: number; dist: number }>,
@@ -124,8 +126,10 @@ function create(ctx: DemoContext): DemoInstance {
     const x1 = phone ? w : w - panelW - 2 * margin;
     let reserve = 0;
     if (phone) { const p = document.querySelector(".panel"); reserve = p ? Math.max(120, h - p.getBoundingClientRect().top + 4) : 300; }
-    const nb = { x: 0, y: 0, w: Math.max(160, x1), h: Math.max(160, h - reserve) };
-    const changed = nb.w !== box.w || nb.h !== box.h;
+    // phone: the free rectangle is below the frame strip and the scale chip and above the caption, the dock and the sheet
+    const top = phone ? 128 : 0, bottom = phone ? 104 : 0;
+    const nb = { x: 0, y: top, w: Math.max(160, x1), h: Math.max(150, h - reserve - top - bottom) };
+    const changed = nb.w !== box.w || nb.h !== box.h || nb.y !== box.y;
     box = nb;
     root.style.setProperty("--rl-reserve", `${phone ? reserve : 0}px`);
     root.classList.toggle("rl-phone", phone);
@@ -212,12 +216,27 @@ function create(ctx: DemoContext): DemoInstance {
     });
     framesBar.classList.toggle("is-flat", isFlat());
   };
+  /** The arcs that are on when you arrive in a frame (the design's defaults); a preset step sets its own. */
+  const FRAME_ARCS: Record<RelativeFrame, ArcId[]> = {
+    sun: ["earth-axial-tilt"], stars: ["earth-axial-tilt", "ecliptic-equator"], earth: ["sun-declination", "earth-axial-tilt"], you: ["sun-declination", "noon-sun-height"], moon: ["moon-axis", "moon-orbit-ecliptic"],
+  };
+  const setArcs = (ids: readonly ArcId[]): void => { S.arcsOn = new Set(ids); S.exaggerate = S.arcsOn.has("orbit-shape"); for (const [id, r] of rowEls) r.btn.setAttribute("aria-pressed", String(S.arcsOn.has(id))); };
+  /** You: turn to the noon Sun's side and tilt up so the horizon and the noon Sun are both in view. */
+  const aimYou = (): void => {
+    if (!snap) return;
+    const n = snap.read.noon, c = S.cam.you;
+    void n;
+    c.yaw = 1.2; // from the east side: the meridian, where the noon Sun stands, is face on
+    c.pitch = 0.2;
+  };
   let flatFrame: "disc" | "sun" | "you" = "disc";
   const chooseFrame = (id: string): void => {
     if (isFlat()) { if (id === flatFrame) return; S.flatFrom = flatFrame; flatFrame = id as typeof flatFrame; S.ease = reduced() ? 1 : 0; if (flatFrame === "you" && fgeo) S.fcam.you.yaw = flatSunViewAz(); panel.update("rl-frame-flat", { value: id }); paintFrames(); paintTake(); refreshAll(); return; }
     const f = id as RelativeFrame;
     if (f === S.frame) return;
-    S.frameFrom = S.frame; S.frame = f; S.ease = reduced() ? 1 : 0;
+    S.frameFrom = S.frame; S.frame = f; S.ease = reduced() ? 1 : 0; S.focusEarth = false;
+    if (!S.guided) setArcs(FRAME_ARCS[f]);
+    if (f === "you") { snap = compute(); aimYou(); panel.setSectionOpen?.("rl-you", true); }
     panel.update("rl-frame", { value: f });
     paintFrames(); paintTake(); refreshAll();
   };
@@ -267,28 +286,50 @@ function create(ctx: DemoContext): DemoInstance {
       const origin: Vec3 = a.at === "earth" ? pos.earth : a.at === "moon" ? pos.moon : a.at === "observer" ? pos.observer : [pos.earth[0] + k.nodeLine.ascending[0] * map.moonDistance, pos.earth[1] + k.nodeLine.ascending[1] * map.moonDistance, pos.earth[2] + k.nodeLine.ascending[2] * map.moonDistance];
       const text = row.id === "noon-sun-height" ? (sn.read.noon.belowHorizon ? "Below the horizon at noon" : `Noon Sun ${deg2(a.degrees)}`) : row.id === "moon-orbit-equator" ? `${row.name.replace("Moon\u2019s orbit to equator", "Moon\u2019s orbit to equator (mean)")} ${deg2(a.degrees)}` : `${row.name} ${deg2(a.degrees)}`;
       const you = frame === "you";
-      out.push({ id: row.id, text, degrees: a.degrees, a: a.a, b: a.b, origin: you ? pos.observer : origin, colour: row.colour, dashed: row.dashed, priority: i, fixedRadius: you ? (row.id === "noon-sun-height" ? 24 : 14) : undefined });
+      out.push({ id: row.id, text, degrees: a.degrees, a: a.a, b: a.b, origin: you ? pos.observer : origin, colour: row.colour, dashed: row.dashed, priority: i, fixedRadius: you ? (row.id === "noon-sun-height" ? 28 : 19) : undefined });
     });
     return out;
   };
 
   // ---------------------------------------------------------------- camera
   const camState = (): { yaw: number; pitch: number; dist: number } => (isFlat() ? S.fcam[flatFrame] : S.cam[S.frame]);
-  const youNow = (): boolean => (isFlat() ? flatFrame === "you" : S.frame === "you");
+  /** The flat model's You frame stands at the pin and looks around; the globe's You frame is the dome seen from outside, with you at its centre. */
+  const youNow = (): boolean => isFlat() && flatFrame === "you";
+  const TAN_HALF = Math.tan((17.5 * Math.PI) / 180);
+  /** The camera distance that fits the subject in the free rectangle: the whole orbit (Sun), Earth and the Moon's ring (Earth focus), the Earth and the Moon (Moon frame). Used until you zoom yourself. */
+  const fitDist = (): number | null => {
+    if (isFlat() || !snap) return null;
+    const m = snap.map, asp = Math.min(1, box.w / box.h);
+    if (S.frame === "you") return Math.max(30 / TAN_HALF, 47 / (TAN_HALF * Math.min(1.3, box.w / box.h)));
+    if (S.frame === "sun") return S.focusEarth ? (m.moonDistance * 1.6) / (TAN_HALF * asp) : S.scale === "schematic" ? (m.orbitRadius * 1.14) / (TAN_HALF * asp) : null;
+    if (S.frame === "moon") return (m.moonDistance * 1.5 + 1.2) / (TAN_HALF * asp);
+    return null;
+  };
+  const zoomKey = (): string => `${S.scale}:${S.frame}:${S.focusEarth}`;
+  const camDist = (): number => { const c = camState(), f = fitDist(); if (f !== null && !S.zoomed.has(zoomKey())) c.dist = f; return c.dist; };
+  /** Where the camera looks, in the frame's own axes: the Sun frame's origin, the Earth in an Earth focus, halfway between the Moon and the Earth in the Moon frame. */
+  const camTarget = (): [number, number, number] => {
+    if (isFlat() || !snap) return [0, 0, 0];
+    if (S.frame === "you") return [0, 17, 0];
+    if (S.frame === "sun" && S.focusEarth) { const p = applyPose(currentPose(), snap.pos.earth); return [p[0], p[1], p[2]]; }
+    if (S.frame === "moon") { const p = applyPose(currentPose(), snap.pos.earth); return [p[0] / 2, p[1] / 2, p[2] / 2]; }
+    return [0, 0, 0];
+  };
   const applyCamera = (): void => {
     const c = camState(), cam = isFlat() ? fv.camera : rs.camera, you = youNow();
     cam.aspect = box.w / box.h;
-    cam.fov = you ? 70 : 35;
+    cam.fov = you ? 80 : 35;
     if (you) {
       cam.position.set(0, 0, 0);
       cam.up.set(0, 1, 0);
       cam.lookAt(Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), -Math.cos(c.yaw) * Math.cos(c.pitch));
       cam.near = isFlat() ? 0.0004 : 0.05;
     } else {
-      cam.position.set(c.dist * Math.sin(c.yaw) * Math.cos(c.pitch), c.dist * Math.sin(c.pitch), c.dist * Math.cos(c.yaw) * Math.cos(c.pitch));
+      const d = isFlat() ? c.dist : camDist(), t = camTarget();
+      cam.position.set(t[0] + d * Math.sin(c.yaw) * Math.cos(c.pitch), t[1] + d * Math.sin(c.pitch), t[2] + d * Math.cos(c.yaw) * Math.cos(c.pitch));
       cam.up.set(0, 1, 0);
-      cam.lookAt(0, 0, 0);
-      cam.near = Math.max(isFlat() ? 0.0005 : 0.01, c.dist / 1000);
+      cam.lookAt(t[0], t[1], t[2]);
+      cam.near = Math.max(isFlat() ? 0.0005 : 0.01, d / 1000);
     }
     cam.far = isFlat() ? 1000 : 1_000_000;
     cam.updateProjectionMatrix();
@@ -297,7 +338,8 @@ function create(ctx: DemoContext): DemoInstance {
   const distRange = (): [number, number] => {
     if (isFlat()) return flatFrame === "disc" ? [2, 20] : flatFrame === "sun" ? [1, 14] : [1, 1];
     const t = S.scale === "true";
-    switch (S.frame) { case "sun": return t ? [4000, 200000] : [20, 500]; case "moon": return t ? [90, 1200] : [3, 60]; case "you": return [1, 1]; default: return [4, 60]; }
+    if (S.frame === "sun" && S.focusEarth) return [3, 400000];
+    switch (S.frame) { case "sun": return t ? [4000, 200000] : [20, 500]; case "moon": return t ? [90, 1200] : [3, 60]; case "you": return [60, 300]; default: return [4, 60]; }
   };
   const clampPitch = (p: number): number => Math.max(-1.5, Math.min(S.frame === "you" ? 1.5 : 1.5, p));
   let drags = new Map<number, { x: number; y: number }>();
@@ -311,7 +353,7 @@ function create(ctx: DemoContext): DemoInstance {
     const c = camState();
     if (drags.size === 2) {
       const [a, b] = [...drags.values()], d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
-      if (pinch > 0 && !youNow()) { const [lo, hi] = distRange(); c.dist = Math.max(lo, Math.min(hi, c.dist * (pinch / d))); }
+      if (pinch > 0 && !youNow()) { const [lo, hi] = distRange(); c.dist = Math.max(lo, Math.min(hi, camDist() * (pinch / d))); S.zoomed.add(zoomKey()); }
       pinch = d;
     } else {
       const k = youNow() ? -0.004 : 0.006;
@@ -321,7 +363,7 @@ function create(ctx: DemoContext): DemoInstance {
   });
   const endDrag = (ev: PointerEvent): void => { drags.delete(ev.pointerId); pinch = 0; };
   drag.addEventListener("pointerup", endDrag); drag.addEventListener("pointercancel", endDrag);
-  drag.addEventListener("wheel", (ev) => { ev.preventDefault(); if (youNow()) return; const [lo, hi] = distRange(), c = camState(); c.dist = Math.max(lo, Math.min(hi, c.dist * Math.exp(ev.deltaY * 0.0012))); markDirty(); }, { passive: false });
+  drag.addEventListener("wheel", (ev) => { ev.preventDefault(); if (youNow()) return; const [lo, hi] = distRange(), c = camState(); c.dist = Math.max(lo, Math.min(hi, camDist() * Math.exp(ev.deltaY * 0.0012))); S.zoomed.add(zoomKey()); markDirty(); }, { passive: false });
   drag.addEventListener("keydown", (ev) => {
     const c = camState(), d = ev.shiftKey ? 0.2 : 0.06;
     const m: Record<string, () => void> = { ArrowLeft: () => (c.yaw -= d), ArrowRight: () => (c.yaw += d), ArrowUp: () => (c.pitch = clampPitch(c.pitch + d)), ArrowDown: () => (c.pitch = clampPitch(c.pitch - d)) };
@@ -377,6 +419,10 @@ function create(ctx: DemoContext): DemoInstance {
     notDrawn.textContent = hidden.length ? `Not drawn in this view: ${hidden.join(", ")}.` : "";
   };
   const set = (id: string, value: string): void => panel.update(id, { value });
+  /** A long value goes on its own line under its label (the label is never squeezed to a few letters). */
+  const tidyReadouts = (): void => {
+    for (const r of document.querySelectorAll<HTMLElement>(".panel .readout")) r.classList.toggle("is-long", (r.querySelector(".readout-val")?.textContent?.length ?? 0) > 13);
+  };
   const paintReadouts = (sn: Snap): void => {
     const r = sn.read;
     set("rl-r-obl", `${deg3(r.obliquityDeg)} true now (with nutation); ${deg3(r.obliquityMeanDeg)} mean (IAU 2006); NASA rounds to 23.44\u00b0`);
@@ -498,8 +544,10 @@ function create(ctx: DemoContext): DemoInstance {
     const st = g.preset.steps[g.step]!;
     if (st.frame && st.frame !== S.frame) chooseFrame(st.frame);
     if (st.span && st.span !== S.span) setSpan(st.span);
-    if (st.arcs) { S.arcsOn = new Set(st.arcs); for (const [id, r] of rowEls) r.btn.setAttribute("aria-pressed", String(S.arcsOn.has(id))); }
+    if (st.arcs) setArcs(st.arcs);
     if (st.orbitShape !== undefined) { S.exaggerate = st.orbitShape; if (st.orbitShape) S.arcsOn.add("orbit-shape"); else S.arcsOn.delete("orbit-shape"); rowEls.get("orbit-shape")?.btn.setAttribute("aria-pressed", String(st.orbitShape)); }
+    S.focusEarth = !!st.camera?.focus;
+    if (st.camera || st.frame) S.zoomed.delete(zoomKey());
     if (st.camera) { const c = S.cam[S.frame]; if (st.camera.yaw !== undefined) c.yaw = st.camera.yaw; if (st.camera.pitch !== undefined) c.pitch = st.camera.pitch; if (st.camera.dist !== undefined && S.scale === "schematic") c.dist = st.camera.dist; }
     if (st.time) { setPlaying(false); setEpoch(st.time(presetCtx())); }
     setPlaying(!!st.play);
@@ -593,6 +641,7 @@ function create(ctx: DemoContext): DemoInstance {
     snap = compute();
     if (isFlat()) paintFlatReadouts(); else { paintAngles(snap); paintReadouts(snap); }
     if (S.guided) paintGuide();
+    tidyReadouts();
     markDirty();
   };
 
@@ -620,6 +669,7 @@ function create(ctx: DemoContext): DemoInstance {
       frame: S.frame === ("disc" as never) ? "sun" : S.frame, map: sn.map, bodies: k, pos: sn.pos, observer: sn.g.observer, placeLatLon: { lat: S.place.lat, lon: S.place.lon },
       orbitKm: orbitFor(), seasons: seasonsFor(sn.map), exaggerate: S.exaggerate, showMoonOrbit: S.arcsOn.has("moon-orbit-ecliptic") || S.arcsOn.has("moon-orbit-equator") || S.arcsOn.has("sun-node"), showNodes: S.arcsOn.has("sun-node") || S.arcsOn.has("moon-orbit-ecliptic"),
       sunDecDeg: sn.read.declinationDeg, moonDecDeg: moonDec, obliquityDeg: sn.read.obliquityDeg, sunDir, moonDir, skyPaths: S.frame === "you" ? skyPaths(sn.g) : null,
+      unitPerPx: (2 * camDist() * TAN_HALF) / Math.max(1, box.h), focusEarth: S.focusEarth,
     });
     arcSet.set(arcSpecs(sn));
   };
@@ -636,7 +686,7 @@ function create(ctx: DemoContext): DemoInstance {
   };
 
   const drawChips = (): void => {
-    chips.begin();
+    chips.begin(box);
     // body and sky labels first (they are few), then the arcs in priority order
     const flat = isFlat(), world = (flat ? fv.world : rs.world).matrix, cam = flat ? fv.camera : rs.camera;
     (flat ? fArcs : arcSet).update(cam, box);
@@ -644,7 +694,7 @@ function create(ctx: DemoContext): DemoInstance {
     for (const l of flat ? fv.labels : rs.labels) {
       v.set(l.pos[0], l.pos[1], l.pos[2]).applyMatrix4(world).project(cam);
       if (v.z > 1 || v.z < -1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;
-      chips.place(`l-${l.id}`, l.text, `is-label is-${l.cls ?? "ivory"}`, (v.x * 0.5 + 0.5) * box.w + 0, (-v.y * 0.5 + 0.5) * box.h - 14);
+      chips.place(`l-${l.id}`, l.text, `is-label is-${l.cls ?? "ivory"}`, box.x + (v.x * 0.5 + 0.5) * box.w, box.y + (-v.y * 0.5 + 0.5) * box.h - 14);
     }
     chips.end();
   };
@@ -708,7 +758,8 @@ function create(ctx: DemoContext): DemoInstance {
       refreshTime();
       refreshAll();
       panel.setSectionOpen?.("model", false);
-      requestAnimationFrame(() => panel.setSectionOpen?.("model", false));
+      if (phone) panel.setSectionOpen?.("rl-frame", false);
+      requestAnimationFrame(() => { panel.setSectionOpen?.("model", false); if (phone) panel.setSectionOpen?.("rl-frame", false); });
       markDirty();
     },
     update(f: FrameInfo) {

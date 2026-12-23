@@ -36,6 +36,9 @@ export interface RelInput {
   moonDir: Vec3;
   /** You frame: the Sun's path today and on the two solstices, and the compass, all as unit directions in ECL. */
   skyPaths: { today: Vec3[]; summer: Vec3[]; winter: Vec3[] } | null;
+  /** Scene units per screen pixel at the focus now (the Sun frame enlarges the Earth to about 14 px and runs its axis out to the arc). */
+  unitPerPx: number;
+  focusEarth: boolean;
 }
 
 const v3 = (a: readonly number[]): THREE.Vector3 => new THREE.Vector3(a[0], a[1], a[2]);
@@ -99,6 +102,7 @@ export class RelScene {
   private ground: THREE.Mesh;
   private skySun: THREE.Mesh;
   private skyMoon: THREE.Mesh;
+  private youMark = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 10), new THREE.MeshBasicMaterial({ color: COLOURS.ivory }));
   private dirSun: THREE.Mesh;
   private dirMoon: THREE.Mesh;
   private ghosts: THREE.Mesh[] = [];
@@ -120,9 +124,9 @@ export class RelScene {
     this.moonMesh = sphere(1, 0xb9bcc4);
     this.dirSun = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 12), new THREE.MeshBasicMaterial({ color: COLOURS.gold }));
     this.dirMoon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 12), new THREE.MeshBasicMaterial({ color: COLOURS.silver }));
-    this.skySun = new THREE.Mesh(new THREE.SphereGeometry(DOME_RADIUS * 0.022, 20, 12), new THREE.MeshBasicMaterial({ color: COLOURS.gold }));
-    this.skyMoon = new THREE.Mesh(new THREE.SphereGeometry(DOME_RADIUS * 0.022, 20, 12), new THREE.MeshBasicMaterial({ color: COLOURS.silver }));
-    this.ground = new THREE.Mesh(new THREE.CircleGeometry(DOME_RADIUS * 2, 64), new THREE.MeshBasicMaterial({ color: 0x1a3342, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: true }));
+    this.skySun = new THREE.Mesh(new THREE.SphereGeometry(DOME_RADIUS * 0.04, 20, 12), new THREE.MeshBasicMaterial({ color: COLOURS.gold }));
+    this.skyMoon = new THREE.Mesh(new THREE.SphereGeometry(DOME_RADIUS * 0.034, 20, 12), new THREE.MeshBasicMaterial({ color: COLOURS.silver }));
+    this.ground = new THREE.Mesh(new THREE.CircleGeometry(DOME_RADIUS, 96), new THREE.MeshBasicMaterial({ color: 0x1a3342, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
     this.ground.matrixAutoUpdate = false;
     const mg = new THREE.BufferGeometry();
     mg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(9), 3));
@@ -133,7 +137,7 @@ export class RelScene {
       this.ghosts.push(g);
     }
     for (let i = 0; i < 2; i++) this.nodeMarks.push(new THREE.Mesh(new THREE.OctahedronGeometry(0.22), new THREE.MeshBasicMaterial({ color: COLOURS.silver })));
-    this.world.add(this.sunMesh, this.earthG, this.moonMesh, this.dirSun, this.dirMoon, this.skySun, this.skyMoon, this.ground, this.markers, ...this.ghosts, ...this.nodeMarks);
+    this.world.add(this.youMark, this.sunMesh, this.earthG, this.moonMesh, this.dirSun, this.dirMoon, this.skySun, this.skyMoon, this.ground, this.markers, ...this.ghosts, ...this.nodeMarks);
     const P = (id: string, colour: number, op: number, dashed = false): void => { this.polys[id] = new Poly(colour, op, dashed, this.world); };
     P("orbit", COLOURS.ivory, 0.55); P("orbitEx", COLOURS.clay, 0.8, true); P("moonOrbit", COLOURS.silver, 0.8, true); P("eclPlane", COLOURS.ivory, 0.18);
     P("equator", COLOURS.ivory, 0.6, true); P("ecliptic", COLOURS.gold, 0.9); P("sunToday", COLOURS.gold, 0.95); P("decN", COLOURS.ivory, 0.45, true); P("decS", COLOURS.ivory, 0.45, true);
@@ -187,42 +191,46 @@ export class RelScene {
     this.labels.length = 0;
     const L = (id: string, text: string, p: Vec3, cls?: string): void => { this.labels.push({ id, text, pos: p, cls }); };
     // the bodies
-    this.sunMesh.visible = sunF;
+    this.sunMesh.visible = sunF && !inp.focusEarth;
     this.sunMesh.position.copy(v3(pos.sun)); this.sunMesh.scale.setScalar(map.sunRadius);
     this.earthG.visible = !you;
     const ex = b.earthBasis.x, ey = b.earthBasis.y, ez = b.earthBasis.z;
     this.earthG.matrix.makeBasis(v3(ex), v3(ez), v3([-ey[0], -ey[1], -ey[2]]));
     this.earthG.matrix.setPosition(v3(pos.earth));
     this.earthG.matrixWorldNeedsUpdate = true;
-    this.earthMesh.scale.setScalar(map.earthRadius);
+    const eS = sunF && !inp.focusEarth ? Math.max(1, Math.min(6, 13 * inp.unitPerPx / map.earthRadius)) : 1;
+    this.earthMesh.scale.setScalar(map.earthRadius * eS);
     const lat = (inp.placeLatLon.lat * Math.PI) / 180, lon = (inp.placeLatLon.lon * Math.PI) / 180;
-    this.pin.position.set(Math.cos(lat) * Math.cos(lon) * 1.01, Math.sin(lat) * 1.01, -Math.cos(lat) * Math.sin(lon) * 1.01);
+    this.pin.position.set(Math.cos(lat) * Math.cos(lon) * 1.01 * eS, Math.sin(lat) * 1.01 * eS, -Math.cos(lat) * Math.sin(lon) * 1.01 * eS);
     this.pin.visible = !you;
     this.moonMesh.visible = !you;
     this.moonMesh.position.copy(v3(pos.moon)); this.moonMesh.scale.setScalar(map.moonRadius);
     // the sky dome (You): the Sun and the Moon on their directions, the ground disc
     this.ground.visible = you;
-    this.skySun.visible = you; this.skyMoon.visible = you;
+    this.skySun.visible = you; this.skyMoon.visible = you; this.youMark.visible = false;
     if (you) {
       const o = pos.observer, up = inp.observer.up, east = inp.observer.east, north = inp.observer.north;
       this.ground.matrix.makeBasis(v3(east), v3(north), v3(up));
-      this.ground.matrix.setPosition(v3(add(o, mul(up, -0.8)))); // a little below the eye, so the ground is a floor and not an edge-on line
+      this.ground.matrix.setPosition(v3(add(o, mul(up, -0.05)))); // a little below the eye, so the ground is a floor and not an edge-on line
       this.ground.matrixWorldNeedsUpdate = true;
       this.skySun.position.copy(v3(add(o, mul(inp.sunDir, DOME_RADIUS))));
       this.skyMoon.position.copy(v3(add(o, mul(inp.moonDir, DOME_RADIUS))));
+      this.youMark.visible = true; this.youMark.position.copy(v3(o));
+      L("you", "You", add(o, [0, 0, 0]), "ivory");
       L("sun-dir", "Sun", add(o, mul(inp.sunDir, DOME_RADIUS)), "gold");
       L("moon-dir", "Moon", add(o, mul(inp.moonDir, DOME_RADIUS)), "silver");
       for (const [t, d] of [["N", north], ["E", east], ["S", mul(north, -1)], ["W", mul(east, -1)]] as const) L(`c-${t}`, t, add(o, mul(d, DOME_RADIUS * 0.9)), "compass");
     }
     // direction markers: the Sun on the celestial sphere (Stars, Earth), the Sun near the Moon (Moon frame)
-    this.dirSun.visible = sky || moonF;
-    const sunDirPos: Vec3 = moonF ? add(pos.moon, mul(inp.sunDir, 7)) : add(pos.earth, mul(inp.sunDir, CELESTIAL_RADIUS));
+    const focusE = sunF && inp.focusEarth; // Earth in focus in the Sun frame: the Sun is far behind, so it is a direction here
+    this.dirSun.visible = sky || moonF || focusE;
+    const sunDirPos: Vec3 = moonF ? add(pos.moon, mul(inp.sunDir, 7)) : focusE ? add(pos.earth, mul(inp.sunDir, map.moonDistance * 1.7)) : add(pos.earth, mul(inp.sunDir, CELESTIAL_RADIUS));
     this.dirSun.position.copy(v3(sunDirPos));
     this.dirMoon.visible = false;
-    if (sky || moonF) L("sun-dir", "Sun (direction)", sunDirPos, "gold");
+    if (sky || moonF || focusE) L("sun-dir", "Sun (direction)", sunDirPos, "gold");
     if (!you) L("earth", "Earth", pos.earth, "earth");
     if (!you && !(moonF && false)) L("moon", "Moon", pos.moon, "silver");
-    if (sunF) L("sun", "Sun", pos.sun, "gold");
+    if (sunF && !focusE) L("sun", "Sun", pos.sun, "gold");
     // markers enlarged on the True scale
     const mk = this.markers.geometry.getAttribute("position") as THREE.BufferAttribute;
     mk.setXYZ(0, pos.sun[0], pos.sun[1], pos.sun[2]); mk.setXYZ(1, pos.earth[0], pos.earth[1], pos.earth[2]); mk.setXYZ(2, pos.moon[0], pos.moon[1], pos.moon[2]);
@@ -230,7 +238,7 @@ export class RelScene {
     this.markers.visible = map.id === "true" && (sunF || moonF);
     this.light.position.copy(v3(pos.sun));
     // rings and lines
-    const sunFrame = sunF;
+    const sunFrame = sunF && !inp.focusEarth;
     this.polys["orbit"]!.set(sunFrame ? orbitRing(inp.orbitKm.concat([inp.orbitKm[0]!]), map) : null);
     this.polys["orbitEx"]!.set(sunFrame && inp.exaggerate && map.id === "schematic" ? orbitRing(inp.orbitKm.concat([inp.orbitKm[0]!]), map, 20) : null, 2);
     const moonRingOn = !you && (inp.showMoonOrbit || moonF);
@@ -259,7 +267,7 @@ export class RelScene {
     if (starsF) { L("ecl-l", "ecliptic: the Sun's path", add(pos.earth, mul(unit(cross([0, 0, 1], b.earthAxis)), -R)), "gold"); L("eq-l", "the sky's equator", add(pos.earth, mul(unit(cross(b.earthAxis, [0, 0, 1])), R)), "ivory"); }
     // axes
     const ax = (id: string, from: Vec3, dir: Vec3, len: number, on: boolean): void => { this.axisLines[id]!.set(on ? [from, add(from, mul(dir, len))] : null, 0.4); };
-    const axisLen = sunF ? (map.id === "true" ? 6 : 4) : 2.6;
+    const axisLen = sunF && !inp.focusEarth ? Math.max(map.id === "true" ? 6 : 4, 84 * inp.unitPerPx) : 2.6;
     ax("earthAxis", add(pos.earth, mul(b.earthAxis, -axisLen)), b.earthAxis, 2 * axisLen, !you);
     ax("eclAxis", add(pos.earth, mul([0, 0, 1], -axisLen)), [0, 0, 1], 2 * axisLen, !you);
     const mlen = moonF ? 0.9 : 0.5;
@@ -268,9 +276,10 @@ export class RelScene {
     // the four Earths of the year (Sun frame): the axis keeps its direction
     for (let i = 0; i < 4; i++) {
       const g = this.ghosts[i]!, s = inp.seasons[i];
-      g.visible = sunF && !!s && map.id === "schematic";
-      if (s) { g.position.copy(v3(s.pos)); g.scale.setScalar(1.7); }
-      if (sunF && s && map.id === "schematic") L(`season-${i}`, s.name, add(s.pos, [0, 0, -3.2]), "ivory");
+      const near = !!s && Math.hypot(s.pos[0] - pos.earth[0], s.pos[1] - pos.earth[1], s.pos[2] - pos.earth[2]) < 34 * inp.unitPerPx; // the Earth itself is there: no second one, no second label
+      g.visible = sunF && !focusE && !!s && map.id === "schematic" && !near;
+      if (s) { g.position.copy(v3(s.pos)); g.scale.setScalar(Math.max(1.7, eS * 0.7)); }
+      if (sunF && !focusE && s && map.id === "schematic" && !near) L(`season-${i}`, s.name, add(s.pos, [0, 0, -(3.2 + 26 * inp.unitPerPx)]), "ivory");
     }
     // You: the sky's lines
     const pt = (dirs: Vec3[] | undefined): Vec3[] | null => (dirs ? dirs.map((d) => add(pos.observer, mul(d, DOME_RADIUS))) : null);

@@ -71,3 +71,10 @@
 .rl-root.rl-phone .rl-dock { left: 8px; right: 8px; top: auto; bottom: calc(var(--rl-reserve, 330px) + 8px); }
 .rl-root.rl-phone .rl-notice { left: 8px; right: 8px; max-width: none; top: auto; bottom: calc(var(--rl-reserve, 330px) + 64px); }
 .rl-root.rl-phone .rl-when { min-width: 64px; font-size: 12.5px; }
+
+/* a long readout value stacks under its label; a switched-on toggle carries a tick as well as the thicker outline */
+.panel .readout.is-long { grid-template-columns: auto 1fr; }
+.panel .readout.is-long .readout-right { grid-column: 1 / -1; text-align: left; padding-left: 14px; }
+.panel .readout.is-long .readout-val { white-space: normal; overflow-wrap: anywhere; }
+.rl-angle .chip-toggle[aria-pressed="true"] > span::before { content: "\2713\00a0"; }
+@media (max-width: 640px) { body:has(.rl-root) .panel:not(.is-collapsed) { max-height: min(58vh, 300px); } }

@@ -50,8 +50,10 @@ export class ChipLayer {
   private pool = new Map<string, HTMLElement>();
   private used = new Set<string>();
   private placed: { x: number; y: number }[] = [];
+  private bounds = { x0: 0, y0: 0, x1: 1e9, y1: 1e9 };
   constructor(private host: HTMLElement, private minSep = 24) {}
-  begin(): void { this.used.clear(); this.placed.length = 0; }
+  /** `bounds`: the stage rectangle in host px; a chip is kept inside it (never cut off at the panel or the edge). */
+  begin(bounds?: { x: number; y: number; w: number; h: number }): void { this.used.clear(); this.placed.length = 0; this.bounds = bounds ? { x0: bounds.x, y0: bounds.y, x1: bounds.x + bounds.w, y1: bounds.y + bounds.h } : { x0: 0, y0: 0, x1: 1e9, y1: 1e9 }; }
   /** Place a chip at screen (x, y) (px in the host). Returns false (and hides it) when it would sit within the minimum separation of an earlier, higher-priority chip. Call in priority order. */
   place(id: string, text: string, cls: string, x: number, y: number): boolean {
     let el = this.pool.get(id);
@@ -61,6 +63,9 @@ export class ChipLayer {
     const c = `rl-chip ${cls}`;
     if (el.className !== c) el.className = c;
     el.hidden = false;
+    const hw = el.offsetWidth / 2 + 4, hh = el.offsetHeight / 2 + 2;
+    x = Math.max(this.bounds.x0 + hw, Math.min(this.bounds.x1 - hw, x));
+    y = Math.max(this.bounds.y0 + hh, Math.min(this.bounds.y1 - hh, y));
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
     this.used.add(id);
     this.placed.push({ x, y });
@@ -91,7 +96,7 @@ export class ArcSet {
   constructor(private world: THREE.Group, private chips: ChipLayer) {}
   set(specs: ArcSpec[]): void { this.specs = specs.slice().sort((p, q) => p.priority - q.priority); }
   /** Draw the arcs and place their chips. `view` is the camera and the world matrix; `box` the stage rectangle in host px. Call chips.begin() before and chips.end() after (the caller adds its own chips between). */
-  update(camera: THREE.PerspectiveCamera, box: { w: number; h: number }, pxRadius = 70): void {
+  update(camera: THREE.PerspectiveCamera, box: { x?: number; y?: number; w: number; h: number }, pxRadius = 70): void {
     const live = new Set<string>();
     this.shown.clear();
     const world = this.world.matrix;
@@ -119,7 +124,8 @@ export class ArcSet {
       const mid = arcPoints(s.origin, s.a, s.b, r * 1.28, 2)[1]!;
       const pm = toV(mid).applyMatrix4(world).project(camera);
       const pe1 = toV(pts[0]!).applyMatrix4(world).project(camera), pe2 = toV(pts[pts.length - 1]!).applyMatrix4(world).project(camera);
-      const sx = (p: THREE.Vector3): number => (p.x * 0.5 + 0.5) * box.w, sy = (p: THREE.Vector3): number => (-p.y * 0.5 + 0.5) * box.h;
+      const bx = box.x ?? 0, by = box.y ?? 0;
+      const sx = (p: THREE.Vector3): number => bx + (p.x * 0.5 + 0.5) * box.w, sy = (p: THREE.Vector3): number => by + (-p.y * 0.5 + 0.5) * box.h;
       const apart = Math.hypot(sx(pe1) - sx(pe2), sy(pe1) - sy(pe2));
       const front = pm.z < 1 && pm.z > -1;
       const onScreen = front && pm.x > -1.05 && pm.x < 1.05 && pm.y > -1.05 && pm.y < 1.05;
