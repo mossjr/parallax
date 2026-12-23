@@ -72,6 +72,8 @@ function seg(label: string, options: { value: string; label: string }[], value: 
 }
 
 /** A share as the panel says it: "1 in 290" while it is small, a percent once it is a real part of the whole. */
+/** "0.35% = 1 in 290" for a small share, "88%" once it is a real part of the whole, "none" for float noise. */
+const shareEq = (share: number): string => (share < 0.05 && share > 1e-9 ? `${percentText(share)} = ${oneInText(share)}` : share > 1e-9 ? percentText(share) : "none");
 const shareText = (share: number): string => (share < 0.05 ? oneInText(share) : percentText(share));
 const claimText = (id: string): string => FLYOFF_CLAIMS.find((c) => c.id === id)?.text ?? "";
 
@@ -450,6 +452,12 @@ function create(ctx: DemoContext): DemoInstance {
 
   // ---------------------------------------------------------------- the panel
   const custom = (id: string, label: string, node: HTMLElement): Control => ({ type: "custom", id, label, mount(host) { host.append(node); return { dispose() { node.remove(); } }; } });
+  const refNote = el("p", { class: "hint" });
+  const paintRefNote = (): void => {
+    refNote.textContent = S.reference === "space"
+      ? "Seen from outside: the ground and the cabin move along, and the ball goes with them in a long, shallow arc that the hand keeps up with."
+      : "You ride along: the ball just goes up and down, the drink just falls.";
+  };
   const spinNote = el("p", { class: "hint" });
   const paintSpinNote = (): void => {
     spinNote.textContent = isFlat()
@@ -462,11 +470,11 @@ function create(ctx: DemoContext): DemoInstance {
     const share = spinState(p, w, 0).share;
     const zoom = share > 0 ? factorText(snapZoom(0.7 / share)) : "";
     const zf = share > 0 ? snapZoom(0.7 / share) : 1;
-    tug.setAttribute("aria-label", `${percentText(share)} = ${oneInText(share)}`);
+    tug.setAttribute("aria-label", shareEq(share));
     tug.replaceChildren(
       el("span", { class: "fo-tug-l", text: "Gravity: the whole bar" }),
       el("span", { class: "fo-tug-bar" }, (() => { const b = el("span", { class: "fo-tug-share" }); b.style.width = "100%"; b.style.background = "rgba(243,238,226,.35)"; return b; })()),
-      el("span", { class: "fo-tug-l", text: `The share the spin cancels at the equator: ${percentText(share)} = ${oneInText(share)}` }),
+      el("span", { class: "fo-tug-l", text: `The share the spin cancels at the equator: ${shareEq(share)}` }),
       el("span", { class: "fo-tug-bar" }, (() => { const b = el("span", { class: "fo-tug-share" }); b.style.width = `max(2px, ${(share * 100).toFixed(3)}%)`; return b; })()),
       ...(zf > 1 ? [el("span", { class: "fo-tug-l is-zoom", text: `Zoomed ${zoom}` }), el("span", { class: "fo-tug-bar is-zoom" }, (() => { const b = el("span", { class: "fo-tug-share" }); b.style.width = `max(2px, ${Math.min(100, share * zf * 100).toFixed(2)}%)`; return b; })())] : []),
     );
@@ -542,13 +550,13 @@ function create(ctx: DemoContext): DemoInstance {
       defaultOpen: false,
       onToggle: (open) => { if (open) setScene("move"); },
       controls: [
-        { type: "segmented", id: "fo-ref", label: "Reference", value: S.reference, options: [{ value: "space", label: "Space" }, { value: "earth", label: "Earth" }], onChange: (v) => { S.reference = v === "space" ? "space" : "earth"; frame.set(S.reference === "space" ? 0 : 1, reduced()); refreshAll(); } },
-        { type: "note", id: "fo-ref-note", label: "About this reference", text: "You ride along: the ball just goes up and down, the drink just falls." },
+        { type: "segmented", id: "fo-ref", label: "Reference", value: S.reference, options: [{ value: "space", label: "Space" }, { value: "earth", label: "Earth" }], onChange: (v) => { S.reference = v === "space" ? "space" : "earth"; frame.set(S.reference === "space" ? 0 : 1, reduced()); paintRefNote(); refreshAll(); } },
+        custom("fo-ref-note", "About this reference", refNote),
         { type: "segmented", id: "fo-show", label: "Show", value: S.show, options: [{ value: "both", label: "Both" }, { value: "cabin", label: "Aircraft cabin" }, { value: "ground", label: "The ground" }], onChange: (v) => { S.show = v as typeof S.show; refreshAll(); } },
-        { type: "slider", id: "fo-m-u", label: "Throw speed (the ball)", min: 3, max: 30, step: 1, value: S.throwU, format: (v) => `${Math.round(v)} m/s`, marks: [{ value: 3, label: "3" }, { value: 10, label: "10", emphasis: true }, { value: 30, label: "30 m/s" }], snapWithin: 1, hint: "How fast it leaves your hand, straight up.", onChange: (v) => { S.throwU = v; refreshAll(); } },
-        { type: "slider", id: "fo-m-lat", label: "Latitude", min: 0, max: 90, step: 1, value: S.throwLat, format: (v) => `${Math.round(v)}\u00b0`, marks: [{ value: 0, label: "Equator", emphasis: true }, { value: 34, label: "Sydney" }, { value: 90, label: "Pole" }], snapWithin: 2, hint: "Where you throw it. The ground's speed is \u03c9 R cos \u03c6.", onChange: (v) => { S.throwLat = v; refreshAll(); } },
+        { type: "slider", id: "fo-m-u", label: "Throw speed (the ball)", min: 3, max: 30, step: 1, value: S.throwU, format: (v) => `${Math.round(v)} m/s`, shortFormat: (v) => `${Math.round(v)} m/s`, marks: [{ value: 3, label: "3" }, { value: 10, label: "10", emphasis: true }, { value: 30, label: "30 m/s" }], snapWithin: 1, hint: "How fast it leaves your hand, straight up.", onChange: (v) => { S.throwU = v; refreshAll(); } },
+        { type: "slider", id: "fo-m-lat", label: "Latitude", min: 0, max: 90, step: 1, value: S.throwLat, format: (v) => `${Math.round(v)}\u00b0`, shortFormat: (v) => `${Math.round(v)}\u00b0`, marks: [{ value: 0, label: "Equator", emphasis: true }, { value: 34, label: "Sydney" }, { value: 90, label: "Pole" }], snapWithin: 2, hint: "Where you throw it. The ground's speed is \u03c9 R cos \u03c6.", onChange: (v) => { S.throwLat = v; refreshAll(); } },
         { type: "button", id: "fo-m-go", label: "Throw the ball and pour the drink", variant: "primary", icon: "play", onClick: () => { if (reduced()) { S.progress = S.progress >= 1 ? 0 : 1; panel.update("fo-m-time", { value: S.progress * 100 }); } else { S.progress = 0; S.playing = true; S.paused = false; } refreshAll(); } },
-        { type: "slider", id: "fo-m-time", label: "Time", min: 0, max: 100, step: 1, value: 0, format: (v) => `${sig((v / 100) * throwFacts(throwInputs()).flightS, 2)} s`, onChange: (v) => { S.progress = v / 100; S.playing = false; markDirty(); } },
+        { type: "slider", id: "fo-m-time", label: "Time", min: 0, max: 100, step: 1, value: 0, format: (v) => `${sig((v / 100) * throwFacts(throwInputs()).flightS, 2)} s`, shortFormat: (v) => `${sig((v / 100) * throwFacts(throwInputs()).flightS, 2)} s`, onChange: (v) => { S.progress = v / 100; S.playing = false; markDirty(); } },
         row("fo-m-flight", "Flight time"),
         row("fo-m-speed", "How fast the ground moves"),
         row("fo-m-drift", "Where the ball lands"),
@@ -571,8 +579,8 @@ function create(ctx: DemoContext): DemoInstance {
         { type: "segmented", id: "fo-air-show", label: "Show", value: S.airShow, options: [{ value: "real", label: "Real air" }, { value: "toy", label: "Toy air" }], onChange: (v) => { S.airShow = v === "toy" ? "toy" : "real"; setStageChrome(); refreshAll(); } },
         { type: "segmented", id: "fo-air-graph", label: "Graph", value: S.graphTab, options: [{ value: "pressure", label: "Pressure and density" }, { value: "gravity", label: "Gravity" }], onChange: (v) => { S.graphTab = v === "gravity" ? "gravity" : "pressure"; refreshAll(); }, hint: "Pressure on a log axis; gravity on a linear one, to 450 km." },
         { type: "segmented", id: "fo-air-range", label: "Height range", value: String(S.rangeKm), options: [{ value: "100", label: `Up to ${kmText(100)}` }, { value: "20", label: `Low air, ${kmText(20)}` }], onChange: (v) => { S.rangeKm = Number(v); S.heightKm = Math.min(S.heightKm, S.rangeKm); panel.update("fo-air-h", { value: S.heightKm }); refreshAll(); } },
-        { type: "slider", id: "fo-air-h", label: "Height", min: 0, max: 100, step: 0.5, value: S.heightKm, format: (v) => kmText(v), marks: [{ value: 0, label: "0" }, { value: 50, label: kmText(50) }, { value: 100, label: kmText(100) }], snapWithin: 1, hint: "Drag, or tap a place on the graph.", onChange: (v) => { S.heightKm = v; refreshAll(); } },
-        { type: "slider", id: "fo-temp", label: "Temperature (toy)", min: 150, max: 3000, step: 10, value: S.tempK, format: (v) => `${Math.round(v)} K`, marks: [{ value: 220, label: "220" }, { value: 288, label: "288", emphasis: true }, { value: 373, label: "373 K" }], snapWithin: 8, hint: "Warmer air moves faster, so it spreads higher.", onChange: (v) => { S.tempK = v; resetToy(reduced()); refreshAll(); } },
+        { type: "slider", id: "fo-air-h", label: "Height", min: 0, max: 100, step: 0.5, value: S.heightKm, format: (v) => kmText(v), shortFormat: (v) => kmText(v), marks: [{ value: 0, label: "0" }, { value: 50, label: kmText(50) }, { value: 100, label: kmText(100) }], snapWithin: 1, hint: "Drag, or tap a place on the graph.", onChange: (v) => { S.heightKm = v; refreshAll(); } },
+        { type: "slider", id: "fo-temp", label: "Temperature (toy)", min: 150, max: 3000, step: 10, value: S.tempK, format: (v) => `${Math.round(v)} K`, shortFormat: (v) => `${Math.round(v)} K`, marks: [{ value: 220, label: "220" }, { value: 288, label: "288", emphasis: true }, { value: 373, label: "373 K" }], snapWithin: 8, hint: "Warmer air moves faster, so it spreads higher.", onChange: (v) => { S.tempK = v; resetToy(reduced()); refreshAll(); } },
         { type: "segmented", id: "fo-zoom", label: "Picture height (toy)", value: String(S.zoomKm), options: ZOOMS.map((z) => ({ value: String(z), label: kmText(z) })), onChange: (v) => { S.zoomKm = Number(v); markDirty(); }, hint: "Zoom out to see where the air goes when gravity is weak or the air is hot." },
         { type: "button", id: "fo-toy-play", label: "Pause the toy", variant: "secondary", icon: "pause", onClick: () => { S.toyPlaying = !S.toyPlaying; panel.update("fo-toy-play", { label: S.toyPlaying ? "Pause the toy" : "Play the toy" }); } },
         row("fo-a-height", "Height"),
@@ -625,6 +633,7 @@ function create(ctx: DemoContext): DemoInstance {
   scope.onDispose(state.subscribe((n, p) => {
     if (n.model !== p.model || n.flat.model !== p.flat.model || n.reducedMotion !== p.reducedMotion || n.flat.matchLatDeg !== p.flat.matchLatDeg) {
       if (n.reducedMotion !== p.reducedMotion) frame.set(S.reference === "space" ? 0 : 1, reduced());
+      if (!flatPush() && S.discSpinning) { S.discSpinning = false; panel.update("fo-disc", { value: "stat" }); }
       paintFlatState();
       paintSpinNote();
       const flat = n.model === "flat";
@@ -666,6 +675,7 @@ function create(ctx: DemoContext): DemoInstance {
       refreshTug();
       paintFlatState();
       paintSpinNote();
+      paintRefNote();
       panel.update("fo-disc", { hidden: !(isFlat() && flatPush()) });
       for (const id of ["fo-f-rim", "fo-f-grip", "fo-f-slide", "fo-f-speed"]) panel.update(id, { hidden: true });
       panel.update("fo-spin-day", { hidden: true });

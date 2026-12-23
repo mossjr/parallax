@@ -31,9 +31,9 @@ export function dayLengthText(seconds: number): string {
 
 /** "1 in 290": two significant figures (the rounding rule of 6.13.2). Infinity: "none". */
 export function oneInText(share: number): string {
-  if (!(share > 0)) return "none";
+  if (!(share > 1e-9)) return "none"; // float noise at the pole counts as none
+  if (share >= 0.05) return share >= 0.995 ? "all of it" : percentText(share); // "1 in N" only reads well for a small share
   const n = 1 / share;
-  if (n < 1.5) return "all of it";
   const e = Math.floor(Math.log10(n));
   const step = 10 ** Math.max(0, e - 1);
   return `1 in ${(Math.round(n / step) * step).toLocaleString("en-US")}`;
@@ -55,7 +55,7 @@ export function speedText(ms: number): string {
 
 /** An acceleration, m/s^2, three significant figures, as a plain number: "0.0339". */
 export function accelText(a: number): string {
-  if (a === 0) return "0";
+  if (Math.abs(a) < 1e-9) return "0"; // float noise is none
   return sig(a, 3);
 }
 
@@ -68,7 +68,7 @@ export function multText(m: number): string {
 /** A length in metres, chosen unit: "1.02 mm", "7.1 cm", "2.05 m", "949 m", "8.4 km". */
 export function lengthText(m: number): string {
   const a = Math.abs(m);
-  if (a === 0) return "0 m";
+  if (a < 1e-9) return "0 m"; // below a nanometre is none
   if (a < 1e-2) return `${sig(m * 1000, 3)} mm`;
   if (a < 1) return `${sig(m * 100, 3)} cm`;
   if (a < 1000) return `${sig(m, 3)} m`;
