@@ -1,6 +1,6 @@
 # Demo 10 (proposed): "Relative to…"
 
-Status: **PROPOSED, waiting on Kyle's OK.** Starts after Demo 9 (Why don't we fly off?) ships.
+Status: **APPROVED by Kyle 2026-12-23 (plan, name, schematic default with a True scale switch). Pre-approved to ship on Siddharth PASS.** Starts after Demo 9 (Why don't we fly off?) ships.
 Kyle's request (2026-12-23): one module covering the angles: the Sun, the Earth's tilt relative to its orbit, the tilt of the Moon, and so on. The user switches the frame of reference ("relative to this, this is that") and explores the angles and the geometry of how the objects move. Includes a flat-Earth version.
 
 ## The idea
