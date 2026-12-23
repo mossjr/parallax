@@ -20,6 +20,8 @@ export interface ArcSpec {
   dashed?: boolean;
   /** Lower number = kept first when chips collide. */
   priority: number;
+  /** An arc too small to read (the Moon's axis, 1.54 degrees) is drawn this many times wider, and its chip says so. */
+  magnify?: number;
   /** A fixed radius in scene units (the You frame, where the camera sits at the origin); else about 70 px on the screen. */
   fixedRadius?: number;
 }
@@ -38,6 +40,13 @@ export function arcPoints(origin: Vec3, a: Vec3, b: Vec3, r: number, n = 48): Ve
     out.push([origin[0] + (a[0] * ka + b[0] * kb) * r, origin[1] + (a[1] * ka + b[1] * kb) * r, origin[2] + (a[2] * ka + b[2] * kb) * r]);
   }
   return out;
+}
+/** The direction `t` of the way from a to b along the great circle (t above 1 runs past b: used to draw a tiny angle wider). */
+export function slerpDir(a: Vec3, b: Vec3, t: number): Vec3 {
+  const dot = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])), th = Math.acos(dot), s = Math.sin(th);
+  if (s < 1e-9) return a;
+  const ka = Math.sin((1 - t) * th) / s, kb = Math.sin(t * th) / s;
+  return [a[0] * ka + b[0] * kb, a[1] * ka + b[1] * kb, a[2] * ka + b[2] * kb];
 }
 /** The angle between two arc end directions as drawn (what the chip must say), degrees. */
 export function arcDegrees(a: Vec3, b: Vec3): number {
@@ -108,7 +117,8 @@ export class ArcSet {
       const o = toV(s.origin).applyMatrix4(world);
       const dist = Math.max(1e-6, o.distanceTo(camera.position));
       const r = s.fixedRadius ?? Math.max(1e-9, (pxRadius / box.h) * 2 * dist * tanHalf);
-      const pts = arcPoints(s.origin, s.a, s.b, r);
+      const bEnd: Vec3 = s.magnify && s.magnify > 1 ? slerpDir(s.a, s.b, s.magnify) : s.b;
+      const pts = arcPoints(s.origin, s.a, bEnd, r);
       const pa = new Float32Array(pts.length * 3);
       pts.forEach((p, i) => { pa[i * 3] = p[0]; pa[i * 3 + 1] = p[1]; pa[i * 3 + 2] = p[2]; });
       one.arc.geometry.setAttribute("position", new THREE.BufferAttribute(pa, 3));
@@ -117,11 +127,11 @@ export class ArcSet {
       (one.arc.material as THREE.LineBasicMaterial).color.setHex(col);
       (one.ticks.material as THREE.LineBasicMaterial).color.setHex(col);
       const tk = new Float32Array(12), o3 = s.origin;
-      for (let e = 0; e < 2; e++) { const d = e === 0 ? s.a : s.b; for (let k = 0; k < 3; k++) { tk[e * 6 + k] = o3[k]! + d[k]! * r * 0.78; tk[e * 6 + 3 + k] = o3[k]! + d[k]! * r * 1.14; } }
+      for (let e = 0; e < 2; e++) { const d = e === 0 ? s.a : bEnd; for (let k = 0; k < 3; k++) { tk[e * 6 + k] = o3[k]! + d[k]! * r * 0.78; tk[e * 6 + 3 + k] = o3[k]! + d[k]! * r * 1.14; } }
       one.ticks.geometry.setAttribute("position", new THREE.BufferAttribute(tk, 3));
       one.ticks.geometry.computeBoundingSphere();
       // the end points on the screen, to hide an arc that is edge-on or off screen, and to place the chip at its middle
-      const mid = arcPoints(s.origin, s.a, s.b, r * 1.28, 2)[1]!;
+      const mid = arcPoints(s.origin, s.a, bEnd, r * 1.28, 2)[1]!;
       const pm = toV(mid).applyMatrix4(world).project(camera);
       const pe1 = toV(pts[0]!).applyMatrix4(world).project(camera), pe2 = toV(pts[pts.length - 1]!).applyMatrix4(world).project(camera);
       const bx = box.x ?? 0, by = box.y ?? 0;
@@ -131,7 +141,7 @@ export class ArcSet {
       const onScreen = front && pm.x > -1.05 && pm.x < 1.05 && pm.y > -1.05 && pm.y < 1.05;
       const edgeOn = apart < 3 && s.degrees > 0.5;
       one.arc.visible = onScreen && !edgeOn; one.ticks.visible = one.arc.visible;
-      if (one.arc.visible && this.chips.place(`arc-${s.id}`, s.text, `is-arc is-${s.colour}`, sx(pm), sy(pm))) this.shown.set(s.id, s.degrees);
+      if (one.arc.visible && this.chips.place(`arc-${s.id}`, s.magnify && s.magnify > 1 ? `${s.text} (arc drawn ${s.magnify}\u00d7 wider)` : s.text, `is-arc is-${s.colour}`, sx(pm), sy(pm))) this.shown.set(s.id, s.degrees);
     }
     for (const [id, one] of this.lines) if (!live.has(id)) { one.dispose(); this.lines.delete(id); }
   }

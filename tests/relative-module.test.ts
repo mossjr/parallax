@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { angles } from "../src/core/relative";
-import { arcDegrees, arcPoints } from "../src/demos/relative/arcs";
+import { arcDegrees, arcPoints, slerpDir } from "../src/demos/relative/arcs";
 import { ARC_ROWS } from "../src/demos/relative/arcs-list";
 import { PRESETS } from "../src/demos/relative/presets";
 import { flatPose, type FlatGeometry } from "../src/demos/relative/flat";
@@ -27,6 +27,16 @@ describe("the arc's number is the angle as drawn (RL-5: labels equal the core's 
     const ids = new Set(angles(INSTANTS[1]!, PLACE).map((x) => x.id));
     for (const row of ARC_ROWS) if (row.core) expect(ids.has(row.core), row.id).toBe(true);
     expect(angles(INSTANTS[1]!).some((x) => x.id === "noon-sun-height")).toBe(false);
+  });
+});
+
+describe("an arc too small to read is drawn wider, never invented (RL-1)", () => {
+  it("slerpDir at t = 10 is ten times the angle from a, on the same great circle", () => {
+    const a: [number, number, number] = [1, 0, 0], th = (1.54 * Math.PI) / 180, bb: [number, number, number] = [Math.cos(th), Math.sin(th), 0];
+    const w = slerpDir(a, bb, 10);
+    expect(arcDegrees(a, w)).toBeCloseTo(15.4, 6);
+    expect(w[2]).toBeCloseTo(0, 12);
+    expect(arcDegrees(a, slerpDir(a, bb, 1))).toBeCloseTo(1.54, 9);
   });
 });
 
@@ -95,5 +105,12 @@ describe("the module's source", () => {
     const src = readFileSync(new URL("flat.ts", dir), "utf8");
     expect(src).toMatch(/gateOf\(p\.model, "sun"\)/);
     expect(src).toMatch(/gateOf\(p\.model, "moon"\)/);
+  });
+  it("the flat take line is keyed on the map's gate (RL-7), and the flat readouts are painted after the layout (RL-5)", () => {
+    const src = readFileSync(new URL("index.ts", dir), "utf8");
+    const take = src.slice(src.indexOf("const flatTake"), src.indexOf("// ----", src.indexOf("const flatTake")));
+    expect(take).toMatch(/gateOf\(id, "sun"\)/);
+    expect(take).toMatch(/doesn\\u2019t say/);
+    expect(src).toMatch(/layoutFlat\(\); paintFlatReadouts\(\);/);
   });
 });

@@ -78,3 +78,4 @@
 .panel .readout.is-long .readout-val { white-space: normal; overflow-wrap: anywhere; }
 .rl-angle .chip-toggle[aria-pressed="true"] > span::before { content: "\2713\00a0"; }
 @media (max-width: 640px) { body:has(.rl-root) .panel:not(.is-collapsed) { max-height: min(58vh, 300px); } }
+.rl-root.rl-phone .rl-take { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

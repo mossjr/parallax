@@ -48,7 +48,7 @@ const dotV = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[
 
 const fmtDate = (ms: number, withTime = false): string => new Date(ms).toLocaleString("en-AU", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric", ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}) }) + (withTime ? " UTC" : "");
 const fmtDay = (ms: number): string => new Date(ms).toLocaleString("en-AU", { timeZone: "UTC", day: "numeric", month: "short" });
-const deg2 = (x: number): string => `${x.toFixed(2)}\u00b0`;
+const deg2 = (x: number): string => `${(Math.round(x * 100 + 1e-6 * Math.sign(x)) / 100).toFixed(2)}\u00b0`;
 const deg3 = (x: number): string => `${x.toFixed(3)}\u00b0`;
 const signed = (x: number): string => `${x < 0 ? "\u2212" : "+"}${Math.abs(x).toFixed(2)}\u00b0`;
 const eqnum = (n: number): string => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -127,7 +127,7 @@ function create(ctx: DemoContext): DemoInstance {
     let reserve = 0;
     if (phone) { const p = document.querySelector(".panel"); reserve = p ? Math.max(120, h - p.getBoundingClientRect().top + 4) : 300; }
     // phone: the free rectangle is below the frame strip and the scale chip and above the caption, the dock and the sheet
-    const top = phone ? 128 : 0, bottom = phone ? 104 : 0;
+    const top = phone ? 128 : 0, bottom = phone ? 96 : 0;
     const nb = { x: 0, y: top, w: Math.max(160, x1), h: Math.max(150, h - reserve - top - bottom) };
     const changed = nb.w !== box.w || nb.h !== box.h || nb.y !== box.y;
     box = nb;
@@ -284,9 +284,9 @@ function create(ctx: DemoContext): DemoInstance {
       const a = sn.arcs.find((x) => x.id === row.core);
       if (!a || !row.frames.includes(frame)) return;
       const origin: Vec3 = a.at === "earth" ? pos.earth : a.at === "moon" ? pos.moon : a.at === "observer" ? pos.observer : [pos.earth[0] + k.nodeLine.ascending[0] * map.moonDistance, pos.earth[1] + k.nodeLine.ascending[1] * map.moonDistance, pos.earth[2] + k.nodeLine.ascending[2] * map.moonDistance];
-      const text = row.id === "noon-sun-height" ? (sn.read.noon.belowHorizon ? "Below the horizon at noon" : `Noon Sun ${deg2(a.degrees)}`) : row.id === "moon-orbit-equator" ? `${row.name.replace("Moon\u2019s orbit to equator", "Moon\u2019s orbit to equator (mean)")} ${deg2(a.degrees)}` : `${row.name} ${deg2(a.degrees)}`;
+      const text = row.id === "noon-sun-height" ? (sn.read.noon.belowHorizon ? "Below the horizon at noon" : `Noon Sun ${deg2(a.degrees)}`) : row.id === "moon-orbit-equator" ? `${row.name.replace("Moon\u2019s orbit to equator", "Moon\u2019s orbit to equator (mean)")} ${deg2(a.degrees)}` : row.id === "sun-declination" ? `${row.name} ${signed(sn.read.declinationDeg)}` : `${row.name} ${deg2(a.degrees)}`;
       const you = frame === "you";
-      out.push({ id: row.id, text, degrees: a.degrees, a: a.a, b: a.b, origin: you ? pos.observer : origin, colour: row.colour, dashed: row.dashed, priority: i, fixedRadius: you ? (row.id === "noon-sun-height" ? 28 : 19) : undefined });
+      out.push({ id: row.id, text, degrees: a.degrees, a: a.a, b: a.b, origin: you ? pos.observer : origin, colour: row.colour, dashed: row.dashed, magnify: a.degrees < 3 ? 10 : undefined, priority: i, fixedRadius: you ? (row.id === "noon-sun-height" ? 28 : 19) : undefined });
     });
     return out;
   };
@@ -376,11 +376,23 @@ function create(ctx: DemoContext): DemoInstance {
   const paintTake = (): void => {
     if (isFlat()) { take.textContent = flatTake(); scaleChip.textContent = flatChipText(); panel.update("rl-holds", { value: "" }); return; }
     const f = frameInfo();
-    take.textContent = phone ? f.youSee.split(". ")[0]!.replace(/\.$/, "") + "." : f.youSee;
-    scaleChip.textContent = S.scale === "schematic" ? "Schematic: angles true, sizes and distances not" : "True scale: markers are enlarged";
+    const you = S.frame === "you" ? "The sky dome with you at its centre. At noon the Sun\u2019s height is 90 degrees minus how far you are from the latitude where it is overhead." : null;
+    take.textContent = you ?? phone ? f.youSee.split(". ")[0]!.replace(/\.$/, "") + "." : f.youSee;
+    scaleChip.textContent = (S.scale === "schematic" ? "Schematic: angles true, sizes and distances not" : "True scale: markers are enlarged") + (S.exaggerate && S.scale === "schematic" ? " \u00b7 orbit off-centre drawn 20\u00d7" : "");
     panel.update("rl-holds", { value: `Holds still: ${f.holdsStill.charAt(0).toLowerCase()}${f.holdsStill.slice(1)}. The picture eases across in half a second.` });
   };
-  const flatTake = (): string => (flatFrame === "disc" ? "The disc stays still. The Sun and the Moon circle above it; the Sun's circuit moves between the tropics over the year." : flatFrame === "sun" ? "The Sun stays still, so the disc turns beneath it once a day. The same circuit seen from the Sun, so no new claim." : "Your horizon stays still. The angle to the Sun follows from its stated height and its distance along the ground.");
+  const flatTake = (): string => {
+    const id = flatId(), sunG = gateOf(id, "sun"), moonG = gateOf(id, "moon"), seasonG = gateOf(id, "sun-season");
+    const wi = (g: { whatIf: boolean }): string => (g.whatIf ? " (what if)" : "");
+    if (flatFrame === "disc") {
+      const sun = sunG.shows ? `The Sun circles above it${wi(sunG)}.` : "This model doesn\u2019t say where the Sun is, so it is not drawn.";
+      const moon = moonG.shows ? `The Moon circles above it${wi(moonG)}.` : "This model doesn\u2019t say where the Moon is, so it is not drawn.";
+      const season = sunG.shows && seasonG.shows ? ` The Sun\u2019s circuit moves between the tropics over the year${wi(seasonG)}.` : "";
+      return `The disc stays still. ${sun} ${moon}${season}`;
+    }
+    if (flatFrame === "sun") return sunG.shows ? `The Sun stays still, so the disc turns beneath it once a day${wi(sunG)}. It is the same circuit seen from the Sun, so no new claim.` : "There is no Sun to hold still: this model doesn\u2019t say where it is, so it is not drawn.";
+    return sunG.shows ? `Your horizon stays still. The angle to the Sun follows from its height${sunG.whatIf ? " (what if)" : ", as the sources state it,"} and its distance along the ground.` : "Your horizon stays still. This model doesn\u2019t say where the Sun is, so there is no angle to it.";
+  };
 
   // ---------------------------------------------------------------- the panel: angles, readouts
   const rowEls = new Map<ArcId, { btn: HTMLButtonElement; val: HTMLElement; wrap: HTMLElement }>();
@@ -391,7 +403,7 @@ function create(ctx: DemoContext): DemoInstance {
     rowEls.clear();
     for (const row of ARC_ROWS) {
       const btn = el("button", { class: "chip-toggle", type: "button", "aria-pressed": String(S.arcsOn.has(row.id)) }, el("i", { class: `rl-key is-${row.colour}` }), el("span", { text: row.name }));
-      btn.addEventListener("click", () => { if (S.arcsOn.has(row.id)) S.arcsOn.delete(row.id); else S.arcsOn.add(row.id); btn.setAttribute("aria-pressed", String(S.arcsOn.has(row.id))); if (row.id === "orbit-shape") S.exaggerate = S.arcsOn.has("orbit-shape"); refreshAll(); });
+      btn.addEventListener("click", () => { if (S.arcsOn.has(row.id)) S.arcsOn.delete(row.id); else S.arcsOn.add(row.id); btn.setAttribute("aria-pressed", String(S.arcsOn.has(row.id))); if (row.id === "orbit-shape") { S.exaggerate = S.arcsOn.has("orbit-shape"); paintTake(); } refreshAll(); });
       const val = el("span", { class: "rl-angle-v" });
       const wrap = el("div", { class: "rl-angle" }, btn, val);
       anglesHost.append(wrap);
@@ -400,6 +412,12 @@ function create(ctx: DemoContext): DemoInstance {
     anglesHost.append(notDrawn);
   };
   buildAngles();
+  let notInFrame: string[] = [], notShown: string[] = [];
+  const paintNotDrawn = (): void => {
+    const t = [notInFrame.length ? `Not drawn in this view: ${notInFrame.join(", ")}.` : "", notShown.length ? `On, but not visible right now (off screen, edge-on or under another label): ${notShown.join(", ")}.` : ""].filter(Boolean).join(" ");
+    if (notDrawn.textContent !== t) notDrawn.textContent = t;
+    notDrawn.hidden = !t;
+  };
   const paintAngles = (sn: Snap): void => {
     const hidden: string[] = [];
     for (const row of ARC_ROWS) {
@@ -415,8 +433,8 @@ function create(ctx: DemoContext): DemoInstance {
       else r.val.textContent = a ? deg2(a.degrees) : "";
       if (!seen && S.arcsOn.has(row.id)) hidden.push(row.name);
     }
-    notDrawn.hidden = hidden.length === 0;
-    notDrawn.textContent = hidden.length ? `Not drawn in this view: ${hidden.join(", ")}.` : "";
+    notInFrame = hidden;
+    paintNotDrawn();
   };
   const set = (id: string, value: string): void => panel.update(id, { value });
   /** A long value goes on its own line under its label (the label is never squeezed to a few letters). */
@@ -435,7 +453,7 @@ function create(ctx: DemoContext): DemoInstance {
     set("rl-r-sunnode", `${r.sunNodeDistanceDeg.toFixed(1)}\u00b0 (an eclipse needs about 17\u00b0 or less at a new or full Moon)`);
     set("rl-r-ecc", `${ECCENTRICITY}; closest about ${fmtDay(r.perihelionMs)}, farthest about ${fmtDay(r.aphelionMs)}`);
     set("rl-r-dist", `${r.sunDistanceAu.toFixed(4)} au now; the distance does not cause the seasons`);
-    set("rl-r-lib", `${r.librationLonDeg.toFixed(1)}\u00b0 east\u2013west, ${r.librationLatDeg.toFixed(1)}\u00b0 north\u2013south`);
+    set("rl-r-lib", `${r.librationLonDeg.toFixed(1)}\u00b0 east\u2013west, ${r.librationLatDeg.toFixed(1)}\u00b0 north\u2013south`.replace(/-/g, "\u2212"));
     set("rl-r-noon", r.noon.belowHorizon ? `${deg2(r.noon.altDeg)}: the Sun is below the horizon at noon` : `${deg2(r.noon.altDeg)} (${r.noon.bearing === "overhead" ? "overhead" : `${r.noon.bearing} of the zenith`})`);
     set("rl-r-noon-range", `${deg2(r.noonAltitudeRangeDeg.winter)} at the winter solstice, ${deg2(r.noonAltitudeRangeDeg.summer)} at the summer solstice`);
   };
@@ -551,7 +569,7 @@ function create(ctx: DemoContext): DemoInstance {
     if (st.camera) { const c = S.cam[S.frame]; if (st.camera.yaw !== undefined) c.yaw = st.camera.yaw; if (st.camera.pitch !== undefined) c.pitch = st.camera.pitch; if (st.camera.dist !== undefined && S.scale === "schematic") c.dist = st.camera.dist; }
     if (st.time) { setPlaying(false); setEpoch(st.time(presetCtx())); }
     setPlaying(!!st.play);
-    paintGuide(); refreshAll();
+    paintTake(); paintGuide(); refreshAll();
   };
   const paintGuide = (): void => {
     const g = S.guided;
@@ -592,7 +610,8 @@ function create(ctx: DemoContext): DemoInstance {
     scaleChip.textContent = flat ? flatChipText() : S.scale === "schematic" ? "Schematic: angles true, sizes and distances not" : "True scale: markers are enlarged";
     panel.update("rl-frame-flat", { hidden: !flat });
     panel.update("rl-flat", { hidden: !flat });
-    for (const id of ["rl-scale", "rl-guided"]) panel.update(id, { hidden: flat });
+    for (const id of ["rl-scale", "rl-guided"]) { const sec = document.querySelector<HTMLElement>(`.panel [data-section="${id}"]`); if (sec) sec.hidden = flat; }
+    if (flat && S.guided) { S.guided = null; paintGuide(); }
     flatNoteHost.replaceChildren();
     if (flat) {
       const blk = flatStateBlock(flatId(), bodiesOf("relative"));
@@ -631,7 +650,7 @@ function create(ctx: DemoContext): DemoInstance {
     const sv = flatSunViewNow(), id = flatId(), sunG = gateOf(id, "sun"), seasonG = gateOf(id, "sun-season");
     flatSightVal.textContent = sunG.shows ? deg2(sv.altDeg) : "";
     set("rl-f-height", sunG.shows ? `${fmtKm(state.get().flat.sunHeightKm, 0)}${sunG.whatIf ? " (what if)" : " (stated)"}` : SAYS_NOTHING);
-    set("rl-f-circuit", seasonG.shows ? `${fmtKm(gs.sunCircuitKm, 0)} from the centre now; ${fmtKm(Math.min(gs.tropicsKm.south, gs.tropicsKm.north), 0)} to ${fmtKm(Math.max(gs.tropicsKm.south, gs.tropicsKm.north), 0)} over the year${seasonG.whatIf ? " (what if)" : " (the size of each circuit is ours)"}` : SAYS_NOTHING);
+    set("rl-f-circuit", seasonG.shows ? `${fmtKm(gs.sunCircuitKm, 0)} from the centre now${Math.abs(gs.tropicsKm.south - gs.tropicsKm.north) < 1 ? "" : `; ${fmtKm(Math.min(gs.tropicsKm.south, gs.tropicsKm.north), 0)} to ${fmtKm(Math.max(gs.tropicsKm.south, gs.tropicsKm.north), 0)} over the year`}${seasonG.whatIf ? " (what if)" : " (the size of each circuit is ours)"}` : SAYS_NOTHING);
     set("rl-f-ground", sunG.shows ? `${fmtKm(gs.groundDistanceKm, 0)} along the ground to the point under the Sun` : SAYS_NOTHING);
     set("rl-f-alt", sunG.shows ? `${deg2(sv.altDeg)} above the horizon, bearing ${sv.azDeg.toFixed(0)}\u00b0` : SAYS_NOTHING);
   };
@@ -639,7 +658,7 @@ function create(ctx: DemoContext): DemoInstance {
   // ---------------------------------------------------------------- one refresh: compute, paint the panel, lay the scene out
   const refreshAll = (): void => {
     snap = compute();
-    if (isFlat()) paintFlatReadouts(); else { paintAngles(snap); paintReadouts(snap); }
+    if (isFlat()) { layoutFlat(); paintFlatReadouts(); } else { paintAngles(snap); paintReadouts(snap); }
     if (S.guided) paintGuide();
     tidyReadouts();
     markDirty();
@@ -689,7 +708,7 @@ function create(ctx: DemoContext): DemoInstance {
     chips.begin(box);
     // body and sky labels first (they are few), then the arcs in priority order
     const flat = isFlat(), world = (flat ? fv.world : rs.world).matrix, cam = flat ? fv.camera : rs.camera;
-    (flat ? fArcs : arcSet).update(cam, box);
+    (flat ? fArcs : arcSet).update(cam, box, phone ? 42 : 70);
     const v = new THREE.Vector3();
     for (const l of flat ? fv.labels : rs.labels) {
       v.set(l.pos[0], l.pos[1], l.pos[2]).applyMatrix4(world).project(cam);
@@ -697,6 +716,10 @@ function create(ctx: DemoContext): DemoInstance {
       chips.place(`l-${l.id}`, l.text, `is-label is-${l.cls ?? "ivory"}`, box.x + (v.x * 0.5 + 0.5) * box.w, box.y + (-v.y * 0.5 + 0.5) * box.h - 14);
     }
     chips.end();
+    if (!flat) {
+      const miss = ARC_ROWS.filter((r) => r.core && S.arcsOn.has(r.id) && r.frames.includes(S.frame) && !arcSet.shown.has(r.id)).map((r) => r.name);
+      if (miss.join("|") !== notShown.join("|")) { notShown = miss; paintNotDrawn(); }
+    }
   };
 
   // ---------------------------------------------------------------- state changes from outside (the shell's clock, the Place, the Model)
