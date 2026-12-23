@@ -13,6 +13,7 @@ export const FLAT_MAP_NAMES: Readonly<Record<FlatModelId, string>> = Object.free
 const BODY_NAMES: Readonly<Record<FlatBody, string>> = Object.freeze({
   map: "the map", distances: "distances", sun: "the Sun", moon: "the Moon", "moon-face": "the Moon's face", stars: "the stars", "lit-area": "the lit area", "eclipse-shadow": "the eclipse shadow",
   "cyclone-cause": "the cause of the spin", "air-stationary": "the air on a disc that is not turning", "air-spinning": "the air on a disc that turns",
+  "sun-season": "the Sun's path through the year", "moon-tilt": "the tilt of the Moon's path", "moon-axis": "the Moon's axis", "eclipse-rarity": "why eclipses are rare",
 });
 const OTHER_MAPS: readonly FlatModelId[] = Object.freeze(["bipolar", "periodic", "plane"]);
 

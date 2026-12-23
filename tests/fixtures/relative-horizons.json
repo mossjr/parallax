@@ -1,0 +1,625 @@
+{
+ "_about": "JPL Horizons API (https://ssd.jpl.nasa.gov/api/horizons.api), DE441, fetched 2026-12-23. Geocentric (CENTER 500@399), APPARENT AIRLESS, quantities 2 (apparent RA/Dec), 14 (Moon only: sub-Earth longitude and latitude on the Moon, the libration), 20 (range) and 31 (ecliptic longitude and latitude). COMMAND 301 (Moon) and 10 (Sun). 16 instants through 2026, 06:00 + 23 d 7 h steps from 2026-01-04. majorStandstill: the Moon's declination daily at 12:00 UT from 2025-01-05 to 2025-02-12; minorStandstill: the same from 2034-05-01 to 2034-06-08. Declinations in degrees, distances in km (Moon) and au (Sun).",
+ "rows": [
+  {
+   "epochMs": 1767506400000,
+   "moon": {
+    "raDeg": 117.989348009,
+    "decDeg": 24.619015264,
+    "subLonDeg": 4.579028,
+    "subLatDeg": -4.701049,
+    "distanceKm": 364996.3350753705,
+    "eclLonDeg": 115.3085627,
+    "eclLatDeg": 3.6064717
+   },
+   "sun": {
+    "raDeg": 285.073443819,
+    "decDeg": -22.714678426,
+    "distanceAu": 0.98330298739359,
+    "eclLonDeg": 283.879857,
+    "eclLatDeg": 0.0001486
+   }
+  },
+  {
+   "epochMs": 1769518800029,
+   "moon": {
+    "raDeg": 51.599721809,
+    "decDeg": 23.974610184,
+    "subLonDeg": 357.50647,
+    "subLatDeg": -6.503525,
+    "distanceKm": 368635.02773433394,
+    "eclLonDeg": 55.2657116,
+    "eclLatDeg": 5.0472755
+   },
+   "sun": {
+    "raDeg": 310.006146243,
+    "decDeg": -18.369813938,
+    "distanceAu": 0.98474418733522,
+    "eclLonDeg": 307.597496,
+    "eclLatDeg": 0.0001801
+   }
+  },
+  {
+   "epochMs": 1771531199971,
+   "moon": {
+    "raDeg": 359.41964131,
+    "decDeg": 1.838715906,
+    "subLonDeg": 355.524339,
+    "subLatDeg": -2.427523,
+    "distanceKm": 376693.9087593925,
+    "eclLonDeg": 0.1991699,
+    "eclLatDeg": 1.9177912
+   },
+   "sun": {
+    "raDeg": 333.217327163,
+    "decDeg": -11.053665091,
+    "distanceAu": 0.98868470884023,
+    "eclLonDeg": 331.1826052,
+    "eclLatDeg": 6.88e-05
+   }
+  },
+  {
+   "epochMs": 1773543600000,
+   "moon": {
+    "raDeg": 309.294327032,
+    "decDeg": -21.500717248,
+    "subLonDeg": 354.703445,
+    "subLatDeg": 3.714718,
+    "distanceKm": 391971.0035764834,
+    "eclLonDeg": 306.1547631,
+    "eclLatDeg": -2.8580969
+   },
+   "sun": {
+    "raDeg": 354.983026992,
+    "decDeg": -2.171318026,
+    "distanceAu": 0.99439819317889,
+    "eclLonDeg": 354.5344183,
+    "eclLatDeg": -9.74e-05
+   }
+  },
+  {
+   "epochMs": 1775556000029,
+   "moon": {
+    "raDeg": 255.434217533,
+    "decDeg": -27.889283693,
+    "subLonDeg": 358.701293,
+    "subLatDeg": 6.657302,
+    "distanceKm": 404933.0615263836,
+    "eclLonDeg": 257.1049931,
+    "eclLatDeg": -5.1006376
+   },
+   "sun": {
+    "raDeg": 16.224592891,
+    "decDeg": 6.906418705,
+    "distanceAu": 1.00094145363233,
+    "eclLonDeg": 17.5969604,
+    "eclLatDeg": -0.0001829
+   }
+  },
+  {
+   "epochMs": 1777568399971,
+   "moon": {
+    "raDeg": 205.464193367,
+    "decDeg": -14.820044413,
+    "subLonDeg": 3.56195,
+    "subLatDeg": 5.245577,
+    "distanceKm": 399558.7610269073,
+    "eclLonDeg": 208.9637334,
+    "eclLatDeg": -3.9767926
+   },
+   "sun": {
+    "raDeg": 37.946101778,
+    "decDeg": 14.926990678,
+    "distanceAu": 1.00731269341558,
+    "eclLonDeg": 40.3610719,
+    "eclLatDeg": -0.0001456
+   }
+  },
+  {
+   "epochMs": 1779580800000,
+   "moon": {
+    "raDeg": 160.803421693,
+    "decDeg": 7.667172771,
+    "subLonDeg": 7.157868,
+    "subLatDeg": 0.571681,
+    "distanceKm": 383924.4711570291,
+    "eclLonDeg": 159.3866017,
+    "eclLatDeg": -0.4129626
+   },
+   "sun": {
+    "raDeg": 60.808802734,
+    "decDeg": 20.730059483,
+    "distanceAu": 1.01254598761822,
+    "eclLonDeg": 62.8610846,
+    "eclLatDeg": -2.47e-05
+   }
+  },
+  {
+   "epochMs": 1781593200029,
+   "moon": {
+    "raDeg": 103.315470274,
+    "decDeg": 26.771994196,
+    "subLonDeg": 2.861181,
+    "subLatDeg": -5.06175,
+    "distanceKm": 358892.4287033411,
+    "eclLonDeg": 101.8937417,
+    "eclLatDeg": 3.8821389
+   },
+   "sun": {
+    "raDeg": 84.736925025,
+    "decDeg": 23.349832399,
+    "distanceAu": 1.01582440265003,
+    "eclLonDeg": 85.1690307,
+    "eclLatDeg": 0.0001124
+   }
+  },
+  {
+   "epochMs": 1783605599971,
+   "moon": {
+    "raDeg": 36.237997946,
+    "decDeg": 19.477447945,
+    "subLonDeg": 354.194863,
+    "subLatDeg": -6.235019,
+    "distanceKm": 369582.6131415012,
+    "eclLonDeg": 40.2596163,
+    "eclLatDeg": 4.832933
+   },
+   "sun": {
+    "raDeg": 108.843270604,
+    "decDeg": 22.308057499,
+    "distanceAu": 1.01662479962362,
+    "eclLonDeg": 107.3859919,
+    "eclLatDeg": 0.0001593
+   }
+  },
+  {
+   "epochMs": 1785618000000,
+   "moon": {
+    "raDeg": 347.689806076,
+    "decDeg": -3.56598869,
+    "subLonDeg": 354.334132,
+    "subLatDeg": -1.9815,
+    "distanceKm": 389293.48617075227,
+    "eclLonDeg": 347.2875872,
+    "eclLatDeg": 1.5800279
+   },
+   "sun": {
+    "raDeg": 132.06618051,
+    "decDeg": 17.840247518,
+    "distanceAu": 1.01485783968452,
+    "eclLonDeg": 129.6258649,
+    "eclLatDeg": 7.85e-05
+   }
+  },
+  {
+   "epochMs": 1787630400029,
+   "moon": {
+    "raDeg": 300.128950903,
+    "decDeg": -23.446407089,
+    "subLonDeg": 357.733824,
+    "subLatDeg": 3.68852,
+    "distanceKm": 400493.1846653085,
+    "eclLonDeg": 297.4560002,
+    "eclLatDeg": -2.834209
+   },
+   "sun": {
+    "raDeg": 153.990651693,
+    "decDeg": 10.763977915,
+    "distanceAu": 1.01082958963322,
+    "eclLonDeg": 151.995335,
+    "eclLatDeg": -5.68e-05
+   }
+  },
+  {
+   "epochMs": 1789642799971,
+   "moon": {
+    "raDeg": 246.632177311,
+    "decDeg": -26.925163095,
+    "subLonDeg": 2.551144,
+    "subLatDeg": 6.704027,
+    "distanceKm": 402472.0642128476,
+    "eclLonDeg": 249.2019526,
+    "eclLatDeg": -5.1585152
+   },
+   "sun": {
+    "raDeg": 175.027476712,
+    "decDeg": 2.151866528,
+    "distanceAu": 1.00513362885747,
+    "eclLonDeg": 174.5829081,
+    "eclLatDeg": -0.0001348
+   }
+  },
+  {
+   "epochMs": 1791655200000,
+   "moon": {
+    "raDeg": 195.588228582,
+    "decDeg": -10.86859241,
+    "subLonDeg": 4.885342,
+    "subLatDeg": 5.132357,
+    "distanceKm": 387983.7276157573,
+    "eclLonDeg": 198.5337829,
+    "eclLatDeg": -3.9008644
+   },
+   "sun": {
+    "raDeg": 196.08758368,
+    "decDeg": -6.850412366,
+    "distanceAu": 0.99858417909518,
+    "eclLonDeg": 197.4498586,
+    "eclLatDeg": -9.16e-05
+   }
+  },
+  {
+   "epochMs": 1793667600029,
+   "moon": {
+    "raDeg": 148.071624721,
+    "decDeg": 13.021696787,
+    "subLonDeg": 5.303198,
+    "subLatDeg": -0.084741,
+    "distanceKm": 376630.8083865071,
+    "eclLonDeg": 145.7802177,
+    "eclLatDeg": 0.1021016
+   },
+   "sun": {
+    "raDeg": 218.200458249,
+    "decDeg": -15.007919651,
+    "distanceAu": 0.99217229424573,
+    "eclLonDeg": 220.6197824,
+    "eclLatDeg": 4.99e-05
+   }
+  },
+  {
+   "epochMs": 1795679999971,
+   "moon": {
+    "raDeg": 87.98308869,
+    "decDeg": 27.581444557,
+    "subLonDeg": 0.880537,
+    "subLatDeg": -5.423824,
+    "distanceKm": 359517.2984258232,
+    "eclLonDeg": 88.2076675,
+    "eclLatDeg": 4.1562553
+   },
+   "sun": {
+    "raDeg": 242.076519865,
+    "decDeg": -20.959023905,
+    "distanceAu": 0.98696944299565,
+    "eclLonDeg": 244.0677467,
+    "eclLatDeg": 0.0001927
+   }
+  },
+  {
+   "epochMs": 1797692400000,
+   "moon": {
+    "raDeg": 23.171385115,
+    "decDeg": 14.648754547,
+    "subLonDeg": 352.452678,
+    "subLatDeg": -5.977979,
+    "distanceKm": 375335.01210746024,
+    "eclLonDeg": 26.8296761,
+    "eclLatDeg": 4.6234215
+   },
+   "sun": {
+    "raDeg": 267.511562216,
+    "decDeg": -23.417744546,
+    "distanceAu": 0.98390444215826,
+    "eclLonDeg": 267.7166444,
+    "eclLatDeg": 0.0002227
+   }
+  }
+ ],
+ "majorStandstill": [
+  {
+   "epochMs": 1736078400000,
+   "decDeg": -1.993931494
+  },
+  {
+   "epochMs": 1736164800000,
+   "decDeg": 4.702446808
+  },
+  {
+   "epochMs": 1736251200000,
+   "decDeg": 11.197448556
+  },
+  {
+   "epochMs": 1736337600000,
+   "decDeg": 17.146027588
+  },
+  {
+   "epochMs": 1736424000000,
+   "decDeg": 22.178838169
+  },
+  {
+   "epochMs": 1736510400000,
+   "decDeg": 25.920721047
+  },
+  {
+   "epochMs": 1736596800000,
+   "decDeg": 28.049333589
+  },
+  {
+   "epochMs": 1736683200000,
+   "decDeg": 28.383896777
+  },
+  {
+   "epochMs": 1736769600000,
+   "decDeg": 26.953196269
+  },
+  {
+   "epochMs": 1736856000000,
+   "decDeg": 23.986402827
+  },
+  {
+   "epochMs": 1736942400000,
+   "decDeg": 19.830056373
+  },
+  {
+   "epochMs": 1737028800000,
+   "decDeg": 14.850860585
+  },
+  {
+   "epochMs": 1737115200000,
+   "decDeg": 9.373199973
+  },
+  {
+   "epochMs": 1737201600000,
+   "decDeg": 3.658683062
+  },
+  {
+   "epochMs": 1737288000000,
+   "decDeg": -2.087146452
+  },
+  {
+   "epochMs": 1737374400000,
+   "decDeg": -7.695884664
+  },
+  {
+   "epochMs": 1737460800000,
+   "decDeg": -13.013655283
+  },
+  {
+   "epochMs": 1737547200000,
+   "decDeg": -17.878783962
+  },
+  {
+   "epochMs": 1737633600000,
+   "decDeg": -22.102687837
+  },
+  {
+   "epochMs": 1737720000000,
+   "decDeg": -25.459050566
+  },
+  {
+   "epochMs": 1737806400000,
+   "decDeg": -27.690317978
+  },
+  {
+   "epochMs": 1737892800000,
+   "decDeg": -28.541674436
+  },
+  {
+   "epochMs": 1737979200000,
+   "decDeg": -27.822434969
+  },
+  {
+   "epochMs": 1738065600000,
+   "decDeg": -25.471715072
+  },
+  {
+   "epochMs": 1738152000000,
+   "decDeg": -21.590844211
+  },
+  {
+   "epochMs": 1738238400000,
+   "decDeg": -16.424521929
+  },
+  {
+   "epochMs": 1738324800000,
+   "decDeg": -10.309270161
+  },
+  {
+   "epochMs": 1738411200000,
+   "decDeg": -3.621237423
+  },
+  {
+   "epochMs": 1738497600000,
+   "decDeg": 3.257967927
+  },
+  {
+   "epochMs": 1738584000000,
+   "decDeg": 9.955365463
+  },
+  {
+   "epochMs": 1738670400000,
+   "decDeg": 16.107173356
+  },
+  {
+   "epochMs": 1738756800000,
+   "decDeg": 21.356656059
+  },
+  {
+   "epochMs": 1738843200000,
+   "decDeg": 25.363591513
+  },
+  {
+   "epochMs": 1738929600000,
+   "decDeg": 27.839055746
+  },
+  {
+   "epochMs": 1739016000000,
+   "decDeg": 28.604861375
+  },
+  {
+   "epochMs": 1739102400000,
+   "decDeg": 27.648584873
+  },
+  {
+   "epochMs": 1739188800000,
+   "decDeg": 25.131654643
+  },
+  {
+   "epochMs": 1739275200000,
+   "decDeg": 21.338904473
+  },
+  {
+   "epochMs": 1739361600000,
+   "decDeg": 16.603164714
+  }
+ ],
+ "minorStandstill": [
+  {
+   "epochMs": 2030097600000,
+   "decDeg": -6.194697925
+  },
+  {
+   "epochMs": 2030184000000,
+   "decDeg": -9.559044151
+  },
+  {
+   "epochMs": 2030270400000,
+   "decDeg": -12.538242011
+  },
+  {
+   "epochMs": 2030356800000,
+   "decDeg": -15.008116635
+  },
+  {
+   "epochMs": 2030443200000,
+   "decDeg": -16.852802461
+  },
+  {
+   "epochMs": 2030529600000,
+   "decDeg": -17.9721331
+  },
+  {
+   "epochMs": 2030616000000,
+   "decDeg": -18.29001608
+  },
+  {
+   "epochMs": 2030702400000,
+   "decDeg": -17.761692831
+  },
+  {
+   "epochMs": 2030788800000,
+   "decDeg": -16.378146373
+  },
+  {
+   "epochMs": 2030875200000,
+   "decDeg": -14.167383575
+  },
+  {
+   "epochMs": 2030961600000,
+   "decDeg": -11.194240532
+  },
+  {
+   "epochMs": 2031048000000,
+   "decDeg": -7.561514253
+  },
+  {
+   "epochMs": 2031134400000,
+   "decDeg": -3.414668031
+  },
+  {
+   "epochMs": 2031220800000,
+   "decDeg": 1.050106455
+  },
+  {
+   "epochMs": 2031307200000,
+   "decDeg": 5.578676562
+  },
+  {
+   "epochMs": 2031393600000,
+   "decDeg": 9.861265262
+  },
+  {
+   "epochMs": 2031480000000,
+   "decDeg": 13.555169273
+  },
+  {
+   "epochMs": 2031566400000,
+   "decDeg": 16.334127522
+  },
+  {
+   "epochMs": 2031652800000,
+   "decDeg": 17.955471475
+  },
+  {
+   "epochMs": 2031739200000,
+   "decDeg": 18.3170361
+  },
+  {
+   "epochMs": 2031825600000,
+   "decDeg": 17.472006112
+  },
+  {
+   "epochMs": 2031912000000,
+   "decDeg": 15.593746047
+  },
+  {
+   "epochMs": 2031998400000,
+   "decDeg": 12.914638256
+  },
+  {
+   "epochMs": 2032084800000,
+   "decDeg": 9.671766937
+  },
+  {
+   "epochMs": 2032171200000,
+   "decDeg": 6.0764266
+  },
+  {
+   "epochMs": 2032257600000,
+   "decDeg": 2.306042654
+  },
+  {
+   "epochMs": 2032344000000,
+   "decDeg": -1.490589138
+  },
+  {
+   "epochMs": 2032430400000,
+   "decDeg": -5.183072431
+  },
+  {
+   "epochMs": 2032516800000,
+   "decDeg": -8.649360071
+  },
+  {
+   "epochMs": 2032603200000,
+   "decDeg": -11.768633413
+  },
+  {
+   "epochMs": 2032689600000,
+   "decDeg": -14.418617455
+  },
+  {
+   "epochMs": 2032776000000,
+   "decDeg": -16.478172176
+  },
+  {
+   "epochMs": 2032862400000,
+   "decDeg": -17.835173784
+  },
+  {
+   "epochMs": 2032948800000,
+   "decDeg": -18.398277686
+  },
+  {
+   "epochMs": 2033035200000,
+   "decDeg": -18.109418479
+  },
+  {
+   "epochMs": 2033121600000,
+   "decDeg": -16.952989439
+  },
+  {
+   "epochMs": 2033208000000,
+   "decDeg": -14.958780167
+  },
+  {
+   "epochMs": 2033294400000,
+   "decDeg": -12.198812682
+  },
+  {
+   "epochMs": 2033380800000,
+   "decDeg": -8.781340432
+  }
+ ]
+}

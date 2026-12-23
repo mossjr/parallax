@@ -1,0 +1,183 @@
+{
+ "_about": "NASA/GSFC Five Millennium Catalog decade pages (Espenak): Solar Eclipses 2021-2030 (https://eclipse.gsfc.nasa.gov/SEdecade/SEdecade2021.html) and Lunar Eclipses 2021-2030 (https://eclipse.gsfc.nasa.gov/LEdecade/LEdecade2021.html), read 2026-12-23. Date and time of greatest eclipse in Terrestrial Dynamical Time (TD = UT + about 69 s in 2026), with the eclipse type. Used to check the eclipse seasons of src/core/relative.ts.",
+ "solar": [
+  {
+   "date": "2021-06-10T10:43:06",
+   "typeName": "Annular"
+  },
+  {
+   "date": "2021-12-04T07:34:38",
+   "typeName": "Total"
+  },
+  {
+   "date": "2022-04-30T20:42:36",
+   "typeName": "Partial"
+  },
+  {
+   "date": "2022-10-25T11:01:19",
+   "typeName": "Partial"
+  },
+  {
+   "date": "2023-04-20T04:17:55",
+   "typeName": "Hybrid"
+  },
+  {
+   "date": "2023-10-14T18:00:40",
+   "typeName": "Annular"
+  },
+  {
+   "date": "2024-04-08T18:18:29",
+   "typeName": "Total"
+  },
+  {
+   "date": "2024-10-02T18:46:13",
+   "typeName": "Annular"
+  },
+  {
+   "date": "2025-03-29T10:48:36",
+   "typeName": "Partial"
+  },
+  {
+   "date": "2025-09-21T19:43:04",
+   "typeName": "Partial"
+  },
+  {
+   "date": "2026-02-17T12:13:05",
+   "typeName": "Annular"
+  },
+  {
+   "date": "2026-08-12T17:47:05",
+   "typeName": "Total"
+  },
+  {
+   "date": "2027-02-06T16:00:47",
+   "typeName": "Annular"
+  },
+  {
+   "date": "2027-08-02T10:07:49",
+   "typeName": "Total"
+  },
+  {
+   "date": "2028-01-26T15:08:58",
+   "typeName": "Annular"
+  },
+  {
+   "date": "2028-07-22T02:56:39",
+   "typeName": "Total"
+  },
+  {
+   "date": "2029-01-14T17:13:47",
+   "typeName": "Partial"
+  },
+  {
+   "date": "2029-06-12T04:06:13",
+   "typeName": "Partial"
+  },
+  {
+   "date": "2029-07-11T15:37:18",
+   "typeName": "Partial"
+  },
+  {
+   "date": "2029-12-05T15:03:57",
+   "typeName": "Partial"
+  },
+  {
+   "date": "2030-06-01T06:29:13",
+   "typeName": "Annular"
+  },
+  {
+   "date": "2030-11-25T06:51:37",
+   "typeName": "Total"
+  }
+ ],
+ "lunar": [
+  {
+   "date": "2021-05-26T11:19:53",
+   "typeName": "Total"
+  },
+  {
+   "date": "2021-11-19T09:04:06",
+   "typeName": "Partial"
+  },
+  {
+   "date": "2022-05-16T04:12:42",
+   "typeName": "Total"
+  },
+  {
+   "date": "2022-11-08T11:00:22",
+   "typeName": "Total"
+  },
+  {
+   "date": "2023-05-05T17:24:05",
+   "typeName": "Penumbral"
+  },
+  {
+   "date": "2023-10-28T20:15:18",
+   "typeName": "Partial"
+  },
+  {
+   "date": "2024-03-25T07:13:59",
+   "typeName": "Penumbral"
+  },
+  {
+   "date": "2024-09-18T02:45:25",
+   "typeName": "Partial"
+  },
+  {
+   "date": "2025-03-14T06:59:56",
+   "typeName": "Total"
+  },
+  {
+   "date": "2025-09-07T18:12:58",
+   "typeName": "Total"
+  },
+  {
+   "date": "2026-03-03T11:34:52",
+   "typeName": "Total"
+  },
+  {
+   "date": "2026-08-28T04:14:04",
+   "typeName": "Partial"
+  },
+  {
+   "date": "2027-02-20T23:14:06",
+   "typeName": "Penumbral"
+  },
+  {
+   "date": "2027-07-18T16:04:09",
+   "typeName": "Penumbral"
+  },
+  {
+   "date": "2027-08-17T07:14:59",
+   "typeName": "Penumbral"
+  },
+  {
+   "date": "2028-01-12T04:14:13",
+   "typeName": "Partial"
+  },
+  {
+   "date": "2028-07-06T18:20:57",
+   "typeName": "Partial"
+  },
+  {
+   "date": "2028-12-31T16:53:15",
+   "typeName": "Total"
+  },
+  {
+   "date": "2029-06-26T03:23:22",
+   "typeName": "Total"
+  },
+  {
+   "date": "2029-12-20T22:43:12",
+   "typeName": "Total"
+  },
+  {
+   "date": "2030-06-15T18:34:34",
+   "typeName": "Partial"
+  },
+  {
+   "date": "2030-12-09T22:28:51",
+   "typeName": "Penumbral"
+  }
+ ]
+}

@@ -127,6 +127,32 @@ export function moonEquatorial(epochMs: number): { raDeg: number; decDeg: number
   return { raDeg: norm360(ra * RAD), decDeg: dec * RAD, distanceKm: m.distanceKm };
 }
 
+export interface MoonEclipticFull {
+  /** Apparent geocentric ecliptic longitude of date (nutation in longitude included) and latitude, degrees. */
+  lonDeg: number;
+  latDeg: number;
+  distanceKm: number;
+  /** Mean longitude of the Moon (Meeus 47.1) and mean longitude of the ascending node, degrees, equinox of date. */
+  meanLonDeg: number;
+  ascendingNodeDeg: number;
+  /** True obliquity of the ecliptic (mean plus nutation), degrees. */
+  trueObliquityDeg: number;
+}
+/** The Moon's ecliptic position and the elements the Relative to... demo draws (src/core/relative.ts): the same series as moonEquatorial, before it is turned into right ascension and declination. */
+export function moonEclipticFull(epochMs: number): MoonEclipticFull {
+  const T = centuriesTT(epochMs);
+  const m = moonEcliptic(T);
+  const { dpsiDeg, depsDeg } = nutation(T);
+  return {
+    lonDeg: norm360(m.lonDeg + dpsiDeg),
+    latDeg: m.latDeg,
+    distanceKm: m.distanceKm,
+    meanLonDeg: norm360(poly(T, [218.3164477, 481267.88123421, -0.0015786, 1 / 538841, -1 / 65194000])),
+    ascendingNodeDeg: nodeDeg(T),
+    trueObliquityDeg: meanObliquityDeg(T) + depsDeg,
+  };
+}
+
 /** Lunar north, equatorial of date: the Cassini-state pole (ARCHITECTURE 6.3.2). */
 export function moonPoleEquatorial(epochMs: number): { raDeg: number; decDeg: number } {
   const v = poleVector(epochMs);

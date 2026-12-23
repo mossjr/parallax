@@ -4,8 +4,8 @@
 import type { FlatModelId } from "../contracts/core";
 import { parseFlatModel } from "./flat-models";
 
-export type FlatBody = "map" | "distances" | "sun" | "moon" | "moon-face" | "stars" | "lit-area" | "eclipse-shadow" | "cyclone-cause" | "air-stationary" | "air-spinning";
-export type FlatModuleId = "flights" | "star-trails" | "sunrise-sunset" | "moon-face" | "lunar-eclipse" | "title" | "cyclones";
+export type FlatBody = "map" | "distances" | "sun" | "moon" | "moon-face" | "stars" | "lit-area" | "eclipse-shadow" | "cyclone-cause" | "air-stationary" | "air-spinning" | "sun-season" | "moon-tilt" | "moon-axis" | "eclipse-rarity";
+export type FlatModuleId = "flights" | "star-trails" | "sunrise-sunset" | "moon-face" | "lunar-eclipse" | "title" | "cyclones" | "relative";
 /** The bodies each module reads from the flat side. */
 export const FLAT_MODULE_BODIES: Readonly<Record<FlatModuleId, readonly FlatBody[]>> = Object.freeze({
   flights: ["map", "distances"],
@@ -15,6 +15,7 @@ export const FLAT_MODULE_BODIES: Readonly<Record<FlatModuleId, readonly FlatBody
   "lunar-eclipse": ["map", "sun", "moon", "eclipse-shadow"],
   title: ["map"],
   cyclones: ["map", "cyclone-cause", "air-stationary", "air-spinning"],
+  relative: ["map", "sun", "moon", "sun-season", "moon-tilt", "moon-axis", "eclipse-rarity"],
 });
 
 export type FlatSupport =
@@ -38,6 +39,13 @@ const SPINNING_LABEL = "the disc turning about its centre, once a sidereal day";
 const SPINNING_RULE = "rotating-frame physics on the disc (f = 2 Omega everywhere)";
 const NO_CYCLONES = (m: string): string => `No source gives a cause, a rotation centre or a flow for cyclones on the ${m}.`;
 
+/** Demo 10 (docs/RELATIVE-DATA.md, claims in relative-sources.ts). The wiki states that the Sun moves in circles round the North Pole, that it is further from the pole in the northern winter, and that it moves between the two tropics; it gives no tilt for the Moon's path or axis and no geometry for why eclipses are rare. */
+const SEASON = ["rel.flat.sun.circles", "rel.flat.sun.season", "rel.flat.sun.tropics"];
+const SEASON_NOT_STATED = "the size of each day's circuit: the wiki names the two tropics as the limits, and the demo places the circuit on those latitude circles of the map";
+const NO_MOON_TILT = "No flat source gives a tilt for the Moon's path to the Sun's, or nodes. The wiki's prediction page quotes the traditional account (an orbit inclined about 5 degrees to the ecliptic) as the way astronomers predict, not as part of a flat-Earth model.";
+const NO_MOON_AXIS = "No flat source gives a tilt for the Moon's axis. The wiki's page on the Moon tilt illusion is about how the lit part of the Moon points, which is a different thing.";
+const NO_ECLIPSE_RARITY = "The wiki says a solar eclipse happens when the Moon is close to the ecliptic and that eclipses are predicted from cycles; no flat source gives a tilted lunar path or nodes, or a rule for why the Moon is not close to the ecliptic at most new moons.";
+
 const SUBPOINT = "sub-point rule";
 const SUBPOINT_LABEL = "each body above the ground point that is under it on the globe";
 
@@ -55,6 +63,10 @@ export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody
     "cyclone-cause": stated(CYCLONE_CAUSE, CYCLONE_CAUSE_NOT_STATED),
     "air-stationary": stated(STATIONARY, STATIONARY_NOT_STATED),
     "air-spinning": whatIf(SPINNING_LABEL, SPINNING_RULE),
+    "sun-season": stated(SEASON, SEASON_NOT_STATED),
+    "moon-tilt": doesntSay(NO_MOON_TILT),
+    "moon-axis": doesntSay(NO_MOON_AXIS),
+    "eclipse-rarity": doesntSay(NO_ECLIPSE_RARITY),
   },
   bipolar: {
     map: whatIf("two discs side by side", "bipolar two discs", ["flat.bipolar.poles", "flat.bipolar.icewall", "flat.bipolar.layout.unknown"]),
@@ -68,6 +80,10 @@ export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody
     "cyclone-cause": doesntSay(NO_CYCLONES("bi-polar map")),
     "air-stationary": doesntSay(NO_CYCLONES("bi-polar map")),
     "air-spinning": doesntSay(NO_CYCLONES("bi-polar map")),
+    "sun-season": doesntSay("The 1918 text says the Sun goes round each centre for six months, but gives no seasonal circuits or rule for where it is."),
+    "moon-tilt": doesntSay(NO_MOON_TILT),
+    "moon-axis": doesntSay(NO_MOON_AXIS),
+    "eclipse-rarity": doesntSay(NO_ECLIPSE_RARITY),
   },
   periodic: {
     map: whatIf("a wrap-around rectangle", "periodic rectangle", ["flat.pacman.wrap", "flat.pacman.diamond"]),
@@ -81,6 +97,10 @@ export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody
     "cyclone-cause": doesntSay(NO_CYCLONES("wrap-around map")),
     "air-stationary": doesntSay(NO_CYCLONES("wrap-around map")),
     "air-spinning": doesntSay(NO_CYCLONES("wrap-around map")),
+    "sun-season": whatIf(SUBPOINT_LABEL, SUBPOINT, ["flat.pacman.teleport"]),
+    "moon-tilt": doesntSay(NO_MOON_TILT),
+    "moon-axis": doesntSay(NO_MOON_AXIS),
+    "eclipse-rarity": doesntSay(NO_ECLIPSE_RARITY),
   },
   plane: {
     map: whatIf("the monopole's known region with no rim", "known region", ["flat.plane.sentence"]),
@@ -94,6 +114,10 @@ export const FLAT_SUPPORT: Readonly<Record<FlatModelId, Readonly<Record<FlatBody
     "cyclone-cause": stated(CYCLONE_CAUSE.concat([]), CYCLONE_CAUSE_NOT_STATED),
     "air-stationary": stated(STATIONARY.concat(["flat.plane.sentence"]), STATIONARY_NOT_STATED),
     "air-spinning": whatIf(SPINNING_LABEL, SPINNING_RULE, ["flat.plane.sentence"]),
+    "sun-season": whatIf(SUBPOINT_LABEL, SUBPOINT, ["flat.plane.sentence"]),
+    "moon-tilt": doesntSay(NO_MOON_TILT),
+    "moon-axis": doesntSay(NO_MOON_AXIS),
+    "eclipse-rarity": doesntSay(NO_ECLIPSE_RARITY),
   },
 });
 

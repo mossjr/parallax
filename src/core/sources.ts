@@ -12,10 +12,11 @@ import { HORIZON_CLAIMS, HORIZON_SOURCES } from "./horizon-sources";
 import { SCALE_CLAIMS, SCALE_SOURCES } from "./scale-sources";
 import { CYCLONE_CLAIMS, CYCLONE_SOURCES, cycEntryId } from "./cyclone-sources";
 import { ANALEMMA_CLAIMS, ANALEMMA_SOURCES, anEntryId } from "./analemma-sources";
+import { RELATIVE_CLAIMS, RELATIVE_SOURCES, relEntryId } from "./relative-sources";
 import { FLAT_MODEL_CLAIMS, FLAT_MODEL_SOURCES } from "./flat-model-sources";
 import { KM_PER_MILE } from "./units";
 
-export const SOURCES_REVIEWED = "2026-12-21";
+export const SOURCES_REVIEWED = "2026-12-23";
 export const ERROR_CONTACT = "info@seriousgoosemedia.com";
 
 export type SourceSide = "globe" | "flat" | "data";
@@ -37,7 +38,7 @@ export interface Source {
   note?: string;
 }
 
-const R = SOURCES_REVIEWED;
+const R = "2026-12-21"; // the date the main register's pages were read; SOURCES_REVIEWED is the page's "last reviewed" date, moved on when the whole register is checked again (scripts/check-sources.ts)
 
 export const SOURCES: readonly Source[] = Object.freeze([
   /* ---- globe model ---- */
@@ -88,13 +89,14 @@ export const SOURCES: readonly Source[] = Object.freeze([
   ...HORIZON_SOURCES,
   ...SCALE_SOURCES,
   ...ANALEMMA_SOURCES,
+  ...RELATIVE_SOURCES,
   ...FLAT_MODEL_SOURCES,
   ...CYCLONE_SOURCES,
 ]);
 
 /* ------------------------------------------------------------------ claims */
 
-export type Demo = "trails" | "sunset" | "moon" | "flights" | "horizon" | "scale" | "cyclones" | "all";
+export type Demo = "trails" | "sunset" | "moon" | "flights" | "horizon" | "scale" | "cyclones" | "relative" | "all";
 export interface Claim {
   id: string;
   side: SourceSide;
@@ -154,6 +156,7 @@ export const CLAIMS: readonly Claim[] = Object.freeze([
   ...HORIZON_CLAIMS,
   ...SCALE_CLAIMS,
   ...ANALEMMA_CLAIMS,
+  ...RELATIVE_CLAIMS,
   ...FLAT_MODEL_CLAIMS,
   ...CYCLONE_CLAIMS,
 ]);
@@ -325,6 +328,8 @@ const entries: SourceEntry[] = [
   view("cy-ibtracs", "cy-ibtracs", "observation", "The tracks of Haiyan (storm 2013306N07162), Yasi (2011028S13180) and the March 2004 South Atlantic cyclone (2004086S29318): positions every 6 hours, JTWC or ATCF 1-minute wind and the regional agency's 10-minute wind."),
   // The analemma (docs/ANALEMMA-DATA.md): one entry per claim, named an-<claim id>.
   ...ANALEMMA_CLAIMS.map((c) => view(anEntryId(c.id), c.sourceIds[0]!, c.side === "data" ? "observation" : "globe", c.text, { quote: c.quote, locator: c.locator })),
+  // Demo 10, Relative to... (docs/RELATIVE-DATA.md): one entry per claim, named rel-<claim id>.
+  ...RELATIVE_CLAIMS.map((c) => view(relEntryId(c.id), c.sourceIds[0]!, c.side === "flat" ? "flat" : "globe", c.text, { quote: c.quote, locator: c.locator })),
 ];
 
 export const SOURCE_ENTRIES: Readonly<Record<SourceId, SourceEntry>> = Object.freeze(Object.fromEntries(entries.map((e) => [e.id, e])));
@@ -337,4 +342,5 @@ export const SOURCE_ENTRY_NOT_SCRIPTABLE: ReadonlySet<SourceId> = new Set([
   ...CYCLONE_CLAIMS.filter((c) => c.scriptCheck === false).map((c) => cycEntryId(c.id)), // the NOAA FAQ answers scripts with an error: read in a browser-based reader
   ...FLAT_MODEL_CLAIMS.filter((c) => c.scriptCheck === false).map((c) => `fm-${c.id.replace(/\./g, "-")}`), // the 1918 PDF and the news site that refuses scripts: read by hand
   ...ANALEMMA_CLAIMS.filter((c) => c.scriptCheck === false).map((c) => anEntryId(c.id)), // Meeus's book: read by hand
+  ...RELATIVE_CLAIMS.filter((c) => c.scriptCheck === false).map((c) => relEntryId(c.id)), // Meeus's book and the USNO PDF: read by hand
 ]);

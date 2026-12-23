@@ -10,7 +10,7 @@ describe("the support matrix (D63)", () => {
   const BODIES = Object.keys(FLAT_SUPPORT.monopole) as FlatBody[];
   it("every model has every body", () => {
     for (const id of FLAT_MODEL_IDS) expect(Object.keys(FLAT_SUPPORT[id]).sort(), id).toEqual([...BODIES].sort());
-    expect(BODIES.sort()).toEqual(["air-spinning", "air-stationary", "cyclone-cause", "distances", "eclipse-shadow", "lit-area", "map", "moon", "moon-face", "stars", "sun"]);
+    expect(BODIES.sort()).toEqual(["air-spinning", "air-stationary", "cyclone-cause", "distances", "eclipse-rarity", "eclipse-shadow", "lit-area", "map", "moon", "moon-axis", "moon-face", "moon-tilt", "stars", "sun", "sun-season"]);
   });
   it("a 'stated' cell names at least one claim, and every claim named anywhere exists, is on the flat side, has a source and a quote", () => {
     for (const id of FLAT_MODEL_IDS) {

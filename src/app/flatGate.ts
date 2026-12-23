@@ -57,6 +57,10 @@ const NAME: Readonly<Record<FlatBody, string>> = Object.freeze({
   "cyclone-cause": "the cause of the spin",
   "air-stationary": "the air on a disc that is not turning",
   "air-spinning": "the air on a disc that turns",
+  "sun-season": "the Sun\u2019s path through the year",
+  "moon-tilt": "the tilt of the Moon\u2019s path",
+  "moon-axis": "the Moon\u2019s axis",
+  "eclipse-rarity": "why eclipses are rare",
 });
 const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 const lower1 = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);
