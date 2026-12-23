@@ -1,0 +1,74 @@
+/* Demo 10, "Relative to…": markup contract + SHIP CSS for the parts that are new. Loaded after src/styles/app.css, disc-scale.css, flat-map.css, flat-states.css, spinning-air.css.
+   Everything else is the live app's CSS (panel, section, seg with five options wrapping to rows of three, readout, chip-toggle, .fm-chip states, .fm-state, .fm-st-note, .slider).
+
+   NEW, to ship (class names are the contract):
+   .rl-frames   role="radiogroup" aria-label="Relative to" on the stage, top 64 px, left 16 px: the label span.rl-frames-l and one button.rl-fr per frame
+                (role="radio", aria-checked, roving tabindex, arrow keys). Same state as the panel's Relative to control (one source of truth).
+                Globe: The Sun, The stars, The Earth, You, The Moon. Flat: The disc, The Sun, You (add .is-flat). Phone: full width under the Menu row, short names, label hidden.
+   .rl-scale    the standing scale chip, top right of the Menu row, desktop only: "Schematic: angles true, sizes and distances not" or "True scale: markers are enlarged".
+   .rl-take     the frame's one sentence, bottom left above the scrubber (phone: a shorter sentence, bottom 392 px).
+   .rl-guide    the guided card (title, "Step n of N", one sentence, Back / Next / Exit). Desktop: in the take's place. Phone: the first block inside the sheet (not on the stage).
+   .rl-dock     the scrubber row: button.rl-play (44 px, Pause while anything moves), .rl-scrub (input.slider + .rl-ticks), output.rl-when. Desktop: bottom, left 132 px (clear of the beads) to the panel. Phone: above the sheet.
+   .rl-angle    one angle row inside .rl-angles: button.chip-toggle (with i.rl-key.is-ivory|silver|gold and the name) and span.rl-angle-v (the value now, or a "Doesn't say" chip). p.rl-ah is the "Not drawn in this view" hint.
+   .rl-preset   one guided preset (button, aria-pressed): .rl-preset-t title, .rl-preset-s the line under it. .is-none = the flat model has no source for it.
+   Arcs and label chips are drawn on the canvas (see the notes on the page for their style); the markup above is only the HTML that sits over it. */
+
+/* ------------------------------------------------------------------ SHIP */
+.rl-frames { position: absolute; left: 16px; top: 64px; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: var(--r-full); background: rgba(7, 9, 13, .78); border: 1px solid var(--line-2); }
+.rl-frames-l { padding: 0 10px 0 12px; font: 400 12px/1 var(--font-ui); color: var(--ivory-300); white-space: nowrap; }
+.rl-fr { min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--r-full); background: none; color: var(--ivory-300); font: var(--t-label); font-family: var(--font-ui); white-space: nowrap; cursor: pointer; }
+.rl-fr[aria-checked="true"] { background: var(--pill-active-fill); color: var(--pill-active-ink); font-weight: 600; box-shadow: var(--pill-active-shadow); }
+.rl-fr:hover:not([aria-checked="true"]) { color: var(--ivory-100); }
+.rl-fr:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (pointer: coarse) { .rl-fr { min-height: 44px; } }
+.rl-scale { position: absolute; right: 372px; top: 16px; z-index: 3; font-size: 12.5px; }
+
+.rl-take { position: absolute; left: 16px; bottom: 80px; z-index: 2; margin: 0; max-width: 560px; padding: 8px 12px; border-radius: 12px; background: rgba(7, 9, 13, .78); border: 1px solid var(--line-1); font: 400 13px/1.45 var(--font-ui); color: var(--ivory-100); }
+.rl-guide { position: absolute; left: 16px; bottom: 80px; z-index: 2; width: 560px; box-sizing: border-box; display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; background: rgba(7, 9, 13, .86); border: 1px solid var(--line-2); font: 400 13px/1.45 var(--font-ui); color: var(--ivory-100); }
+.rl-guide-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.rl-guide-h b { font: 600 14px/1.3 var(--font-ui); }
+.rl-guide-h span { font: 400 12px/1.3 var(--font-ui); color: var(--ivory-300); }
+.rl-guide p { margin: 0; }
+.rl-guide-b { display: flex; align-items: center; gap: 8px; }
+.rl-guide-b .btn { min-height: 36px; }
+.rl-guide-b .link-quiet { margin-left: auto; }
+.in-sheet .rl-guide { position: static; width: auto; margin: 0 0 var(--s-3); }
+
+.rl-dock { position: absolute; left: 132px; right: 372px; bottom: 16px; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 4px 16px 4px 4px; border-radius: 28px; background: rgba(7, 9, 13, .78); border: 1px solid var(--line-1); }
+.rl-play { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--pill-active-fill); color: var(--pill-active-ink); cursor: pointer; }
+.rl-play:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rl-scrub { flex: 1; min-width: 0; display: grid; gap: 0; }
+.rl-ticks { display: flex; justify-content: space-between; font: 400 12px/1.2 var(--font-ui); color: var(--ivory-300); }
+.rl-when { flex: none; min-width: 150px; text-align: right; white-space: nowrap; font: 600 13px/1.2 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ivory-100); }
+
+.rl-angles { display: grid; gap: 4px; }
+.rl-angle { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.rl-angle .chip-toggle { width: 100%; justify-content: flex-start; min-height: 36px; text-align: left; font-size: 13px; }
+.rl-grab { width: 36px; height: 4px; margin: 8px auto 6px; border-radius: 2px; background: var(--line-3); }
+.rl-angle-v { font: 600 14px/1.2 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ivory-100); white-space: nowrap; }
+.rl-angle.is-none .chip-toggle { color: var(--ivory-300); }
+.rl-ah { margin: 0 0 6px 10px; }
+.rl-key { display: inline-block; flex: none; width: 18px; height: 0; border-top: 3px solid var(--ivory-100); border-radius: 2px; }
+.rl-key.is-silver { border-top-color: #C3CBD8; border-top-style: dashed; }
+.rl-key.is-gold { border-top-color: #F2C56E; }
+.rl-presets { display: grid; gap: 8px; }
+.rl-preset { display: grid; gap: 2px; min-height: 44px; padding: 10px 12px; text-align: left; border-radius: var(--r-control); background: var(--card-fill); border: var(--card-rim); color: var(--ivory-100); cursor: pointer; font-family: var(--font-ui); }
+.rl-preset-t { font: 600 14px/1.3 var(--font-ui); }
+.rl-preset-s { font: 400 12px/1.4 var(--font-ui); color: var(--ivory-300); }
+.rl-preset.is-on { border-color: var(--ivory-100); }
+.rl-preset.is-none .rl-preset-t { color: var(--ivory-300); }
+.rl-links { display: grid; gap: 6px; margin-top: var(--s-2); }
+
+/* ------------------------------------------------------------------ MOCK-UP (the frame for this page) */
+.rl-screen .sa-top { z-index: 3; }
+.rl-screen .fm-st-note { position: absolute; left: 16px; right: 372px; bottom: 80px; max-width: 520px; z-index: 2; }
+.rl-screen .fm-stage-chip.rl-chip { position: absolute; left: 16px; top: 116px; z-index: 2; }
+.rl-ph .rl-frames { left: 8px; right: 8px; top: 62px; justify-content: space-between; padding: 4px; }
+.rl-ph .rl-frames-l { display: none; }
+.rl-ph .rl-fr { flex: 1; padding: 0 2px; min-height: 40px; }
+.rl-ph .rl-take { left: 8px; right: 8px; bottom: 398px; max-width: none; font-size: 12.5px; padding: 6px 10px; }
+.rl-ph .rl-dock { left: 8px; right: 8px; bottom: 342px; }
+.rl-ph .rl-when { min-width: 64px; font-size: 12.5px; }
+.rl-ph .fm-st-note { left: 8px; right: 8px; bottom: 398px; max-width: none; }
+.rl-ph .fm-stage-chip.rl-chip { top: 112px; left: 8px; }
+.rl-ph .sa-top { left: 8px; top: 8px; }
