@@ -21,10 +21,10 @@ import { toPlace } from "../../app/places";
 import { el } from "../../ui/dom";
 import { icon } from "../../ui/icons";
 import {
-  ECCENTRICITY, NODE_PERIOD_YEARS, RELATIVE_FRAMES, TIME_SPANS, TRUE_SCALE, angles, bodiesAt, orbitEllipse, relativeReadouts, sceneInEcl, seasonInstants,
+  ECCENTRICITY, NODE_PERIOD_YEARS, RELATIVE_FRAMES, TIME_SPANS, TRUE_SCALE, angles, bodiesAt, orbitEllipse, relativeReadouts, sceneAt, sceneInEcl, seasonInstants,
   type AngleArc, type RelativeFrame, type TimeSpanId,
 } from "../../core/relative";
-import { blendPose, framePose, poseMatrix, scaleMap, scenePositions, type Pose, type ScaleId } from "./frames";
+import { applyPose, applyPoseDir, blendPose, framePose, poseMatrix, scaleMap, scenePositions, type Pose, type ScaleId } from "./frames";
 import { RelScene } from "./scene";
 import { ArcSet, ChipLayer, arcDegrees, type ArcSpec } from "./arcs";
 import { FlatView, flatPose, type FlatGeometry } from "./flat";
@@ -368,7 +368,7 @@ function create(ctx: DemoContext): DemoInstance {
       r.btn.toggleAttribute("aria-disabled", false);
       if (row.id === "orbit-shape") r.val.textContent = ECCENTRICITY.toString();
       else if (row.id === "noon-sun-height") r.val.textContent = !a ? "" : sn.read.noon.belowHorizon ? `${deg2(sn.read.noon.altDeg)} (below the horizon)` : deg2(a.degrees);
-      else if (row.id === "earth-axial-tilt") r.val.textContent = a ? deg3(a.degrees) : "";
+      else if (row.id === "earth-axial-tilt") r.val.textContent = a ? `${deg3(a.degrees)} true` : "";
       else if (row.id === "sun-declination") r.val.textContent = signed(sn.read.declinationDeg);
       else r.val.textContent = a ? deg2(a.degrees) : "";
       if (!seen && S.arcsOn.has(row.id)) hidden.push(row.name);
@@ -379,7 +379,7 @@ function create(ctx: DemoContext): DemoInstance {
   const set = (id: string, value: string): void => panel.update(id, { value });
   const paintReadouts = (sn: Snap): void => {
     const r = sn.read;
-    set("rl-r-obl", `${deg3(r.obliquityDeg)} true now; ${deg3(r.obliquityMeanDeg)} mean (IAU 2006)`);
+    set("rl-r-obl", `${deg3(r.obliquityDeg)} true now (with nutation); ${deg3(r.obliquityMeanDeg)} mean (IAU 2006); NASA rounds to 23.44\u00b0`);
     set("rl-r-dec", `${signed(r.declinationDeg)} now`);
     set("rl-r-decnoon", `${signed(r.noon.declinationAtNoonDeg)} at local solar noon`);
     set("rl-r-moon-true", deg2(r.moonOrbitToEquator.trueDeg));
@@ -668,17 +668,32 @@ function create(ctx: DemoContext): DemoInstance {
       scope.onDispose(() => { stage.setPinVisible?.(true); stage.setMainPassEnabled?.(true); });
       state.set({ compare: false, view: "outside", pickMode: false });
       scope.onDispose(state.subscribe((nx) => { if (nx.view !== "outside") state.set({ view: "outside" }); }));
-      if (import.meta.env?.DEV || (globalThis as { __RELATIVE_TEST__?: boolean }).__RELATIVE_TEST__) {
+      // the read-only test hook (6.14.8, D112): in dev, in a build opened with ?relative-test=1, or when a test sets globalThis.__RELATIVE_TEST__; removed on dispose
+      if (import.meta.env?.DEV || (globalThis as { __RELATIVE_TEST__?: boolean }).__RELATIVE_TEST__ || /[?&]relative-test=1\b/.test(location.search)) {
+        const A = (v: readonly number[]): { x: number; y: number; z: number } => ({ x: v[0]!, y: v[1]!, z: v[2]! });
+        /** A vector in the frame's own coordinates (x, y, z) as it is drawn after the frame matrix: X right, Y up (the frame's z), Z toward the viewer (minus the frame's y). */
+        const drawn = (v: readonly number[]): { x: number; y: number; z: number } => A([v[0]!, v[2]!, -v[1]!]);
         const hook = {
           setFrame: (f: RelativeFrame) => { chooseFrame(f); S.ease = 1; refreshAll(); },
           setScale: (s: ScaleId) => { S.scale = s; panel.update("rl-scale-sel", { value: s }); refreshAll(); },
           setEpoch: (ms: number) => setEpoch(ms),
+          setPlace: (lat: number, lon: number) => { S.place = { ...S.place, lat, lon }; refreshAll(); },
+          /** frame, scale, instant, the ease (0 to 1), and every vector in the CURRENT frame's axes after the frame matrix. bodiesKm is the same rigid transform of the true kilometre positions, so it does not depend on the scale;
+           *  bodiesScene is as drawn (scene units): only directions measured at one body are scale-independent there. Directions are unit vectors and identical in all five frames up to the frame's rotation. */
           frameState: () => {
-            const sn = snap ?? compute(), pose = currentPose(), A = (v: Vec3): { x: number; y: number; z: number } => ({ x: v[0], y: v[1], z: v[2] });
-            const ap = (p: Vec3): Vec3 => [pose.right[0] * (p[0] - pose.origin[0]) + pose.right[1] * (p[1] - pose.origin[1]) + pose.right[2] * (p[2] - pose.origin[2]), pose.up[0] * (p[0] - pose.origin[0]) + pose.up[1] * (p[1] - pose.origin[1]) + pose.up[2] * (p[2] - pose.origin[2]), pose.toward[0] * (p[0] - pose.origin[0]) + pose.toward[1] * (p[1] - pose.origin[1]) + pose.toward[2] * (p[2] - pose.origin[2])];
-            const kmFrame = (p: Vec3): Vec3 => ap([p[0] / sn.map.earthRadius, p[1] / sn.map.earthRadius, p[2] / sn.map.earthRadius]);
-            void kmFrame;
-            return { frame: S.frame, scale: S.scale, epochMs: S.epochMs, ease: S.ease, bodiesScene: { sun: A(ap(sn.pos.sun)), earth: A(ap(sn.pos.earth)), moon: A(ap(sn.pos.moon)) }, arcs: [...arcSet.shown.entries()].map(([id, d]) => ({ id, degrees: d })), chips: chipHost.querySelectorAll(".rl-chip:not([hidden])").length };
+            const sn = snap ?? compute(), pose = currentPose(), place = { lat: S.place.lat, lon: S.place.lon };
+            const ap = (p: Vec3): Vec3 => applyPose(pose, p), ad = (d: Vec3): Vec3 => applyPoseDir(pose, d);
+            const k = sn.g.bodies, o = sn.g.observer, sc = sceneAt(S.epochMs, place, S.frame === ("disc" as never) ? "sun" : S.frame);
+            return {
+              frame: isFlat() ? flatFrame : S.frame, model: state.get().model, scale: S.scale, epochMs: S.epochMs, ease: S.ease,
+              bodiesScene: { sun: A(ap(sn.pos.sun)), earth: A(ap(sn.pos.earth)), moon: A(ap(sn.pos.moon)), observer: A(ap(sn.pos.observer)) },
+              bodiesKm: { sun: drawn(sc.sun), earth: drawn(sc.earth), moon: drawn(sc.moon), observer: drawn(sc.observer) },
+              spinAxis: A(ad(k.earthAxis)), moonOrbitNormal: A(ad(k.moonOrbitNormal)), moonPole: A(ad(k.moonPole)), eclipticNorth: A(ad([0, 0, 1])),
+              observer: { position: A(ap(sn.pos.observer)), up: A(ad(o.up)), east: A(ad(o.east)), north: A(ad(o.north)) },
+              arcs: [...arcSet.shown.entries()].map(([id, d]) => ({ id, degrees: d })),
+              chips: chipHost.querySelectorAll(".rl-chip:not([hidden])").length,
+              flat: isFlat() ? { sunDrawn: gateOf(flatId(), "sun").shows, moonDrawn: gateOf(flatId(), "moon").shows } : null,
+            };
           },
         };
         (window as unknown as Record<string, unknown>)["__relative"] = hook;
