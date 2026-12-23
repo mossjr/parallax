@@ -9,12 +9,13 @@ import { methods as eclipse } from "../demos/lunar-eclipse/methods";
 import { methods as scale } from "../demos/scale/methods";
 import { methods as cyclones } from "../demos/cyclones/methods";
 import { methods as flyoff } from "../demos/flyoff/methods";
+import { methods as relative } from "../demos/relative/methods";
 import { methods as stars } from "../demos/star-trails/methods";
 import { methods as sun } from "../demos/sunrise-sunset/methods";
 import { METHODS_DEMOS, esc, fmtNum, longDate, renderMethodsPage, sourceLabels } from "./methods-render";
 import { APPROACH, METHODS_FEEDBACK_EMAIL, METHODS_LAST_REVIEWED } from "./methods-approach";
 
-const BLOCKS: MethodsBlock[] = [stars, sun, moon, flights, horizon, eclipse, scale, cyclones, flyoff];
+const BLOCKS: MethodsBlock[] = [stars, sun, moon, flights, horizon, eclipse, scale, cyclones, flyoff, relative];
 const photosFile = JSON.parse(readFileSync(new URL("../../public/photos/photos.json", import.meta.url), "utf8")) as unknown;
 const PHOTOS = (Array.isArray(photosFile) ? photosFile : (photosFile as { photos: unknown[] }).photos) as never[];
 const html = renderMethodsPage({ blocks: BLOCKS, sources: SOURCE_ENTRIES, photos: PHOTOS });

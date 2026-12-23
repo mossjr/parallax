@@ -13,6 +13,7 @@ import { meta as eclipseMeta } from './lunar-eclipse/meta';
 import { meta as scaleMeta } from './scale/meta';
 import { meta as cyclonesMeta } from './cyclones/meta';
 import { meta as flyoffMeta } from './flyoff/meta';
+import { meta as relativeMeta } from './relative/meta';
 
 export const demos: DemoEntry[] = [
   { meta: starTrailsMeta, load: () => import('./star-trails') },
@@ -24,6 +25,7 @@ export const demos: DemoEntry[] = [
   { meta: scaleMeta, load: () => import('./scale') },
   { meta: cyclonesMeta, load: () => import('./cyclones') },
   { meta: flyoffMeta, load: () => import('./flyoff') },
+  { meta: relativeMeta, load: () => import('./relative') },
 ];
 
 export const demoById = (id: string): DemoEntry | undefined => demos.find((d) => d.meta.id === id);
