@@ -82,6 +82,14 @@ describe("the flat pictures", () => {
   });
 });
 
+describe("the Spin take's place phrase (FO-C)", () => {
+  it("has no stray 'the' before a latitude", () => {
+    const src = readFileSync(new URL("../src/demos/flyoff/index.ts", import.meta.url), "utf8");
+    expect(src).toContain('`At ${name}`');
+    expect(src).not.toMatch(/At the \$\{where/);
+  });
+});
+
 describe("the module's source", () => {
   const dir = new URL("../src/demos/flyoff/", import.meta.url);
   const files = readdirSync(dir, { recursive: true } as never) as unknown as string[];

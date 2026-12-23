@@ -74,6 +74,8 @@ function seg(label: string, options: { value: string; label: string }[], value: 
 /** A share as the panel says it: "1 in 290" while it is small, a percent once it is a real part of the whole. */
 /** "0.35% = 1 in 290" for a small share, "88%" once it is a real part of the whole, "none" for float noise. */
 const shareEq = (share: number): string => (share < 0.05 && share > 1e-9 ? `${percentText(share)} = ${oneInText(share)}` : share > 1e-9 ? percentText(share) : "none");
+/** "At the equator", "At the North Pole", "At 45\u00b0 N": the article only before a name that wants one. */
+const placePhrase = (name: string): string => (name === "Equator" ? "At the equator" : /^\d/.test(name) ? `At ${name}` : `At the ${name}`);
 const shareText = (share: number): string => (share < 0.05 ? oneInText(share) : percentText(share));
 const claimText = (id: string): string => FLYOFF_CLAIMS.find((c) => c.id === id)?.text ?? "";
 
@@ -225,7 +227,7 @@ function create(ctx: DemoContext): DemoInstance {
     const shareTake = `about ${shareText(st.share)} of your weight`;
     const where = SPIN_PLACES.find((x) => x.id === S.place)!.name;
     if (!forTake) return;
-    setTake(w > 0 && st.share > 1e-9 ? `At the ${where === "Equator" ? "equator" : where}, the spin cancels ${shareTake}.` : w > 0 ? `At the ${where === "Equator" ? "equator" : where}, the spin cancels none of your weight.` : "Nothing turns, so the spin cancels none of your weight.", `The push uses the planet's own pull, ${accelText(surfaceGravity(p))} m/s\u00b2, not a scale's reading.`);
+    setTake(w > 0 && st.share > 1e-9 ? `${placePhrase(where)}, the spin cancels ${shareTake}.` : w > 0 ? `${placePhrase(where)}, the spin cancels none of your weight.` : "Nothing turns, so the spin cancels none of your weight.", `The push uses the planet's own pull, ${accelText(surfaceGravity(p))} m/s\u00b2, not a scale's reading.`);
   };
 
   const refreshFlatSpinReadouts = (): void => {
