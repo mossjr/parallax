@@ -73,7 +73,7 @@ Every row has a claim in `relative-sources.ts` (quote, locator, the page's date)
 - **The You frame** against the sky code: the Sun's altitude within 0.01 degrees and azimuth within 0.02 (the Sun's parallax is 0.002); the Moon's height equals the geocentric height less the parallax R/d x cos(height) within 0.03.
 - **The Earth frame**: the observer's coordinates are (R cos lat cos lon, R cos lat sin lon, R sin lat), and the Sun's longitude in the frame is the subsolar longitude, within 0.004.
 - **The frames**: the Sun frame's axis lean is the declination (to 0.003 degrees, 24 instants; plus 23.44, minus 23.44 at the solstices, 0 at the equinoxes); the axis moves under 0.01 degrees in a year; the Moon frame keeps the Earth within 10.5 degrees of +x, while the Sun goes round the Moon's sky once in 29.53 days.
-- **Light**: five frames, eight arcs and readouts in under 100 ms (about 1 ms); a year of new and full moons in about 25 ms.
+- **Light**: five frames, nine arcs and readouts in under 100 ms (about 1 ms); a year of new and full moons in about 25 ms.
 
 ## 5. The flat sources (neutral; R1 and R2 rules)
 
