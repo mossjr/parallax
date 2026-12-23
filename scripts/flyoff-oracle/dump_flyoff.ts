@@ -1,0 +1,33 @@
+// QA driver: dumps src/core flyoff figures for comparison with flyoff_ref.py (no oracle logic here).
+import * as F from "../../src/core/flyoff";
+import * as A from "../../src/core/flyoff-atmosphere";
+
+const out: any = {};
+const E = F.EARTH, w = F.EARTH_OMEGA;
+out.omega = w; out.R = E.radiusM; out.gm = E.gm;
+out.g = F.surfaceGravity(E);
+out.push = Object.fromEntries([0, 15, 30, 45, 60, 75, 90].map((l) => [l, F.spinPush(E, w, l)]));
+out.equatorSpeed = F.equatorSpeedMs(E, w);
+out.share = F.weightShare(E, w, 0);
+out.oneIn = F.oneInEquatorShare(E, w);
+out.lighter100 = F.lighterByKg(100, E, w, 0);
+out.critical = { omega: F.criticalAngularRate(E), dayS: F.criticalDayS(E), multiple: F.criticalSpinMultiple(E) };
+out.halfWidth = { x17: F.liftOffHalfWidthDeg(E, 17 * w), x20: F.liftOffHalfWidthDeg(E, 20 * w), x30: F.liftOffHalfWidthDeg(E, 30 * w), x16: F.liftOffHalfWidthDeg(E, 16 * w) };
+out.lifts = Object.fromEntries([0.5, 1, 10, 16, 16.99, 17.01, 20, 30].map((m) => [m, [0, 15, 30, 45, 60, 90].map((l) => F.liftsOff(E, m * w, l))]));
+out.gAt = Object.fromEntries([0, 1000, 10000, 100000, 402300, 408000, 1e6].map((h) => [h, [F.gravityAtHeight(F.STANDARD_GRAVITY, F.EARTH_MEAN_RADIUS_M, h), F.gravityFractionAtHeight(F.EARTH_MEAN_RADIUS_M, h)]]));
+out.marked = F.MARKED_HEIGHTS_M;
+out.atm = Object.fromEntries([0, 1, 2, 5, 5.5, 8.8, 11, 15, 20, 25, 32, 40, 47, 50, 51, 60, 71, 80, 86, 90, 100].map((km) => { const s = A.standardAtmosphere(km * 1000); return [km, s]; }));
+out.halving = [0.5, 0.25, 0.125, 0.0625].map((f) => A.heightAtPressureFraction(f));
+out.halvingFirst = A.pressureHalvingHeightM();
+out.massBelow = [5000, 11000, 30000, 100000].map((h) => A.massFractionBelow(h));
+out.vesc = A.escapeSpeedMs(E.gm, E.radiusM);
+out.speeds = { N2mean: A.meanMoleculeSpeedMs(288.15, 28.0134), N2rms: A.rmsMoleculeSpeedMs(288.15, 28.0134), N2mp: A.mostProbableSpeedMs(288.15, 28.0134) };
+out.scaleH = A.scaleHeightM(288, 28.96, 9.78);
+out.leak = ["N2", "O2", "H2", "He"].map((g) => [g, A.gasLeak(E.gm, E.radiusM, 288.15, g, { N2: 28.0134, O2: 31.998, H2: 2.01588, He: 4.002602 }[g] as number)]);
+out.throws = [2, 10, 50].map((v0) => { const g = 9.78; const r = F.verticalThrow(v0, g, w, 0); return [v0, r.landingEastM, F.throwLandingByAngularMomentum(v0, g, w, 0, E.radiusM, 20000), r.flightTimeS]; });
+out.plumb = [0, 15, 30, 45, 60, 90].map((l) => [l, F.plumbLeanDeg(E, w, l)]);
+out.slide = Object.fromEntries([["equatorRing", 12742000], ["rim", 20015000]].map(([n, r]) => [n, F.slideDayS(0.6, F.surfaceGravity(E), r as number)]));
+out.discPush = [12742000, 20015000].map((r) => F.discOutwardPush(w, r as number));
+out.arrows = F.arrowLengthsPx(F.surfaceGravity(E), F.spinPush(E, w, 0).up, 180);
+out.centripetalSun = F.centripetalMs2(29780, 1.496e11);
+process.stdout.write(JSON.stringify(out));
