@@ -127,7 +127,7 @@ export function moonEquatorial(epochMs: number): { raDeg: number; decDeg: number
   return { raDeg: norm360(ra * RAD), decDeg: dec * RAD, distanceKm: m.distanceKm };
 }
 
-export interface MoonEclipticFull {
+export interface MoonEclipticOf {
   /** Apparent geocentric ecliptic longitude of date (nutation in longitude included) and latitude, degrees. */
   lonDeg: number;
   latDeg: number;
@@ -139,7 +139,7 @@ export interface MoonEclipticFull {
   trueObliquityDeg: number;
 }
 /** The Moon's ecliptic position and the elements the Relative to... demo draws (src/core/relative.ts): the same series as moonEquatorial, before it is turned into right ascension and declination. */
-export function moonEclipticFull(epochMs: number): MoonEclipticFull {
+export function moonEclipticOf(epochMs: number): MoonEclipticOf {
   const T = centuriesTT(epochMs);
   const m = moonEcliptic(T);
   const { dpsiDeg, depsDeg } = nutation(T);

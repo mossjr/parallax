@@ -1,17 +1,17 @@
 # Relative to... (Demo 10): the data and the core (Karan)
 
 Code: `src/core/relative.ts` (pure; no three, no DOM), sources `src/core/relative-sources.ts` (claims `rel.*`), the flat cells in `src/core/flat-model-support.ts` (module `relative`), the Methods block `src/demos/relative/methods.ts` (written, **not yet registered**: see section 7).
-Tests: `tests/relative.test.ts` (54), `relative-flat.test.ts` (8), `relative-methods.test.ts` (7). Fixtures: `tests/fixtures/relative-horizons.json` (JPL Horizons), `relative-eclipses.json` (NASA catalogue). Read 2026-12-23.
+Tests: `tests/relative.test.ts` (69), `relative-flat.test.ts` (8), `relative-methods.test.ts` (7). Fixtures: `tests/fixtures/relative-horizons.json` (JPL Horizons), `relative-eclipses.json` (NASA catalogue), `relative-usno.json` (Naval Observatory equinoxes, solstices, apsides 2024-2028). Read 2026-12-23.
 Plan: `docs/NEXT-DEMO-10.md`. Architecture (Vikram): ARCHITECTURE 6.14.
 
 ## 1. The idea in the code
 
-One set of positions, five cameras. Everything is computed once in **G**, the geocentric ecliptic of date (origin the Earth's centre, x to the March equinox, z to the ecliptic's north), from the Sun and Moon series the other demos use (`astro.ts`, `moon.ts`). A **frame** is a rotation of G and a shift of origin (`FrameBasis`), so the angle between two directions is the same number in every frame. `tests/relative.test.ts` checks that for 12 angles, 8 instants, 5 places, all 5 frames, to 1e-9 degrees.
+One set of positions, five cameras. Everything is computed once in **ECL** (Vikram's 6.14.2: the ecliptic of date, x to the March equinox, z to the ecliptic's north, centre the Sun; km), from the Sun and Moon series the other demos use (`astro.ts`, `moon.ts`). A **frame** is a rotation of ECL and a shift of origin (`FrameBasis`), so the angle between two directions is the same number in every frame. `tests/relative.test.ts` checks that for 12 angles, 8 instants, 5 places, all 5 frames, to 1e-9 degrees.
 
 | Frame | Origin | Axes | What it shows |
 |---|---|---|---|
-| `stars` | Earth's centre | G (fixed among the stars) | the Sun goes round the Earth once a year along the ecliptic |
-| `sun` | the Sun | G | the Earth goes round; the axis keeps its direction; the lean toward the Sun is the declination |
+| `stars` | Earth's centre | ECL (fixed among the stars) | the Sun goes round the Earth once a year along the ecliptic |
+| `sun` | the Sun | ECL | the Earth goes round; the axis keeps its direction; the lean toward the Sun is the declination |
 | `earth` | Earth's centre | z = axis, x = Greenwich meridian (turns with the ground) | the sky turns once a day |
 | `you` | the observer | east, north, up | the sky dome; heights and azimuths |
 | `moon` | the Moon | z = lunar north, x = toward the Earth's mean position | the Earth hangs almost still (libration up to about 10 degrees) |
@@ -21,17 +21,17 @@ One set of positions, five cameras. Everything is computed once in **G**, the ge
 | Function | Gives |
 |---|---|
 | `sceneAt(epochMs, obs, frame)` | positions (km) of the Sun, Earth, Moon and observer, and unit directions of the Earth's axis, the ecliptic's axis, the Moon's axis, the Moon's orbit axis and the observer's up/east/north, **in that frame's coordinates**. Also the frame's basis in G |
-| `sceneInG`, `frameBasis`, `pointInFrame`, `directionInFrame`, `pointFromFrame` | the pieces: Rohan can ease the camera by interpolating two bases |
-| `relativeAngles(epochMs, obs)` | the eight arcs: `earth-axial-tilt`, `ecliptic-equator`, `moon-orbit-ecliptic`, `moon-orbit-equator`, `moon-axis`, `moon-axis-orbit`, `sun-declination`, `sun-height`. Each has `deg`, `from` and `to` (unit vectors in G: apply `directionInFrame` to draw in a frame), where to draw it (`at`), the claim ids, and one plain sentence |
-| `relativeReadouts(epochMs, obs)` | obliquity, declination, noon height of the Sun (by search) and by the formula, the year's noon-height range at that latitude, the Sun's distance, days from perihelion and the year's two dates, eccentricity, the Moon's orbit to the equator now, node longitude, phase of the 18.6-year cycle, Sun-to-node distance, libration |
-| `sunState`, `moonState`, `apsides(year)`, `noonSun(obs, epochMs)`, `noonAltitudeFormulaDeg` | the building blocks |
+| `sceneInEcl`, `bodiesAt`, `observerFrame`, `frameBasis`, `pointInFrame`, `directionInFrame`, `pointFromFrame` | the pieces: Rohan can ease the camera by interpolating two bases |
+| `angles(epochMs, place?)` | the nine arcs of 6.14.4: `earth-axial-tilt`, `ecliptic-equator`, `moon-orbit-ecliptic`, `sun-node`, `moon-orbit-equator` (mean), `moon-orbit-equator-true`, `moon-axis`, `sun-declination`, and `noon-sun-height` (only when a place is given). Each has `degrees`, `a` and `b` (unit vectors in ECL: apply `directionInFrame` to draw in a frame; `degrees` is exactly the angle between them), where to draw it (`origin`, `at`), `needsPlace`, the claim ids, and one plain sentence |
+| `relativeReadouts(epochMs, obs)` | obliquity, declination, noon height of the Sun (`noon`: by search, and by the formula, with the bearing), the year's noon-height range at that latitude, the Sun's distance, days from perihelion and the year's two dates, eccentricity, the Moon's orbit to the equator now, node longitude, phase of the 18.6-year cycle, Sun-to-node distance, libration |
+| `sunState`, `moonState`, `apsides(year)`, `perihelionNear`, `orbitEllipse`, `seasonInstants(year)` (Meeus ch. 27, within 2 minutes of the Naval Observatory), `noonAltitudeAt(obs, epochMs)`, `noonAltitudeDeg(lat, dec)`, `nodeCycle`, `eclipseMargin` | the building blocks |
 | `syzygies(fromMs, toMs)` | every new and full moon, with the Moon's ecliptic latitude, the Sun's distance from the node and `chance` (`certain` / `possible` / `none`) for the "why not every month" preset |
 | `earthInMoonSky(epochMs)`, `moonFrameAxes`, `moonAxis`, `moonOrbitNormal`, `orbitToEquatorDeg` | the Moon's frame and tilt |
 | `TIME_SPANS` | the scrubber's three spans: a day, a tropical year, one turn of the nodes (18.61 years) |
 | `TRUE_SCALE` | sizes and distances in km for the True scale switch, and the ratios (Sun 109.2 Earths wide, 23,481 Earth radii away; Moon 60.3 Earth radii away, 0.2727 Earths wide) |
 | `RELATIVE_CONSTANTS`, `RELATIVE_FRAMES` | the stated figures; the frames' "holds still" and "you see" sentences from the brief |
 
-Moon changes: `moon.ts` gains one export, `moonEclipticFull(epochMs)` (ecliptic longitude and latitude, distance, mean longitude, node, true obliquity). Nothing else in it changed.
+Moon changes: `moon.ts` gains one export, `moonEclipticOf(epochMs)` (ecliptic longitude and latitude, distance, mean longitude, node, true obliquity). Nothing else in it changed.
 
 ## 3. The figures and where they come from
 

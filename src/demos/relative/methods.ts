@@ -2,7 +2,7 @@
 // NOT yet listed on the Methods page: the demo is not built, and the page links to the demo. When it is, register this block in scripts/build-methods.ts and in METHODS_DEMOS (src/app/methods-render.ts) after "Spinning air", add it to src/app/methods-render.test.ts, and rebuild public/methods.html;
 // tests/relative-methods.test.ts makes the checks the page's own tests would make.
 import type { MethodsBlock } from "../../contracts/app";
-import { NODAL_PERIOD_YEARS, RELATIVE_CONSTANTS, TRUE_SCALE } from "../../core/relative";
+import { NODE_PERIOD_YEARS, RELATIVE_CONSTANTS, TRUE_SCALE } from "../../core/relative";
 import { relEntryId } from "../../core/relative-sources";
 
 const r = relEntryId;
@@ -75,7 +75,7 @@ export const methods: MethodsBlock = {
     { label: "Tilt of the Moon's orbit to the ecliptic", unit: "degrees", default: RELATIVE_CONSTANTS.moonInclinationDeg, basis: "measured", why: "The mean value. The real tilt wobbles by about 0.15 degrees from month to month, which the arc does not show; the Moon's position itself is the full series.", sources: [r("rel.moon.incl")] },
     { label: "Tilt of the Moon's axis to the ecliptic", unit: "degrees", default: RELATIVE_CONSTANTS.moonAxisToEclipticDeg, basis: "measured", why: "Fixed; the axis is drawn on the side of the node's longitude plus 90 degrees, so it turns with the nodes.", sources: [r("rel.moon.axis")] },
     { label: "Earth's orbital eccentricity", default: RELATIVE_CONSTANTS.earthEccentricity, basis: "measured", why: "Read-out only. The Sun's distance on each day comes from the series, not from this number.", sources: [r("rel.earth.ecc")] },
-    { label: "Turn of the Moon's nodes", unit: "years", default: Number(NODAL_PERIOD_YEARS.toFixed(2)), basis: "measured", why: "18.61 years against the equinox (Meeus); NASA gives 6,793.48 days (18.60 years) against the stars. The two differ by the precession of the equinox, which is the same thing counted from a moving point.", sources: [r("rel.moon.node"), r("rel.moon.node.wp")] },
+    { label: "Turn of the Moon's nodes", unit: "years", default: Number(NODE_PERIOD_YEARS.toFixed(2)), basis: "measured", why: "18.61 years against the equinox (Meeus); NASA gives 6,793.48 days (18.60 years) against the stars. The two differ by the precession of the equinox, which is the same thing counted from a moving point.", sources: [r("rel.moon.node"), r("rel.moon.node.wp")] },
     { label: "Eclipse limit: the Sun's distance from a node", unit: "degrees", default: RELATIVE_CONSTANTS.solarEclipseLimitDeg.typical, min: RELATIVE_CONSTANTS.solarEclipseLimitDeg.certain, max: RELATIVE_CONSTANTS.solarEclipseLimitDeg.possible, basis: "commonly-cited", why: "NASA's 'about 17 degrees', which really runs from 15.39 degrees (an eclipse is certain) to 18.59 (possible). The demo marks the two zones.", sources: [r("rel.eclipse.limit")] },
     { label: "How the Moon turns in its own frame", default: "Steadily, once per orbit, about the Moon's axis", basis: "ours", why: "The Moon is drawn turning at its mean rate, so the Earth's direction wobbles by the libration. It leaves out the small physical libration; the wobble agrees with JPL Horizons to 0.25 degrees in longitude and 0.06 in latitude.", sources: [r("rel.check")] },
     { label: "Earth as a sphere for the observer", unit: "km", default: TRUE_SCALE.earthRadiusKm, basis: "measured", why: "The observer stands on a sphere of the mean radius; the real Earth is slightly flattened, which moves the direction of up by at most 0.19 degrees (geodetic against geocentric latitude)." },
