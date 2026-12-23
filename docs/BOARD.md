@@ -11,7 +11,7 @@
 ## Next
 | ID | Task | Owner |
 |---|---|---|
-| D10 | Demo 10 "Relative to…" (PROPOSED, after Demo 9): Sun/Earth/Moon/stars/You frames, tilt and orbit angles as arcs, flat version. See docs/NEXT-DEMO-10.md | Arjun (awaiting Kyle's OK) |
+| D10 | Demo 10 "Relative to…" (APPROVED; prep now, build after Demo 9): Sun/Earth/Moon/stars/You frames, tilt and orbit angles as arcs, flat version. See docs/NEXT-DEMO-10.md | Vikram, Karan, Aditya, Siddharth (prep); Rohan (build) |
 | D9 | Demo 9 "Why don't we fly off?" (APPROVED; prep now, build after Demo 8): spin-vs-gravity sliders, inertia (Space / Earth), the air gradient + graph. See docs/NEXT-DEMO-9.md | Vikram, Karan, Aditya, Siddharth (prep); Rohan (build) |
 | Q1 | Test plan + acceptance (both models, both demos, 375/768/1440, reduced motion, GPU perf) | Siddharth |
 | S1 | Review: CSP, third-party requests (geocoding, photos), dependencies, no secrets | Kabir |
